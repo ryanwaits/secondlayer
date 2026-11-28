@@ -28,6 +28,9 @@ export const SUBGRAPH_CATCHUP_LOCK_KEY = 770_2028;
 export const OBSERVER_APPLY_LOCK_KEY = 770_2029;
 /** Advisory lock key for the dashboard insights evaluator (webhook service). */
 export const INSIGHTS_EVALUATOR_LOCK_KEY = 770_2030;
+/** Transaction-scoped advisory lock key for observer-journal appends: one
+ *  receipt commits at a time, so `sequence` order is commit order. */
+export const OBSERVER_APPEND_LOCK_KEY = 770_2031;
 
 export type StopFn = () => void | Promise<void>;
 

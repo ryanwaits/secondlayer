@@ -9,6 +9,7 @@ import {
 	casTransition,
 	defineMachine,
 } from "@secondlayer/shared/db/transition";
+import { OBSERVER_APPEND_LOCK_KEY } from "@secondlayer/shared/leader";
 import { logger } from "@secondlayer/shared/logger";
 import { type Kysely, sql } from "kysely";
 
@@ -114,10 +115,11 @@ export async function appendObserverReceipt(
 ): Promise<ObserverReceipt> {
 	const body = Buffer.from(input.body);
 	const rawBodySha256 = sha256Hex(body);
-	// Receipt transaction is the acknowledgement durability boundary. The
-	// local setting makes the insert wait for WAL flush before parsing.
 	const row = await db.transaction().execute(async (tx) => {
 		await sql`SET LOCAL synchronous_commit = 'on'`.execute(tx);
+		await sql`SELECT pg_advisory_xact_lock(${OBSERVER_APPEND_LOCK_KEY})`.execute(
+			tx,
+		);
 		return tx
 			.insertInto("observer_journal")
 			.values({

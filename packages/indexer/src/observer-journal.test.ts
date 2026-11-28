@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import { getSourceDb } from "@secondlayer/shared/db";
+import { getSourceDb, sql } from "@secondlayer/shared/db";
+import { OBSERVER_APPEND_LOCK_KEY } from "@secondlayer/shared/leader";
 import {
 	appendObserverReceipt,
 	bodyFromText,
@@ -143,5 +144,54 @@ describe.skipIf(!HAS_DB)("observer journal retried failures", () => {
 		expect(backlog.received).toBe(1);
 		expect(backlog.failed).toBe(1);
 		expect(backlog.poisoned).toBe(1);
+	});
+});
+
+describe.skipIf(!HAS_DB)("observer journal append order", () => {
+	const db = HAS_DB ? getSourceDb() : null;
+
+	afterAll(async () => {
+		await db
+			?.deleteFrom("observer_journal")
+			.where("network", "=", NETWORK)
+			.execute();
+	});
+
+	test("an append commits only after an in-flight append with a lower sequence", async () => {
+		if (!db) return;
+		let second: Promise<{ sequence: string }> | null = null;
+		let secondSettled = false;
+		let firstSequence = "";
+		await db.transaction().execute(async (tx) => {
+			await sql`SELECT pg_advisory_xact_lock(${OBSERVER_APPEND_LOCK_KEY})`.execute(
+				tx,
+			);
+			const first = await tx
+				.insertInto("observer_journal")
+				.values({
+					network: NETWORK,
+					path: "/new_block",
+					source: null,
+					raw_body: Buffer.from('{"block_height":1}'),
+					raw_body_sha256: sha256Hex(bodyFromText('{"block_height":1}')),
+					status: "received",
+				})
+				.returning("sequence")
+				.executeTakeFirstOrThrow();
+			firstSequence = String(first.sequence);
+			second = appendObserverReceipt(db, {
+				network: NETWORK,
+				path: "/new_block",
+				source: null,
+				body: bodyFromText('{"block_height":2}'),
+			});
+			second.then(() => {
+				secondSettled = true;
+			});
+			await Bun.sleep(150);
+			expect(secondSettled).toBe(false);
+		});
+		const receipt = await (second as unknown as Promise<{ sequence: string }>);
+		expect(BigInt(receipt.sequence) > BigInt(firstSequence)).toBe(true);
 	});
 });
