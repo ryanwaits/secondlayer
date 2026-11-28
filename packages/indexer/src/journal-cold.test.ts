@@ -16,15 +16,22 @@ import type { Database } from "@secondlayer/shared/db/schema";
 import { verifyStreamsBulkManifestSignature } from "@secondlayer/shared/streams-bulk-manifest";
 import type { Kysely } from "kysely";
 import {
+	journalColdLoopState,
+	runJournalColdStep,
+	startJournalColdLoop,
+} from "./journal-cold-loop.ts";
+import {
 	type ColdManifest,
 	type ColdS3,
 	JOURNAL_RANGE_SIZE,
 	alignedRanges,
 	coldLocalManifestPath,
 	decodeJournalFrames,
+	deleteColdRange,
 	encodeJournalFrame,
 	exportJournalRange,
 	loadColdJournalBody,
+	nextColdStep,
 	readColdJournalHeight,
 	requireHotWindowHeights,
 	verifyJournalRange,
@@ -590,5 +597,143 @@ describe.skipIf(!HAS_DB)("journal cold tier", () => {
 				join(outDir, NETWORK, "new_block", "0-49999.jf.zst"),
 			).exists(),
 		).toBe(false);
+	});
+	async function journalHeights(path = "/new_block") {
+		const rows = await db
+			.selectFrom("observer_journal")
+			.select(["block_height", "burn_block_height", "status"])
+			.where("network", "=", NETWORK)
+			.where("path", "=", path)
+			.orderBy("sequence")
+			.execute();
+		return rows.map((row) =>
+			path === "/new_block"
+				? `${row.block_height}:${row.status}`
+				: `${row.burn_block_height}:${row.status}`,
+		);
+	}
+
+	function loopDeps(s3: ColdS3) {
+		return {
+			db,
+			network: NETWORK,
+			s3,
+			signingPrivateKeyPem: keys.privateKeyPem,
+			publicKeyPem: keys.publicKeyPem,
+			workDir: outDir,
+			hotWindowHeights: HOT_WINDOW,
+		};
+	}
+
+	test("the loop exports, verifies, then deletes a range, one step a tick", async () => {
+		await seed(db, [
+			{ height: 10, hash: "0xa10" },
+			{ height: 12, hash: "0xa12", status: "skipped" },
+			{ height: 49_999, hash: "0xa49999" },
+			{ height: 50_000, hash: "0xb50000" },
+			{ height: 7, hash: "unused", path: "/new_burn_block" },
+		]);
+		const { s3 } = fakeBucket();
+		const deps = loopDeps(s3);
+		const actions: string[] = [];
+		for (let i = 0; i < 3; i++) {
+			const step = await runJournalColdStep(deps, "new_block");
+			actions.push(`${step?.action}:${step?.from}`);
+		}
+		expect(actions).toEqual(["export:0", "verify:0", "delete:0"]);
+		expect(await journalHeights()).toEqual(["50000:processed"]);
+		expect(await journalHeights("/new_burn_block")).toEqual(["7:processed"]);
+		expect(
+			await Bun.file(
+				join(outDir, "journal-cold", NETWORK, "new_block", "0-49999.jf.zst"),
+			).exists(),
+		).toBe(false);
+	});
+
+	test("a block delivered after its range was exported is never planned for delete", async () => {
+		await seed(db, [{ height: 10, hash: "0xa10" }]);
+		const { s3 } = fakeBucket();
+		const deps = loopDeps(s3);
+		for (let i = 0; i < 3; i++) await runJournalColdStep(deps, "new_block");
+		await seed(db, [{ height: 10, hash: "0xa10" }]);
+		const step = await nextColdStep(db, NETWORK, "new_block", HOT_WINDOW);
+		expect(step).toEqual({ action: "export", kind: "new_block", from: 50_000 });
+		expect(await journalHeights()).toEqual(["10:processed"]);
+	});
+
+	test("the next range is not planned while it is inside the hot window", async () => {
+		await seed(db, [{ height: 10, hash: "0xa10" }]);
+		const { s3 } = fakeBucket();
+		const deps = loopDeps(s3);
+		for (let i = 0; i < 3; i++) await runJournalColdStep(deps, "new_block");
+		const step = await nextColdStep(
+			db,
+			NETWORK,
+			"new_block",
+			ANCHOR_HEIGHT - 60_000,
+		);
+		expect(step).toBeNull();
+	});
+
+	test("an unverified range is not deleted", async () => {
+		await seed(db, [{ height: 10, hash: "0xa10" }]);
+		const { s3 } = fakeBucket();
+		await exportRange({ s3, apply: true });
+		expect(
+			await deleteColdRange({
+				db,
+				network: NETWORK,
+				kind: "new_block",
+				from: 0,
+			}),
+		).toEqual({ status: "not_verified" });
+		expect(await journalHeights()).toEqual(["10:processed"]);
+	});
+
+	test("a range holding an unresolved row is refused and nothing is deleted", async () => {
+		await seed(db, SEEDED);
+		const { s3 } = fakeBucket();
+		const deps = loopDeps(s3);
+		await runJournalColdStep(deps, "new_block");
+		await runJournalColdStep(deps, "new_block");
+		await expect(runJournalColdStep(deps, "new_block")).rejects.toThrow(
+			/1 unresolved journal rows/,
+		);
+		expect((await journalHeights()).length).toBe(SEEDED.length);
+	});
+
+	test("a delete whose count differs from the ledger rolls back", async () => {
+		await seed(db, [
+			{ height: 10, hash: "0xa10" },
+			{ height: 20, hash: "0xa20" },
+		]);
+		const { s3 } = fakeBucket();
+		const deps = loopDeps(s3);
+		await runJournalColdStep(deps, "new_block");
+		await runJournalColdStep(deps, "new_block");
+		await db
+			.updateTable("observer_journal_cold_ranges")
+			.set({ rows: 3 })
+			.where("network", "=", NETWORK)
+			.execute();
+		await expect(
+			deleteColdRange({ db, network: NETWORK, kind: "new_block", from: 0 }),
+		).rejects.toThrow(/deleted 2 but ledger has 3/);
+		expect(await journalHeights()).toEqual(["10:processed", "20:processed"]);
+	});
+});
+
+describe("journal cold loop gate", () => {
+	test("the loop stays off without the Streams bulk publisher", () => {
+		const saved = process.env.STREAMS_BULK_PUBLISHER_ENABLED;
+		delete process.env.STREAMS_BULK_PUBLISHER_ENABLED;
+		try {
+			const stop = startJournalColdLoop();
+			expect(journalColdLoopState.enabled).toBe(false);
+			stop();
+		} finally {
+			if (saved !== undefined)
+				process.env.STREAMS_BULK_PUBLISHER_ENABLED = saved;
+		}
 	});
 });

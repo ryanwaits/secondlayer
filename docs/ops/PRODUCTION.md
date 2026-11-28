@@ -88,6 +88,22 @@ psql "$SOURCE_DATABASE_URL" \
   -tAc 'SELECT count(*) FROM pg_stat_activity'
 ```
 
+## Observer journal cold tier
+
+`observer_journal` keeps the newest 250,000 heights. An hourly indexer leader
+loop (`packages/indexer/src/journal-cold-loop.ts`) takes each older aligned
+50,000-height range one step a tick, for blocks and burn blocks: export to the
+Streams bulk bucket under `observer-journal/`, verify the signed copy, then
+delete the range's rows. It runs wherever `STREAMS_BULK_PUBLISHER_ENABLED=true`
+and `STREAMS_SIGNING_PRIVATE_KEY` is set.
+
+A delete needs `verified_at` on the ledger row, refuses while the range holds a
+`received`, `failed` or `poisoned` row, and rolls back unless the deleted count
+equals the ledger `rows`. Progress: `journal-cold.*` lines in the indexer log
+and `observer_journal_cold_ranges`. A failed verify or delete logs at error
+level and stops that kind until fixed. Manual path:
+`packages/indexer/src/journal-cold.ts export|verify`.
+
 ## Backfill checkpoint runbook (op-scoped cursor)
 
 Backfill operations (`kind: backfill` — tip-first history fills, gap repair)

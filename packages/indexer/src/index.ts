@@ -34,6 +34,7 @@ import {
 	initIngestState,
 } from "./ingest.ts";
 import { integrityState, startIntegrityLoop } from "./integrity.ts";
+import { startJournalColdLoop } from "./journal-cold-loop.ts";
 import {
 	ingestMempoolTxs,
 	isGenuineDrop,
@@ -584,6 +585,7 @@ function startLeaderLoops(): StopFn {
 		startIntegrityLoop(),
 		startTipFollower(),
 		startStreamsBulkPublisher(),
+		startJournalColdLoop(),
 		startContractRegistry(),
 		startMempoolSweep(),
 	];

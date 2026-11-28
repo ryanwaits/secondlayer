@@ -10,8 +10,9 @@
  * (`zstd -d`). The signed manifest lists every chunk, so readers decompress
  * one chunk at a time.
  *
- * Export and verify never delete anything. The Postgres delete is a
- * founder-gated runbook step.
+ * Export and verify never delete anything. `deleteColdRange` removes a range's
+ * rows only once its cold copy verified; the indexer's journal-cold loop runs
+ * export, verify and delete one step at a time.
  *
  * Usage:
  *   bun run packages/indexer/src/journal-cold.ts export --network mainnet --kind new_block --from 0 --to 49999 --out /var/tmp/journal-cold
@@ -38,7 +39,7 @@ import {
 	signStreamsBulkManifest,
 	verifyStreamsBulkManifestSignature,
 } from "@secondlayer/shared/streams-bulk-manifest";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { sha256Hex } from "./observer-journal.ts";
 import {
 	createStreamsBulkS3Client,
@@ -366,31 +367,21 @@ export function requireHotWindowHeights(
 	return value;
 }
 
-export async function assertOutsideHotWindow(
+export const JOURNAL_HOT_WINDOW_DEFAULT = 250_000;
+
+export async function newestExportableHeight(
 	db: Kysely<Database>,
 	kind: JournalColdKind,
-	to: number,
 	hotWindowHeights: number,
-): Promise<void> {
+): Promise<number | null> {
 	const tip = await db
 		.selectFrom("blocks")
 		.select((eb) => eb.fn.max("height").as("height"))
 		.where("canonical", "=", true)
 		.executeTakeFirst();
-	if (tip?.height === null || tip?.height === undefined) {
-		throw new Error(
-			"journal-cold: no canonical blocks to anchor the hot window",
-		);
-	}
+	if (tip?.height === null || tip?.height === undefined) return null;
 	const cutoffHeight = Number(tip.height) - hotWindowHeights;
-	if (kind === "new_block") {
-		if (to > cutoffHeight) {
-			throw new Error(
-				`journal-cold: range ending ${to} is inside the hot window (newest exportable height ${cutoffHeight})`,
-			);
-		}
-		return;
-	}
+	if (kind === "new_block") return cutoffHeight;
 	const anchor = await db
 		.selectFrom("blocks")
 		.select("burn_block_height")
@@ -399,9 +390,25 @@ export async function assertOutsideHotWindow(
 		.orderBy("height", "desc")
 		.limit(1)
 		.executeTakeFirst();
-	if (!anchor || Number(anchor.burn_block_height) < to) {
+	return anchor ? Number(anchor.burn_block_height) : null;
+}
+
+export async function assertOutsideHotWindow(
+	db: Kysely<Database>,
+	kind: JournalColdKind,
+	to: number,
+	hotWindowHeights: number,
+): Promise<void> {
+	const newest = await newestExportableHeight(db, kind, hotWindowHeights);
+	if (newest === null) {
 		throw new Error(
-			`journal-cold: burn range ending ${to} is inside the hot window (newest exportable burn height ${anchor?.burn_block_height ?? "unknown"})`,
+			"journal-cold: no canonical blocks to anchor the hot window",
+		);
+	}
+	if (newest < to) {
+		const label = kind === "new_block" ? "range" : "burn range";
+		throw new Error(
+			`journal-cold: ${label} ending ${to} is inside the hot window (newest exportable ${kind === "new_block" ? "height" : "burn height"} ${newest})`,
 		);
 	}
 }
@@ -965,6 +972,145 @@ export async function verifyJournalRange(params: {
 	}
 }
 
+export type DeleteRangeResult =
+	| { status: "deleted"; rows: number }
+	| { status: "already_deleted" }
+	| { status: "not_verified" };
+
+export async function deleteColdRange(params: {
+	db: Kysely<Database>;
+	network: string;
+	kind: JournalColdKind;
+	from: number;
+}): Promise<DeleteRangeResult> {
+	const { db, network, kind, from } = params;
+	return db.transaction().execute(async (tx) => {
+		await sql`SET LOCAL statement_timeout = 0`.execute(tx);
+		const range = await ledgerRow(tx, network, kind, from);
+		if (!range?.verified_at) return { status: "not_verified" };
+		const unresolved = await tx
+			.selectFrom("observer_journal")
+			.select((eb) => eb.fn.countAll<string>().as("n"))
+			.where("network", "=", network)
+			.where("path", "=", KIND_PATH[kind])
+			.where("sequence", ">=", range.min_sequence)
+			.where("sequence", "<=", range.max_sequence)
+			.where(KIND_HEIGHT_COLUMN[kind], ">=", from)
+			.where(KIND_HEIGHT_COLUMN[kind], "<=", Number(range.to_height))
+			.where("status", "not in", ["processed", "skipped", "retried"])
+			.executeTakeFirstOrThrow();
+		if (Number(unresolved.n) > 0) {
+			throw new Error(
+				`journal-cold: range ${kind} ${from} has ${unresolved.n} unresolved journal rows`,
+			);
+		}
+		const result = await tx
+			.deleteFrom("observer_journal")
+			.where("network", "=", network)
+			.where("path", "=", KIND_PATH[kind])
+			.where("sequence", ">=", range.min_sequence)
+			.where("sequence", "<=", range.max_sequence)
+			.where(KIND_HEIGHT_COLUMN[kind], ">=", from)
+			.where(KIND_HEIGHT_COLUMN[kind], "<=", Number(range.to_height))
+			.where("status", "in", ["processed", "skipped", "retried"])
+			.executeTakeFirst();
+		const deleted = Number(result.numDeletedRows);
+		if (deleted === 0) return { status: "already_deleted" };
+		if (deleted !== Number(range.rows)) {
+			throw new Error(
+				`journal-cold: range ${kind} ${from} deleted ${deleted} but ledger has ${range.rows}`,
+			);
+		}
+		return { status: "deleted", rows: deleted };
+	});
+}
+
+export type ColdStep = {
+	action: "export" | "verify" | "delete";
+	kind: JournalColdKind;
+	from: number;
+};
+
+export async function nextColdStep(
+	db: Kysely<Database>,
+	network: string,
+	kind: JournalColdKind,
+	hotWindowHeights: number,
+): Promise<ColdStep | null> {
+	const unverified = await db
+		.selectFrom("observer_journal_cold_ranges")
+		.select("from_height")
+		.where("network", "=", network)
+		.where("kind", "=", kind)
+		.where("verified_at", "is", null)
+		.orderBy("from_height", "asc")
+		.limit(1)
+		.executeTakeFirst();
+	if (unverified) {
+		return { action: "verify", kind, from: Number(unverified.from_height) };
+	}
+
+	const pendingDelete = await db
+		.selectFrom("observer_journal_cold_ranges as r")
+		.select("r.from_height")
+		.where("r.network", "=", network)
+		.where("r.kind", "=", kind)
+		.where("r.verified_at", "is not", null)
+		.where(({ exists, selectFrom }) =>
+			exists(
+				selectFrom("observer_journal as j")
+					.select("j.sequence")
+					.where("j.network", "=", network)
+					.where("j.path", "=", KIND_PATH[kind])
+					.whereRef("j.sequence", ">=", "r.min_sequence")
+					.whereRef("j.sequence", "<=", "r.max_sequence")
+					.whereRef(`j.${KIND_HEIGHT_COLUMN[kind]}`, ">=", "r.from_height")
+					.whereRef(`j.${KIND_HEIGHT_COLUMN[kind]}`, "<=", "r.to_height")
+					.where("j.status", "in", ["processed", "skipped", "retried"]),
+			),
+		)
+		.orderBy("r.from_height", "asc")
+		.limit(1)
+		.executeTakeFirst();
+	if (pendingDelete) {
+		return { action: "delete", kind, from: Number(pendingDelete.from_height) };
+	}
+
+	const from = await nextExportStart(db, network, kind);
+	if (from === null) return null;
+	const newest = await newestExportableHeight(db, kind, hotWindowHeights);
+	if (newest === null || from + JOURNAL_RANGE_SIZE - 1 > newest) return null;
+	return { action: "export", kind, from };
+}
+
+async function nextExportStart(
+	db: Kysely<Database>,
+	network: string,
+	kind: JournalColdKind,
+): Promise<number | null> {
+	const last = await db
+		.selectFrom("observer_journal_cold_ranges")
+		.select((eb) => eb.fn.max("to_height").as("to_height"))
+		.where("network", "=", network)
+		.where("kind", "=", kind)
+		.executeTakeFirst();
+	if (last?.to_height !== null && last?.to_height !== undefined) {
+		return Number(last.to_height) + 1;
+	}
+	const first = await db
+		.selectFrom("observer_journal")
+		.select(KIND_HEIGHT_COLUMN[kind])
+		.where("network", "=", network)
+		.where("path", "=", KIND_PATH[kind])
+		.orderBy("sequence", "asc")
+		.limit(1)
+		.executeTakeFirst();
+	const height = first?.[KIND_HEIGHT_COLUMN[kind]];
+	return height === null || height === undefined
+		? null
+		: coldRangeStart(Number(height));
+}
+
 export async function loadColdJournalBody(params: {
 	db: Kysely<Database>;
 	network: string;
@@ -1016,7 +1162,7 @@ export async function loadColdJournalBody(params: {
 	}
 }
 
-function resolvePublicKeyPem(): string {
+export function resolvePublicKeyPem(): string {
 	const explicit = process.env.STREAMS_SIGNING_PUBLIC_KEY;
 	if (explicit) return explicit.replace(/\\n/g, "\n");
 	const privateKey = process.env.STREAMS_SIGNING_PRIVATE_KEY;
