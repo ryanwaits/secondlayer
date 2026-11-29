@@ -7,10 +7,11 @@ import {
 } from "@/app/(www)/docs/mcp/tools";
 import { docsNavPages } from "@/app/(www)/docs/nav";
 import {
-	packagePageMarkdown,
+	packageMarkdown,
 	sdkClientMarkdown,
 	sdkReferenceMarkdown,
 } from "@/app/(www)/docs/sdk-reference/markdown";
+import type { PackageKey } from "@/app/(www)/docs/sdk-reference/pages";
 import { methodNav } from "@/app/(www)/docs/sdk-reference/reference";
 import { promptProduct } from "@/components/docs-prompt/prompts";
 import docsPhrasings from "@/generated/docs-phrasings.json";
@@ -163,6 +164,10 @@ export async function readDocsMarkdown(
 				.replace("<SdkClientSurface />", SDK_CLIENT_SLOT)
 				.replace("<SdkReference />", SDK_REFERENCE_SLOT);
 		}
+		source = source.replace(
+			/<PackageReferencePage pkg="(\w+)" \/>/g,
+			(_m, key: string) => `@@package-${key}@@`,
+		);
 		const { notes, rest } = extractAgentNotes(source);
 		const { markdown, linked } = linkMarkdownTwins(
 			mdxToMarkdown(rest),
@@ -171,7 +176,6 @@ export async function readDocsMarkdown(
 		);
 		// The reference bodies are components, which mdxToMarkdown strips; their
 		// markdown comes from the same data the pages render.
-		const packageBody = packagePageMarkdown(href);
 		let out =
 			href === "/docs/api-reference"
 				? `${markdown}\n\n${referenceMarkdown()}`
@@ -180,7 +184,9 @@ export async function readDocsMarkdown(
 							.replace(SDK_CLIENT_SLOT, sdkClientMarkdown())
 							.replace(SDK_REFERENCE_SLOT, sdkReferenceMarkdown())
 					: markdown;
-		if (packageBody) out += `\n\n${packageBody}`;
+		out = out.replace(/@@package-(\w+)@@/g, (_m, key: PackageKey) =>
+			packageMarkdown(key),
+		);
 		if (setup && linked.length) out += `\n\n${readNextMarkdown(linked)}`;
 		if (notes) out += `\n\n## Notes for agents\n\n${notes}`;
 		if (setup) out += `\n\n${AGENT_SETUP_MD}`;

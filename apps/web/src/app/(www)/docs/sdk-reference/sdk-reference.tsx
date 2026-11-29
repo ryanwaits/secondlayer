@@ -406,8 +406,8 @@ export async function PackageReferencePage({ pkg }: { pkg: PackageKey }) {
 			{allTypes.length ? (
 				<section className="sdkr-m">
 					<div className="sdkr-mh">
-						<h2 id="types" data-outline="Types">
-							<a href="#types" className="heading-anchor">
+						<h2 id={`${pkg}-package-types`} data-outline="Types">
+							<a href={`#${pkg}-package-types`} className="heading-anchor">
 								Types on this page
 							</a>
 						</h2>

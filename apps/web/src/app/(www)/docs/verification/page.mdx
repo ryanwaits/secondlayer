@@ -1,5 +1,4 @@
 import { BlockChecker } from "@/components/verify/block-checker";
-import { PackageReferencePage } from "../sdk-reference/sdk-reference";
 
 # Verify
 
@@ -241,9 +240,6 @@ Most of the chain is `db-reconstructive`. A published `node.json` upgrades only 
 | Epoch 2.x transactions | Skipped with a note. |
 | Unnamed writes | Without `state_writes` for the block, writes are proven, not named. |
 
-## Reference
-
-<PackageReferencePage pkg="verify" />
 
 export const agent = `
 - 'secondlayer verify block <height>' exits 0, 1 or 2; only the release checkpoint stays trusted.

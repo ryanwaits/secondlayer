@@ -1,5 +1,3 @@
-import { PackageReferencePage } from "../sdk-reference/sdk-reference";
-
 # Subgraphs
 
 One TypeScript file, and you get a table plus a REST API over it.
@@ -327,9 +325,6 @@ $ secondlayer verify subgraph pool-reserves --replay --from 1230000 --to 1231000
 | Exit `2` | Starting after the start block once a handler reads or merges earlier rows; a node that doesn't deliver `state_writes` |
 | Cost | Reads are free; witnesses run at 2 per second, so 1,000 blocks take 8 minutes or more |
 
-### Package reference
-
-<PackageReferencePage pkg="subgraphs" />
 
 export const agent = `
 - 'secondlayer subgraphs create|test|deploy'. Import '@secondlayer/subgraphs'; tests '/testing', replay '/verify'.

@@ -84,7 +84,7 @@ export type PackagePageInfo = {
 export const PACKAGE_PAGES: PackagePageInfo[] = [
 	{
 		key: "subgraphs",
-		href: "/docs/subgraphs",
+		href: "/docs/sdk",
 		title: "Subgraphs package",
 		specifier: "@secondlayer/subgraphs",
 		guide: { title: "Subgraphs guide", href: "/docs/subgraphs" },
@@ -107,9 +107,10 @@ export const PACKAGE_PAGES: PackagePageInfo[] = [
 	},
 	{
 		key: "verify",
-		href: "/docs/verification",
+		href: "/docs/sdk",
 		title: "Verify package",
 		specifier: "@secondlayer/verify",
+		guide: { title: "Verify guide", href: "/docs/verification" },
 		groups: {
 			"verify-block":
 				"Check one block against a checkpoint, with no trust in the node that served it.",

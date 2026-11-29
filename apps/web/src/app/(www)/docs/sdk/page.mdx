@@ -41,7 +41,7 @@ The client reads `SECONDLAYER_API_URL` for the host. Leave `apiKey` out and the 
 | `sl.archive` | Signed history manifests: verify, quote, fetch | [Archive](/docs/archive) |
 | `sl.instance` | Status and diagnosis | [Instance](/docs/api-reference#instance-api) |
 
-Function-first packages have their own pages: [Subgraphs](/docs/subgraphs#reference), [Verify](/docs/verification#reference), [Filters](#filters-package). A checkpointed loop is [Checkpoints](/docs/checkpoints).
+Function-first packages close this page: [Subgraphs](#subgraphs-package), [Verify](#verify-package), [Filters](#filters-package). A checkpointed loop is [Checkpoints](/docs/checkpoints).
 
 ```ts
 const tip = await sl.streams.tip();
@@ -91,6 +91,18 @@ Each surface documents its own calls:
 | Where | On `createStreamsClient`; `new SecondLayer()` does not accept `verify` |
 
 <SdkReference />
+
+## Subgraphs Package
+
+Every export of `@secondlayer/subgraphs`, with its signature, parameters and types. How to use it: [Subgraphs](/docs/subgraphs).
+
+<PackageReferencePage pkg="subgraphs" />
+
+## Verify Package
+
+Every export of `@secondlayer/verify`, with its signature, parameters and types. How to use it: [Verify](/docs/verification).
+
+<PackageReferencePage pkg="verify" />
 
 ## Filters Package
 

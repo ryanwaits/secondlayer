@@ -146,7 +146,7 @@ export function sdkReferenceMarkdown(): string {
 	);
 }
 
-function packageMarkdown(key: PackageKey): string {
+export function packageMarkdown(key: PackageKey): string {
 	const info = findPackagePage(key);
 	const groups = manifest(key).surfaces.map((s) => ({
 		title: s.title,
@@ -178,9 +178,4 @@ function packageMarkdown(key: PackageKey): string {
 	const all = [...types.values()];
 	if (all.length) out.push("## Types", all.map(typeMarkdown).join("\n"));
 	return out.join("\n\n");
-}
-
-export function packagePageMarkdown(href: string): string | null {
-	const pkg = PACKAGE_PAGES.find((p) => p.href === href);
-	return pkg ? packageMarkdown(pkg.key) : null;
 }
