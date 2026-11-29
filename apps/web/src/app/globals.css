@@ -775,25 +775,6 @@ a mark {
 		right: 6px;
 		padding: 6px;
 	}
-	/* ── Agent prompt block ─────────────────────────────────────── */
-	.agent-prompt {
-		border-radius: 10px;
-	}
-	.agent-prompt-header {
-		padding: 16px 16px 0;
-	}
-	.agent-prompt-title {
-		font-size: 14px;
-		line-height: 1.35;
-	}
-	.agent-prompt-code.code-block-wrapper {
-		margin: 12px 16px 16px;
-	}
-	.agent-prompt-toggle {
-		font-size: 10px;
-		padding: 4px 12px;
-		bottom: 24px;
-	}
 	/* ── Props / API reference rows ─────────────────────────────── */
 	/* Footer */
 	.footer {
@@ -2556,88 +2537,6 @@ html[data-acct-card] .www > :not(.marketing-nav) {
 		color: var(--shiki-dark) !important;
 	}
 }
-/* ── Agent Prompt Block ────────────────────────────────────────── */
-.agent-prompt {
-	background: var(--bg);
-	border: 1px solid var(--border);
-	border-radius: 12px;
-	position: relative;
-	min-width: 0;
-}
-
-.agent-prompt-header {
-	padding: 20px 22px 0;
-	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: 12px;
-}
-
-.agent-prompt-title {
-	font-family: var(--font-heading-stack);
-	font-size: 16px;
-	font-weight: 600;
-	color: var(--text-main);
-	letter-spacing: -0.02em;
-	line-height: 1.35;
-}
-
-/* Reuses .code-block-wrapper for pre/copy styling — just override margin */
-.agent-prompt-code.code-block-wrapper {
-	margin: 14px 22px 20px;
-	border: 1px solid var(--border);
-	border-radius: 8px;
-	overflow: hidden;
-}
-
-.agent-prompt-code.code-block-wrapper pre {
-	border-radius: 0;
-}
-
-.agent-prompt-scroll {
-	overflow: hidden;
-	min-width: 0;
-	transition: max-height 200ms ease-out;
-}
-
-.agent-prompt-collapsed {
-	mask-image: linear-gradient(to bottom, #000 60%, transparent 100%);
-	-webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent 100%);
-}
-
-.agent-prompt-toggle {
-	position: absolute;
-	bottom: 32px;
-	left: 50%;
-	transform: translateX(-50%);
-	font-family: var(--font-mono-stack);
-	font-size: 11px;
-	font-weight: 500;
-	color: var(--text-main);
-	background: var(--bg);
-	border: 1px solid var(--border);
-	border-radius: 6px;
-	padding: 4px 14px;
-	cursor: pointer;
-	transition: color 150ms ease, border-color 150ms ease, background-color 150ms
-		ease;
-	z-index: 3;
-	box-shadow: 0 2px 8px color-mix(in srgb, var(--n-975) 10%, transparent);
-}
-
-.agent-prompt-toggle:hover {
-	box-shadow: 0 2px 12px color-mix(in srgb, var(--n-975) 15%, transparent);
-}
-
-@media (prefers-color-scheme: dark) {
-	.agent-prompt-toggle {
-		box-shadow: 0 2px 8px color-mix(in srgb, var(--n-975) 40%, transparent);
-	}
-	.agent-prompt-toggle:hover {
-		box-shadow: 0 2px 12px color-mix(in srgb, var(--n-975) 50%, transparent);
-	}
-}
-
 .cmd {
 	color: var(--text-main);
 }

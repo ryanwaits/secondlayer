@@ -1,4 +1,4 @@
-import { AgentPromptBlock } from "@/components/agent-prompt";
+import { PromptBlock } from "@/components/docs-prompt/prompt-block";
 import { getAgentPrompt } from "@/lib/agent-prompts";
 
 # Webhooks
@@ -97,7 +97,7 @@ Deliveries fire on confirmed blocks, and `chain.reorg.rollback` covers orphaned 
 
 Or map them all at once:
 
-<AgentPromptBlock code={getAgentPrompt("migrate-from-chainhook")} />
+<PromptBlock code={getAgentPrompt("migrate-from-chainhook")} />
 
 ## Triggers and limits
 

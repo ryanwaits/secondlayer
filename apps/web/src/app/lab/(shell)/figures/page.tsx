@@ -1441,11 +1441,10 @@ export default function FigureLibraryPage() {
 				tier="adopts production"
 				use={
 					<>
-						<b>Rule:</b> adopts the production agent-prompt block; one
-						implementation, two mounts, never forked. (D6{" "}
-						<code>&lt;MiniSandbox&gt;</code> stays a reserved slot: the dataset
-						sandbox it adopted left production, so it returns when a post needs
-						a live request cell.)
+						<b>Rule:</b> adopts the docs prompt block; one implementation, two
+						mounts, never forked. (D6 <code>&lt;MiniSandbox&gt;</code> stays a
+						reserved slot: the dataset sandbox it adopted left production, so it
+						returns when a post needs a live request cell.)
 					</>
 				}
 			>

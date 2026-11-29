@@ -1,127 +1,54 @@
-# Introduction
+# Get Started
 
-Decoded Stacks chain data, backfilled from genesis, reorg-safe and kept current. Trust, and [verify it yourself](/docs/verification).
+Paste one prompt into your agent and you're set up. Then pick where to go next.
 
-<Stack />
+Secondlayer serves Stacks chain data decoded from block 1, reorg-safe and kept current. You can check any row yourself: [Verify](/docs/verification).
 
-## Where do you start?
+## Quick Start
 
-<Fork question="Do you already have an API layer?" name="api-layer">
-<ForkPath value="index" label="Yes, I run one">
+Pick a product, then copy this prompt into your agent. Hosted reads use a key: [Keys and Billing](/docs/authentication).
 
-```ts index.ts
-import { Index } from "@secondlayer/sdk";
+<QuickstartPrompt />
 
-await new Index().events.consume({
-  eventType: "ft_transfer",
-  fromCursor: await db.loadCheckpoint(),
-  // !ref(1:4) fork-index-batch
-  onBatch: async (events, ctx) => {
-    await db.commit(events, ctx.cursor);
-    return ctx.cursor;
-  },
-  // !ref fork-index-reorg
-  onReorg: (reorg) => db.deleteFromHeight(reorg.fork_point_height),
-});
-```
+## Pick a Product
 
-[Write rows and the cursor in one transaction](focus:fork-index-batch), and [roll back to the last good block](focus:fork-index-reorg) when a reorg lands. You keep your schema and serve it however you already do. [Index →](/docs/index)
+<CardGrid>
+<Card title="Index" href="/docs/index">Every Stacks event, already decoded, from block 1. You write filters, not parsers.</Card>
+<Card title="Subgraphs" href="/docs/subgraphs">A table you define in one file, plus a REST API over it.</Card>
+<Card title="Webhooks" href="/docs/webhooks">A signed POST to your endpoint when a chain event happens.</Card>
+<Card title="Streams" href="/docs/streams">Exactly what the node emitted, in order, with reorgs rewound for you.</Card>
+<Card title="Archive" href="/docs/archive">Signed history from genesis that a fresh instance boots from.</Card>
+<Card title="Transfers" href="/docs/guides/ft-transfers-by-address">Every FT, NFT and STX transfer, decoded, by address or asset, from block 1.</Card>
+</CardGrid>
 
-</ForkPath>
-<ForkPath value="subgraphs" label="No, I need one">
+## Core Concepts
 
-```ts subgraph.config.ts
-import { defineSubgraph } from "@secondlayer/subgraphs";
+<CardGrid>
+<Card title="Cursors and Pages" href="/docs/rest-api#pagination">One envelope on every list, so one loop pages through any of them.</Card>
+<Card title="Checkpoints" href="/docs/sinks">Commit rows and the cursor together, and a crash resumes where it stopped.</Card>
+<Card title="Reorgs" href="/docs/guides/handle-reorgs">What a reorg looks like in each product, and the one line that handles it.</Card>
+<Card title="Verify" href="/docs/verification">Check a transaction, a block, an archive or a subgraph row on your machine.</Card>
+</CardGrid>
 
-export default defineSubgraph({
-  name: "sbtc-flows",
-  // !ref fork-sg-start
-  startBlock: 8000000,
-  sources: { transfers: { type: "ft_transfer", assetIdentifier: "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token::sbtc-token" } },
-  schema: { transfers: { columns: { amount: { type: "uint" }, sender: { type: "principal" } } } },
-  handlers: {
-    // !ref fork-sg-handler
-    transfers: (event, ctx) => ctx.insert("transfers", { amount: event.amount, sender: event.sender }),
-  },
-});
-```
+## Run It Yourself
 
-The [first deploy backfills from your start block](focus:fork-sg-start), and [one write per event](focus:fork-sg-handler) fills a table that REST serves. You get an API you didn't write. That's the point, and the tradeoff. [Subgraphs →](/docs/subgraphs)
+<CardGrid>
+<Card title="Self-host" href="/docs/self-host">Start the stack with Docker Compose. Reads need no key on your box.</Card>
+<Card title="Deploy a Consumer" href="/docs/deploy">Run your consumer on Docker, EC2 or systemd, idempotent and restart-safe.</Card>
+<Card title="Sinks" href="/docs/sinks">Write rows and rollbacks into Postgres, SQLite or your own store.</Card>
+<Card title="Local Chain" href="/docs/cli#local-chain">A devnet on your laptop: deploy a contract, call it, read it back.</Card>
+</CardGrid>
 
-</ForkPath>
-<ForkPath value="streams" label="I decode it myself">
+## Work with Agents
 
-```ts indexer.ts
-await sl.streams.events.consume({
-  types: ["ft_transfer"],
-  fromCursor: await db.loadCheckpoint(),
-  onBatch: async (events, ctx) => {
-    // !ref fork-st-batch
-    await db.insertEvents(events, ctx.cursor);
-    return ctx.cursor;
-  },
-  // !ref fork-st-reorg
-  onReorg: (reorg) => db.deleteFromHeight(reorg.fork_point_height),
-});
-```
+<CardGrid>
+<Card title="Agent Skill" href="/docs/skills">The rules an agent gets wrong without it: read the print schema first, prove rows before deploy.</Card>
+<Card title="MCP" href="/docs/mcp">Let an agent read live state: your subgraphs, webhooks and chain tips.</Card>
+<Card title="Docs as Markdown" href="/llms.txt">llms.txt for the map, and any docs page as Markdown by adding .md to its URL.</Card>
+<Card title="Dashboards" href="/docs/skills#dashboards">Ask for your webhooks or a subgraph table and get a local dashboard.</Card>
+</CardGrid>
 
-You get [raw, signed frames to decode](focus:fork-st-batch), and a [reorg rewinds to the fork point and re-delivers](focus:fork-st-reorg). This is what Index is built on. [Streams →](/docs/streams)
-
-</ForkPath>
-</Fork>
-
-## Get started
-
-Five commands from key to a row you can check against Bitcoin. Keys come from [/account/keys](/account/keys).
-
-Using an agent? <Cmd>bunx skills add ryanwaits/secondlayer --skill secondlayer -y</Cmd>
-
-<Steps>
-
-### Install and set your key
-
-Every command and example reads these two variables.
-
-```bash
-bun add -g @secondlayer/cli
-export SECONDLAYER_API_URL=https://api.secondlayer.tools
-export SECONDLAYER_API_KEY=sk-sl_...
-```
-
-### Create a subgraph
-
-Scaffolds a typed subgraph from a contract's events.
-
-```bash
-secondlayer subgraphs create my-balances --from-contract SP....my-contract
-```
-
-### Deploy
-
-Set a `startBlock` first: the event and transaction rows it reads bill. Reads of your own tables cost $10 per 1M after the first 100,000 each month.
-
-```bash
-secondlayer subgraphs deploy subgraphs/my-balances.ts
-```
-
-### Query
-
-```bash
-curl -H "Authorization: Bearer $SECONDLAYER_API_KEY" \
-  "$SECONDLAYER_API_URL/v1/subgraphs/my-balances/balances"
-```
-
-### Verify
-
-Proves the block your rows came from against Bitcoin. [Verification →](/docs/verification)
-
-```bash
-secondlayer verify block 9137005
-```
-
-</Steps>
-
-Prefer your own box? [Self-host](/docs/self-host) is the same product on your Postgres.
+See what's new in the [changelog](/docs/changelog).
 
 export const agent = `
 - Quickstart: 'secondlayer subgraphs create my-balances --from-contract <contract id>', then 'secondlayer subgraphs deploy subgraphs/my-balances.ts' with a startBlock set.

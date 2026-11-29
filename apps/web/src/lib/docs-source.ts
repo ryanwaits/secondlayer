@@ -15,6 +15,7 @@ import { docsNavPages } from "@/app/(www)/docs/nav";
 import { sdkPageMarkdown } from "@/app/(www)/docs/sdk-reference/markdown";
 import { sdkPages } from "@/app/(www)/docs/sdk-reference/pages";
 import { methodNav } from "@/app/(www)/docs/sdk-reference/reference";
+import { promptProduct } from "@/components/docs-prompt/prompts";
 import docsPhrasings from "@/generated/docs-phrasings.json";
 import apiNav from "@/generated/openapi-nav.json";
 import { AGENT_SETUP } from "@/lib/agent-prompts";
@@ -80,6 +81,19 @@ export function mdxToMarkdown(source: string): string {
 			.replace(/^<details\b[^>]*>\s*$/gm, "")
 			.replace(/^<\/details>\s*$/gm, "")
 			.replace(/^<summary>(.*)<\/summary>\s*$/gm, "### $1")
+			.replace(
+				/<QuickstartPrompt\s*\/>/g,
+				() => `\`\`\`markdown\n${promptProduct("index").setup}\n\`\`\``,
+			)
+			.replace(
+				/<PromptBlock\s+code="([^"]*)"\s*\/>/g,
+				(_m, code: string) => `\`\`\`markdown\n${code}\n\`\`\``,
+			)
+			.replace(
+				/<Card\s+title="([^"]*)"\s+href="([^"]*)">([^<]*)<\/Card>/g,
+				(_m, title: string, href: string, text: string) =>
+					`- [${title}](${href}): ${text.trim()}`,
+			)
 			.replace(
 				/<Callout[^>]*title="([^"]*)"[^>]*>/g,
 				(_m, title) => `> **${title}**\n>`,

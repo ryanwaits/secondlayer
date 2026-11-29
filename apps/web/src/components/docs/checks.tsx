@@ -1,5 +1,5 @@
 import { BLOCK_CHECK, DOCS_PRODUCTS } from "@/app/(www)/docs/products";
-import { PRODUCT_GLYPH } from "@/components/docs/stack";
+import { PRODUCT_GLYPH } from "@/components/docs/product-glyph";
 import { ShieldCheckIcon } from "@/components/site/icons";
 import Link from "next/link";
 

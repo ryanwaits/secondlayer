@@ -3,12 +3,13 @@ import { CodeSteps, Step } from "@/components/code/code-steps";
 import { CodeTabs } from "@/components/code/code-tabs";
 import { fenceFromCode } from "@/components/code/fence";
 import { FocusLink, Mention, Pick, Tip } from "@/components/code/prose";
+import { Card, CardGrid } from "@/components/docs-prompt/card-grid";
+import { PromptBlock } from "@/components/docs-prompt/prompt-block";
+import { QuickstartPrompt } from "@/components/docs-prompt/quickstart-prompt";
 import { Banner, Callout } from "@/components/docs/callout";
 import { Checks } from "@/components/docs/checks";
 import { Cmd } from "@/components/docs/cmd";
-import { Fork, ForkPath } from "@/components/docs/fork";
 import { Seam } from "@/components/docs/seam";
-import { Stack } from "@/components/docs/stack";
 import { Steps } from "@/components/docs/steps";
 import { Yields } from "@/components/docs/yields";
 import { parseFenceOptions } from "@/lib/code/annotations";
@@ -131,14 +132,15 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
 		Pick,
 		CodeSteps,
 		Step,
-		Stack,
 		Checks,
 		Cmd,
 		Yields,
 		Seam,
 		Steps,
-		Fork,
-		ForkPath,
+		PromptBlock,
+		QuickstartPrompt,
+		CardGrid,
+		Card,
 		...components,
 	};
 }

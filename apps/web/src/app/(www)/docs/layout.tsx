@@ -1,3 +1,6 @@
+import { promptBodies } from "@/components/docs-prompt/bodies";
+import { QuickstartProvider } from "@/components/docs-prompt/quickstart";
+import { QuickstartDialog } from "@/components/docs-prompt/quickstart-dialog";
 import { DocsTopNav } from "@/components/docs-top-nav";
 import { ogImage } from "@/lib/og";
 import { GITHUB_URL } from "@/lib/site";
@@ -38,31 +41,37 @@ export const metadata: Metadata = {
 	},
 };
 
-export default function DocsLayout({ children }: { children: ReactNode }) {
+export default async function DocsLayout({
+	children,
+}: { children: ReactNode }) {
+	const bodies = await promptBodies();
 	return (
-		<DocsDrawerProvider>
-			<DocsScrollTop />
-			<DocsMovedAnchor />
-			<DocsTopNav />
-			<div className="docs-shell">
-				<DocsSidebar />
-				<main className="docs-content">
-					<DocsView>{children}</DocsView>
-					<DocsTrail />
-				</main>
-				<DocsRail />
-			</div>
-			<footer className="docs-foot">
-				<div className="docs-foot-in">
-					<span>
-						The{" "}
-						<a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
-							source code
-						</a>{" "}
-						is on GitHub.
-					</span>
+		<QuickstartProvider bodies={bodies}>
+			<DocsDrawerProvider>
+				<DocsScrollTop />
+				<DocsMovedAnchor />
+				<DocsTopNav />
+				<div className="docs-shell">
+					<DocsSidebar />
+					<main className="docs-content">
+						<DocsView>{children}</DocsView>
+						<DocsTrail />
+					</main>
+					<DocsRail />
 				</div>
-			</footer>
-		</DocsDrawerProvider>
+				<footer className="docs-foot">
+					<div className="docs-foot-in">
+						<span>
+							The{" "}
+							<a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
+								source code
+							</a>{" "}
+							is on GitHub.
+						</span>
+					</div>
+				</footer>
+				<QuickstartDialog />
+			</DocsDrawerProvider>
+		</QuickstartProvider>
 	);
 }

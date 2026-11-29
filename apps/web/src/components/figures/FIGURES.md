@@ -91,7 +91,7 @@ code says: facts about code go on the code as `!callout`s.
 | D4 | `<Predict>` | pedagogical beats ("what happens next?") | reader commits to a guess (buttons), then reveal; state persists per post |
 | D5 | `<CrossHighlight>` | input↔output correspondence (query ↔ rows, code ↔ render) | hover either side → its counterpart highlights |
 | D6 | `<MiniSandbox>` | ADOPT `dataset-sandbox` from DESIGN.md | the existing one-cell request/response playground, embedded in a post |
-| D7 | `<CopyBlock>` | ADOPT `agent-prompt` from DESIGN.md | copyable hand-to-your-agent block with collapse mask |
+| D7 | `<CopyBlock>` | ADOPT `PromptBlock` from DESIGN.md | copyable hand-to-your-agent block |
 
 **Adoption rule:** D6/D7 (and the mono Data Table for A10, and the Service Flow
 Diagram's node classes — Chrome default / accent-bg data / filled-accent product —
