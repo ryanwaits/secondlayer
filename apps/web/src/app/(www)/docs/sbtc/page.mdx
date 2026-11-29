@@ -45,7 +45,7 @@ The list takes it as a filter: `?settlement_confirmed=true` is confirmed peg-out
 Withdrawals have no `consume`: a row mutates as it moves REQUESTED, ACCEPTED, settled, and a checkpoint only moves forward. Mirror the append-only events, derive status from the `withdrawal-*` topics, and read `withdrawals.get(id)` for the assembled lifecycle. Settlement is verified against your instance's bitcoind, not a custody guarantee: a signer set still controls the pegged UTXO. A Bitcoin reorg that un-confirms a sweep self-corrects on read. To be pushed: [Webhooks](/docs/webhooks#triggers).
 
 export const metadata = {
-	title: "sBTC — Secondlayer Docs",
+	title: "Stacks data: sBTC deposits and withdrawals",
 	description:
 		"Read the decoded sBTC peg lifecycle: deposits, withdrawals and Bitcoin settlement of each sweep, with one API key.",
 	alternates: { canonical: "/docs/sbtc" },
