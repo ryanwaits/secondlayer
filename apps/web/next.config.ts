@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import createMDX from "@next/mdx";
 import type { NextConfig } from "next";
+import { docsRedirects } from "./src/lib/docs-redirects";
 
 const nextConfig: NextConfig = {
 	// .mdx files are first-class pages (docs site lives at /docs).
@@ -74,10 +75,12 @@ const nextConfig: NextConfig = {
 		];
 	},
 	async redirects() {
+		const docsRedirectRules = docsRedirects();
 		// Workflow + sentry packages were deprecated in the 2026-04-23 pivot;
 		// inbound traffic lands on Subscriptions or the migration guide.
 		// (The former /docs → / collapse was reverted: /docs is now the docs site.)
 		return [
+			...docsRedirectRules,
 			// Stripe returns issued before /account/credits existed (?topup=…)
 			// still land on it. /account itself is the Overview page. Query
 			// strings carry over to the destination.
@@ -108,11 +111,6 @@ const nextConfig: NextConfig = {
 			{
 				source: "/writing/:slug",
 				destination: "/blog/:slug",
-				permanent: true,
-			},
-			{
-				source: "/docs/migrate-chainhook",
-				destination: "/docs/webhooks#coming-from-chainhook",
 				permanent: true,
 			},
 			{
@@ -163,13 +161,8 @@ const nextConfig: NextConfig = {
 				permanent: true,
 			},
 			{
-				source: "/docs/subscriptions",
-				destination: "/docs/webhooks",
-				permanent: true,
-			},
-			{
 				source: "/docs/subscriptions/:path*",
-				destination: "/docs/webhooks/:path*",
+				destination: "/docs/webhooks",
 				permanent: true,
 			},
 			{
@@ -202,171 +195,9 @@ const nextConfig: NextConfig = {
 				destination: "/p/archive",
 				permanent: true,
 			},
-			// 2026-08 self-host docs consolidation: platform-specific consumer
-			// deploys folded into /docs/deploy, custom sinks into /docs/sinks,
-			// x402 into the self-host page.
-			{
-				source: "/docs/deploy/railway",
-				destination: "/docs/deploy",
-				permanent: true,
-			},
-			{
-				source: "/docs/deploy/render",
-				destination: "/docs/deploy",
-				permanent: true,
-			},
-			{
-				source: "/docs/deploy/fly",
-				destination: "/docs/deploy",
-				permanent: true,
-			},
-			{
-				source: "/docs/deploy/vercel",
-				destination: "/docs/deploy",
-				permanent: true,
-			},
-			{
-				source: "/docs/custom-sinks",
-				destination: "/docs/sinks",
-				permanent: true,
-			},
-			// Custom sinks folded into Sinks, Docker and EC2 into Deploy.
-			{
-				source: "/docs/sinks/custom",
-				destination: "/docs/sinks#write-your-own-sink",
-				permanent: true,
-			},
-			{
-				source: "/docs/deploy/docker",
-				destination: "/docs/deploy#run-it",
-				permanent: true,
-			},
-			// Quickstart folded into the Introduction's Get started panel.
-			// The introduction is /docs; its .md twin stays at introduction.md.
-			{
-				source: "/docs/introduction",
-				destination: "/docs",
-				permanent: true,
-			},
-			{
-				source: "/docs/quickstart",
-				destination: "/docs#quick-start",
-				permanent: true,
-			},
-			// Upgrade lives on the Self-host page.
-			{
-				source: "/docs/self-host/upgrade",
-				destination: "/docs/self-host#upgrade",
-				permanent: true,
-			},
-			// Child pages folded into their parents. Hashless on purpose: a browser
-			// keeps a shipped link's #fragment across the redirect, and each
-			// section kept its original id on the parent.
-			{
-				source: "/docs/self-host/production",
-				destination: "/docs/self-host",
-				permanent: true,
-			},
-			{
-				source: "/docs/self-host/production.md",
-				destination: "/docs/self-host.md",
-				permanent: true,
-			},
-			{
-				source: "/docs/self-host/hardware",
-				destination: "/docs/self-host",
-				permanent: true,
-			},
-			{
-				source: "/docs/self-host/hardware.md",
-				destination: "/docs/self-host.md",
-				permanent: true,
-			},
-			{
-				source: "/docs/subgraphs/handlers",
-				destination: "/docs/subgraphs",
-				permanent: true,
-			},
-			{
-				source: "/docs/subgraphs/handlers.md",
-				destination: "/docs/subgraphs.md",
-				permanent: true,
-			},
-			{
-				source: "/docs/subgraphs/reading",
-				destination: "/docs/subgraphs",
-				permanent: true,
-			},
-			{
-				source: "/docs/subgraphs/reading.md",
-				destination: "/docs/subgraphs.md",
-				permanent: true,
-			},
-			{
-				source: "/docs/webhooks/deliveries",
-				destination: "/docs/webhooks",
-				permanent: true,
-			},
-			{
-				source: "/docs/webhooks/deliveries.md",
-				destination: "/docs/webhooks.md",
-				permanent: true,
-			},
-			{
-				source: "/docs/devnet",
-				destination: "/docs/cli",
-				permanent: true,
-			},
-			{
-				source: "/docs/devnet.md",
-				destination: "/docs/cli.md",
-				permanent: true,
-			},
-			// The changelog archive folded into the changelog's Older releases.
-			{
-				source: "/docs/changelog/archive",
-				destination: "/docs/changelog#older-releases",
-				permanent: true,
-			},
-			// Product satellites folded into their parent pages.
-			{
-				source: "/docs/contracts",
-				destination: "/docs/index#find-contracts-by-standard",
-				permanent: true,
-			},
-			{
-				source: "/docs/pox5-events",
-				destination: "/docs/pox5",
-				permanent: true,
-			},
 			{
 				source: "/docs/sbtc-settlement",
 				destination: "/data/sbtc",
-				permanent: true,
-			},
-			{
-				source: "/docs/subgraphs/hosted",
-				destination: "/docs/subgraphs",
-				permanent: true,
-			},
-			{
-				source: "/docs/webhooks/event-shapes",
-				destination: "/docs/webhooks#event-shapes",
-				permanent: true,
-			},
-			{
-				source: "/docs/x402",
-				destination: "/docs/self-host",
-				permanent: true,
-			},
-			{
-				source: "/docs/extended",
-				destination: "/docs/api-reference",
-				permanent: true,
-			},
-			{
-				source: "/docs/console",
-				destination: "/docs/self-host",
 				permanent: true,
 			},
 			{
@@ -386,16 +217,6 @@ const nextConfig: NextConfig = {
 			},
 			{
 				source: "/sentries/:path*",
-				destination: "/docs/webhooks",
-				permanent: true,
-			},
-			{
-				source: "/docs/workflows",
-				destination: "/docs/webhooks",
-				permanent: true,
-			},
-			{
-				source: "/docs/sentries",
 				destination: "/docs/webhooks",
 				permanent: true,
 			},

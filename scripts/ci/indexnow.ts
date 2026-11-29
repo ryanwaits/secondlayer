@@ -6,12 +6,15 @@
  * bun scripts/ci/indexnow.ts <www|stacks> --all                     whole sitemap
  *
  * Only URLs in the live sitemap are sent, so drafts and signed-in routes never
- * leave. The key is public by design: engines fetch it from the site to prove
+ * leave. The exception is www's removed docs URLs: a deploy that touches the
+ * redirect table also sends every redirected page, so engines recrawl them and
+ * follow the 308. The key is public by design: engines fetch it from the site to prove
  * we own the host.
  */
 
 import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
+import { DOCS_REDIRECTS } from "../../apps/web/src/lib/docs-redirects";
 
 const KEY = "a047a0d6f603e4724c8f021c46a27170";
 const ENDPOINT = "https://api.indexnow.org/indexnow";
@@ -22,6 +25,8 @@ const SITES = {
 } as const;
 
 type Site = keyof typeof SITES;
+
+const REDIRECT_TABLE = "apps/web/src/lib/docs-redirects.ts";
 
 /** The page route a changed source file renders, or null if it isn't a page. */
 export function routeOf(site: Site, file: string): string | null {
@@ -48,6 +53,11 @@ export function changedUrls(
 ): string[] {
 	const live = new Set(sitemap);
 	const urls = new Set<string>();
+	if (site === "www" && files.includes(REDIRECT_TABLE)) {
+		for (const [source] of DOCS_REDIRECTS) {
+			if (!source.endsWith(".md")) urls.add(`https://${SITES.www}${source}`);
+		}
+	}
 	for (const file of files) {
 		const route = routeOf(site, file);
 		if (route === null) continue;
