@@ -98,7 +98,30 @@ for await (const write of index.events.walk({
 // 1230200 SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.token-wkiki 2122910416441083
 ```
 
-No print carries that write, and a node can't say which transaction set a key. For storage keys rather than named maps, [state writes](/docs/index#state-writes) list every key a block wrote, checkable against its state root.
+No print carries that write, and a node can't say which transaction set a key. For storage keys rather than named maps, read state writes.
+
+### State Writes
+
+Every key a block wrote, in node order.
+
+```ts
+const { state_writes, next_cursor } = await sl.index.stateWrites.list({
+  blockHeight: 8054704,
+  contractId: "SP1.vault", // only keys under this contract
+  txContext: true, // join the writing transaction
+});
+```
+
+| Field | Means |
+| --- | --- |
+| `cursor` | `<block_height>:<ordinal>` |
+| `block_height`, `ordinal` | The block, and the write's position in node order |
+| `tx_index` | `null` for block-level writes |
+| `key` | The chain's storage key |
+| `value_hex` | The new value |
+
+- `GET /v1/index/state-writes`; `block_height` reads one block, not with a height range.
+- Self-hosted rows start where your node first sent the `state_writes` observer key.
 
 ## Find Out the Moment It Changes
 
@@ -157,8 +180,8 @@ export const metadata = {
 };
 
 export const agent = `
-- Route: GET /v1/index/events, event_type one of the five (SDK: index.events.list / .walk). Extra filters: function_name, caller, sender, var_name, map. A tx_id read with no height reads that transaction's own block; otherwise pass from_height (0 for all history).
-- State rows carry decoded { key, value } plus 0x hex raw_key and raw_value. Self-host needs a node build that emits storage and contract_calls events.
+- GET /v1/index/events, event_type one of the five; filters function_name, caller, sender, var_name, map. A tx_id read with no height reads its own block; otherwise pass from_height.
+- Rows carry decoded { key, value } plus 0x hex raw_key and raw_value.
 - nested_contract_call includes handled failures: check raw_result. Calls between contracts are never provable.
 - Streams vm cursors carry a vm: prefix and only resume on clock vm. Webhook triggers: nestedContractCall, varSet, mapSet, mapInsert, mapDelete.
 - Storage keys per block: GET /v1/index/state-writes.

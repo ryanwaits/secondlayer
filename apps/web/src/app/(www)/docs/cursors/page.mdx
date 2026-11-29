@@ -18,7 +18,7 @@ Rows sit under a key named for the feed, beside the fields below.
 | Field | Means |
 | --- | --- |
 | `next_cursor` | Pass it back as `cursor` for the next page. Set on every page with rows, `null` on an empty one |
-| `tip.block_height` | The newest block served |
+| `tip.block_height` | The newest block served. On Index it is the height committed for the event type you read, so two reads can differ; `/blocks` and `/transactions` stay on the ingest tip (`source_block_height`) |
 | `tip.finalized_height` | Rows at or below it never reorg |
 | `reorgs` | Rows to undo since your last page: [Reorgs](/docs/reorgs) |
 
@@ -61,6 +61,9 @@ Over HTTP, pass `next_cursor` back as `cursor` on Index and subgraph routes.
 | --- | --- |
 | `from_cursor` | Exclusive start; not with `cursor` |
 | `from_height`, `to_height` | A height range |
+| `wait` | Holds an empty page open (max 25 s) until new data commits; an older instance answers `400`, so fall back to polling |
+| `contract_id` | A comma-separated set, max 20, on one cursor |
+| `tx_context=true` | Puts `tx_sender`, `tx_type`, `tx_status`, `tx_contract_id` and `tx_function_name` on every event; for `print` it is the only place the sender lives |
 
 On Index, a page shorter than `limit` is the last when `to_height` is at or below `tip.block_height`. [Subgraph reads](/docs/subgraphs#read-rows) cover sorting and search.
 

@@ -68,6 +68,20 @@ A consumer rewinds under these rules:
 
 By hand, roll back rows whose cursor falls inside `orphaned_range`, then re-fetch from `new_canonical_tip`. Both bounds are `<block_height>:<event_index>` cursors; on transaction-keyed feeds, compare by the block height. A consumer does all of this for you.
 
+### Check Your Mirror
+
+Compare your stored hashes with the canonical chain any time, and re-sweep from the first block that diverged.
+
+```ts
+const { canonical } = await sl.index.canonical({ fromHeight: myLowestHeight });
+for (const block of canonical) {
+  if (myHashAt(block.block_height) !== block.block_hash) {
+    await db.deleteFromHeight(block.block_height);
+    break;
+  }
+}
+```
+
 ## Skip Them
 
 Rows at or below `tip.finalized_height` never reorg, so a consumer that reads only those has nothing to undo. The tradeoff is freshness: `finalizedOnly` holds delivery until each row is final, which can put you hundreds of blocks behind the tip.
