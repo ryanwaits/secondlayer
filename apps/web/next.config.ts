@@ -250,7 +250,7 @@ const nextConfig: NextConfig = {
 			},
 			{
 				source: "/docs/quickstart",
-				destination: "/docs#get-started",
+				destination: "/docs#quick-start",
 				permanent: true,
 			},
 			// Upgrade lives on the Self-host page.

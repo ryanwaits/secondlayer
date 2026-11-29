@@ -1,0 +1,34 @@
+import { McpResources, McpTools } from "../tool-table";
+
+# Tools
+
+Read `secondlayer://context` first, then any other resource you need, before calling tools.
+
+## Resources
+
+<McpResources />
+
+For Index, call `index_discover` first to learn every event type, its columns, and the filters it accepts.
+
+## Every Tool
+
+Reads are cursor-paginated. Writes that kick off work (reindex, backfill, replay, deploy) return an `operationId` to poll. Account tools register only when `SECONDLAYER_API_URL` is the hosted API.
+
+<McpTools />
+
+- Cursors are opaque and per keyspace: contract-call cursors are not interchangeable with event cursors.
+- For subgraph tables, every page with rows returns `next_cursor`: poll with `cursor = next_cursor ?? cursor` to tail without streaming.
+- The underlying endpoints: [API reference](/docs/api-reference).
+
+export const agent = `
+- Read tools: index_discover to learn event types and filters, then index_events (or index_ft_transfers, index_contract_calls); cursor-paginate.
+- Read 'secondlayer://context' first (instance state, chain tips, capabilities), plus 'secondlayer://filters' and 'secondlayer://chain-triggers'.
+- Tools marked Local only are not on the hosted server.
+`;
+
+export const metadata = {
+	title: "Tools — Secondlayer Docs",
+	description:
+		"The resources an agent reads first and every tool the Secondlayer MCP server registers, generated from the server.",
+	alternates: { canonical: "/docs/mcp/tools" },
+};

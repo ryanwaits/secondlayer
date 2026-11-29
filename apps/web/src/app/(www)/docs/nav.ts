@@ -68,17 +68,30 @@ export const DOCS_NAV: DocsNavGroup[] = [
 		],
 	},
 	{
-		label: "Agents",
+		label: "Build with an Agent",
 		tab: "agents",
 		items: [
-			{ title: "MCP", href: "/docs/mcp" },
-			{ title: "Agent skill", href: "/docs/skills" },
+			{ title: "Agents", href: "/docs/agents" },
+			{ title: "Skill", href: "/docs/skills" },
+		],
+	},
+	{
+		label: "Connect an Agent",
+		tab: "agents",
+		items: [
+			{ title: "Get Started", href: "/docs/mcp" },
+			{ title: "Remote Server", href: "/docs/mcp/remote" },
+			{ title: "Local Server", href: "/docs/mcp/local" },
+			{ title: "Sign-in and Permissions", href: "/docs/mcp/permissions" },
+			{ title: "Tools", href: "/docs/mcp/tools" },
+			{ title: "Report a Problem", href: "/docs/report-a-problem" },
 		],
 	},
 	{
 		label: "Guides",
 		tab: "guides",
 		items: [
+			{ title: "Guides", href: "/docs/guides" },
 			{
 				title: "Listen for contract events",
 				href: "/docs/guides/listen-for-contract-events",

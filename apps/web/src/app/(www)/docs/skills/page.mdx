@@ -1,6 +1,6 @@
 import { DashPreview } from "./dash-preview";
 
-# Agent skill
+# Skill
 
 Teach Claude Code, Cursor, or any agent the rules for building on Secondlayer, and let it build dashboards from your account.
 
@@ -15,7 +15,7 @@ bunx skills add ryanwaits/secondlayer --skill secondlayer -y
 | Use | When |
 | --- | --- |
 | The skill | An agent writes code against Secondlayer |
-| [MCP](/docs/mcp#connect) | It needs live state: your subgraphs, webhooks, chain tips |
+| [Connect an Agent](/docs/mcp) | It needs live state: your subgraphs, webhooks, chain tips |
 
 The skill is static text that can't see your instance, and MCP can, so install both. Source: [`skills/secondlayer`](https://github.com/ryanwaits/secondlayer/tree/main/skills/secondlayer).
 
@@ -25,7 +25,7 @@ Run `/secondlayer show me my webhooks` in your agent and it builds a dashboard f
 
 <DashPreview />
 
-### What to run
+### What to Run
 
 | Run | You get |
 | --- | --- |
@@ -35,7 +35,7 @@ Run `/secondlayer show me my webhooks` in your agent and it builds a dashboard f
 | `/secondlayer chart flows in my subgraph` | Bars over a numeric column, bucketed by block |
 | `/secondlayer how close am I to paying` | This month's rows against the free million |
 
-### Where it runs
+## Where It Runs
 
 - It lives in `.secondlayer/dash/`, which ignores itself in git.
 - Reads go through a local proxy that holds your key and refuses every write.

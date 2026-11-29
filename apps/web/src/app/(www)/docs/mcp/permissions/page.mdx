@@ -1,0 +1,29 @@
+# Sign-in and Permissions
+
+An agent reads with browser sign-in or a key, and writes only on the local server.
+
+| Surface | Reads | Writes |
+| --- | --- | --- |
+| Index, Streams, Contracts, Scaffold | Hosted: `SECONDLAYER_API_KEY`. Self-host: open on loopback | — |
+| Subgraphs, Webhooks | Hosted: `SECONDLAYER_API_KEY`. Self-host: open on loopback | Hosted: `SECONDLAYER_API_KEY`. Self-host: `INSTANCE_TOKEN` |
+
+A token sent on a loopback read that did not need it is ignored, never rejected.
+
+## Revoke Access
+
+- An app can't make, rotate or revoke keys.
+- Revoke an app under Apps on [/account/keys](/account/keys).
+- `webhooks_create` returns its signing secret exactly once: forward it to the user.
+
+export const agent = `
+- subgraphs_deploy: run with dryRun first to preview the DDL. webhooks_create returns a one-time signingSecret; capture it and hand it to the person.
+- Webhook and subgraph tools: list, get, query, deploy, create, update, pause, resume, rotate-secret, deliveries, dead, requeue, replay.
+- An app signed in over OAuth cannot create, rotate or revoke keys.
+`;
+
+export const metadata = {
+	title: "Sign-in and Permissions — Secondlayer Docs",
+	description:
+		"What an MCP agent can read and write on Secondlayer, which credential each needs, and how to revoke an app.",
+	alternates: { canonical: "/docs/mcp/permissions" },
+};

@@ -1,0 +1,20 @@
+# Guides
+
+Build one thing end to end, one small step at a time.
+
+<CardGrid>
+<Card title="Listen for contract events" href="/docs/guides/listen-for-contract-events">A signed POST to your server for each print a contract emits, as it lands.</Card>
+<Card title="Index a contract into Postgres" href="/docs/guides/index-contract-into-postgres">Define a subgraph, try it on real blocks, deploy it and read the rows.</Card>
+</CardGrid>
+
+export const agent = `
+- Guides are end-to-end builds. For one fact (a route, a filter, a field), read the matching page under Docs or the API reference.
+- Webhooks: /docs/guides/listen-for-contract-events. Subgraphs: /docs/guides/index-contract-into-postgres.
+`;
+
+export const metadata = {
+	title: "Guides — Secondlayer Docs",
+	description:
+		"End-to-end builds on Stacks: listen for contract events with a webhook, or index a contract into Postgres with one TypeScript file.",
+	alternates: { canonical: "/docs/guides" },
+};

@@ -116,7 +116,7 @@ export async function readDocsMarkdown(
 		let source = await readFile(sourcePath(href), "utf8");
 		// The MCP tables are components over the generated registry; swap in
 		// their markdown before mdxToMarkdown strips the tags.
-		if (href === "/docs/mcp") {
+		if (href === "/docs/mcp/tools") {
 			source = source
 				.replace("<McpResources />", mcpResourcesMarkdown())
 				.replace("<McpTools />", mcpToolsMarkdown());

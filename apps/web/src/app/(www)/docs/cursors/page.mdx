@@ -95,24 +95,7 @@ Branch on `code`, not on the message.
 | `request_id` | Matches the `X-Request-Id` header, sent on every response; quote it in any report |
 | `feedback.url` | Where to report a gap |
 
-### Report a Problem
-
-Send one line on what you were trying to do, with the `request_id` of a failed call. The server attaches its own record of that call, kept 24 hours.
-
-```bash wrap
-curl -X POST "$SECONDLAYER_API_URL/v1/feedback" \
-  -H "Authorization: Bearer $SECONDLAYER_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"request_id":"req_3f9a1c0b7d2e4a6f8b1c2d3e","intent":"list aeUSDC swaps for one sender since block 165000"}'
-```
-
-| Optional field | Holds |
-| --- | --- |
-| `kind_hint` | `missing_capability`, `bug`, `schema_gap`, `docs_mismatch` or `perf` |
-| `expected` | What you wanted back, as a sentence or JSON |
-| `evidence` | An object with only `tx_id`, `block_height`, `contract_id`, `event_type`, `subgraph`, `table` |
-
-Any other field is a `400` naming the allowed ones. An `Idempotency-Key` header makes retries safe.
+Report a gap with the `request_id`: [Report a Problem](/docs/report-a-problem).
 
 export const agent = `
 - Rows sit under a named key (events, calls, rows) beside next_cursor, tip and reorgs. Pass next_cursor back as cursor; prefer the SDK walk() or consume().

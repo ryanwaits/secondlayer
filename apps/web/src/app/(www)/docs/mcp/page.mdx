@@ -1,114 +1,34 @@
-import { McpResources, McpTools } from "./tool-table";
+# Connect an Agent
 
-# MCP
-
-Give Claude Code, Cursor, or any MCP client live access to Secondlayer. Pair it with the [agent skill](/docs/skills), which teaches the rules for building on it.
+Give Claude Code, Cursor or any MCP client live access to your Secondlayer account: subgraphs, webhooks, chain tips and decoded chain data.
 
 ## Connect
 
-Point your agent at the hosted server and sign in once in the browser. In Claude Code:
+Add the hosted server, then sign in once in the browser when the first call opens the consent page.
 
 ```bash
 claude mcp add --transport http secondlayer https://api.secondlayer.tools/mcp
 ```
 
-The first call opens a sign-in page: check the app's name and allow it. Reads it makes use your credits, like reads made with a key. The hosted server carries the read tools only, so install the local server when you need to deploy subgraphs or manage webhooks.
+Reads it makes use your credits, like reads made with a key. The hosted server carries the read tools only; run the [local server](/docs/mcp/local) to deploy subgraphs or manage webhooks. Pair it with the [Skill](/docs/skills), which teaches the rules for building on it.
 
-### Remote
+## Next
 
-Any client that speaks Streamable HTTP takes the URL alone:
-
-```json .mcp.json
-{
-  "mcpServers": {
-    "secondlayer": {
-      "type": "http",
-      "url": "https://api.secondlayer.tools/mcp"
-    }
-  }
-}
-```
-
-| Credential | When |
-| --- | --- |
-| Browser sign-in (OAuth) | The default. The client registers itself and opens the consent page. |
-| `Authorization: Bearer <sk-sl_ key>` | A client without OAuth support. |
-
-- An app can't make, rotate or revoke keys. Revoke an app under Apps on [/account/keys](/account/keys).
-- Tools marked "Local only" below are not on the hosted server.
-
-### Local
-
-The `@secondlayer/mcp` package runs the server over **stdio**, with every tool:
-
-```json .mcp.json
-{
-  "mcpServers": {
-    "secondlayer": {
-      "command": "npx",
-      "args": ["-y", "@secondlayer/mcp"],
-      "env": {
-        "SECONDLAYER_API_URL": "https://api.secondlayer.tools",
-        "SECONDLAYER_API_KEY": "<sk-sl_ key from /account/keys>"
-      }
-    }
-  }
-}
-```
-
-A client's JSON `env` can't read your shell, so this block holds the hosted values from the [Introduction](/docs#get-started) literally.
-
-On your box, set these instead of the key ([Self-host](/docs/self-host#use-these-docs-on-your-box)):
-
-| Variable | Value |
-| --- | --- |
-| `SECONDLAYER_API_URL` | `http://127.0.0.1:3800` |
-| `INSTANCE_TOKEN` | From `.env.local` |
-
-The same package's `secondlayer-mcp-http` command serves it over HTTP behind your own URL, with sessions and an optional `SECONDLAYER_MCP_SECRET` bearer.
-
-### Authentication
-
-| Surface | Reads | Writes |
-| --- | --- | --- |
-| Index, Streams, Contracts, Scaffold | Hosted: `SECONDLAYER_API_KEY`. Self-host: open on loopback | — |
-| Subgraphs, Webhooks | Hosted: `SECONDLAYER_API_KEY`. Self-host: open on loopback | Hosted: `SECONDLAYER_API_KEY`. Self-host: `INSTANCE_TOKEN` |
-
-A token sent on a loopback read that did not need it is ignored, never rejected.
-
-### Start here
-
-Read `secondlayer://context` first, then any other resource you need, before calling tools.
-
-<McpResources />
-
-For Index, call `index_discover` first to learn every event type, its columns, and the filters it accepts.
-
-### Tools
-
-Reads are cursor-paginated. Writes that kick off work (reindex, backfill, replay, deploy) return an `operationId` to poll. Account tools register only when `SECONDLAYER_API_URL` is the hosted API.
-
-<McpTools />
-
-### Notes
-
-- **One-time secrets.** `webhooks_create` returns its signing secret exactly once: forward it to the user.
-- **Cursors are opaque** and per-keyspace: contract-call cursors are not interchangeable with event cursors.
-- **Tail without streaming.** For subgraph tables, every page with rows returns `next_cursor`; poll with `cursor = next_cursor ?? cursor`.
-- See the [API reference](/docs/api-reference) for the underlying endpoints.
+<CardGrid>
+<Card title="Remote Server" href="/docs/mcp/remote">Any Streamable HTTP client, with browser sign-in or a bearer key.</Card>
+<Card title="Local Server" href="/docs/mcp/local">Every tool over stdio, against hosted or your own instance.</Card>
+<Card title="Sign-in and Permissions" href="/docs/mcp/permissions">What an agent can read and write, and how to revoke it.</Card>
+<Card title="Tools" href="/docs/mcp/tools">Resources to read first, and every tool the server registers.</Card>
+</CardGrid>
 
 export const agent = `
 - Hosted: 'claude mcp add --transport http secondlayer https://api.secondlayer.tools/mcp'. initialize and tools/list need no sign-in; a tool call without one is a 401 naming the OAuth metadata, and the person signs in once in the browser. Clients without OAuth send 'Authorization: Bearer sk-sl_*'. Read tools only; tools listed "Local only" need the stdio server.
-- Install: 'bunx @secondlayer/mcp' with SECONDLAYER_API_URL and INSTANCE_TOKEN for the instance. For hosted archive and credits tools also set SECONDLAYER_API_KEY.
-- Read first: the 'secondlayer://context' resource (instance state, chain tips, capabilities), plus 'secondlayer://filters' and 'secondlayer://chain-triggers'.
-- Read tools: index_discover to learn event types and filters, then index_events (or index_ft_transfers, index_contract_calls); cursor-paginate.
-- subgraphs_deploy: run with dryRun first to preview the DDL. webhooks_create returns a one-time signingSecret; capture it.
-- Webhook and subgraph tools: list, get, query, deploy, create, update, pause, resume, rotate-secret, deliveries, dead, requeue, replay.
+- Read 'secondlayer://context' first: /docs/mcp/tools.
 `;
 
 export const metadata = {
-	title: "Stacks MCP server",
+	title: "Connect an Agent — Secondlayer Docs",
 	description:
-		"Connect an agent to live Stacks data: the MCP server's hosted and local setup, its tools and its resources.",
+		"Connect an agent to live Stacks data over MCP: one command for the hosted server, then sign in once in the browser.",
 	alternates: { canonical: "/docs/mcp" },
 };

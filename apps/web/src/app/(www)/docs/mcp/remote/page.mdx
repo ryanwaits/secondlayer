@@ -1,0 +1,38 @@
+# Remote Server
+
+Any client that speaks Streamable HTTP connects with the URL alone.
+
+```json .mcp.json
+{
+  "mcpServers": {
+    "secondlayer": {
+      "type": "http",
+      "url": "https://api.secondlayer.tools/mcp"
+    }
+  }
+}
+```
+
+## Credentials
+
+| Credential | When |
+| --- | --- |
+| Browser sign-in (OAuth) | The default. The client registers itself and opens the consent page. |
+| `Authorization: Bearer <sk-sl_ key>` | A client without OAuth support. |
+
+- `initialize` and `tools/list` need no sign-in; a tool call without one is a `401` naming the OAuth metadata.
+- Reads use your credits, like reads made with a key.
+- Tools marked "Local only" on [Tools](/docs/mcp/tools) are not on the hosted server: use the [local server](/docs/mcp/local).
+- What an app can do, and how to revoke it: [Sign-in and Permissions](/docs/mcp/permissions).
+
+export const agent = `
+- Remote URL: https://api.secondlayer.tools/mcp (Streamable HTTP, type 'http'). OAuth by default; a client without OAuth sends 'Authorization: Bearer sk-sl_*'.
+- The hosted server has read tools only. Deploys and webhook management need the stdio server (/docs/mcp/local).
+`;
+
+export const metadata = {
+	title: "Remote Server — Secondlayer Docs",
+	description:
+		"Connect any Streamable HTTP MCP client to the hosted Secondlayer server with browser sign-in or a bearer key.",
+	alternates: { canonical: "/docs/mcp/remote" },
+};

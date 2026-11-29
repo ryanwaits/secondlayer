@@ -1,0 +1,47 @@
+# Local Server
+
+The `@secondlayer/mcp` package runs the server over stdio, with every tool.
+
+```json .mcp.json
+{
+  "mcpServers": {
+    "secondlayer": {
+      "command": "npx",
+      "args": ["-y", "@secondlayer/mcp"],
+      "env": {
+        "SECONDLAYER_API_URL": "https://api.secondlayer.tools",
+        "SECONDLAYER_API_KEY": "<sk-sl_ key from /account/keys>"
+      }
+    }
+  }
+}
+```
+
+A client's JSON `env` can't read your shell, so this block holds the hosted values from [Keys and Billing](/docs/authentication) literally.
+
+## Your Own Instance
+
+On your box, set these instead of the key ([Self-host](/docs/self-host#use-these-docs-on-your-box)):
+
+| Variable | Value |
+| --- | --- |
+| `SECONDLAYER_API_URL` | `http://127.0.0.1:3800` |
+| `INSTANCE_TOKEN` | From `.env.local` |
+
+## Over HTTP
+
+The same package's `secondlayer-mcp-http` command serves it over HTTP behind your own URL, with sessions and an optional `SECONDLAYER_MCP_SECRET` bearer.
+
+The local server runs every tool, including deploys and webhook writes: [Sign-in and Permissions](/docs/mcp/permissions) says what each key allows.
+
+export const agent = `
+- Install: 'bunx @secondlayer/mcp' (or npx -y) with SECONDLAYER_API_URL and INSTANCE_TOKEN for the instance. For hosted archive and credits tools also set SECONDLAYER_API_KEY.
+- 'secondlayer-mcp-http' serves the same tools over HTTP; set SECONDLAYER_MCP_SECRET or authentication is disabled.
+`;
+
+export const metadata = {
+	title: "Local Server — Secondlayer Docs",
+	description:
+		"Run the Secondlayer MCP server over stdio with every tool, against the hosted API or your own instance.",
+	alternates: { canonical: "/docs/mcp/local" },
+};
