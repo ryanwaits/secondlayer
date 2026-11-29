@@ -492,7 +492,7 @@ export default function WebhooksPage() {
 						body: "Undo what an orphaned block delivered.",
 					},
 					{
-						href: "/docs/guides/decode-print-events",
+						href: "/docs/print-events",
 						title: "Decode Clarity print events",
 						body: "What a print looks like once it's parsed into JSON.",
 					},

@@ -588,17 +588,17 @@ export default async function IndexPage() {
 			<FurtherReading
 				items={[
 					{
-						href: "/docs/guides/ft-transfers-by-address",
+						href: "/docs/transfers#ft-transfers-by-address",
 						title: "FT transfers by address",
 						body: "Every fungible token transfer for one Stacks address.",
 					},
 					{
-						href: "/docs/guides/contract-function-calls",
+						href: "/docs/contract-calls",
 						title: "Calls to a contract function",
 						body: "Every call to one function, filtered by contract.",
 					},
 					{
-						href: "/docs/guides/nft-transfers-for-collection",
+						href: "/docs/transfers#nft-transfers-for-a-collection",
 						title: "NFT transfers for a collection",
 						body: "Every transfer in a Stacks NFT collection.",
 					},

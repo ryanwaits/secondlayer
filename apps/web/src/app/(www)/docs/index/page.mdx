@@ -186,11 +186,11 @@ curl "$SECONDLAYER_API_URL/v1/index/events?event_type=stx_transfer&limit=20" \
   -H "Authorization: Bearer $SECONDLAYER_API_KEY"
 ```
 
-Every endpoint, filter and response shape is in the [API reference](/docs/api-reference#list-events). `GET /v1/index` describes itself at runtime, so an agent can learn each `event_type` without docs. One address's transfers: [Get every FT transfer for a Stacks address](/docs/guides/ft-transfers-by-address).
+Every endpoint, filter and response shape is in the [API reference](/docs/api-reference#list-events). `GET /v1/index` describes itself at runtime, so an agent can learn each `event_type` without docs. One address's transfers: [Transfers](/docs/transfers#ft-transfers-by-address).
 
-One function's calls: [List every call to a Stacks contract function](/docs/guides/contract-function-calls).
+One function's calls: [Contract Calls](/docs/contract-calls).
 
-One collection's NFT transfers: [Get NFT transfers for a Stacks collection](/docs/guides/nft-transfers-for-collection).
+One collection's NFT transfers: [Transfers](/docs/transfers#nft-transfers-for-a-collection).
 
 Two params on the events and contract-call feeds:
 
@@ -230,22 +230,7 @@ Tool names for agents are on [MCP](/docs/mcp); see the [CLI](/docs/cli) for the 
 
 ### Print schemas
 
-Clarity ABIs don't describe `print` payloads, and the shape varies **per topic** within one contract.
-
-```bash
-curl "$SECONDLAYER_API_URL/v1/index/contracts/SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-registry/print-schema" \
-  -H "Authorization: Bearer $SECONDLAYER_API_KEY"
-```
-
-The response shape is in the [API reference](/docs/api-reference#get-print-schema). Sampled from indexed prints, raw Clarity hex deserialized for exact types, unified per topic. `camel_name` is what a handler sees on `event.data`.
-
-- Optional fields report an `optional_some_rate`.
-- Payloads with no `topic` string, or that aren't tuples, land under the `"*"` pseudo-topic with `non_tuple` set.
-- Cached five minutes (`max-age=300` + weak `ETag`). An empty result isn't cached, so a contract's first print shows at once.
-
-Backs `secondlayer subgraphs create <name> --from-contract <contract_id>`; see [Subgraphs](/docs/subgraphs#typed-print-payloads).
-
-Reading the prints themselves: [Decode Clarity print events](/docs/guides/decode-print-events).
+Clarity ABIs don't describe `print` payloads. Per-topic fields, types and caching: [Print Events](/docs/print-events#see-each-topics-fields).
 
 ### Find contracts by standard
 
@@ -288,7 +273,7 @@ curl -G "$SECONDLAYER_API_URL/v1/contracts" \
 
 ### Contract state
 
-Know what changed in any Stacks contract, when, and who changed it, from block 1. The five contract state types read like any event: [What changed in a contract](/docs/guides/read-contract-state). A node could always read one key's current value; what's new is the history and who made each change.
+Know what changed in any Stacks contract, when, and who changed it, from block 1. The five contract state types read like any event: [Contract State](/docs/contract-state). A node could always read one key's current value; what's new is the history and who made each change.
 
 ### State writes
 
@@ -333,194 +318,22 @@ Hosted mainnet serves them from genesis. On your own box, history starts at the 
 
 ### Check whether an output is spent
 
-Watch a Bitcoin output, such as a peg or bond UTXO, and learn when it moves and which transaction moved it.
-
-<CodeTabs sync="lang">
-
-```bash
-curl "$SECONDLAYER_API_URL/v1/bitcoin/outspend/$TXID/0" \
-  -H "Authorization: Bearer $SECONDLAYER_API_KEY"
-```
-
-```ts
-const out = await sl.index.bitcoin.outspend(txid, 0); // null on 404
-if (out?.spent) console.log(out.spending_txid, out.mempool ? "mempool" : out.block_height);
-```
-
-</CodeTabs>
-
-| Answer | Means |
-| --- | --- |
-| `spent: false` | Still unspent, including in the mempool |
-| `mempool: true` | Spent by `spending_txid`, not yet in a block |
-| `confirmed: true` | Spent in `block_height` |
-| `spending_txid: null` | Spent more than 144 blocks below the tip; `note` says so |
-
-- It reads your Bitcoin node live: Bitcoin Core 24 or later with `txindex=1`.
-- One answer is one row. Poll once per block, or more often to catch a mempool spend.
-- Fields and errors: [Output spend](/docs/api-reference#get-bitcoin-outspend).
+Spent, by which transaction, and whether in a block or the mempool: [Bitcoin Outputs](/docs/bitcoin-outputs).
 
 ## Decoded protocols
 
-Index on contracts everyone shares, with the same verbs and envelope as every other feed. Not products of their own: your contract stays in `consume()` or a [subgraph](/docs/subgraphs).
+Index on contracts everyone shares, with the same verbs and envelope as every other feed.
 
-### PoX-5
-
-Decoded prints from the `pox-5` boot contract (SIP-045, live since Bitcoin block 960,230), plus per-cycle totals. The print log, not a position scoreboard: positions and payouts are a subgraph you deploy.
-
-One key, one call: [PoX-5 staking data](/data/pox5).
-
-| Read | Route | SDK |
-| --- | --- | --- |
-| All 19 print topics | `/v1/index/pox5/events` | `pox5.events.list` / `walk` / `consume` |
-| Reward cycles of the current PoX | `/v1/index/pox/cycles` · `/{reward_cycle}` | `pox.cycles.list` / `walk` / `get` |
-
-```ts
-for await (const event of sl.index.pox5.events.walk({ topic: "stake", signer: "SP…" })) {
-  console.log(event.block_height, event.staker, event.amount_ustx);
-}
-
-const { events } = await sl.index.pox5.events.list({
-  topic: "register-for-bond",
-  fields: ["bond_index", "amount_sats"], // narrow the row to the columns you ask for
-});
-```
-
-Event filters:
-
-| Filter | Narrows to |
-| --- | --- |
-| `topic` | One print topic |
-| `staker` | One staker |
-| `signer` | One signer; alone it returns a pool's full activity, claims and key grants included |
-| `signerManager` | One signer manager |
-| `bondIndex` | One bond |
-| `rewardCycle` | One reward cycle |
-| `fromHeight`, `toHeight` | A block-height range |
-| `confirmed` | `true` holds a read to rows past the reorg margin |
-
-`register-for-bond` rows add four fields:
-
-- `bond_index`
-- `amount_sats`
-- `is_l1_lock`
-- `data.btc-lockup`
-
-`pox5.events.consume()` is the checkpointed sweep, with the same options as [Build your index on it](#build-your-index-on-it). Cycles are exact to the node and follow the chain again at the next PoX fork. PoX-4 cycle history is final and not served; read pox-4 calls from `/v1/index/contract-calls?contract_id=SP000000000000000000002Q6VF78.pox-4`.
-
-### sBTC
-
-The peg lifecycle, decoded, plus Bitcoin confirmation of sweeps.
-
-One key, one call: [sBTC deposits and withdrawals](/data/sbtc).
-
-- Withdrawals: a `withdrawal-accept` only means the signers committed to a sweep. Your instance checks `sweep_txid` against bitcoind (the bundled full-node profile or an external `BITCOIN_RPC`).
-- Deposits need no check: `completed-deposit` fires after the signers see the confirmations.
-
-| Read | Route | SDK |
-| --- | --- | --- |
-| Raw peg log, six topics | `/v1/index/sbtc/events` | `sbtc.events.list` / `walk` / `consume` |
-| Completed deposits | `/v1/index/sbtc/deposits` · `/{bitcoin_txid}` | `sbtc.deposits.list` / `walk` / `consume` |
-| Withdrawal lifecycles | `/v1/index/sbtc/withdrawals` · `/{request_id}` | `sbtc.withdrawals.list` / `walk` / `get` |
-| Totals | `/v1/index/sbtc/summary` | none |
-
-A withdrawal carries a `settlement` object:
-
-```json
-{
-  "request_id": 42,
-  "status": "ACCEPTED",
-  "settlement": { "sweep_txid": "abcd…", "btc_confirmations": 7, "settlement_confirmed": true, "btc_block_height": 880321, "confirmed_at": "2026-06-01T00:00:00.000Z" }
-}
-```
-
-`settlement_confirmed` has three values:
-
-| Value | Means |
-| --- | --- |
-| `true` | Past the confirmation threshold |
-| `false` | Shallow |
-| `null` | No sweep observed yet (not a denial) |
-
-The list takes it as a filter:
-
-- `?settlement_confirmed=true` is confirmed peg-outs.
-- `?settlement_confirmed=false` is the whole not-done bucket.
-
-<Callout type="note" title="Withdrawals have no consume">
-
-A withdrawal row mutates as it moves REQUESTED, ACCEPTED, settled, and a checkpoint only moves forward. Mirror the append-only events and derive status from the `withdrawal-*` topics; read `withdrawals.get(id)` for the assembled lifecycle.
-
-</Callout>
-
-Settlement is verified against your instance's bitcoind, not a custody guarantee: a signer set still controls the pegged UTXO. A Bitcoin reorg that un-confirms a sweep self-corrects on read. To be pushed: [Webhooks](/docs/webhooks#triggers).
-
-### Runes
-
-A catalog of etched runes, a per-rune activity log, and balances, on a Bitcoin tip instead of a Stacks one.
-
-One key, one call: [Runes API](/data/runes).
-
-- A rune's id is `<block>:<transaction index>` of its etch (`840000:3`).
-- Its name is a unique A-Z string. Spacers (`•`) are display only, so `DOG•GO•TO•THE•MOON`, `dog.go.to.the.moon` and `doggotothemoon` are one rune.
-- Every `rune` field takes a `RuneRef`: an id or a name in any of those forms.
-
-Hosted serves it now. To index Runes on your own box, see [Self-host](/docs/self-host#runes).
-
-| Read | Route | SDK |
-| --- | --- | --- |
-| Catalog | `/v1/index/runes` | `runes.list({ search, sort })` |
-| One rune | `/v1/index/runes/{rune}` | `runes.get(ref)`, `null` on 404 |
-| Current per-outpoint balances | `/v1/index/runes/balances` | `runes.balances({ address })` |
-| Etch, mint, transfer, burn log | `/v1/index/runes/activity` | `runes.activity.list` / `walk` |
-
-From the terminal:
-
-```bash
-secondlayer index runes [--search <prefix>] [--sort number|mints]
-secondlayer index runes get <rune>
-secondlayer index runes balances --address <address>   # or --outpoint <txid:vout>
-secondlayer index runes activity [--rune] [--address] [--kind etch,mint,transfer,burn] [--txid]
-```
-
-```ts
-await sl.index.runes.list({ search: "dog", sort: "mints" });
-await sl.index.runes.balances({ address: "bc1phnp234rd5hel0h8ulqvnq3zrww2td0a8q48hjcg7mv67j97jnxfq9ayczm" });
-
-for await (const activity of sl.index.runes.activity.walk({ rune: "840000:3" })) {
-  console.log(activity.kind, activity.rune.spaced_name, activity.amount);
-}
-```
-
-| Read | Filters |
-| --- | --- |
-| `runes.list` | `search` (name prefix), `sort` (etch order, or `mints` for busiest) |
-| `runes.balances` | `address` or `outpoint` (exactly one, enforced by the types), plus `rune` |
-| `runes.activity` | `rune`, `address`, `kind`, `txid`; pages by `<block_height>:<event_index>` |
-
-- Amounts (`premine`, `supply`, `burned`, `mints`) are u128 decimal strings. Keep them as `bigint`, never `Number()`.
-- `supply` is `premine + mints × terms.amount`.
-- Txids come back without `0x`.
-
-A Bitcoin block needs 6 confirmations to count as final: `tip.finalized_height` is `tip.block_height - 6`.
-
-`tip.lag_seconds` is the age of the newest indexed block, so it climbs between Bitcoin blocks and 600 seconds or more is normal. To check freshness, compare `tip.block_height` with your Bitcoin node.
-
-- The catalog and balances read reorg-corrected snapshots, so their `reorgs` is always empty.
-- Only `activity` is an append-only log, so only its `reorgs` can name replaced heights, at block level.
-
-The raw per-transaction events are on [Streams](/docs/streams#bitcoin-events-runes) with `chain=bitcoin`. To keep your own copy, see [Index Runes into your own database](/docs/streams#index-runes-into-your-own-database).
+- [PoX-5](/docs/pox5): decoded stacking prints and per-cycle totals.
+- [sBTC](/docs/sbtc): the peg lifecycle and Bitcoin settlement of sweeps.
+- [Runes](/docs/runes): catalog, activity and balances on Bitcoin.
 
 export const agent = `
 - Events: 'GET /v1/index/events' (event_type such as ft_transfer, stx_transfer, print) and 'GET /v1/index/contract-calls'; filter by contract, principal or block range; cursor-paginate.
 - Mirror index: 'secondlayer codegen index --target kysely' for the schema, then index.events.consume(). Write rows in onBatch, return the committed cursor, handle onReorg by deleting from the fork height (inclusive). Set fromHeight: 0 to backfill from genesis.
-- Print payloads: 'GET /v1/index/contracts/<contract_id>/print-schema' gives per-topic fields: Clarity type, camel_name on event.data, and which fields are always present versus optional. Read it before designing tables.
 - Contracts by standard: 'GET /v1/contracts?trait=sip-010&conformance=any'; classification is declared_traits versus inferred_standards; page with next_cursor until null. A subgraph source can target the trait instead of an address, e.g. { type: 'ft_transfer', trait: 'sip-010' }, so later deployments are indexed too.
+- Protocol pages: /docs/pox5, /docs/sbtc, /docs/runes, /docs/bitcoin-outputs, /docs/print-events.
 - State writes: sl.index.stateWrites.list({ blockHeight, contractId, txContext: true }) or 'GET /v1/index/state-writes?block_height=<h>'. Rows have key, value_hex, ordinal, and a null tx_index for block-level writes. Cursor is '<block_height>:<ordinal>'. Rows exist only from the height the node first sent the state_writes observer key.
-- PoX-5: 'GET /v1/index/pox5/events?topic=register-for-bond' or sl.index.pox5.events.walk({ topic, signer }).
-- sBTC: 'GET /v1/index/sbtc/withdrawals/:request_id' has a settlement object. settlement_confirmed null means no sweep observed yet, not a denial. List filter: '?settlement_confirmed=true|false'.
-- Bitcoin outputs: sl.index.bitcoin.outspend(txid, vout) or 'GET /v1/bitcoin/outspend/<txid>/<vout>' answers spent, spending_txid, spending_vin, confirmed, mempool, block_height. spending_txid null with a note means spent deeper than 144 blocks below the tip; still treat it as spent. 404 means no such output (or OP_RETURN). Re-read each block; answers change with the mempool and reorgs.
-- Runes: sl.index.runes.list({ search }), runes.get(ref) (null on 404), runes.activity.walk({ address }). Amounts are u128 strings; the Bitcoin tip has 6-confirmation finality.
 `;
 
 export const metadata = {

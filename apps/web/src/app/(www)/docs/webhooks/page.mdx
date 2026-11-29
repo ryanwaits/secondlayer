@@ -139,7 +139,7 @@ Stacks principal, identifier and name fields take `*` wildcards; `trait` scopes 
 | `trigger.runeTransfer` | `rune_transfer` | `rune`, `address`, `minAmount` |
 | `trigger.runeBurn` | `rune_burn` | `rune` |
 
-The last five fire on contract state: know the moment your protocol's rules change, however the change was made ([what they carry](/docs/guides/read-contract-state#what-you-can-know)). They fire after the block lands, so they warn; they don't prevent.
+The last five fire on contract state: know the moment your protocol's rules change, however the change was made ([what they carry](/docs/contract-state#what-you-can-know)). They fire after the block lands, so they warn; they don't prevent.
 
 Validation is strict per type:
 
@@ -148,7 +148,7 @@ Validation is strict per type:
 
 ### Protocol triggers
 
-The sBTC and Runes triggers read the same decoded protocols as [Index](/docs/index#decoded-protocols). PoX-5 has no trigger of its own: it is a `print_event` on the `pox-5` contract, scoped to your signers with [print fields](#print-fields).
+The sBTC and Runes triggers read the decoded [sBTC](/docs/sbtc) and [Runes](/docs/runes) data. PoX-5 has no trigger of its own: it is a `print_event` on the `pox-5` contract, scoped to your signers with [print fields](#print-fields).
 
 - `sbtc_withdrawal_swept_confirmed` fires **once** per sweep, when `btc_confirmations` first crosses the threshold (default 6). It is forward-only: settlements confirmed after you subscribe, never a backfill. A Bitcoin reorg that un-confirms a sweep never re-fires it.
 - The `rune_*` triggers match `chain=bitcoin` Streams events, not a Stacks block. `rune` takes an id or a name; a name is resolved to its id at create time, and an instance with no Runes data rejects a name with a hint to use the id.

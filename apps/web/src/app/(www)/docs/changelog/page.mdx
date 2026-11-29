@@ -80,7 +80,7 @@ Contract state rows (`var_set`, `map_set`, `map_insert`, `map_delete`) carry a `
 
 ### Know what changed in any Stacks contract
 
-Know what changed in any Stacks contract, when, and who changed it, from block 1. Index, Streams, webhooks and subgraphs read the five contract state types on hosted mainnet. Rows exist once a transaction lands, so a webhook warns rather than prevents, and only stored values are checkable against the chain. [Read the guide](/docs/guides/read-contract-state).
+Know what changed in any Stacks contract, when, and who changed it, from block 1. Index, Streams, webhooks and subgraphs read the five contract state types on hosted mainnet. Rows exist once a transaction lands, so a webhook warns rather than prevents, and only stored values are checkable against the chain. [Read the guide](/docs/contract-state).
 
 ### sBTC deposits keep `max_fee` on the new deposit format
 
@@ -253,7 +253,7 @@ When a range of your local data differs from the signed archive, `secondlayer ve
 
 ### Check whether a Bitcoin output is spent
 
-`GET /v1/bitcoin/outspend/{txid}/{vout}` says whether an output is spent, by which transaction and input, and whether that spend is in a block or still in the mempool. It reads the Bitcoin node live, so a mempool spend shows on the next read. A confirmed spend more than 144 blocks below the tip answers `spent: true` without naming the spender ([how to use it](/docs/index#check-whether-an-output-is-spent)).
+`GET /v1/bitcoin/outspend/{txid}/{vout}` says whether an output is spent, by which transaction and input, and whether that spend is in a block or still in the mempool. It reads the Bitcoin node live, so a mempool spend shows on the next read. A confirmed spend more than 144 blocks below the tip answers `spent: true` without naming the spender ([how to use it](/docs/bitcoin-outputs)).
 
 ## SDK — October 2026
 
@@ -398,7 +398,7 @@ Pass an `abi` on a map or variable write source and name the map or variable, an
 
 ### Runes from the CLI
 
-`secondlayer index runes` lists etched runes, and its `get`, `balances` and `activity` subcommands read one rune, a holder's balances and the etch, mint, transfer and burn log. `secondlayer streams events --chain bitcoin` (also `by-tx`, `consume` and `reorgs`) reads the raw Runes events. Self-hosted instances with the `bitcoin` profile have data now; hosted answers a "not configured" note until Runes data arrives with the hosted rollout. See [Runes](/docs/index#runes).
+`secondlayer index runes` lists etched runes, and its `get`, `balances` and `activity` subcommands read one rune, a holder's balances and the etch, mint, transfer and burn log. `secondlayer streams events --chain bitcoin` (also `by-tx`, `consume` and `reorgs`) reads the raw Runes events. Self-hosted instances with the `bitcoin` profile have data now; hosted answers a "not configured" note until Runes data arrives with the hosted rollout. See [Runes](/docs/runes).
 
 ## Accounts — October 2026
 
@@ -1844,7 +1844,7 @@ so following one topic no longer means pulling all six.
 - `withdrawals` has no `consume` on purpose: the row is a lifecycle aggregate
   that mutates as a peg-out settles, and a forward-only cursor would commit it
   once and never see it change. Consume the append-only events instead; see
-  [sBTC settlement](/docs/index#sbtc).
+  [sBTC settlement](/docs/sbtc).
 
 ### Follow a whole protocol on one cursor
 

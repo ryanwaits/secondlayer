@@ -336,17 +336,12 @@ const nextConfig: NextConfig = {
 			},
 			{
 				source: "/docs/pox5-events",
-				destination: "/docs/index#pox-5",
+				destination: "/docs/pox5",
 				permanent: true,
 			},
 			{
 				source: "/docs/sbtc-settlement",
 				destination: "/data/sbtc",
-				permanent: true,
-			},
-			{
-				source: "/docs/runes",
-				destination: "/docs/index#runes",
 				permanent: true,
 			},
 			{
@@ -413,11 +408,6 @@ const nextConfig: NextConfig = {
 			{
 				source: "/docs/bitcoin-spv",
 				destination: "https://stacks.secondlayer.tools/guide/bitcoin-spv",
-				permanent: true,
-			},
-			{
-				source: "/docs/pox5",
-				destination: "/data/pox5",
 				permanent: true,
 			},
 		];

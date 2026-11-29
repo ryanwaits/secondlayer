@@ -1,0 +1,94 @@
+# Runes
+
+A catalog of etched runes, a per-rune activity log and balances, on a Bitcoin tip instead of a Stacks one.
+
+```ts
+await sl.index.runes.list({ search: "dog", sort: "mints" });
+await sl.index.runes.balances({ address: "bc1phnp234rd5hel0h8ulqvnq3zrww2td0a8q48hjcg7mv67j97jnxfq9ayczm" });
+
+for await (const activity of sl.index.runes.activity.walk({ rune: "840000:3" })) {
+  console.log(activity.kind, activity.rune.spaced_name, activity.amount);
+}
+```
+
+Most minted, balances and activity, free with no key: [Runes API](/data/runes).
+
+## Reads
+
+A rune's id is `<block>:<transaction index>` of its etch (`840000:3`). Its name is a unique A-Z string, and spacers (`•`) are display only, so `DOG•GO•TO•THE•MOON`, `dog.go.to.the.moon` and `doggotothemoon` are one rune. Every `rune` field takes that id or a name in any of those forms.
+
+| Read | Route | SDK |
+| --- | --- | --- |
+| Catalog | `/v1/index/runes` | `runes.list({ search, sort })` |
+| One rune | `/v1/index/runes/{rune}` | `runes.get(ref)`, `null` on 404 |
+| Current per-outpoint balances | `/v1/index/runes/balances` | `runes.balances({ address })` |
+| Etch, mint, transfer, burn log | `/v1/index/runes/activity` | `runes.activity.list` / `walk` |
+
+| Read | Filters |
+| --- | --- |
+| `runes.list` | `search` (name prefix), `sort` (etch order, or `mints` for busiest) |
+| `runes.balances` | `address` or `outpoint` (exactly one, enforced by the types), plus `rune` |
+| `runes.activity` | `rune`, `address`, `kind`, `txid`; pages by `<block_height>:<event_index>` |
+
+```bash
+secondlayer index runes [--search <prefix>] [--sort number|mints]
+secondlayer index runes get <rune>
+secondlayer index runes balances --address <address>   # or --outpoint <txid:vout>
+secondlayer index runes activity [--rune] [--address] [--kind etch,mint,transfer,burn] [--txid]
+```
+
+- Amounts (`premine`, `supply`, `burned`, `mints`) are u128 decimal strings: keep them `bigint`, never `Number()`. `supply` is `premine + mints × terms.amount`.
+- Txids come back without `0x`.
+- The raw per-transaction events are on [Streams](/docs/streams#bitcoin-events-runes) with `chain=bitcoin`; to keep a copy, [index Runes into your own database](/docs/streams#index-runes-into-your-own-database).
+
+## Run It on Your Box
+
+Index every rune etch, mint, transfer and burn since block 840,000, read through the same routes as hosted. Add these lines to `.env`, pointing at a Bitcoin node with `txindex=1`:
+
+```bash .env
+COMPOSE_PROFILES=bitcoin
+BITCOIN_RPC_URL=http://10.0.0.6:8332
+BITCOIN_RPC_USER=bitcoin
+BITCOIN_RPC_PASSWORD=…
+```
+
+```bash
+docker compose pull
+docker compose up -d
+curl "http://127.0.0.1:3800/v1/index/runes/doggotothemoon"
+```
+
+The first sync reads every block from 840,000 and takes about half a day; `tip.block_height` shows how far it has read. A schema migration on a full Runes database can run for hours on upgrade, and the tip holds still until it finishes. No Stacks node? Skip [Fill it with history](/docs/self-host#fill-it-with-history): the Stacks side runs and stays empty.
+
+| Bitcoin node | `.env` | Notes |
+| --- | --- | --- |
+| Yours | `BITCOIN_RPC_URL`, `BITCOIN_RPC_USER`, `BITCOIN_RPC_PASSWORD` | Needs `txindex=1`, so not pruned |
+| Bundled | `COMPOSE_PROFILES=full-node,bitcoin`, no `BITCOIN_RPC_URL` | Also runs the Stacks node; bitcoind syncs first, which takes days |
+
+Runes adds to the [Self-host hardware](/docs/self-host#hardware) rows:
+
+| Bitcoin node | RAM | Disk |
+| --- | --- | --- |
+| Yours, elsewhere | +22 GB | +100 GB |
+| bitcoind on the same box | +22 GB | +1.1 TB |
+
+`runes` keeps its state in memory: 7 to 12 GB while following the tip, up to 17 GB during the first sync, capped at 22 GB.
+
+## Tradeoff
+
+A Bitcoin block needs 6 confirmations to count as final: `tip.finalized_height` is `tip.block_height - 6`. `tip.lag_seconds` climbs between blocks, and 600 or more is normal; compare `tip.block_height` with your Bitcoin node to check freshness.
+
+- The catalog and balances read reorg-corrected snapshots, so their `reorgs` is always empty. Only `activity` is append-only, and names replaced heights at block level.
+- Runes has no archive yet, so a new box rebuilds from your node instead of downloading, and `secondlayer verify` covers Stacks only.
+
+export const metadata = {
+	title: "Runes — Secondlayer Docs",
+	description:
+		"Read the Runes catalog, per-rune activity and balances on Bitcoin with one API key, or index them on your own box.",
+	alternates: { canonical: "/docs/runes" },
+};
+
+export const agent = `
+- Runes: sl.index.runes.list({ search }), runes.get(ref) (null on 404), runes.activity.walk({ address }). No MCP tool.
+- Self-host: COMPOSE_PROFILES=bitcoin plus BITCOIN_RPC_URL/USER/PASSWORD (txindex=1). tip.block_height on any /v1/index/runes response is the indexed height (0 = not started).
+`;

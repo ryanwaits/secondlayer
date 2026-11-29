@@ -363,7 +363,7 @@ or any name form, spacers and case ignored — typing all 178k+ rune names would
 be huge and stale, so `list({ search })` covers discovery instead. Live on
 `api.secondlayer.tools` and on self-hosted instances with the `bitcoin` compose
 profile. Full guide:
-[docs/index#runes](https://www.secondlayer.tools/docs/index#runes).
+[docs/runes](https://www.secondlayer.tools/docs/runes).
 
 ## Transaction-inclusion proofs
 

@@ -1,6 +1,5 @@
 {
-	"/docs/checkpoints": "2026-11-29",
-	"/docs/cursors": "2026-11-29",
-	"/docs/guides/read-contract-state": "2026-11-22",
+	"/docs/contract-calls": "2026-11-29",
+	"/docs/contract-state": "2026-11-29",
 	"/docs/webhooks": "2026-11-02"
 }

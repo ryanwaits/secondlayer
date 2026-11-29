@@ -141,7 +141,7 @@ export function HomeView() {
 									Stacks
 								</ChainLink>{" "}
 								and{" "}
-								<ChainLink chain="runes" href="/docs/index#runes">
+								<ChainLink chain="runes" href="/docs/runes">
 									Runes
 								</ChainLink>{" "}
 								from their first block, stream new ones as they land, and prove
@@ -212,12 +212,12 @@ export function HomeView() {
 							<StatusDot state="live" />
 							<p>
 								PoX-5 stacking on{" "}
-								<ChainLink chain="stacks" href="/docs/index#pox-5">
+								<ChainLink chain="stacks" href="/docs/pox5">
 									Stacks
 								</ChainLink>
 								, decoded per signer and cycle since activation at Bitcoin block
 								960,230. And every{" "}
-								<ChainLink chain="sbtc" href="/docs/index#sbtc">
+								<ChainLink chain="sbtc" href="/docs/sbtc">
 									sBTC
 								</ChainLink>{" "}
 								deposit and withdrawal as one row, with its Bitcoin side
@@ -246,10 +246,7 @@ export function HomeView() {
 							<p>
 								<span id="clarity-state-writes">
 									Know what changed in any{" "}
-									<ChainLink
-										chain="clarity"
-										href="/docs/guides/read-contract-state"
-									>
+									<ChainLink chain="clarity" href="/docs/contract-state">
 										Clarity
 									</ChainLink>{" "}
 									contract, when, and who changed it. From block 1. Nowhere else

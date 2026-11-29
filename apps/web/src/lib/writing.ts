@@ -47,7 +47,7 @@ export const POSTS: WritingPost[] = [
 		related: [
 			{ href: "/verify", label: "Verify" },
 			{
-				href: "/docs/guides/decode-print-events",
+				href: "/docs/print-events",
 				label: "Decode Clarity print events",
 			},
 		],
@@ -77,7 +77,7 @@ export const POSTS: WritingPost[] = [
 		status: "published",
 		related: [
 			{
-				href: "/docs/guides/read-contract-state",
+				href: "/docs/contract-state",
 				label: "Read contract state",
 			},
 			{ href: "/docs/webhooks", label: "Webhooks" },

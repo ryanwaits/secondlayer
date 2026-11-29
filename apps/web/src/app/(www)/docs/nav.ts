@@ -45,6 +45,20 @@ export const DOCS_NAV: DocsNavGroup[] = [
 		],
 	},
 	{
+		label: "Data",
+		tab: "docs",
+		items: [
+			{ title: "Transfers", href: "/docs/transfers" },
+			{ title: "Contract Calls", href: "/docs/contract-calls" },
+			{ title: "Print Events", href: "/docs/print-events" },
+			{ title: "Contract State", href: "/docs/contract-state" },
+			{ title: "PoX-5", href: "/docs/pox5" },
+			{ title: "sBTC", href: "/docs/sbtc" },
+			{ title: "Runes", href: "/docs/runes" },
+			{ title: "Bitcoin Outputs", href: "/docs/bitcoin-outputs" },
+		],
+	},
+	{
 		label: "Tools",
 		tab: "docs",
 		items: [
@@ -76,28 +90,8 @@ export const DOCS_NAV: DocsNavGroup[] = [
 				href: "/docs/guides/listen-for-contract-events",
 			},
 			{
-				title: "FT transfers by address",
-				href: "/docs/guides/ft-transfers-by-address",
-			},
-			{
-				title: "Calls to a contract function",
-				href: "/docs/guides/contract-function-calls",
-			},
-			{
-				title: "Decode print events",
-				href: "/docs/guides/decode-print-events",
-			},
-			{
-				title: "NFT transfers for a collection",
-				href: "/docs/guides/nft-transfers-for-collection",
-			},
-			{
 				title: "Index a contract into Postgres",
 				href: "/docs/guides/index-contract-into-postgres",
-			},
-			{
-				title: "What changed in a contract",
-				href: "/docs/guides/read-contract-state",
 			},
 		],
 	},

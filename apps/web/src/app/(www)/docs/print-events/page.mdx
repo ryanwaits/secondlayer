@@ -1,6 +1,6 @@
-# Decode Clarity print events
+# Print Events
 
-You don't decode them: every print is indexed already parsed from Clarity into JSON, with the raw hex kept beside it. One key, one call:
+You don't decode prints: every one is indexed already parsed from Clarity into JSON, with the raw hex kept beside it.
 
 <CodeTabs sync="lang">
 
@@ -61,7 +61,7 @@ const page = await index.events.list({
 
 The decoded tuple is `value`: uints are decimal strings, buffers are hex, principals are strings. `raw_value` is the hex you started from, kept so you can check the decode.
 
-## See each topic's fields
+## See Each Topic's Fields
 
 A contract prints different shapes under different topics. The print-schema call lists a contract's topics and each field's Clarity and TypeScript type.
 
@@ -110,11 +110,18 @@ const schema = await index.printSchema(
 }
 ```
 
-Fields come back with their Clarity type, so you know `recipient` is a tuple before you parse it. The schema is sampled from indexed prints, so `sampled: true` means older topics may be missing.
+Clarity ABIs don't describe prints, so the schema is inferred from indexed prints. `camel_name` is what a subgraph handler sees on `event.data`, where a uint is a bigint; REST values are decimal strings.
 
-A uint is a bigint in a subgraph handler (`ts_type`), but a decimal string in REST values.
+| Field or case | Means |
+| --- | --- |
+| `sampled: true` | Older topics may be missing |
+| `optional_some_rate` | Reported on optional fields |
+| `"*"` topic | Prints with no `topic` string, or that aren't tuples, with `non_tuple` set |
+| Cache | Five minutes (`max-age=300`, weak `ETag`); an empty result is not cached |
 
-## Pick out one topic
+`secondlayer subgraphs create <name> --from-contract <contract_id>` reads the same schema: [Typed print payloads](/docs/subgraphs#typed-print-payloads).
+
+## Pick Out One Topic
 
 The events feed filters by contract, not by topic. Keep the topic you want from the tuple's own `topic` key.
 
@@ -124,27 +131,22 @@ const withdrawals = page.events.filter(
 );
 ```
 
-- Prints that aren't tuples have no `topic` key; the schema lists them under `*`.
-- To be pushed one topic instead of reading it, a webhook trigger takes `topic` ([Print fields](/docs/webhooks#print-fields)).
-- Page with `next_cursor`, as in [any decoded feed](/docs/index#list-walk-consume).
+To be pushed one topic instead of reading it, a webhook trigger takes `topic`: [Print fields](/docs/webhooks#print-fields).
 
 ## Tradeoff
 
-Hosted reads are metered, with a free monthly allowance ([What it costs](/docs/authentication#what-it-costs)). Reading a contract's prints means reading every topic it emits, so a chatty contract costs more rows than the topic you keep.
-
-Every filter and the response schema: [Decoded events by event_type](/docs/api-reference#list-events) and [Print payload schemas](/docs/api-reference#get-print-schema). The shapes by contract: [Print schemas](/docs/index#print-schemas).
+Reading a contract's prints means reading every topic it emits, so a chatty contract costs more rows than the topic you keep. Page with [Cursors and Pages](/docs/cursors). Every filter and the response schema: [Decoded events by event_type](/docs/api-reference#list-events), [Print payload schemas](/docs/api-reference#get-print-schema).
 
 export const metadata = {
-	title: "Decode Clarity print events",
+	title: "Print Events — Secondlayer Docs",
 	description:
 		"Read Stacks contract print events already decoded from Clarity into JSON with one API key, and look up each topic's fields before you parse.",
-	alternates: { canonical: "/docs/guides/decode-print-events" },
+	alternates: { canonical: "/docs/print-events" },
 };
 
 export const agent = `
-- Decoded prints: GET /v1/index/events?event_type=print&contract_id=<id> (SDK: sl.index.events.list({ eventType: "print", contractId })). The decoded tuple is payload.value; the original Clarity hex is payload.raw_value. Do not hand-decode raw_value.
-- There is no topic filter on /v1/index/events (it returns 400 'unknown query param'). The contract's own topic is payload.value.topic when the print is a tuple; payload.topic is the event's own label, often just 'print'. Filter client-side, or use a webhook print_event trigger with 'topic'.
-- Field shapes per topic: GET /v1/index/contracts/<id>/print-schema (SDK: sl.index.printSchema(id), null on 404). Sampled: 'sampled: true' means older topics may be absent. Non-tuple or topic-less prints sit under the '*' topic.
-- Decoded values: uint/int are decimal strings, buffers are 0x hex, principals are strings, tuples are objects with Clarity (kebab-case) keys.
-- A read with no from_height and no cursor covers only the most recent ~17,280 blocks; order=desc starts from the newest.
+- Prints: GET /v1/index/events?event_type=print&contract_id=<id> (SDK: sl.index.events.list). Never hand-decode payload.raw_value.
+- No topic filter: a topic param returns 400 'unknown query param'. payload.topic is the event's label, often just 'print'; the contract's topic is payload.value.topic. Filter client-side or use a webhook print_event trigger with 'topic'.
+- Schema: GET /v1/index/contracts/<id>/print-schema (SDK: sl.index.printSchema(id), null on 404). Read it before designing tables.
+- Values: tuples are objects with kebab-case Clarity keys; uint/int are decimal strings in REST, bigint in handlers.
 `;

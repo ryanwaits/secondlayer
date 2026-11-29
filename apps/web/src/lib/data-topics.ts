@@ -130,7 +130,7 @@ await sl.webhooks.create({
   ],
 });`,
 		},
-		docsHref: "/docs/index#pox-5",
+		docsHref: "/docs/pox5",
 		apiHref: "/docs/api-reference#list-pox5-events",
 		libraryHref: "https://stacks.secondlayer.tools/guide/pox5",
 		extraLine: {
@@ -221,7 +221,7 @@ await sl.webhooks.create({
   triggers: [trigger.sbtcWithdrawalSweptConfirmed()],
 });`,
 		},
-		docsHref: "/docs/index#sbtc",
+		docsHref: "/docs/sbtc",
 		apiHref: "/docs/api-reference#list-sbtc-withdrawals",
 		libraryHref: "https://stacks.secondlayer.tools/reference/sbtc",
 		extraLine: {
@@ -319,7 +319,7 @@ await sl.webhooks.create({
   triggers: [trigger.runeTransfer({ rune: "840000:3" })],
 });`,
 		},
-		docsHref: "/docs/index#runes",
+		docsHref: "/docs/runes",
 		apiHref: "/docs/api-reference#list-runes",
 		stats: "runes",
 		live: true,

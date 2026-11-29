@@ -193,7 +193,7 @@ curl "$SECONDLAYER_API_URL/v1/streams/events?chain=bitcoin&rune=840000:3" \
 - The tip and canonical block drop the burn-chain fields Stacks carries, since Bitcoin has no burn chain of its own.
 - Events carry `ts`, the block's time.
 
-The rune catalog, per-rune activity feed, and balances live on [Index](/docs/index#runes); this is the raw event log underneath them.
+The rune catalog, per-rune activity feed, and balances live on [Index](/docs/runes); this is the raw event log underneath them.
 
 ### Index Runes into your own database
 
@@ -224,7 +224,7 @@ One `filters` object can follow several concerns on one cursor.
 
 ### Contract state
 
-Contract changes stream in block order too, from block 1. Pass `clock: "vm"` ([example](/docs/guides/read-contract-state#find-out-the-moment-it-changes)); those cursors only resume on the same clock.
+Contract changes stream in block order too, from block 1. Pass `clock: "vm"` ([example](/docs/contract-state#find-out-the-moment-it-changes)); those cursors only resume on the same clock.
 
 ### Two concerns, one loop
 

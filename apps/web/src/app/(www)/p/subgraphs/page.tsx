@@ -525,7 +525,7 @@ export default function SubgraphsPage() {
 						body: "One TypeScript file and a deploy, start to finish.",
 					},
 					{
-						href: "/docs/guides/decode-print-events",
+						href: "/docs/print-events",
 						title: "Decode Clarity print events",
 						body: "What a print looks like once it's parsed into JSON.",
 					},

@@ -29,7 +29,7 @@ const INTRO = `# Secondlayer: instant data for apps on Bitcoin
 - Index: ${SITE}/p/index. Every Stacks event, already decoded, from block 1.
 - Subgraphs: ${SITE}/p/subgraphs. Your contract, as a table.
 - Webhooks: ${SITE}/p/webhooks. Your server, told first.
-- Contract state: ${SITE}/docs/guides/read-contract-state. Know what changed in any Stacks contract, when, and who changed it, from block 1.
+- Contract state: ${SITE}/docs/contract-state. Know what changed in any Stacks contract, when, and who changed it, from block 1.
 - Verify: ${SITE}/verify. Check a block or transaction yourself.
 - Pricing: ${SITE}/pricing. 1M rows free per month.
 
