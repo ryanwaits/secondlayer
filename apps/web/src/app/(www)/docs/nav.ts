@@ -17,11 +17,20 @@ export const DOCS_NAV: DocsNavGroup[] = [
 		tab: "docs",
 		items: [
 			{ title: "Get Started", href: "/docs" },
-			{ title: "Keys and billing", href: "/docs/authentication" },
 			{ title: "Self-host", href: "/docs/self-host" },
-			{ title: "Verify", href: "/docs/verification" },
-			{ title: "REST conventions", href: "/docs/rest-api" },
 			{ title: "Changelog", href: "/docs/changelog" },
+		],
+	},
+	{
+		label: "Core",
+		tab: "docs",
+		items: [
+			{ title: "Keys and Billing", href: "/docs/authentication" },
+			{ title: "Cursors and Pages", href: "/docs/cursors" },
+			{ title: "Checkpoints", href: "/docs/checkpoints" },
+			{ title: "Reorgs", href: "/docs/reorgs" },
+			{ title: "Filters", href: "/docs/filters" },
+			{ title: "Verify", href: "/docs/verification" },
 		],
 	},
 	{
@@ -46,7 +55,9 @@ export const DOCS_NAV: DocsNavGroup[] = [
 	{
 		label: "Packages",
 		tab: "docs",
-		items: PACKAGE_PAGES.map(({ title, href }) => ({ title, href })),
+		items: PACKAGE_PAGES.filter(({ key }) => key === "subgraphs").map(
+			({ title, href }) => ({ title, href }),
+		),
 	},
 	{
 		label: "Agents",
@@ -83,10 +94,6 @@ export const DOCS_NAV: DocsNavGroup[] = [
 			{
 				title: "Index a contract into Postgres",
 				href: "/docs/guides/index-contract-into-postgres",
-			},
-			{
-				title: "Handle reorgs",
-				href: "/docs/guides/handle-reorgs",
 			},
 			{
 				title: "What changed in a contract",

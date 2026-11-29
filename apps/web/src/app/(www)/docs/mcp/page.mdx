@@ -95,7 +95,7 @@ Reads are cursor-paginated. Writes that kick off work (reindex, backfill, replay
 - **One-time secrets.** `webhooks_create` returns its signing secret exactly once: forward it to the user.
 - **Cursors are opaque** and per-keyspace: contract-call cursors are not interchangeable with event cursors.
 - **Tail without streaming.** For subgraph tables, every page with rows returns `next_cursor`; poll with `cursor = next_cursor ?? cursor`.
-- See the [REST API](/docs/rest-api) for the underlying endpoints.
+- See the [API reference](/docs/api-reference) for the underlying endpoints.
 
 export const agent = `
 - Hosted: 'claude mcp add --transport http secondlayer https://api.secondlayer.tools/mcp'. initialize and tools/list need no sign-in; a tool call without one is a 401 naming the OAuth metadata, and the person signs in once in the browser. Clients without OAuth send 'Authorization: Bearer sk-sl_*'. Read tools only; tools listed "Local only" need the stdio server.

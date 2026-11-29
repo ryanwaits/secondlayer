@@ -1,1 +1,0 @@
-@secondlayer/verify — secondlayer docs

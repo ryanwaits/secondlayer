@@ -178,7 +178,7 @@ export type DocsHeading = {
 const GENERATED_PAGES = new Set([
 	"/docs/api-reference",
 	"/docs/sdk",
-	...PACKAGE_PAGES.map((p) => p.href),
+	...PACKAGE_PAGES.filter((p) => p.key === "subgraphs").map((p) => p.href),
 	"/docs/changelog",
 ]);
 

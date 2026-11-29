@@ -162,7 +162,7 @@
 									"name": "baseUrl",
 									"type": "string",
 									"required": false,
-									"description": "API origin. Defaults to [`DEFAULT_API_URL`](/docs/verify-reference#c-DEFAULT_API_URL)."
+									"description": "API origin. Defaults to [`DEFAULT_API_URL`](/docs/verification#c-DEFAULT_API_URL)."
 								},
 								{
 									"name": "apiKey",
@@ -664,7 +664,7 @@
 					"name": "baseUrl",
 					"type": "string",
 					"required": false,
-					"description": "API origin. Defaults to [`DEFAULT_API_URL`](/docs/verify-reference#c-DEFAULT_API_URL)."
+					"description": "API origin. Defaults to [`DEFAULT_API_URL`](/docs/verification#c-DEFAULT_API_URL)."
 				},
 				{
 					"name": "apiKey",

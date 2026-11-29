@@ -701,7 +701,7 @@
 			"files required regardless of hosting platform"
 		]
 	},
-	"/docs/filters-reference": {
+	"/docs/filters": {
 		"hash": "0f3b76dd23a5fd33",
 		"phrasings": [
 			"build chain event filter for ft transfers",
@@ -2740,7 +2740,7 @@
 			"chain verification checks overview"
 		]
 	},
-	"/docs/verify-reference": {
+	"/docs/verification": {
 		"hash": "96b47aeda599eeb8",
 		"phrasings": [
 			"verify stacks block against bitcoin checkpoint",

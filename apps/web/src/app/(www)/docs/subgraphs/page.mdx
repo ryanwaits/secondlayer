@@ -431,7 +431,7 @@ const { rows, next_cursor, tip } = await sl.subgraphs.rows(
 
 - Don't hand-build a sorted cursor. Replaying it under another sort or order is a `400`.
 - Also `400`: sorting by several columns, `jsonb` columns, `_offset`.
-- Limits, fields, search and filters work as on every read: [REST API](/docs/rest-api).
+- Limits, fields, search and filters work as on every read: [Cursors and Pages](/docs/cursors) and [Filters](/docs/filters).
 
 #### Indexed and searchable columns
 
@@ -454,7 +454,7 @@ curl -N "$SECONDLAYER_API_URL/v1/subgraphs/sbtc-flows/transfers/stream" \
   -G -d "since=8050000"
 ```
 
-`subscribe` wraps it with the same filters and returns an unsubscribe. It needs a global EventSource: browsers, or Node 22 and up. Wire contract: [Streaming (SSE)](/docs/rest-api#streaming-sse).
+`subscribe` wraps it with the same filters and returns an unsubscribe. It needs a global EventSource: browsers, or Node 22 and up. Wire contract: [Streaming (SSE)](/docs/api-reference#streaming-sse).
 
 ```ts
 const unsubscribe = subgraph.transfers.subscribe(

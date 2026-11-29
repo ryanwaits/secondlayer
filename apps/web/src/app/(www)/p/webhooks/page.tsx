@@ -487,7 +487,7 @@ export default function WebhooksPage() {
 						body: "A signed POST for every print a contract emits.",
 					},
 					{
-						href: "/docs/guides/handle-reorgs",
+						href: "/docs/reorgs",
 						title: "Handle Stacks reorgs",
 						body: "Undo what an orphaned block delivered.",
 					},

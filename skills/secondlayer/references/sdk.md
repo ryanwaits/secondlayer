@@ -800,7 +800,7 @@ count(name: string, table: string, params?: Pick<SubgraphQueryParams, "filters">
 aggregate(name: string, table: string, params?: SubgraphAggregateParams): Promise<SubgraphAggregateResponse>
 ```
 
-`aggregate` hits `/v1/subgraphs/:name/:table/aggregate` (sum, min, max, count, count distinct over a column). Aggregate query grammar: [REST API](https://secondlayer.tools/docs/rest-api).
+`aggregate` hits `/v1/subgraphs/:name/:table/aggregate` (sum, min, max, count, count distinct over a column). Aggregate query grammar: [Filters](https://secondlayer.tools/docs/filters#aggregates).
 
 ```ts
 const { rows } = await sl.subgraphs.rows("sbtc", "transfers", {

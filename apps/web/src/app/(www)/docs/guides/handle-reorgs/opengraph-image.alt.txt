@@ -1,1 +1,0 @@
-Handle Stacks reorgs in your indexer — secondlayer docs

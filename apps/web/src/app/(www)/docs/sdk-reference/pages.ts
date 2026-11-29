@@ -107,10 +107,9 @@ export const PACKAGE_PAGES: PackagePageInfo[] = [
 	},
 	{
 		key: "verify",
-		href: "/docs/verify-reference",
+		href: "/docs/verification",
 		title: "Verify package",
 		specifier: "@secondlayer/verify",
-		guide: { title: "Verify", href: "/docs/verification" },
 		groups: {
 			"verify-block":
 				"Check one block against a checkpoint, with no trust in the node that served it.",
@@ -122,10 +121,9 @@ export const PACKAGE_PAGES: PackagePageInfo[] = [
 	},
 	{
 		key: "filters",
-		href: "/docs/filters-reference",
+		href: "/docs/filters",
 		title: "Filters package",
 		specifier: "@secondlayer/stacks/filters",
-		guide: { title: "Filters guide", href: "/docs/sdk#filters" },
 		groups: {
 			builders:
 				"`on.*` builds one filter that every surface can project to its own shape.",

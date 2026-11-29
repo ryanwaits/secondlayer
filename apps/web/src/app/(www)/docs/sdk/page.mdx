@@ -37,7 +37,7 @@ The client reads `SECONDLAYER_API_URL` for the host. Leave `apiKey` out and the 
 | `sl.archive` | Signed history manifests: verify, quote, fetch | [Archive](/docs/archive) |
 | `sl.instance` | Status and diagnosis | [Instance](/docs/api-reference#instance-api) |
 
-Function-first packages have their own pages: [Subgraphs](/docs/subgraphs-reference), [Verify](/docs/verify-reference), [Filters](/docs/filters-reference).
+Function-first packages have their own pages: [Subgraphs](/docs/subgraphs-reference), [Verify](/docs/verification#reference), [Filters](/docs/filters#reference). A checkpointed loop is [Checkpoints](/docs/checkpoints).
 
 ```ts
 const tip = await sl.streams.tip();
@@ -60,7 +60,7 @@ Each surface documents its own calls:
 | Read subgraph tables | `sl.subgraphs.rows`, `sl.subgraphs.typed` | [Subgraphs](/docs/subgraphs#read-your-table) |
 | Stream or roll up rows | `subgraph.<table>.subscribe`, `.aggregate` | [Read rows](/docs/subgraphs#read-rows) |
 | Let a sink own the transaction | `kyselySink`, `drizzleSink`, `bunSqliteSink` | [Sinks](/docs/sinks) |
-| Describe one event for every surface | `on.ftMint(...)`, `.toIndexParams()` | [Filters](#filters) |
+| Describe one event for every surface | `on.ftMint(...)`, `.toIndexParams()` | [Filters](/docs/filters) |
 
 - A failed call throws `ApiError`.
 - `ApiError.requestId` is the `request_id` to quote when you [report a problem](tip "POST the request_id to /v1/feedback with one line on what you were trying to do.").
@@ -74,41 +74,6 @@ Each surface documents its own calls:
 </Callout>
 
 <SdkClientSurface />
-
-### Checkpointed consumer
-
-`consume` polls and commits a cursor so you never miss or double-process. Return the committed cursor from `onBatch`.
-
-Available on:
-
-- `sl.streams.events`
-- `sl.index.events` (takes `eventType`)
-- `sl.index.contractCalls`
-
-```ts consumer.ts
-await sl.index.contractCalls.consume({
-  contractId: "SP...marketplace-v4",
-  functionName: "purchase-asset",
-  fromCursor: await loadCheckpoint(), // null on first run
-  // !callout[/fromHeight/] First run backfills as far as the instance holds.
-  fromHeight: 0,
-  onBatch: async (calls, ctx) => {
-    await commitRowsAndCheckpoint(calls, ctx.cursor);
-    // !callout[/return/] Return the cursor you committed.
-    return ctx.cursor;
-  },
-  // !callout[/onReorg/] Fires after the cursor rewinds.
-  onReorg: async (reorg) => {
-    await rollbackFromHeight(reorg.fork_point_height); // inclusive of the fork block
-  },
-});
-```
-
-- Reorgs rewind the cursor to the fork point and fire `onReorg`.
-- Fold running balances in a sink's `onRollback`, not there: [Sinks](/docs/sinks#rollback-is-height-stamped).
-- `finalizedOnly` holds delivery to rows at or below `tip.finalized_height`.
-- `fromHeight: 0` backfills as far as your instance holds ([archive restore](tip "History older than your instance holds, fetched from the signed archive with prepaid credits.") is metered past that).
-- Full options and the batch envelope: [Index](/docs/index#build-your-index-on-it).
 
 ## Verifying responses
 
@@ -130,65 +95,6 @@ await sl.index.contractCalls.consume({
 Use `createStreamsClient` when you need it.
 
 </Callout>
-
-### Filters
-
-Describe a chain event once and get the exact shape Index, Streams, Webhooks, and Subgraphs each expect.
-
-```ts
-import { on } from "@secondlayer/stacks/filters";
-
-const sbtcMints = on.ftMint({
-  assetIdentifier: "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token::sbtc-token",
-  minAmount: 100_000n,
-});
-
-await sl.index.events.list(sbtcMints.toIndexParams({ limit: 50 }));
-await sl.streams.events.list(sbtcMints.toStreamsParams());
-await sl.webhooks.create({ name: "sbtc-mints", url, triggers: [sbtcMints.toChainTrigger()] });
-```
-
-The surfaces disagree, and a spread hides it. Each projection converts explicitly:
-
-| Difference | Where |
-| --- | --- |
-| Print event is `print` on Index, `print_event` on Subgraphs | Index, Subgraphs |
-| `contract_call` and `contract_deploy` live on a different Index endpoint than events | Index |
-| Amounts are strings: a `bigint` in a `JSON.stringify` body throws at runtime, so `toChainTrigger()` turns `100_000n` into `"100000"` | Webhooks |
-| `trait` scoping exists | Index, Subgraphs, not Streams |
-
-#### Unsupported members don't exist
-
-A filter type a surface doesn't support lacks that method, so the error names the problem. Field gating comes second: `trait` is absent from `toStreamsParams()`, and wildcards are Webhooks and Subgraphs only.
-
-```ts
-on.sbtcDeposit({}).toChainTrigger();   // ok: trigger-only event
-// !error[/toIndexParams/] Property 'toIndexParams' does not exist
-on.sbtcDeposit({}).toIndexParams();
-```
-
-#### Principals are validated
-
-A contract id where an asset identifier belongs is the most common copy-paste mistake, and it used to return zero rows. The factory now throws at construction, naming the field. The fields are still typed `string`, so it fails when the filter is built, not as a red squiggle.
-
-```ts
-// !callout[/assetIdentifier/] Throws at runtime: that's a contract id.
-on.ftTransfer({ assetIdentifier: "SP…token" });
-on.ftTransfer({ assetIdentifier: "SP…token::token" }); // ok
-```
-
-#### Subgraph sources
-
-`toSubgraphSource()` and `fromSubgraphSource()` round-trip a source.
-
-The `abi` literal survives, so `event.input` stays typed in a handler.
-
-```ts
-import { fromSubgraphSource } from "@secondlayer/stacks/filters";
-
-const source = fromSubgraphSource(subgraph.sources.swaps);
-const same = source.toSubgraphSource(); // the swaps source again, abi literal intact
-```
 
 <SdkReference />
 

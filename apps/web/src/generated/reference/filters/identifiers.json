@@ -41,8 +41,8 @@
 		{
 			"id": "assetId",
 			"path": "assetId",
-			"summary": "Narrow a runtime string to an [`AssetIdentifier`](/docs/filters-reference#t-AssetIdentifier), validating it.",
-			"description": "Narrow a runtime string to an [`AssetIdentifier`](/docs/filters-reference#t-AssetIdentifier), validating it.\n\nThe escape hatch for config-driven values: `assetId(process.env.ASSET!)`\nthrows on a contract id instead of letting it through to a zero-row query.",
+			"summary": "Narrow a runtime string to an [`AssetIdentifier`](/docs/filters#t-AssetIdentifier), validating it.",
+			"description": "Narrow a runtime string to an [`AssetIdentifier`](/docs/filters#t-AssetIdentifier), validating it.\n\nThe escape hatch for config-driven values: `assetId(process.env.ASSET!)`\nthrows on a contract id instead of letting it through to a zero-row query.",
 			"source": {
 				"file": "packages/stacks/src/filters/validate.ts",
 				"line": 33

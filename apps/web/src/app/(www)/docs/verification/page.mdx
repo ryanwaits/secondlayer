@@ -1,24 +1,9 @@
 import { BlockChecker } from "@/components/verify/block-checker";
+import { PackageReferencePage } from "../sdk-reference/sdk-reference";
 
 # Verify
 
-Trust, and verify.
-
-Where Secondlayer can prove an answer, it serves the proof: a hash, a merkle path, a signature, or a replay you run yourself. A check that passes leaves you trusting a smaller, named thing. A check that can't run says so, and is never a pass.
-
-## What you can check
-
-Every layer has a check. Each one leaves you trusting a smaller, named thing.
-
-<Checks />
-
-## Check a block
-
-One command walks every link from the checkpoint to the block's state. It works at any height, including below the checkpoint.
-
-Try it in your browser, no install:
-
-<BlockChecker />
+Check a Stacks block, transaction, archive or subgraph yourself, and know what you still trust.
 
 ```text ~/secondlayer exit=0
 $ secondlayer verify block 9137005
@@ -35,11 +20,83 @@ $ secondlayer verify block 9137005
 ✓ Block 9,137,005 is proven. Trusted: only the checkpoint (Stacks 9,055,251, Bitcoin 967,680).
 ```
 
-Your output names the checkpoint your release ships, and each release can move it forward.
+Your output names the checkpoint your release ships.
 
-## Prove a transaction
+Each check leaves you trusting a smaller, named thing. A check that can't run is never a pass.
 
-`verifyTransactionProof` recomputes the txid, merkle root, block hash, and signer weight from one proof.
+<Checks />
+
+## Check a Block
+
+One command walks every link from the checkpoint to the block's state. Try it in your browser:
+
+<BlockChecker />
+
+Below the checkpoint, an `ancestry` link replaces the Bitcoin and signer links, by parent links or one MARF proof.
+
+| Reads | Meaning |
+| --- | --- |
+| `not needed: the block is hash-chained to the checkpoint` | A skipped link below the checkpoint |
+| `not checked: no transaction bytes` | `txs` on an epoch 2.x block, or a header-only source |
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | Every link holds |
+| `1` | A link is broken; the first is named |
+| `2` | Could not check |
+
+A lying source can fail a link but never pass one. The price is work: the first check syncs Bitcoin headers, and each block fetches a state witness.
+
+| Flag | Effect |
+| --- | --- |
+| `--node <url>` | Read blocks and MARF proofs from your Stacks node instead of the API |
+| `--checkpoint <file>` | Trust your own checkpoint JSON instead of the one built into the release |
+| `--rows` | Also check the indexed `vm_events` rows against the diff. Billed as Index rows; everything else is free |
+| `--json` | Full result on stdout |
+
+### In Your Code
+
+`@secondlayer/verify` is the same check as a library. `verifyBlock` never throws on bad source data: it returns `ok: false` and the first broken link in `failures`.
+
+```ts verify-block.ts
+import { SecondlayerProofSource, verifyBlock } from "@secondlayer/verify";
+
+// No key needed; add apiKey for higher rate limits.
+const source = new SecondlayerProofSource({
+  baseUrl: process.env.SECONDLAYER_API_URL!,
+});
+
+const result = await verifyBlock(9_137_005, { source });
+if (!result.ok) throw new Error(result.failures[0]?.message);
+console.log(result.blockId, result.stateRoot, result.diff?.writes.length);
+```
+
+With your own node, blocks and MARF proofs come from its RPC; the rest still comes from the API. `BlockVerifier` reuses synced headers across many blocks.
+
+```ts
+import {
+  BlockVerifier,
+  NodeRpcProofSource,
+  SecondlayerProofSource,
+} from "@secondlayer/verify";
+
+const api = new SecondlayerProofSource({ baseUrl, apiKey });
+const source = { ...api, ...new NodeRpcProofSource({ nodeUrl: "http://localhost:20443" }) };
+
+const verifier = new BlockVerifier({ source });
+const result = await verifier.verify(9_137_005);
+```
+
+Pass `rows: true` to also check the indexed `vm_events` rows, billed as Index rows. It has no Node built-ins.
+
+| Result field | Holds |
+| --- | --- |
+| `transactions` | The block's checked transactions |
+| `writes` | Its named writes |
+
+## Prove a Transaction
+
+`verifyTransactionProof` recomputes the txid, merkle root, block hash and signer weight from one proof. It is server-side only.
 
 <CodeTabs sync="lang">
 
@@ -63,10 +120,6 @@ const result = verifyTransactionProof(proof);
 
 </CodeTabs>
 
-### Proof levels
-
-A `200` returns the raw transaction, raw header, merkle path, and (only when the reward set could be resolved) `consensus`.
-
 | Level | Checks |
 | --- | --- |
 | `anchored` | `txid` to merkle path to the header's `tx_merkle_root`, plus header self-consistency. Any Stacks node can corroborate it. |
@@ -80,14 +133,13 @@ type TransactionProofVerifyResult = {
   headerSelfConsistent: boolean;
   signerWeightBps?: number;
   thresholdMet?: boolean;
-  // !callout[/rewardSetSource/] "embedded" trusts Secondlayer for the signer set.
   rewardSetSource?: "provided" | "embedded";
   ok: boolean;
   errors: string[];
 };
 ```
 
-With no reward set, consensus uses the one embedded in the proof, which trusts Secondlayer for the signer set alone. `fetchRewardSet` resolves it from your own stacks-node (`/v3/stacker_set/{cycle}`) instead:
+An embedded reward set trusts Secondlayer for the signer set. `fetchRewardSet` reads it from your own stacks-node instead:
 
 ```ts
 import { verifyTransactionProof, fetchRewardSet } from "@secondlayer/sdk";
@@ -108,11 +160,9 @@ const trustless = verifyTransactionProof(proof, { rewardSet });
 | `503` `PROOF_TX_SET_INCOMPLETE` | The server couldn't reproduce the block's `tx_merkle_root` from its stored transactions, so it refuses to emit a proof that wouldn't verify. |
 | `503` `PROOF_NODE_UNAVAILABLE` | The signed-header source (a stacks-node) was unreachable. Retryable. |
 
-The transaction verifier uses Node's crypto (via `@secondlayer/shared`), so it is server-side only.
+### Bitcoin Transactions
 
-### Bitcoin transactions
-
-`verifyBitcoinTx` follows a transaction from its bytes to its txid, merkle root and block header, then checks that header against the checkpoint's Bitcoin chain, with no contract call.
+`verifyBitcoinTx` follows a transaction from its bytes to its txid, merkle root and block header, then checks that header against the checkpoint's Bitcoin chain.
 
 ```ts
 import { BlockVerifier, SecondlayerProofSource } from "@secondlayer/verify";
@@ -125,7 +175,7 @@ const result = await verifier.verifyBitcoinTx(sweepTxid, {
 // result.ok, result.height, result.matched (the output index)
 ```
 
-To read the proof from your own Bitcoin node, spread a source over it. The node needs `txindex=1`, and the verifier re-checks every byte, so an Esplora endpoint works the same way.
+To read the proof from your own Bitcoin node (`txindex=1`) or an Esplora endpoint, spread a source over it.
 
 ```ts
 import { SecondlayerProofSource } from "@secondlayer/verify";
@@ -141,112 +191,20 @@ const source = {
 };
 ```
 
-Pair it with a state proof of sBTC `completed-withdrawal-sweep` to follow a withdrawal from Stacks state to its Bitcoin output.
+Pair it with an sBTC `completed-withdrawal-sweep` state proof to follow a withdrawal.
 
-<Seam page="verify" />
-
-## Blocks below the checkpoint
-
-A block below the checkpoint skips the Bitcoin and signer links. The checkpoint's header commits to every ancestor by hash, so an `ancestry` link ties the block to it, by parent links or one MARF proof.
-
-- The skipped links read `not needed: the block is hash-chained to the checkpoint`.
-- `txs` reads `not checked: no transaction bytes` for an epoch 2.x block or when the source served the header only.
-
-## Exit codes and cost
-
-| Exit | Meaning |
-| --- | --- |
-| `0` | Every link holds |
-| `1` | A link is broken; the first is named |
-| `2` | Could not check |
-
-The tradeoff: a lying source can fail a link but never pass one, and the price is work. The first check syncs Bitcoin headers from the checkpoint, and each block fetches a state witness.
-
-## Flags
-
-| Flag | Effect |
-| --- | --- |
-| `--node <url>` | Read blocks and MARF proofs from your Stacks node instead of the API |
-| `--checkpoint <file>` | Trust your own checkpoint JSON instead of the one built into the release |
-| `--rows` | Also check the indexed `vm_events` rows against the diff. Billed as Index rows; everything else is free |
-| `--json` | Full result on stdout |
-
-## In your code
-
-`@secondlayer/verify` is the same check as a library.
-
-```bash
-bun add @secondlayer/verify
-```
-
-`verifyBlock` never throws for bad source data: it returns `ok: false` and the first broken link.
-
-```ts verify-block.ts
-import { SecondlayerProofSource, verifyBlock } from "@secondlayer/verify";
-
-// No key needed; add apiKey for higher rate limits.
-const source = new SecondlayerProofSource({
-  baseUrl: process.env.SECONDLAYER_API_URL!,
-});
-
-// !callout[/verifyBlock/] Never throws on bad source data.
-const result = await verifyBlock(9_137_005, { source });
-// !callout[/failures/] The first broken link.
-if (!result.ok) throw new Error(result.failures[0]?.message);
-console.log(result.blockId, result.stateRoot, result.diff?.writes.length);
-```
-
-With your own node, blocks and MARF proofs come from its RPC. Witnesses, burn preimages and Bitcoin headers still come from the API, checked the same way. Use `BlockVerifier` to verify many blocks from one checkpoint and reuse the synced headers and signer sets.
-
-```ts
-import {
-  BlockVerifier,
-  NodeRpcProofSource,
-  SecondlayerProofSource,
-} from "@secondlayer/verify";
-
-const api = new SecondlayerProofSource({ baseUrl, apiKey });
-const source = { ...api, ...new NodeRpcProofSource({ nodeUrl: "http://localhost:20443" }) };
-
-const verifier = new BlockVerifier({ source });
-const result = await verifier.verify(9_137_005);
-```
-
-Pass `rows: true` to also check the indexed `vm_events` rows (billed as Index rows).
-
-- `result.transactions` holds the block's checked transactions; `result.writes` its named writes.
-- The library uses `fetch` and pure-JS crypto (`@noble`), with no Node built-ins.
-
-## Archive assurance levels
-
-The manifest states a level per range. Most of the chain is `db-reconstructive`.
-
-A published `node.json` upgrades only its `coverage` window.
-
-| Level | Means |
-| --- | --- |
-| `db-reconstructive` | Exports from one repeatable-read snapshot restore deterministically. Does not prove no historical callback was omitted. |
-| `node-attested` | Block identities also match an independently synced stacks-node. Transactions and events stay `db-reconstructive`. |
-| `observer-attested` | Digests match independently retained raw observer history. |
-
-## Proofs API and limits
-
-The HTTP proofs behind every check, and what can't be proven yet.
+## Proofs and Limits
 
 ### Proofs API
 
-The raw material `verify block` reads. Free, never metered, no key needed.
-
-On the hosted API the limits are per IP, and an account key doubles them:
+What `verify block` reads is free and needs no key. Answers addressed by a hash carry an ETag and `Cache-Control: immutable`.
 
 | Route | Per IP | With an account key |
 | --- | --- | --- |
 | Any proofs route | 10/s | 20/s |
 | Witnesses | 1/s | 2/s |
 
-Answers addressed by a hash never change: they carry an ETag and `Cache-Control: immutable`.
-
-On your own box the witness, burn and Bitcoin-header routes need a proof sidecar: [Self-host](/docs/self-host#what-differs-on-your-box).
+Your own box needs a proof sidecar for some routes: [Self-host](/docs/self-host#what-differs-on-your-box). The transaction proof is [`/v1/index/transactions/{tx_id}/proof`](/docs/api-reference#get-transaction-proof).
 
 | Route | Returns |
 | --- | --- |
@@ -260,9 +218,17 @@ On your own box the witness, burn and Bitcoin-header routes need a proof sidecar
 | [`/v1/proofs/bitcoin-tx/{txid}`](/docs/api-reference#get-bitcoin-tx-proof) | Bitcoin transaction, merkle branch and header |
 | [`/v1/proofs/epoch2-header/{index_block_hash}`](/docs/api-reference#get-epoch2-header) | Epoch 2.x header by id |
 
-The transaction proof above is [`/v1/index/transactions/{tx_id}/proof`](/docs/api-reference#get-transaction-proof).
+### Archive Assurance Levels
 
-### What it does not cover yet
+Most of the chain is `db-reconstructive`. A published `node.json` upgrades only its `coverage` window.
+
+| Level | Means |
+| --- | --- |
+| `db-reconstructive` | Exports from one repeatable-read snapshot restore deterministically. Does not prove no historical callback was omitted. |
+| `node-attested` | Block identities also match an independently synced stacks-node. Transactions and events stay `db-reconstructive`. |
+| `observer-attested` | Digests match independently retained raw observer history. |
+
+### What It Does Not Cover Yet
 
 | Gap | Effect |
 | --- | --- |
@@ -275,17 +241,19 @@ The transaction proof above is [`/v1/index/transactions/{tx_id}/proof`](/docs/ap
 | Epoch 2.x transactions | Skipped with a note. |
 | Unnamed writes | Without `state_writes` for the block, writes are proven, not named. |
 
+## Reference
+
+<PackageReferencePage pkg="verify" />
+
 export const agent = `
-- 'secondlayer verify block <height>' prints each link (bitcoin, burn, cycle, signatures, txs, state root, diff). Exit 0, 1, 2 as documented. Only the checkpoint stays trusted.
-- In code: @secondlayer/verify, verifyBlock(height, { source }) with a SecondlayerProofSource. For own-node proofs use a BlockVerifier with NodeRpcProofSource spread over it. When ok is false, throw result.failures[0].message.
-- Checks: webhook delivery (verifySecondlayerSignature, trusts the key); subgraph rows (verify subgraph <name> --replay, state only); transaction in block (/v1/index/transactions/:tx_id/proof, trusts the signer set); Streams frames (SDK, trusts the key); history vs archive (verify raw, trusts the archive key + assurance level); any block (verify block <height>, trusts the release checkpoint).
-- Transaction proof: '/v1/index/transactions/<tx_id>/proof' then verifyTransactionProof(proof) from @secondlayer/sdk server-side. For full trustlessness pass fetchRewardSet({ nodeUrl, cycle }) from the user's own node as { rewardSet } until rewardSetSource is 'provided'.
-- Handle '404 PROOF_UNAVAILABLE'; retry '503 PROOF_NODE_UNAVAILABLE'.
+- 'secondlayer verify block <height>' exits 0, 1 or 2; only the release checkpoint stays trusted.
+- In code: verifyBlock(height, { source }) from @secondlayer/verify; on ok false throw result.failures[0].message.
+- Transaction proof: verifyTransactionProof(proof) server-side, with fetchRewardSet from your own node to reach rewardSetSource 'provided'.
 `;
 
 export const metadata = {
 	title: "Verify Stacks data (proofs)",
 	description:
-		"Check a Stacks transaction, block, archive, or subgraph yourself: what you can verify, what each check proves, and what you still trust.",
+		"Check a Stacks block, transaction, archive or subgraph yourself.",
 	alternates: { canonical: "/docs/verification" },
 };

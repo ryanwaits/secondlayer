@@ -230,13 +230,7 @@ const nextConfig: NextConfig = {
 				destination: "/docs/sinks",
 				permanent: true,
 			},
-			// Filters folded into the SDK page, custom sinks into Sinks, Docker and
-			// EC2 into Deploy.
-			{
-				source: "/docs/filters",
-				destination: "/docs/sdk#filters",
-				permanent: true,
-			},
+			// Custom sinks folded into Sinks, Docker and EC2 into Deploy.
 			{
 				source: "/docs/sinks/custom",
 				destination: "/docs/sinks#write-your-own-sink",
@@ -372,7 +366,7 @@ const nextConfig: NextConfig = {
 			},
 			{
 				source: "/docs/extended",
-				destination: "/docs/rest-api",
+				destination: "/docs/api-reference",
 				permanent: true,
 			},
 			{

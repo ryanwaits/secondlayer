@@ -461,7 +461,7 @@ export default async function StreamsPage() {
 			<FurtherReading
 				items={[
 					{
-						href: "/docs/guides/handle-reorgs",
+						href: "/docs/reorgs",
 						title: "Handle Stacks reorgs",
 						body: "Undo rows from an orphaned fork and read forward again.",
 					},

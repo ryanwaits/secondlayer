@@ -1,6 +1,6 @@
-# Handle Stacks reorgs in your indexer
+# Reorgs
 
-A reorg orphans blocks your tables already hold. Delete your rows from the fork height, inclusive, then read forward again. One key, one call to see them:
+A reorg orphans blocks your tables already hold: delete your rows from the fork height, inclusive, then read forward again.
 
 <CodeTabs sync="lang">
 
@@ -40,39 +40,40 @@ const page = await sl.streams.reorgs.list({
 }
 ```
 
-Keep rows from the orphaned range and your tables describe a chain that no longer exists.
+Keep rows from the orphaned range and your tables describe a chain that no longer exists. Every read envelope carries the same fork in its `reorgs` array: [Cursors and Pages](/docs/cursors#the-envelope).
 
-## Pick the path you're on
+## Pick Your Path
 
 How you read decides how much rollback code you write.
 
 | You read with | What happens on a reorg | You do |
 | --- | --- | --- |
-| [A consumer](/docs/index#reorgs) | It rewinds and calls `onReorg` | Delete from the fork height |
+| [A consumer](/docs/checkpoints) | It rewinds and calls `onReorg` | Delete from the fork height |
 | [A sink](/docs/sinks#rollback-is-height-stamped) | It deletes the rows and rereads | Nothing |
 | [A subgraph](/docs/subgraphs) | Rows are rewritten under new ids | Wait a few blocks before moving money |
 | [A webhook](/docs/webhooks#reorg-rollback) | `chain.reorg.rollback` lists what may have arrived | Undo each entry |
+| A plain `list()` | `reorgs[]` names what to undo | Do it by hand |
 
 - Delivery after a rewind is at least once, so keep writes idempotent.
 - The fork block itself is re-delivered, which is why the delete is inclusive.
 
-## Skip reorgs entirely
+By hand, roll back rows whose cursor falls inside `orphaned_range`, then re-fetch from `new_canonical_tip`. Both bounds are `<block_height>:<event_index>` cursors; on transaction-keyed feeds, compare by the block height. A consumer does all of this for you.
+
+## Skip Them
 
 Rows at or below `tip.finalized_height` never reorg, so a consumer that reads only those has nothing to undo. The tradeoff is freshness: `finalizedOnly` holds delivery until each row is final, which can put you hundreds of blocks behind the tip.
 
-Use it for accounting and reports. Keep the rollback path for anything a user watches live. The option is on the [Index consumer](/docs/index#reorgs).
-
-export const metadata = {
-	title: "Handle Stacks reorgs in your indexer",
-	description:
-		"How a Stacks indexer handles reorgs: list them, delete rows from the fork height, read forward again, or read only finalized rows and skip them.",
-	alternates: { canonical: "/docs/guides/handle-reorgs" },
-};
+Use it for accounting and reports, and keep the rollback path for anything a user watches live. The option is on the [checkpointed consumer](/docs/checkpoints#options).
 
 export const agent = `
 - Read reorg history with 'GET /v1/streams/reorgs?since=<iso>' or 'sl.streams.reorgs.list({ since })'. 'since' is required; resume from 'next_since'.
-- Delete from 'fork_point_height' inclusive. The fork block is re-delivered.
-- 'consume' calls 'onReorg'. With a sink, rollback is unconditional and 'onReorg' runs after the sink transaction commits.
-- 'finalizedOnly: true' skips reorgs by holding rows until they reach 'tip.finalized_height'. Do not use it for live views.
-- Writes must be idempotent: delivery is at least once.
+- Delete from 'fork_point_height' inclusive. The fork block is re-delivered, and writes must be idempotent.
+- finalizedOnly: true skips reorgs by waiting for tip.finalized_height. Do not use it for live views.
 `;
+
+export const metadata = {
+	title: "Reorgs",
+	description:
+		"List Stacks reorgs, delete rows from the fork height, read forward again, or read only finalized rows.",
+	alternates: { canonical: "/docs/reorgs" },
+};

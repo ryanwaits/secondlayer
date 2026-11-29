@@ -1,0 +1,128 @@
+# Cursors and Pages
+
+Every list returns the same envelope, so one loop pages through any of them.
+
+```json response.json status=200
+{
+  "events": [{ "block_height": 8054704, "event_index": 12 }],
+  "next_cursor": "8054704:12",
+  "tip": { "block_height": 8054704, "finalized_height": 8054262 },
+  "reorgs": []
+}
+```
+
+## The Envelope
+
+Rows sit under a key named for the feed, beside the fields below.
+
+| Field | Means |
+| --- | --- |
+| `next_cursor` | Pass it back as `cursor` for the next page. Set on every page with rows, `null` on an empty one |
+| `tip.block_height` | The newest block served |
+| `tip.finalized_height` | Rows at or below it never reorg |
+| `reorgs` | Rows to undo since your last page: [Reorgs](/docs/reorgs) |
+
+Subgraph tables answer with `rows`, a numeric cursor and their own tip:
+
+```json response.json status=200
+{
+  "rows": [{ "_id": 48138, "block_height": 8054704 }],
+  "next_cursor": "48137",
+  "tip": { "block_height": 8054704, "subgraph_height": 8054704, "blocks_behind": 0 }
+}
+```
+
+## Page Through It
+
+The SDK's `walk()` follows the cursor for you.
+
+```ts walk.ts
+import { Index } from "@secondlayer/sdk";
+
+const index = new Index();
+
+for await (const transfer of index.ftTransfers.walk({
+  recipient: "SP3F3GBGAR8781BF831JT4W7J5DR12ZB15A575DEC",
+  fromHeight: 0,
+})) {
+  console.log(transfer.block_height, transfer.amount);
+}
+```
+
+Over HTTP, pass `next_cursor` back as `cursor` on Index and subgraph routes.
+
+| Surface | Page size | Order |
+| --- | --- | --- |
+| Index | `limit`, default 200, max 1000 | Oldest first; `order=desc` for newest first on events and ft/nft transfers |
+| Streams | `limit`, default 100, max 1000 | Fixed by the cursor, no order param |
+| Subgraph tables | `_limit`, default 50, max 1000 | `_id`, or `_sort=<column>&_order=asc\|desc` |
+
+| Index also takes | Effect |
+| --- | --- |
+| `from_cursor` | Exclusive start; not with `cursor` |
+| `from_height`, `to_height` | A height range |
+
+On Index, a page shorter than `limit` is the last when `to_height` is at or below `tip.block_height`. [Subgraph reads](/docs/subgraphs#read-rows) cover sorting and search.
+
+These subgraph-table requests return `400`, not a clamp:
+
+- A `_limit` that is not an integer, or is `0`, negative or over 1000.
+- An `_order` other than `asc` or `desc`.
+- A bare `limit`, `order` or `sort`.
+
+## Cursor Format
+
+A cursor is `<block_height>:<event_index>`. Store it as an opaque string; it sorts in chain order.
+
+Both bounds of a reorg's `orphaned_range` use it, tracking decoded-event positions. On transaction-keyed feeds (`/transactions`, `/contract-calls`), compare by the block-height part.
+
+## Errors
+
+Branch on `code`, not on the message.
+
+```json response.json status=400
+{
+  "error": "unknown query param: limt (did you mean limit?)",
+  // !mark[/code/]
+  "code": "VALIDATION_ERROR",
+  "request_id": "req_3f9a1c0b7d2e4a6f8b1c2d3e",
+  "feedback": { "url": "/v1/feedback" }
+}
+```
+
+| Field | Is |
+| --- | --- |
+| `request_id` | Matches the `X-Request-Id` header, sent on every response; quote it in any report |
+| `feedback.url` | Where to report a gap |
+
+### Report a Problem
+
+Send one line on what you were trying to do, with the `request_id` of a failed call. The server attaches its own record of that call, kept 24 hours.
+
+```bash wrap
+curl -X POST "$SECONDLAYER_API_URL/v1/feedback" \
+  -H "Authorization: Bearer $SECONDLAYER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"request_id":"req_3f9a1c0b7d2e4a6f8b1c2d3e","intent":"list aeUSDC swaps for one sender since block 165000"}'
+```
+
+| Optional field | Holds |
+| --- | --- |
+| `kind_hint` | `missing_capability`, `bug`, `schema_gap`, `docs_mismatch` or `perf` |
+| `expected` | What you wanted back, as a sentence or JSON |
+| `evidence` | An object with only `tx_id`, `block_height`, `contract_id`, `event_type`, `subgraph`, `table` |
+
+Any other field is a `400` naming the allowed ones. An `Idempotency-Key` header makes retries safe.
+
+export const agent = `
+- Rows sit under a named key (events, calls, rows) beside next_cursor, tip and reorgs. Pass next_cursor back as cursor; prefer the SDK walk() or consume().
+- Subgraph tables page with _limit and _order; a bare limit or order is a 400, not a clamp.
+- Store a cursor as an opaque string. Branch on the error code, not the message.
+`;
+
+export const metadata = {
+	title: "Cursors and pages",
+	description:
+		"One envelope, one cursor and one paging loop across Index, Streams and subgraphs.",
+	alternates: { canonical: "/docs/cursors" },
+};
