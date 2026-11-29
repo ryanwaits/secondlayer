@@ -1,4 +1,5 @@
-/* Docs layout: top bar, then a two-column shell (sidebar, reading column).
+/* Docs layout: top bar, then a three-column shell (sidebar, reading column,
+   page rail).
    Tokens only; every color comes from the shared role tokens in
    globals.css (--paper, --ink, --sub, --line, --soft, --pri, --hi, --alarm,
    --term*). */
@@ -37,9 +38,8 @@
    below it, attached, and only exists while there is text to act on. */
 .docs-search {
 	position: relative;
-	flex: 1;
-	min-width: 0;
-	max-width: 420px;
+	flex: none;
+	width: 240px;
 }
 /* The page's scroll-padding-top clears the sticky top bar for anchor jumps,
    but the browser also applies it when revealing the caret: the field sits
@@ -150,8 +150,8 @@ html:has(.docs-search input:focus) {
 .docs-search-menu {
 	position: absolute;
 	top: 100%;
-	left: 0;
 	right: 0;
+	width: min(420px, calc(100vw - 24px));
 	z-index: 50;
 	max-height: 360px;
 	overflow-y: auto;
@@ -247,48 +247,55 @@ html:has(.docs-search input:focus) {
 	padding: 8px 10px;
 	font: 12px / 1.5 var(--font-mono-stack);
 }
-.docs-top-links {
+.docs-tabs {
 	display: flex;
-	gap: 18px;
-	margin-left: auto;
-	align-items: center;
+	gap: 22px;
+	min-width: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
 	font-size: 14px;
+	font-weight: 460;
 	color: var(--sub);
 }
-.docs-top-links a:hover {
+.docs-tabs a {
+	padding-block: 6px;
+	white-space: nowrap;
+}
+.docs-tabs a:hover,
+.docs-tabs a[aria-current] {
 	color: var(--ink);
 }
-/* The account menu hangs off this bar's hairline (56px bar, 34px trigger). */
-.docs-top .acct-menu {
-	--acct-drop: 12px;
+.docs-top-actions {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 10px;
+	margin-left: auto;
 }
-/* Products hover menu: right-aligned under the bar; ::before bridges the
-   gap so the pointer can travel from the button to the panel. */
-.docs-products .products-menu-panel {
-	top: calc(100% + 12px);
-	left: auto;
-	right: 0;
-}
-.docs-products .products-menu-panel::before {
-	content: "";
-	position: absolute;
-	left: 0;
-	right: 0;
-	top: -13px;
-	height: 13px;
-}
-.docs-top .start-free {
-	margin-left: 0;
+.docs-quickstart {
 	height: 32px;
 	padding: 0 12px;
+	border: 0;
 	border-radius: 4px;
 	background: var(--pri);
 	color: var(--on-pri);
-	font-size: 13.5px;
+	font: 500 14px var(--font-sans-stack);
+	cursor: pointer;
 }
-.docs-top .start-free:hover {
-	opacity: 1;
+.docs-quickstart:hover {
 	background: color-mix(in srgb, var(--pri) 86%, var(--paper));
+}
+.docs-gh {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	color: var(--sub);
+}
+.docs-gh:hover {
+	color: var(--ink);
 }
 .docs-burger {
 	display: none;
@@ -312,11 +319,18 @@ html:has(.docs-search input:focus) {
 	.docs-burger {
 		display: inline-flex;
 	}
-	.docs-top-links {
+	.docs-tabs {
 		display: none;
 	}
+	.docs-top-actions {
+		flex: 1;
+		min-width: 0;
+	}
 	.docs-search {
-		max-width: none;
+		flex: 1;
+		width: auto;
+		min-width: 0;
+		order: -1;
 	}
 }
 @media (max-width: 760px) {
@@ -348,7 +362,8 @@ html:has(.docs-search input:focus) {
 		padding-inline: 12px;
 		gap: 10px;
 	}
-	.docs-mark-name {
+	.docs-mark-name,
+	.docs-gh {
 		display: none;
 	}
 }
@@ -356,48 +371,42 @@ html:has(.docs-search input:focus) {
 /* ── shell ── */
 .docs-shell {
 	display: grid;
-	grid-template-columns: 264px minmax(0, 1fr);
+	grid-template-columns: 255px minmax(0, 1fr) 252px;
 	max-width: 1440px;
+	min-height: calc(100vh - 57px);
 	margin-inline: auto;
+}
+.docs-shell:not(:has(.docs-rail)) {
+	grid-template-columns: 255px minmax(0, 1fr);
 }
 
 /* ── sidebar ── */
 .docs-nav {
-	position: sticky;
-	top: 56px;
-	/* Spans the article's row and the footer's, so the page ending (or a row
-	   opening near the end) never releases the sticky sidebar. */
-	grid-column: 1;
-	grid-row: 1 / span 2;
-	align-self: start;
-	height: calc(100vh - 56px);
-	overflow-y: auto;
 	border-right: 1px solid var(--line);
-	padding: 28px 16px 96px max(16px, env(safe-area-inset-left, 0px));
-	font-size: 13.5px;
+	font-size: 14px;
 }
-.docs-nav-group + .docs-nav-group {
-	margin-top: 22px;
+.docs-nav-in {
+	position: sticky;
+	top: 57px;
+	max-height: calc(100vh - 57px);
+	overflow-y: auto;
+	padding: 44px 16px 80px max(24px, env(safe-area-inset-left, 0px));
 }
-/* The phone-only Site group is hidden here; the first group starts flush. */
-.docs-nav-products + .docs-nav-group {
-	margin-top: 0;
+.docs-nav-group {
+	display: flex;
+	flex-direction: column;
+	margin-bottom: 32px;
 }
 .docs-nav-grouplabel {
-	margin: 0 0 6px;
-	padding: 0 8px;
-	font: 500 11px / 16px var(--font-mono-stack);
+	margin: 0 0 10px;
+	font: 500 11px / 16.5px var(--font-mono-stack);
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
 	color: var(--faint);
 }
 .docs-nav-item {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	position: relative;
-	padding: 4px 8px;
-	border-radius: 4px;
+	display: block;
+	padding: 4px 0;
 	line-height: 20px;
 	color: var(--sub);
 }
@@ -410,56 +419,11 @@ button.docs-nav-item {
 	text-align: left;
 }
 .docs-nav-item:hover {
-	background: var(--soft);
 	color: var(--ink);
 }
-.docs-nav-caret {
-	flex: none;
-	margin-left: auto;
-	color: var(--faint);
-	transition: transform 0.15s;
-}
-[aria-expanded="true"] > .docs-nav-caret {
-	transform: rotate(90deg);
-}
-/* The open page is marked by a fill, never by weight; its outline sits under it. */
 .docs-nav-item.active {
 	color: var(--ink);
-	background: var(--soft);
-	font-weight: 400;
-}
-.docs-nav-item.docs-nav-child {
-	padding-left: 20px;
-}
-/* The current page's h2s, nested under its row */
-.docs-nav-outline {
-	grid-template-columns: minmax(0, 1fr);
-	display: grid;
-	margin: 2px 0 6px 12px;
-	border-left: 1px solid var(--line);
-}
-.docs-nav-outline a {
-	margin-left: -1px;
-	padding: 3px 10px;
-	font-size: 13px;
-	line-height: 20px;
-	border-left: 1px solid transparent;
-	color: var(--sub);
-}
-/* Over the sections that follow a page's seam. */
-.docs-nav-outline-label {
-	padding: 10px 10px 2px;
-	font: 500 10.5px / 16px var(--font-mono-stack);
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	color: var(--faint);
-}
-.docs-nav-outline a:hover {
-	color: var(--ink);
-}
-.docs-nav-outline a.active {
-	color: var(--ink);
-	border-left-color: var(--ink);
+	font-weight: 500;
 }
 .docs-nav :focus-visible {
 	outline: 2px solid var(--pri);
@@ -468,7 +432,7 @@ button.docs-nav-item {
 .docs-nav a:focus:not(:focus-visible) {
 	outline: none;
 }
-.docs-nav-products {
+.docs-nav-phone {
 	display: none;
 }
 .docs-nav-overlay {
@@ -476,26 +440,14 @@ button.docs-nav-item {
 }
 
 /* ── article ── */
-/* Every page sits in one 1112px frame, centred in the space beside the
-   sidebar: a guide's 720px column hugs the frame's left edge, so its title
-   lines up with an API page's instead of drifting to the middle. */
 .docs-content {
 	min-width: 0;
-	grid-column: 2;
-	grid-row: 1;
-	padding: 48px 56px 64px;
+	padding: 44px 24px 64px;
 }
-.docs-article,
-.docs-topline {
-	max-width: 720px;
-	margin-left: max(0px, calc((100% - 1112px) / 2));
-	margin-right: auto;
-}
-.docs-topline {
-	display: flex;
-	align-items: center;
-	justify-content: flex-end;
-	gap: 16px;
+.docs-article {
+	position: relative;
+	max-width: 594px;
+	margin-inline: auto;
 }
 /* ── trail: Back to the sentence a jump left behind ──
    The dock has no height, so it takes no layout space; sticky pins it to the
@@ -509,9 +461,8 @@ button.docs-nav-item {
 	display: flex;
 	justify-content: center;
 	height: 0;
-	max-width: 720px;
-	margin-left: max(0px, calc((100% - 1112px) / 2));
-	margin-right: auto;
+	max-width: 594px;
+	margin-inline: auto;
 }
 .docs-trail {
 	position: relative;
@@ -777,38 +728,8 @@ button.docs-nav-item {
 	color: var(--paper);
 }
 
-/* An API page runs the frame's full width for its two columns. */
 .docs-content:has(.apiref .apiref-ep) {
 	padding-bottom: 140px;
-}
-.docs-article:has(.apiref .apiref-ep),
-.docs-topline:has(+ .docs-article .apiref .apiref-ep) {
-	max-width: 1112px;
-}
-.docs-article:has(.apiref .apiref-ep) > :not(.apiref) {
-	max-width: 720px;
-}
-/* A product page's figure takes the frame's width for its notes column;
-   prose and every other block stay at the reading measure. */
-.docs-article:has(> .cf) {
-	max-width: 1112px;
-}
-.docs-article:has(> .cf) > :not(.cf),
-.docs-article:has(> .cf) > .cf.key {
-	max-width: 720px;
-}
-/* The notes hang inside the article, not in a page margin: the frame gives up
-   the whole notes column. Below 1100px the figure stacks its notes itself. */
-@media (min-width: 1101px) {
-	.docs-article > .cf:not(.key) {
-		margin-right: calc(var(--notes) + 16px);
-	}
-	/* A note longer than its column wraps inside it instead of running past
-	   the viewport edge. */
-	.docs-article .cf .cf-note {
-		width: calc(var(--notes) - 36px);
-		white-space: normal;
-	}
 }
 /* The sidebar and padding take their share of the viewport, so the viewport
    says little about the room a figure has. The article's own width decides:
@@ -843,82 +764,52 @@ button.docs-nav-item {
 		display: none;
 	}
 }
-/* Wide screens: the pills ride the title's first line, so the title starts
-   level with the sidebar's first label. Narrow screens keep them on a row above. */
-@media (min-width: 861px) {
-	.docs-topline {
-		position: relative;
-		height: 0;
-	}
-	.docs-topline .docs-pact {
-		position: absolute;
-		top: 8px;
-		right: 0;
-	}
-	.docs-topline:has(.docs-pact) + .docs-article .page-title {
-		margin-top: 0;
-		padding-right: 136px;
-	}
-}
-/* Copy and .md: ghost pills, right-aligned */
-.docs-pact {
+.docs-titlenav {
+	position: absolute;
+	top: 3px;
+	right: 0;
 	display: flex;
-	flex: none;
-	align-items: center;
 	gap: 6px;
 }
-.docs-pill {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
+.docs-titlenav a {
+	display: grid;
+	place-items: center;
+	width: 28px;
 	height: 28px;
-	padding: 0 11px;
-	border: 1px solid var(--line);
-	border-radius: 999px;
-	background: transparent;
+	border-radius: 4px;
+	background: var(--soft);
+	color: var(--sub);
+}
+.docs-titlenav a:hover {
 	color: var(--ink);
-	font: 12.5px / 1 var(--font-sans-stack);
-	white-space: nowrap;
-	text-decoration: none;
-	cursor: pointer;
 }
-.docs-pill:hover {
-	border-color: var(--sub);
+.docs-titlenav svg {
+	width: 14px;
+	height: 14px;
 }
-.docs-pill svg {
-	width: 13px;
-	height: 13px;
-	flex: none;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 1.5;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-}
-.docs-pill:focus-visible,
+.docs-titlenav a:focus-visible,
 .docs-edit:focus-visible {
 	outline: 2px solid var(--pri);
 	outline-offset: 2px;
 }
 .docs-article .page-title {
-	margin: 18px 0 0;
-	font-size: clamp(36px, 4vw, 44px);
+	margin: 0;
+	padding-right: 72px;
+	font-size: 28px;
 	font-weight: 500;
-	line-height: 1.05;
-	letter-spacing: -0.025em;
+	line-height: 1.2;
+	letter-spacing: -0.02em;
 	text-wrap: balance;
 	color: var(--ink);
 }
 .docs-article .page-title + p {
-	margin-top: 16px;
-	max-width: 62ch;
-	font-size: 18px;
+	margin: 14px 0 40px;
+	font-size: 15px;
 	line-height: 1.6;
 	color: var(--sub);
 }
-/* The rule above each section is the mock's gap, not a line. */
 .docs-article .section-heading-wrap {
-	margin: 48px 0 0;
+	margin: 56px 0 16px;
 }
 .docs-article .section-heading-wrap hr {
 	display: none;
@@ -926,15 +817,22 @@ button.docs-nav-item {
 .docs-article .section-heading {
 	position: static;
 	transform: none;
+	display: flex;
+	align-items: center;
+	gap: 16px;
 	margin: 0;
 	padding: 0;
 	background: none;
-	font-size: 24px;
+	font-size: 18px;
 	font-weight: 500;
-	line-height: 1.2;
-	letter-spacing: -0.03em;
-	text-wrap: balance;
+	line-height: 1.3;
+	letter-spacing: -0.01em;
 	scroll-margin-top: 80px;
+}
+.docs-article .section-heading::after {
+	content: "";
+	flex: 1;
+	border-top: 1px solid var(--line);
 }
 .docs-article h3 {
 	margin: 32px 0 0;
@@ -1278,31 +1176,32 @@ button.docs-nav-item {
 
 /* prev / next */
 .docs-pn {
-	margin-top: 56px;
-	display: grid;
-	grid-template-columns: 1fr 1fr;
+	margin-top: 64px;
+	padding-top: 24px;
+	display: flex;
+	justify-content: space-between;
 	gap: 12px;
+	border-top: 1px solid var(--line);
+	font-size: 14px;
 }
 .docs-article .docs-pn a {
-	display: grid;
-	gap: 2px;
-	padding: 14px 16px;
-	border: 1px solid var(--line);
-	border-radius: 8px;
+	display: block;
 	text-decoration: none;
 }
-.docs-pn a:hover {
-	border-color: var(--sub);
+.docs-article .docs-pn a:hover b {
+	color: var(--pri);
 }
 .docs-pn span {
-	font: 11.5px var(--font-mono-stack);
-	color: var(--sub);
+	display: block;
+	margin-bottom: 4px;
+	font-size: 13px;
+	color: var(--faint);
 }
 .docs-pn b {
-	font-weight: 500;
+	font-weight: 400;
 }
 .docs-pn a:last-child {
-	grid-column: 2;
+	margin-left: auto;
 	text-align: right;
 }
 .docs-article .docs-edit {
@@ -1317,30 +1216,110 @@ button.docs-nav-item {
 	color: var(--ink);
 }
 
+/* ── rail ── */
+.docs-rail {
+	border-left: 1px solid var(--line);
+	font-size: 13px;
+	color: var(--sub);
+}
+.docs-rail-in {
+	position: sticky;
+	top: 57px;
+	max-height: calc(100vh - 57px);
+	overflow-y: auto;
+	padding: 44px 24px 44px 24px;
+}
+.docs-rail h6 {
+	margin: 0 0 16px;
+	font: 500 11px / 1 var(--font-mono-stack);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--faint);
+}
+.docs-rail ul {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.docs-rail li > a,
+.docs-rail li > button {
+	display: flex;
+	padding: 3px 0;
+	line-height: 20px;
+}
+.docs-rail a:hover,
+.docs-rail button:hover {
+	color: var(--ink);
+}
+.docs-rail a[aria-current] {
+	color: var(--ink);
+}
+.docs-rail hr {
+	margin: 20px 0;
+	border: 0;
+	border-top: 1px solid var(--line);
+}
+.docs-rail-act {
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.docs-rail-act svg {
+	width: 14px;
+	height: 14px;
+	flex: none;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.3;
+}
+.docs-rail p {
+	margin: 0;
+	line-height: 1.55;
+}
+.docs-rail p a {
+	color: var(--ink);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	text-decoration-color: var(--line);
+}
+.docs-rail :focus-visible {
+	outline: 2px solid var(--pri);
+	outline-offset: 2px;
+}
+
 /* ── docs footer ── */
 .docs-foot {
-	grid-column: 2;
-	grid-row: 2;
-	padding-inline: 56px;
 	border-top: 1px solid var(--line);
 }
 .docs-foot-in {
-	max-width: 720px;
-	margin-left: max(0px, calc((100% - 1112px) / 2));
-	margin-right: auto;
-	padding: 18px 0;
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px 20px;
-	font: 12px var(--font-mono-stack);
+	max-width: 1440px;
+	margin-inline: auto;
+	padding: 24px max(24px, env(safe-area-inset-right, 0px)) 24px
+		max(24px, env(safe-area-inset-left, 0px));
+	font-size: 13px;
 	color: var(--sub);
 }
-.docs-foot-in a:hover {
+.docs-foot-in a {
 	color: var(--ink);
+	text-decoration: underline;
+	text-underline-offset: 3px;
 }
-.docs-foot-tag {
-	margin-left: auto;
+
+@media (max-width: 1180px) {
+	.docs-shell {
+		grid-template-columns: 230px minmax(0, 1fr);
+	}
+	.docs-rail {
+		display: none;
+	}
 }
 
 /* ── phone: sidebar becomes a drawer behind the top bar's burger ── */
@@ -1350,14 +1329,12 @@ button.docs-nav-item {
 	}
 	.docs-nav {
 		position: fixed;
-		top: 56px;
+		top: 57px;
 		left: 0;
 		bottom: 0;
 		width: min(300px, 86vw);
-		/* top + bottom size the drawer; the grid's align-self would shrink it */
-		align-self: stretch;
-		height: auto;
 		z-index: 45;
+		overflow-y: auto;
 		background: var(--paper);
 		transform: translateX(-102%);
 		transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -1365,50 +1342,34 @@ button.docs-nav-item {
 	.docs-nav.open {
 		transform: none;
 	}
+	.docs-nav-in {
+		position: static;
+		max-height: none;
+		overflow: visible;
+		padding-top: 22px;
+	}
 	.docs-nav-overlay {
 		display: block;
 		position: fixed;
-		inset: 56px 0 0;
+		inset: 57px 0 0;
 		z-index: 44;
 		padding: 0;
 		border: 0;
 		background: color-mix(in srgb, var(--ink) 32%, transparent);
 		cursor: pointer;
 	}
-	/* the top bar's links are hidden here, so the drawer carries them */
-	.docs-nav-products {
-		display: block;
+	.docs-nav-phone {
+		display: flex;
 		padding-bottom: 12px;
 		border-bottom: 1px solid var(--line);
 	}
-	.docs-nav-products + .docs-nav-group {
-		margin-top: 18px;
-	}
-	.docs-nav-products-grid {
+	.docs-nav-phone-grid {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-	}
-	.docs-nav {
-		grid-row: auto;
-		padding-top: 22px;
-	}
-	.docs-content,
-	.docs-foot {
-		grid-column: 1;
-		grid-row: auto;
+		margin-bottom: 20px;
 	}
 	.docs-content {
 		padding: 24px 16px 48px;
-	}
-	.docs-foot {
-		padding-inline: 16px;
-	}
-	.docs-pn {
-		grid-template-columns: 1fr;
-	}
-	.docs-pn a:last-child {
-		grid-column: 1;
-		text-align: left;
 	}
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1572,74 +1533,21 @@ button.docs-nav-item {
 }
 .apiref-ep-cols {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	gap: 48px;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 32px;
 	margin-top: 36px;
 	align-items: start;
 }
-/* Sticks while its endpoint's docs scroll past, never taller than the screen. */
 .apiref-aside {
-	position: sticky;
-	top: 80px;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 16px;
 	min-width: 0;
-	max-height: calc(100vh - 96px);
-	overflow-y: auto;
-}
-@media (max-width: 1180px) {
-	.apiref-ep-cols {
-		grid-template-columns: minmax(0, 1fr);
-	}
-	.apiref-aside {
-		position: static;
-		max-height: none;
-		overflow: visible;
-	}
 }
 @media (max-width: 900px) {
 	.docs-article .apiref-ep-title {
 		font-size: 28px;
 	}
-}
-.docs-nav-outline:has(.docs-nav-ep) {
-	margin: 2px 0 8px 12px;
-	padding-left: 8px;
-}
-/* API pages: families read as labels, endpoints as rows marked by a wash. */
-.docs-nav-outline .docs-nav-ep {
-	margin-left: 0;
-	border-left: 0;
-}
-.docs-nav-outline .docs-nav-fam {
-	padding: 10px 8px 4px;
-	font: 500 10.5px / 16px var(--font-sans-stack);
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	color: var(--faint);
-}
-.docs-nav-outline .docs-nav-ep {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 5px 8px;
-	border-radius: 4px;
-	line-height: 20px;
-}
-.docs-nav-outline .docs-nav-ep:hover {
-	background: var(--soft);
-}
-.docs-nav-outline .docs-nav-ep.active {
-	background: var(--soft);
-	color: var(--ink);
-	font-weight: 500;
-}
-.docs-nav-ep-name {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 /* A page or section added in the last 30 days (src/lib/docs-new.mjs): the
    blog index's yellow "new" chip, sized for a 13px row. */
@@ -1655,9 +1563,6 @@ button.docs-nav-item {
 	vertical-align: 1px;
 	color: var(--on-hi);
 	background: var(--hi);
-}
-.docs-nav-item > .docs-nav-new {
-	margin-left: 0;
 }
 .apiref-copy-url {
 	display: inline-flex;

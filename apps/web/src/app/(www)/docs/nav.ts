@@ -4,48 +4,17 @@ export interface DocsNavItem {
 	title: string;
 	href: string;
 }
+export type DocsTab = "docs" | "guides" | "agents" | "reference";
 export interface DocsNavGroup {
 	label: string;
+	tab: DocsTab;
 	items: DocsNavItem[];
 }
 
-/**
- * Sidebar information architecture for the docs site: five nouns by altitude,
- * then task guides.
- *
- * - **Start** is onboarding: Introduction, Keys and billing, Self-host
- *   (start it, run it in production, size the hardware, upgrade), and Verify:
- *   one page for everything you can check (a transaction, a block, an
- *   archive, subgraph rows), with the products linking to it instead of
- *   restating it.
- * - **Products** is Archive (signed history) → Streams (raw) → Index
- *   (decoded) → Subgraphs (your schema) → Webhooks (push). Order is
- *   load-bearing; keep it. Protocols (PoX-5, sBTC, Runes) and contract
- *   discovery are sections of Index, not pages or products.
- * - **Tools** is how you drive it: CLI (with its local devnet), SDK (Filters
- *   is a section), Sinks, Deploy your app, MCP (the generated
- *   tool table), and Agent skill.
- * - **Guides** are task pages, one search question each, with the question as
- *   the H1: a short answer with the one call that does it. Slugs live under
- *   `/docs/guides/`.
- * - **API reference** is the HTTP reference in six pages by job (Index,
- *   Streams, Proofs, Subgraphs, Webhooks, Instance), generated from the
- *   OpenAPI description; the open page lists its endpoints under its row.
- *   Pages are assigned in `api-reference/pages.ts`.
- * - **SDK reference** is the client, one page per surface (`sl.streams`,
- *   `sl.index`, ...) plus helpers and errors, generated from the SDK's own
- *   source. Pages are listed in `sdk-reference/pages.ts`.
- * - **Reference** is lookup: REST API conventions sit with the API index
- *   and the changelog. Library pages for
- *   `@secondlayer/stacks` live at stacks.secondlayer.tools.
- *
- * Pages only: no page has child pages. A new topic is a top-level row or a
- * section of an existing page, and the open page lists its own sections in
- * the sidebar.
- */
 export const DOCS_NAV: DocsNavGroup[] = [
 	{
 		label: "Start",
+		tab: "docs",
 		items: [
 			{ title: "Introduction", href: "/docs" },
 			{ title: "Keys and billing", href: "/docs/authentication" },
@@ -55,6 +24,7 @@ export const DOCS_NAV: DocsNavGroup[] = [
 	},
 	{
 		label: "Products",
+		tab: "docs",
 		items: [
 			{ title: "Archive", href: "/docs/archive" },
 			{ title: "Streams", href: "/docs/streams" },
@@ -65,17 +35,25 @@ export const DOCS_NAV: DocsNavGroup[] = [
 	},
 	{
 		label: "Tools",
+		tab: "docs",
 		items: [
 			{ title: "CLI", href: "/docs/cli" },
 			{ title: "SDK", href: "/docs/sdk" },
 			{ title: "Sinks", href: "/docs/sinks" },
 			{ title: "Deploy your app", href: "/docs/deploy" },
+		],
+	},
+	{
+		label: "Agents",
+		tab: "agents",
+		items: [
 			{ title: "MCP", href: "/docs/mcp" },
 			{ title: "Agent skill", href: "/docs/skills" },
 		],
 	},
 	{
 		label: "Guides",
+		tab: "guides",
 		items: [
 			{
 				title: "Listen for contract events",
@@ -113,6 +91,7 @@ export const DOCS_NAV: DocsNavGroup[] = [
 	},
 	{
 		label: "API reference",
+		tab: "reference",
 		items: [
 			{ title: "Index API", href: "/docs/api/index" },
 			{ title: "Streams API", href: "/docs/api/streams" },
@@ -124,10 +103,12 @@ export const DOCS_NAV: DocsNavGroup[] = [
 	},
 	{
 		label: "SDK reference",
+		tab: "reference",
 		items: sdkPages().map(({ title, href }) => ({ title, href })),
 	},
 	{
 		label: "Reference",
+		tab: "reference",
 		items: [
 			{ title: "REST conventions", href: "/docs/rest-api" },
 			{ title: "API reference", href: "/docs/api-reference" },
@@ -140,6 +121,7 @@ export interface DocsNavPage {
 	href: string;
 	title: string;
 	group: string;
+	tab: DocsTab;
 }
 
 export function docsNavPages(): DocsNavPage[] {
@@ -148,6 +130,43 @@ export function docsNavPages(): DocsNavPage[] {
 			href: item.href,
 			title: item.title,
 			group: group.label,
+			tab: group.tab,
 		})),
 	);
+}
+
+const TAB_LABELS: Record<DocsTab, string> = {
+	docs: "Docs",
+	guides: "Guides",
+	agents: "Agents",
+	reference: "Reference",
+};
+
+export const DOCS_TABS = (Object.keys(TAB_LABELS) as DocsTab[]).map((tab) => ({
+	tab,
+	label: TAB_LABELS[tab],
+	href: DOCS_NAV.find((group) => group.tab === tab)?.items[0]?.href ?? "/docs",
+}));
+
+export function docsTabOf(pathname: string): DocsTab {
+	const route = pathname.replace(/\/$/, "") || "/docs";
+	const page = docsNavPages().find((p) => p.href === route);
+	if (page) return page.tab;
+	if (route.startsWith("/docs/guides/")) return "guides";
+	if (route.startsWith("/docs/api/") || route.startsWith("/docs/sdk/")) {
+		return "reference";
+	}
+	return "docs";
+}
+
+export function docsTabGroups(tab: DocsTab): DocsNavGroup[] {
+	return DOCS_NAV.filter((group) => group.tab === tab);
+}
+
+export function docsGroupLabel(
+	group: DocsNavGroup,
+	tabGroupCount: number,
+): string | null {
+	const repeatsTab = group.label.toLowerCase() === group.tab;
+	return tabGroupCount > 1 && !repeatsTab ? group.label : null;
 }

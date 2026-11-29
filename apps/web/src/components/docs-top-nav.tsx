@@ -1,17 +1,19 @@
 "use client";
 
-import { AccountAvatar, AccountMenu } from "@/components/account-menu";
 import { DocsSearch } from "@/components/docs-search";
 import { HomeLink } from "@/components/home-link";
 import { Logo } from "@/components/logo";
-import { ProductsMenu } from "@/components/products-menu";
 import { useAuth } from "@/lib/auth";
+import { GITHUB_URL } from "@/lib/site";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useDocsDrawer } from "../app/(www)/docs/docs-drawer";
+import { DOCS_TABS, docsTabOf } from "../app/(www)/docs/nav";
 
 export function DocsTopNav() {
-	const { account, loading, logout } = useAuth();
+	const { account } = useAuth();
 	const { open, setOpen } = useDocsDrawer();
+	const tab = docsTabOf(usePathname());
 
 	return (
 		<header className="docs-top">
@@ -40,28 +42,41 @@ export function DocsTopNav() {
 					<Logo size={22} />
 					<span className="docs-mark-name">secondlayer</span>
 				</HomeLink>
-				<DocsSearch />
-				<nav className="docs-top-links" aria-label="Site">
-					<ProductsMenu className="docs-products" />
-					<Link href="/pricing">Pricing</Link>
-					{loading ? (
-						<span className="acct-chip-skeleton" aria-hidden="true" />
-					) : account ? (
-						<>
-							<AccountMenu account={account} onSignOut={logout} />
-							<span className="acct-mobile-avatar">
-								<AccountAvatar account={account} size={28} />
-							</span>
-						</>
-					) : (
-						<>
-							<Link href="/signin">Sign in</Link>
-							<Link href="/signin" className="start-free">
-								Start free
-							</Link>
-						</>
-					)}
+				<nav className="docs-tabs" aria-label="Sections">
+					{DOCS_TABS.map((t) => (
+						<Link
+							key={t.tab}
+							href={t.href}
+							aria-current={t.tab === tab ? "page" : undefined}
+						>
+							{t.label}
+						</Link>
+					))}
 				</nav>
+				<div className="docs-top-actions">
+					<button type="button" className="docs-quickstart">
+						Quickstart
+					</button>
+					<DocsSearch />
+					<a
+						className="docs-gh"
+						href={GITHUB_URL}
+						target="_blank"
+						rel="noopener noreferrer"
+						aria-label="GitHub"
+					>
+						<svg
+							width="16"
+							height="16"
+							viewBox="0 0 16 16"
+							fill="currentColor"
+							role="img"
+						>
+							<title>GitHub</title>
+							<path d="M8 0a8 8 0 0 0-2.5 15.6c.4 0 .5-.2.5-.4v-1.5c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.3.7.1-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.5 7.5 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.8-3.6 4 .3.3.6.8.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 0z" />
+						</svg>
+					</a>
+				</div>
 			</div>
 		</header>
 	);

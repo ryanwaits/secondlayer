@@ -1,70 +1,34 @@
 "use client";
 
-import { githubSourcePath, markdownPath } from "@/lib/docs-agent";
-import { copyMarkdown } from "@/lib/docs-clipboard";
+import { githubSourcePath } from "@/lib/docs-agent";
 import { GITHUB_URL } from "@/lib/site";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { docsNavPages } from "./nav";
-
-const FLASH_MS = 1500;
+import { type ReactNode, useEffect } from "react";
+import { docsNavPages, docsTabOf } from "./nav";
 
 function lookup(pathname: string) {
-	const pages = docsNavPages();
-	const at = pages.findIndex((p) => p.href === pathname);
+	const route = pathname.replace(/\/$/, "") || "/docs";
+	const tab = docsTabOf(route);
+	const pages = docsNavPages().filter((p) => p.tab === tab);
+	const at = pages.findIndex((p) => p.href === route);
 	if (at < 0) return null;
-	const page = pages[at];
-	return {
-		title: page.title,
-		prev: pages[at - 1],
-		next: pages[at + 1],
-	};
+	return { prev: pages[at - 1], next: pages[at + 1] };
 }
 
-function PageActions({ pathname }: { pathname: string }) {
-	const [copy, setCopy] = useState<"idle" | "done" | "failed">("idle");
-	const timer = useRef(0);
-
-	useEffect(() => () => clearTimeout(timer.current), []);
-
-	const hasMarkdown = docsNavPages().some(
-		(page) => page.href === pathname.replace(/\/$/, ""),
-	);
-	if (!hasMarkdown) return null;
-
-	const md = markdownPath(pathname);
-	const label =
-		copy === "done" ? "Copied" : copy === "failed" ? "Couldn't copy" : "Copy";
-
+function Arrow({ direction }: { direction: "prev" | "next" }) {
 	return (
-		<div className="docs-pact">
-			<button
-				type="button"
-				className="docs-pill"
-				title="Page and agent notes, as Markdown"
-				onClick={async () => {
-					const ok = await copyMarkdown(md).catch(() => false);
-					setCopy(ok ? "done" : "failed");
-					clearTimeout(timer.current);
-					timer.current = window.setTimeout(() => setCopy("idle"), FLASH_MS);
-				}}
-			>
-				<svg viewBox="0 0 16 16" aria-hidden="true">
-					<rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
-					<path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" />
-				</svg>
-				<span aria-live="polite">{label}</span>
-			</button>
-			<a
-				className="docs-pill"
-				href={md}
-				target="_blank"
-				rel="noopener noreferrer"
-			>
-				.md
-			</a>
-		</div>
+		<svg
+			viewBox="0 0 16 16"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.4"
+			aria-hidden="true"
+		>
+			<path
+				d={direction === "prev" ? "M13 8H3M7 4 3 8l4 4" : "M3 8h10M9 4l4 4-4 4"}
+			/>
+		</svg>
 	);
 }
 
@@ -116,39 +80,56 @@ export function DocsView({ children }: { children: ReactNode }) {
 	}, [pathname]);
 
 	return (
-		<>
-			<div className="docs-topline">
-				<PageActions pathname={pathname} />
-			</div>
-			<article className="docs-article" id="docs-article">
-				{children}
-				{info && (info.prev || info.next) ? (
-					<nav className="docs-pn" aria-label="Previous and next">
-						{info.prev ? (
-							<Link href={info.prev.href} rel="prev">
-								<span>← Previous</span>
-								<b>{info.prev.title}</b>
-							</Link>
-						) : (
-							<span />
-						)}
-						{info.next ? (
-							<Link href={info.next.href} rel="next">
-								<span>Next →</span>
-								<b>{info.next.title}</b>
-							</Link>
-						) : null}
-					</nav>
-				) : null}
-				<a
-					className="docs-edit"
-					href={`${GITHUB_URL}/blob/main/apps/web/src/app/(www)/${githubSourcePath(pathname)}`}
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					Edit on GitHub
-				</a>
-			</article>
-		</>
+		<article className="docs-article" id="docs-article">
+			{info && (info.prev || info.next) ? (
+				<div className="docs-titlenav">
+					{info.prev ? (
+						<Link
+							href={info.prev.href}
+							rel="prev"
+							aria-label={`Previous: ${info.prev.title}`}
+						>
+							<Arrow direction="prev" />
+						</Link>
+					) : null}
+					{info.next ? (
+						<Link
+							href={info.next.href}
+							rel="next"
+							aria-label={`Next: ${info.next.title}`}
+						>
+							<Arrow direction="next" />
+						</Link>
+					) : null}
+				</div>
+			) : null}
+			{children}
+			{info && (info.prev || info.next) ? (
+				<nav className="docs-pn" aria-label="Previous and next">
+					{info.prev ? (
+						<Link href={info.prev.href} rel="prev">
+							<span>Previous</span>
+							<b>{info.prev.title}</b>
+						</Link>
+					) : (
+						<span />
+					)}
+					{info.next ? (
+						<Link href={info.next.href} rel="next">
+							<span>Next</span>
+							<b>{info.next.title}</b>
+						</Link>
+					) : null}
+				</nav>
+			) : null}
+			<a
+				className="docs-edit"
+				href={`${GITHUB_URL}/blob/main/apps/web/src/app/(www)/${githubSourcePath(pathname)}`}
+				target="_blank"
+				rel="noopener noreferrer"
+			>
+				Edit on GitHub
+			</a>
+		</article>
 	);
 }

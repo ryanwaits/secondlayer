@@ -1,11 +1,10 @@
 import { DocsTopNav } from "@/components/docs-top-nav";
-import { Logo } from "@/components/logo";
 import { ogImage } from "@/lib/og";
 import { GITHUB_URL } from "@/lib/site";
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { DocsDrawerProvider } from "./docs-drawer";
+import { DocsRail } from "./docs-rail";
 import { DocsSidebar } from "./docs-sidebar";
 import { DocsView } from "./docs-view";
 import { DocsMovedAnchor } from "./moved-anchor";
@@ -40,8 +39,6 @@ export const metadata: Metadata = {
 };
 
 export default function DocsLayout({ children }: { children: ReactNode }) {
-	// The top bar spans the page; the shell below is the sidebar beside the
-	// article and footer, so the sidebar's sticky range runs to the page's end.
 	return (
 		<DocsDrawerProvider>
 			<DocsScrollTop />
@@ -53,20 +50,19 @@ export default function DocsLayout({ children }: { children: ReactNode }) {
 					<DocsView>{children}</DocsView>
 					<DocsTrail />
 				</main>
-				<footer className="docs-foot">
-					<div className="docs-foot-in">
-						<Logo size={18} />
-						<span>secondlayer docs</span>
-						<Link href="/docs/changelog">Changelog</Link>
-						<a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
-							GitHub
-						</a>
-						<span className="docs-foot-tag">
-							Instant data for apps on Bitcoin.
-						</span>
-					</div>
-				</footer>
+				<DocsRail />
 			</div>
+			<footer className="docs-foot">
+				<div className="docs-foot-in">
+					<span>
+						The{" "}
+						<a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
+							source code
+						</a>{" "}
+						is on GitHub.
+					</span>
+				</div>
+			</footer>
 		</DocsDrawerProvider>
 	);
 }

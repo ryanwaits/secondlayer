@@ -23,6 +23,7 @@ describe("docs sidebar invariant", () => {
 		"Start",
 		"Products",
 		"Tools",
+		"Agents",
 		"Guides",
 		"API reference",
 		"SDK reference",
