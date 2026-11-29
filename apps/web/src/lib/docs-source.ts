@@ -18,6 +18,7 @@ import apiNav from "@/generated/openapi-nav.json";
 import { AGENT_SETUP } from "@/lib/agent-prompts";
 import { markdownFence } from "@/lib/code/annotations";
 import { docsSearchPool } from "@/lib/command-center/items";
+import { SITE, markdownPath } from "@/lib/docs-agent";
 import type { DocsSearchDoc } from "@/lib/docs-bm25";
 import GithubSlugger from "github-slugger";
 
@@ -106,6 +107,42 @@ export function mdxToMarkdown(source: string): string {
 	);
 }
 
+/**
+ * Points docs links at their markdown twins so an agent that follows one stays
+ * in markdown, and returns the linked pages in first-seen order.
+ */
+export function linkMarkdownTwins(
+	markdown: string,
+	pages: DocsPage[],
+	self: string,
+): { markdown: string; linked: DocsPage[] } {
+	const byHref = new Map(pages.map((page) => [page.href, page]));
+	const linked = new Map<string, DocsPage>();
+	const out = markdown
+		.split(/(^(?:`{3,}|~{3,})[^\n]*\n[\s\S]*?^(?:`{3,}|~{3,})[ \t]*$)/m)
+		.map((part, i) =>
+			i % 2
+				? part
+				: part.replace(
+						/\]\((\/docs(?:\/[^)#\s]*)?)(#[^)\s]*)?\)/g,
+						(m, path: string, anchor = "") => {
+							const page = byHref.get(path);
+							if (!page) return m;
+							if (path !== self) linked.set(path, page);
+							return `](${SITE}${markdownPath(path)}${anchor})`;
+						},
+					),
+		)
+		.join("");
+	return { markdown: out, linked: [...linked.values()] };
+}
+
+function readNextMarkdown(linked: DocsPage[]): string {
+	return `## Read next\n\n${linked
+		.map((page) => `- [${page.title}](${SITE}${markdownPath(page.href)})`)
+		.join("\n")}`;
+}
+
 export async function readDocsMarkdown(
 	href: string,
 	{ setup = true }: { setup?: boolean } = {},
@@ -127,7 +164,11 @@ export async function readDocsMarkdown(
 				.replace("<SdkReference />", SDK_REFERENCE_SLOT);
 		}
 		const { notes, rest } = extractAgentNotes(source);
-		const markdown = mdxToMarkdown(rest);
+		const { markdown, linked } = linkMarkdownTwins(
+			mdxToMarkdown(rest),
+			docsPages(),
+			href,
+		);
 		// The reference bodies are components, which mdxToMarkdown strips; their
 		// markdown comes from the same data the pages render.
 		const packageBody = packagePageMarkdown(href);
@@ -141,6 +182,7 @@ export async function readDocsMarkdown(
 					: packageBody
 						? `${markdown}\n\n${packageBody}`
 						: markdown;
+		if (setup && linked.length) out += `\n\n${readNextMarkdown(linked)}`;
 		if (notes) out += `\n\n## Notes for agents\n\n${notes}`;
 		if (setup) out += `\n\n${AGENT_SETUP_MD}`;
 		return out;
