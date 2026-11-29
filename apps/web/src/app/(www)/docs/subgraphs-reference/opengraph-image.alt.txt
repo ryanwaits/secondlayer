@@ -1,1 +1,0 @@
-@secondlayer/subgraphs — secondlayer docs

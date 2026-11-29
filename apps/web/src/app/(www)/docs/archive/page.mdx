@@ -2,8 +2,6 @@
 
 Signed chain history. Check yours against it, repair what diverges, or boot a fresh instance from it.
 
-<Yields page="archive" />
-
 ## Restore a fresh instance
 
 Bootstrap reads the [signed digest](hover:sig) before a single row, restores [genesis to the archive tip](hover:cov), and does it in [hours instead of weeks](hover:est).
@@ -20,14 +18,13 @@ signature  verified
   restore from archive ~2.3 hours
 ```
 
-Bootstrap refuses a database that already holds blocks; use `secondlayer repair` for an existing instance.
+Bootstrap refuses a database that already holds blocks: use `repair` for an existing instance.
 
 | Flag | Effect |
 | --- | --- |
 | `--to-block <n>` | Stop early |
+| `--from-block <n>` | Restore forward-only, whole partitions at or after it; everything below is declared out of scope, not divergence. The disk floor at boot stays the full-history one |
 | `-y` | Skip the prompt |
-
-`--from-block <n>` restores forward-only: whole partitions at or after that block. Everything below is declared out of scope rather than missing, so `verify` doesn't read it as divergence. The tradeoff: the disk floor at boot is still the full-history one.
 
 ## Repair what diverges
 
@@ -45,19 +42,14 @@ HEIGHT   ACTION   LOCAL         ARCHIVE
 8501111  replace  0xd4deb46c6d  0xedb6ba8322
 ```
 
-Each partition is hashed against the signed digest before any row is read. A replaced block's transactions, events and state writes are rewritten with it. One transaction per partition, so an interrupted repair leaves no half-corrected range.
+Each partition is hashed against the signed digest before any row is read, and a replaced block's transactions, events and state writes are rewritten with it. One transaction per partition, so an interrupted repair leaves no half-corrected range.
 
-<Callout type="warning" title="Heights the archive doesn't have">
-
-Local heights absent from the archive are reported, never deleted, because transactions and events reference them.
-
-</Callout>
-
-Decoded rows are not rebuilt. Re-run your decoders for repaired ranges.
+- Local heights absent from the archive are reported, never deleted: transactions and events reference them.
+- Decoded rows are not rebuilt; re-run your decoders for repaired ranges.
 
 ## Check it
 
-Read-only; digests stay on your machine. The archive is a best-effort public utility, not a hosted service. Verification is free and always will be. A range that diverges looks like this:
+Read-only, free, and digests stay on your machine. The archive is a best-effort public utility, not a hosted service. A diverging range:
 
 ```text ~/secondlayer exit=1
 $ secondlayer verify raw --against https://archive.secondlayer.tools/latest.json
@@ -71,11 +63,9 @@ RANGE              DATASET  STATUS        EXPECTED  LOCAL
 These ranges hold different data than the signed archive.
 ```
 
-Verify then names each diverging block and what differs in it, read free from the archive's per-block digests, and prints a repair command for every diverging range. `--json` lists every height under `divergent_heights`; older snapshots report ranges only.
+Verify names each diverging block and prints a repair command per range. `--json` lists every height under `divergent_heights`; older snapshots report ranges only.
 
-<Seam page="archive" />
-
-## Which command
+### Which command
 
 | Job | Command |
 | --- | --- |
@@ -91,35 +81,20 @@ Verify then names each diverging block and what differs in it, read free from th
 | Read the node attestation | `GET attestations/<digest>/node.json` |
 | Read operational status | `GET status.json` |
 
-`<latest.json>` is the signed pointer. Start there.
+`<latest.json>` is the signed pointer: start there. `verify`, `repair` and `bootstrap` each also live under `secondlayer archive`; examples use the short form.
 
-Each also lives under `archive`; examples use the short form.
-
-| Short | Same as |
-| --- | --- |
-| `secondlayer verify` | `secondlayer archive verify` |
-| `secondlayer repair` | `secondlayer archive repair` |
-| `secondlayer bootstrap` | `secondlayer archive bootstrap` |
-
-## Targets
+### Targets
 
 | Target | Checks |
 | --- | --- |
 | `raw` | `blocks`, `transactions`, `events`, `state_writes` |
 | `all` | Every dataset the manifest publishes |
 
-The archive publishes digests for the `raw` datasets only.
+The archive publishes digests for the `raw` datasets only. `decode:<name>` and `subgraph:<name>` parse but have nothing to compare against yet (exit `2`): check subgraph rows with [`secondlayer verify subgraph <name> --replay`](/docs/subgraphs#check-rows).
 
-- `decode:<name>` and `subgraph:<name>` parse, but have nothing to compare against yet: exit `2`.
-- To check subgraph rows, run [`secondlayer verify subgraph <name> --replay`](/docs/subgraphs#check-rows).
+### Exit codes
 
-## Reading the output
-
-Clean output exits `0`. Divergence names the ranges, as in [Check it](#check-it).
-
-Equal row counts with differing data means the same heights hold different blocks: a fork point left on the losing branch.
-
-## Exit codes
+Equal row counts with differing data mean the same heights hold different blocks: a fork point left on the losing branch.
 
 | Code | Meaning |
 | --- | --- |
@@ -127,9 +102,9 @@ Equal row counts with differing data means the same heights hold different block
 | `1` | Divergence found; every divergent range is listed. |
 | `2` | Unanchored: the archive was unreachable or its signature failed. |
 
-`2` is never success. Not being able to check differs from being fine.
+`2` is never success: not being able to check differs from being fine.
 
-## Flags
+### Flags
 
 | Flag | Effect |
 | --- | --- |
@@ -144,17 +119,15 @@ Equal row counts with differing data means the same heights hold different block
 | `--insecure` | Compare without verifying the signature. Result is unverified. |
 | `--json` | Machine-readable report on stdout. |
 
-## From your instance's API
+### From your instance's API
 
-`POST /v1/archive/verify` runs the same raw-identity check on the instance itself, read-only, with the archive URL in the body. Body fields and responses: [API reference](/docs/api-reference#verify-archive).
+`POST /v1/archive/verify` runs the raw-identity check on the instance, read-only ([API reference](/docs/api-reference#verify-archive)). A failed signature is a `200 unanchored`, never `clean`.
 
 | Answer | Means |
 | --- | --- |
 | `clean` | Local data matches the archive |
 | `diverged` | Divergence found |
 | `unanchored` | The archive was unreachable or its signature failed |
-
-A failed signature is a `200 unanchored`, never `clean`.
 
 ```ts
 const result = await sl.archive.verify({
@@ -164,28 +137,24 @@ const result = await sl.archive.verify({
 });
 ```
 
-The tradeoff against the CLI: identity digests only. `--deep` is CLI-only.
+The tradeoff against the CLI: identity digests only; `--deep` is CLI-only.
 
 ## About the archive
 
-What the archive costs, what it is, and how much each range is worth.
-
 ### Credits
 
-Bootstrap, backfill, and reindex fetch from the archive metered per partition bundle, quoted against your balance before anything is charged; verification is free.
-
-`secondlayer archive quote --against <archive>` prices a fetch without charging. It exits `2` when your balance falls short.
+Bootstrap, backfill and reindex fetch metered per partition bundle, quoted before anything is charged; verification is free. `secondlayer archive quote --against <archive>` prices a fetch and exits `2` when your balance falls short.
 
 | Flag | Effect |
 | --- | --- |
 | `--from-block` / `--to-block` | Narrow the fetch |
 | `--flow repair` | Price a repair |
 
-Buy with <Cmd>secondlayer credits buy</Cmd>. Packs, balance, and how the quote/confirm flow works: [credits](/docs/authentication#archive-fetches).
+Buy with <Cmd>secondlayer credits buy</Cmd>; packs and the quote flow: [credits](/docs/authentication#archive-fetches).
 
 ### What the archive is
 
-Immutable, digest-addressed Parquet partitions on R2, published from a repeatable-read snapshot of a production Stacks index, one partition per 50,000 blocks.
+Immutable, digest-addressed Parquet partitions on R2 from a repeatable-read snapshot of a production index, one per 50,000 blocks.
 
 | Dataset | One row per |
 | --- | --- |
@@ -194,8 +163,7 @@ Immutable, digest-addressed Parquet partitions on R2, published from a repeatabl
 | `events` | Event, in block order |
 | `state_writes` | Clarity state change a block made, named per key, so each can be [checked against the block's state root](/docs/verification#check-a-block) |
 
-- `state_writes` appears once the archive is exported from a stack that holds it from genesis, after the December 2026 cutover.
-- Until then a manifest simply leaves it out. That means not published, never empty, and bootstrap, verify and repair skip it.
+`state_writes` appears once the archive is exported from a stack that holds it from genesis (after the December 2026 cutover). Until then a manifest leaves it out: not published, never empty, and bootstrap, verify and repair skip it.
 
 | Object | Contents |
 | --- | --- |
@@ -207,26 +175,17 @@ Immutable, digest-addressed Parquet partitions on R2, published from a repeatabl
 | `status.json` | Short-cache operational state: `fresh`, `lagging`, `stale`, `gap`, `failed-audit`, `source-unavailable`. `source.decoder_head` is the running Index decoder; `archive.coverage_to_block` is the last signed publish; `next_publish_at` is when the next one starts (UTC). |
 | `reports/incidents/` | Signed incident reports, newest first via `index.json`. |
 
-Publishing is append-only. Each partition carries a SHA-256 over its bytes and a semantic-v1 digest over its canonical encoding. The manifest is ed25519-signed.
+Publishing is append-only: each partition carries a SHA-256 and a semantic-v1 digest, and the manifest is ed25519-signed.
 
 ### Assurance levels
 
-The manifest states one assurance level per range:
-
-- `db-reconstructive`
-- `node-attested`
-- `observer-attested`
-
-What each means: [Verify](/docs/verification#archive-assurance-levels).
-
-[CLI](/docs/cli) for the full command set; [Verify](/docs/verification) for everything else you can check, from a transaction to a block.
+The manifest states one level per range: `db-reconstructive`, `node-attested` or `observer-attested` ([what each means](/docs/verification#archive-assurance-levels)). Everything else you can check: [Verify](/docs/verification).
 
 export const agent = `
-- Verify local data: 'secondlayer verify raw --against <latest.json>' (blocks, transactions, events, and state_writes when the manifest publishes it), or 'secondlayer verify all'. Exit 0, 1, 2 as documented; --quick, --deep and --anchor change depth.
-- Repair: 'secondlayer repair --against <archive>' is a dry run; add --apply to write. It names exact heights, refuses unsigned objects, and never deletes local heights the archive lacks.
-- Public on archive.secondlayer.tools: latest.json, status.json, snapshots/, digests/, reports/, attestations/. Data partitions (blocks/, transactions/, events/, state_writes/) answer 403 there; fetch them through bootstrap/repair (the metered gate). Mirrors and local archives are free.
-- A manifest without state_writes partitions has not published that dataset; it is not empty. Bootstrap, verify and repair then skip it. Divergent state_writes ranges are reported per range, not per height.
-- Bootstrap an empty instance: 'secondlayer bootstrap --against <manifest>'. A non-empty database is refused (use 'secondlayer repair'). Flags: --to-block, -y.
+- Verify: 'secondlayer verify raw --against <latest.json>' (or 'verify all'); exit 0 clean, 1 diverged, 2 unanchored. --deep adds payload digests.
+- Repair: 'secondlayer repair --against <archive>' is a dry run; add --apply to write. It never deletes local heights the archive lacks.
+- Public on archive.secondlayer.tools: latest.json, status.json, snapshots/, digests/, reports/, attestations/. Data partitions answer 403 there; bootstrap and repair fetch them through the metered gate.
+- Bootstrap an empty instance with 'secondlayer bootstrap --against <manifest>'; a non-empty database is refused.
 `;
 
 export const metadata = {

@@ -11,7 +11,6 @@ import {
 	sdkClientMarkdown,
 	sdkReferenceMarkdown,
 } from "@/app/(www)/docs/sdk-reference/markdown";
-import { PACKAGE_PAGES } from "@/app/(www)/docs/sdk-reference/pages";
 import { methodNav } from "@/app/(www)/docs/sdk-reference/reference";
 import { promptProduct } from "@/components/docs-prompt/prompts";
 import docsPhrasings from "@/generated/docs-phrasings.json";
@@ -178,7 +177,6 @@ export type DocsHeading = {
 const GENERATED_PAGES = new Set([
 	"/docs/api-reference",
 	"/docs/sdk",
-	...PACKAGE_PAGES.filter((p) => p.key === "subgraphs").map((p) => p.href),
 	"/docs/changelog",
 ]);
 

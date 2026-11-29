@@ -84,7 +84,7 @@ export type PackagePageInfo = {
 export const PACKAGE_PAGES: PackagePageInfo[] = [
 	{
 		key: "subgraphs",
-		href: "/docs/subgraphs-reference",
+		href: "/docs/subgraphs",
 		title: "Subgraphs package",
 		specifier: "@secondlayer/subgraphs",
 		guide: { title: "Subgraphs guide", href: "/docs/subgraphs" },

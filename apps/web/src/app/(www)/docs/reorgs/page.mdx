@@ -57,6 +57,15 @@ How you read decides how much rollback code you write.
 - Delivery after a rewind is at least once, so keep writes idempotent.
 - The fork block itself is re-delivered, which is why the delete is inclusive.
 
+A consumer rewinds under these rules:
+
+| Rule | Detail |
+| --- | --- |
+| Scope | Only forks at or below your checkpoint roll back; a fork above it has nothing to undo |
+| Depth | A rewind deeper than `maxRollbackDepth` (default 1000 blocks) is refused before anything is deleted |
+| Idle | On empty pages the loop polls `reorgs.list`, so a fork that lands while idle at the tip is caught, at one extra request per idle poll |
+| Genesis | A fork at genesis hands `onReorg` a `null` cursor |
+
 By hand, roll back rows whose cursor falls inside `orphaned_range`, then re-fetch from `new_canonical_tip`. Both bounds are `<block_height>:<event_index>` cursors; on transaction-keyed feeds, compare by the block height. A consumer does all of this for you.
 
 ## Skip Them

@@ -72,6 +72,30 @@ curl "$SECONDLAYER_API_URL/v1/subgraphs/sbtc-flows/transfers" \
 
 An unrecognized param is a `400`, and the error suggests the closest valid one. Paging params: [Cursors and Pages](/docs/cursors#page-through-it).
 
+### Several Concerns, One Cursor
+
+On Streams, `filters` names each concern and the server ORs them into one scan, so tracking sBTC mints and treasury spends takes one loop, one cursor and one checkpoint.
+
+```ts
+await sl.streams.events.consume({
+  filters: {
+    peg: { types: ["ft_transfer"], assetIdentifier: `${SBTC}::sbtc-token` },
+    treasury: { types: ["stx_transfer"], sender: TREASURY },
+  },
+  on: {
+    peg: (events) => events.map((event) => event.payload.asset_identifier),
+    treasury: (events) => events.map((event) => event.payload.sender),
+  },
+});
+```
+
+| Rule | Detail |
+| --- | --- |
+| Types | Each label's declared types narrow its handler, so `event.payload` is typed without a guard; a label missing from `on` is a compile error |
+| Order | A label's events arrive in cursor order; labels don't interleave within a page. Add `onBatch` for strict global order |
+| Cursor | Computed over the block's full event set, so you can add or drop labels between restarts and keep the checkpoint |
+| REST | One JSON query param: `filters={"peg":{"types":["ft_transfer"]}}`; each event echoes `"matched": ["peg"]`. SSE takes the same param |
+
 ## Aggregates
 
 Scalar aggregates run over the same filtered set as the list and count endpoints.

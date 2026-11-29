@@ -39,7 +39,7 @@ secondlayer index runes activity [--rune] [--address] [--kind etch,mint,transfer
 
 - Amounts (`premine`, `supply`, `burned`, `mints`) are u128 decimal strings: keep them `bigint`, never `Number()`. `supply` is `premine + mints × terms.amount`.
 - Txids come back without `0x`.
-- The raw per-transaction events are on [Streams](/docs/streams#bitcoin-events-runes) with `chain=bitcoin`; to keep a copy, [index Runes into your own database](/docs/streams#index-runes-into-your-own-database).
+- The raw per-transaction events are on [Streams](/docs/streams#bitcoin-events-runes) with `chain=bitcoin`; to keep a copy, run the same checkpointed loop with `chain: "bitcoin"`.
 
 ## Run It on Your Box
 

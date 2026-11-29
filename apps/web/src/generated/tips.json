@@ -8605,59 +8605,59 @@
 		"AggregateResult": {
 			"kind": "type",
 			"summary": "Result shape inferred from an AggregateSpec.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-AggregateResult"
 		},
 		"AnyEvent": {
 			"kind": "type",
 			"summary": "Union of every event payload.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-AnyEvent"
 		},
 		"buildEvent": {
 			"kind": "method",
 			"summary": "Builds a handler-shaped event for a source, typed by that source's filter.",
 			"sig": "buildEvent(source: F, payload: Record<string, unknown>, options?: …): EventForFilter<F>",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-buildEvent"
 		},
 		"buildEventPayload": {
 			"kind": "method",
 			"summary": "Build a typed event payload based on the source filter type.",
 			"sig": "buildEventPayload(filter: SubgraphFilter, tx: TxRecord, event: EventRecord | null): Record<string, unknown>",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-buildEventPayload"
 		},
 		"camelizeKeys": {
 			"kind": "method",
 			"summary": "Camelizes object keys recursively, the way print payloads are.",
 			"sig": "camelizeKeys(obj: unknown): unknown",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-camelizeKeys"
 		},
 		"canSparseScan": {
 			"kind": "method",
 			"summary": "Tells whether a subgraph can skip blocks without its events.",
 			"sig": "canSparseScan(subgraph: SubgraphDefinition): boolean",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-canSparseScan"
 		},
 		"ChainReadCacheMode": {
 			"kind": "type",
 			"summary": "How long a read stays valid.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-ChainReadCacheMode"
 		},
 		"ChainReadError": {
 			"kind": "type",
 			"summary": "A handler asked for something no node can answer: a function missing from the ABI, or one that isn't read-only.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-ChainReadError"
 		},
 		"ChainReadMethods": {
 			"kind": "type",
 			"summary": "The camelCased read methods of an ABI.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-ChainReadMethods"
 		},
 		"ChainReadOptions": {
@@ -8669,27 +8669,27 @@
 					"type": "ChainReadCacheMode"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-ChainReadOptions"
 		},
 		"checkPin": {
 			"kind": "method",
 			"summary": "Checks a served pin against the served bundle.",
 			"sig": "checkPin(served: …, def: SubgraphDefinition): PinCheck",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-checkPin"
 		},
 		"ColumnToTS": {
 			"kind": "type",
 			"summary": "Maps a ColumnType string literal to its TypeScript equivalent",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-ColumnToTS"
 		},
 		"compareRows": {
 			"kind": "method",
 			"summary": "Compares replayed tables with the served ones over a block range.",
 			"sig": "compareRows(schema: SubgraphSchema, replayed: …, served: Map<string, Row[]>): RowComparison",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-compareRows"
 		},
 		"ComparisonFilter": {
@@ -8730,14 +8730,14 @@
 				}
 			],
 			"more": 1,
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-ComparisonFilter"
 		},
 		"computePin": {
 			"kind": "method",
 			"summary": "Content hash over everything that shapes a subgraph's rows.",
 			"sig": "computePin(input: PinInput): string",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-computePin"
 		},
 		"ContractCallEvent": {
@@ -8777,7 +8777,7 @@
 					"type": "…"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-ContractCallEvent"
 		},
 		"ContractCallFilter": {
@@ -8813,90 +8813,90 @@
 					"type": "{ from: string; field: string }"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-ContractCallFilter"
 		},
 		"ContractCallPayload": {
 			"kind": "type",
 			"summary": "Contract-call payload.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-ContractCallPayload"
 		},
 		"createTestContext": {
 			"kind": "method",
 			"summary": "Builds an in-memory context for a subgraph's schema.",
 			"sig": "createTestContext(schema: S, options?: …): TestSubgraphContext<S>",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-createTestContext"
 		},
 		"ctx.client.contract": {
 			"kind": "method",
 			"summary": "Reads a contract's read-only functions at the block being processed.",
 			"sig": "ctx.client.contract(contractId: string, abi: unknown, options?: ChainReadOptions): …",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-ctx-client-contract"
 		},
 		"ctx.delete": {
 			"kind": "method",
 			"summary": "Queues deletion of the rows matching where.",
 			"sig": "ctx.delete(table: T, where: RowWhere<S, T>): void",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-ctx-delete"
 		},
 		"ctx.findMany": {
 			"kind": "method",
 			"summary": "Returns every row matching where, in insertion order.",
 			"sig": "ctx.findMany(table: T, where: RowWhere<S, T>): …",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-ctx-findMany"
 		},
 		"ctx.findOne": {
 			"kind": "method",
 			"summary": "Returns the first row matching where, or null.",
 			"sig": "ctx.findOne(table: T, where: RowWhere<S, T>): …",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-ctx-findOne"
 		},
 		"ctx.increment": {
 			"kind": "method",
 			"summary": "Adds signed deltas to a counter row, creating it if missing.",
 			"sig": "ctx.increment(table: T, key: …, deltas: …): void",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-ctx-increment"
 		},
 		"ctx.insert": {
 			"kind": "method",
 			"summary": "Queues a new row for a table.",
 			"sig": "ctx.insert(table: T, row: WriteRow<S[T]>): void",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-ctx-insert"
 		},
 		"ctx.update": {
 			"kind": "method",
 			"summary": "Queues an update to the rows matching where.",
 			"sig": "ctx.update(table: T, where: RowWhere<S, T>, set: …): void",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-ctx-update"
 		},
 		"ctx.upsert": {
 			"kind": "method",
 			"summary": "Inserts a row, or updates the one with the same key.",
 			"sig": "ctx.upsert(table: T, key: K, row: …): void",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-ctx-upsert"
 		},
 		"defineSchema": {
 			"kind": "method",
 			"summary": "Declares a schema you can hoist out of defineSubgraph() and reuse.",
 			"sig": "defineSchema(schema: S): S",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-defineSchema"
 		},
 		"defineSubgraph": {
 			"kind": "method",
 			"summary": "Declares a subgraph and keeps its source and schema literal types.",
 			"sig": "defineSubgraph(def: TypedSubgraphDefinition<Sources, S>): TypedSubgraphDefinition<Sources, S>",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-defineSubgraph"
 		},
 		"DeployDiff": {
@@ -8928,7 +8928,7 @@
 					"type": "Record<string, string[][]>"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-DeployDiff"
 		},
 		"DeployPlan": {
@@ -8948,28 +8948,28 @@
 					"type": "string[]"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-DeployPlan"
 		},
 		"deploySchema": {
 			"kind": "method",
 			"summary": "Deploys a subgraph schema to the database.",
 			"sig": "deploySchema(db: AnyDb, def: SubgraphDefinition, handlerPath: string, opts?: …): …",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-deploySchema"
 		},
 		"deriveVerification": {
 			"kind": "method",
 			"summary": "Derive how far a subgraph's rows can be checked.",
 			"sig": "deriveVerification(def: …, findings?: readonly HandlerFinding[]): SubgraphVerification",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-deriveVerification"
 		},
 		"diffSchema": {
 			"kind": "method",
 			"summary": "Compare two multi-table subgraph schemas and return differences.",
 			"sig": "diffSchema(existing: SubgraphSchema, incoming: SubgraphSchema): TableDiff",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-diffSchema"
 		},
 		"DrizzleGenOptions": {
@@ -8981,7 +8981,7 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-DrizzleGenOptions"
 		},
 		"ErasedChainReadClient": {
@@ -8993,13 +8993,13 @@
 					"type": "…"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-ErasedChainReadClient"
 		},
 		"EventForFilter": {
 			"kind": "type",
 			"summary": "The event payload a handler receives for a given source filter.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-EventForFilter"
 		},
 		"EventRecord": {
@@ -9031,7 +9031,7 @@
 					"type": "\"vm\""
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-EventRecord"
 		},
 		"EventTrace": {
@@ -9059,7 +9059,7 @@
 					"type": "{ table: string; keys: string[] }[]"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-EventTrace"
 		},
 		"FactoryScope": {
@@ -9071,14 +9071,14 @@
 					"type": "{ from: string; field: string }"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-FactoryScope"
 		},
 		"filterFieldsByType": {
 			"kind": "method",
 			"summary": "Lists the fields each source filter type accepts.",
 			"sig": "filterFieldsByType(): { type: string; fields: string[] }[]",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-filterFieldsByType"
 		},
 		"FindManyPage": {
@@ -9098,7 +9098,7 @@
 					"type": "SubgraphTip"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-FindManyPage"
 		},
 		"FtTransferFilter": {
@@ -9130,14 +9130,14 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-FtTransferFilter"
 		},
 		"generateDrizzleSchema": {
 			"kind": "method",
 			"summary": "Generates Drizzle table definitions for a subgraph's tables.",
 			"sig": "generateDrizzleSchema(def: SubgraphDefinition, opts?: DrizzleGenOptions): string",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-generateDrizzleSchema"
 		},
 		"GeneratedSQL": {
@@ -9153,35 +9153,35 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-GeneratedSQL"
 		},
 		"generateIndexSchema": {
 			"kind": "method",
 			"summary": "Generates a typed schema for Index tables.",
 			"sig": "generateIndexSchema(target: IndexCodegenTarget, opts?: IndexCodegenOptions): string",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-generateIndexSchema"
 		},
 		"generateKyselySchema": {
 			"kind": "method",
 			"summary": "Generates Kysely table interfaces for a subgraph's tables.",
 			"sig": "generateKyselySchema(def: SubgraphDefinition, opts?: KyselyGenOptions): string",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-generateKyselySchema"
 		},
 		"generatePrismaSchema": {
 			"kind": "method",
 			"summary": "Generates a Prisma schema for a subgraph's tables.",
 			"sig": "generatePrismaSchema(def: SubgraphDefinition, opts?: PrismaGenOptions): string",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-generatePrismaSchema"
 		},
 		"generateSubgraphSQL": {
 			"kind": "method",
 			"summary": "Generates PostgreSQL DDL statements for a subgraph definition.",
 			"sig": "generateSubgraphSQL(def: SubgraphDefinition, schemaNameOverride?: string): GeneratedSQL",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-generateSubgraphSQL"
 		},
 		"HandlerFinding": {
@@ -9213,20 +9213,20 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-HandlerFinding"
 		},
 		"HandlerReadError": {
 			"kind": "type",
 			"summary": "A ctx read failed for a reason outside the handler.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-HandlerReadError"
 		},
 		"hasBreakingChanges": {
 			"kind": "method",
 			"summary": "Tells whether a schema diff is breaking, with the reasons.",
 			"sig": "hasBreakingChanges(diff: TableDiff): { breaking: boolean; reasons: string[] }",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-hasBreakingChanges"
 		},
 		"IndexCodegenOptions": {
@@ -9246,13 +9246,13 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-IndexCodegenOptions"
 		},
 		"IndexCodegenTarget": {
 			"kind": "type",
 			"summary": "A portable, typed schema target for the public Index read domain.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-IndexCodegenTarget"
 		},
 		"IndexContractCallRow": {
@@ -9293,7 +9293,7 @@
 				}
 			],
 			"more": 1,
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-IndexContractCallRow"
 		},
 		"IndexEventRow": {
@@ -9334,52 +9334,52 @@
 				}
 			],
 			"more": 1,
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-IndexEventRow"
 		},
 		"InferColumnType": {
 			"kind": "type",
 			"summary": "Infer TS type for a single column definition, respecting nullable",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-InferColumnType"
 		},
 		"InferContext": {
 			"kind": "type",
 			"summary": "The typed handler context for a subgraph definition — for annotating helpers extracted out of a handler:",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-InferContext"
 		},
 		"inferPrintTopics": {
 			"kind": "method",
 			"summary": "Infers per-topic field schemas from sampled print events.",
 			"sig": "inferPrintTopics(samples: PrintSample[]): InferredTopicSchema[]",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-inferPrintTopics"
 		},
 		"InferSubgraphClient": {
 			"kind": "type",
 			"summary": "Infer a typed client object from a subgraph definition shape",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-InferSubgraphClient"
 		},
 		"InferTableRow": {
 			"kind": "type",
 			"summary": "Infer the row shape for a single table definition",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-InferTableRow"
 		},
 		"isDeterminismViolation": {
 			"kind": "method",
 			"summary": "Tells whether a deploy must be refused for breaking determinism.",
 			"sig": "isDeterminismViolation(v: SubgraphVerification): boolean",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-isDeterminismViolation"
 		},
 		"isStreamsIndexEligible": {
 			"kind": "method",
 			"summary": "Tells whether a subgraph's sources can be read from the Streams index.",
 			"sig": "isStreamsIndexEligible(subgraph: SubgraphDefinition): boolean",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-isStreamsIndexEligible"
 		},
 		"KyselyGenOptions": {
@@ -9391,14 +9391,14 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-KyselyGenOptions"
 		},
 		"loadDeterministicDefinition": {
 			"kind": "method",
 			"summary": "Loads a bundled handler into a fresh deterministic realm.",
 			"sig": "loadDeterministicDefinition(handlerCode: string): Promise<SubgraphDefinition>",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-loadDeterministicDefinition"
 		},
 		"NftTransferFilter": {
@@ -9426,26 +9426,26 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-NftTransferFilter"
 		},
 		"NondeterminismError": {
 			"kind": "type",
 			"summary": "A handler broke the determinism contract at runtime.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-NondeterminismError"
 		},
 		"pgSchemaName": {
 			"kind": "method",
 			"summary": "Convert a subgraph name to its PostgreSQL schema name.",
 			"sig": "pgSchemaName(subgraphName: string): string",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-pgSchemaName"
 		},
 		"PinCheck": {
 			"kind": "type",
 			"summary": "Whether a served pin matches the served bundle.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-PinCheck"
 		},
 		"PinInput": {
@@ -9473,7 +9473,7 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-PinInput"
 		},
 		"PinnedPrintEventFilter": {
@@ -9509,43 +9509,43 @@
 					"type": "PrintEventPrints"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-PinnedPrintEventFilter"
 		},
 		"PrintDataOf": {
 			"kind": "type",
 			"summary": "event.data for one topic.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-PrintDataOf"
 		},
 		"PrintEventFilter": {
 			"kind": "type",
 			"summary": "Print-event filter.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-PrintEventFilter"
 		},
 		"PrintEventFor": {
 			"kind": "type",
 			"summary": "Print event typed per topic.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-PrintEventFor"
 		},
 		"PrintEventPrints": {
 			"kind": "type",
 			"summary": "Per-topic field schema for a print_event source.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-PrintEventPrints"
 		},
 		"PrintField": {
 			"kind": "type",
 			"summary": "One declared field of a print payload.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-PrintField"
 		},
 		"PrintFieldToTS": {
 			"kind": "type",
 			"summary": "TS type of one declared print field (nested tuples and lists included).",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-PrintFieldToTS"
 		},
 		"PrintSample": {
@@ -9565,7 +9565,7 @@
 					"type": "string | null"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-PrintSample"
 		},
 		"PrismaGenOptions": {
@@ -9585,14 +9585,14 @@
 					"type": "boolean"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-PrismaGenOptions"
 		},
 		"probeHandlers": {
 			"kind": "method",
 			"summary": "Run handlers against pre-built sample payloads in memory (no Index, no Postgres).",
 			"sig": "probeHandlers(def: ProbeHandlersDef, samples: …): Promise<ProbeHandlersResult>",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-probeHandlers"
 		},
 		"ProbeHandlersDef": {
@@ -9612,7 +9612,7 @@
 					"type": "Record<string, unknown>"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-ProbeHandlersDef"
 		},
 		"ProbeHandlersResult": {
@@ -9636,35 +9636,35 @@
 					"type": "string[]"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-ProbeHandlersResult"
 		},
 		"readContractAt": {
 			"kind": "method",
 			"summary": "Reads a contract's read-only functions from a handler, with typed results.",
 			"sig": "readContractAt(ctx: { client: ErasedChainReadClient }, contractId: string, abi: C, options?: ChainReadOptions): { read: ChainReadMethods<C> }",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-readContractAt"
 		},
 		"renderDeployPlan": {
 			"kind": "method",
 			"summary": "Render the DDL a deploy would run, without executing.",
 			"sig": "renderDeployPlan(def: SubgraphDefinition, schemaName?: string): DeployPlan",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-renderDeployPlan"
 		},
 		"replayBlocks": {
 			"kind": "method",
 			"summary": "The replay loop over an injected verifier.",
 			"sig": "replayBlocks(deps: ReplayDeps, opts: …): Promise<ReplayResult>",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-replayBlocks"
 		},
 		"replayContracts": {
 			"kind": "method",
 			"summary": "Lists the contracts a state subgraph's writes come from.",
 			"sig": "replayContracts(def: …): string[] | { error: string }",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-replayContracts"
 		},
 		"ReplayDeps": {
@@ -9680,7 +9680,7 @@
 					"type": "…"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-ReplayDeps"
 		},
 		"ReplayOptions": {
@@ -9716,20 +9716,20 @@
 					"type": "(height: number) => void"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-ReplayOptions"
 		},
 		"replaySubgraph": {
 			"kind": "method",
 			"summary": "Verifies every block in a range and recomputes the subgraph's tables.",
 			"sig": "replaySubgraph(opts: ReplayOptions): Promise<ReplayResult>",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-replaySubgraph"
 		},
 		"Row": {
 			"kind": "type",
 			"summary": "A table row as a plain column-to-value record.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-Row"
 		},
 		"RowComparison": {
@@ -9745,20 +9745,20 @@
 					"type": "TableComparison[]"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-RowComparison"
 		},
 		"RowValue": {
 			"kind": "type",
 			"summary": "Scalar types that can appear as row values",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-RowValue"
 		},
 		"runSubgraphTest": {
 			"kind": "method",
 			"summary": "Apply local handlers to Index rows in memory.",
 			"sig": "runSubgraphTest(input: RunSubgraphTestInput): Promise<SubgraphTestResult>",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-runSubgraphTest"
 		},
 		"RunSubgraphTestInput": {
@@ -9786,7 +9786,7 @@
 					"type": "boolean"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-RunSubgraphTestInput"
 		},
 		"SparseProbeTarget": {
@@ -9802,14 +9802,14 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-SparseProbeTarget"
 		},
 		"sparseProbeTargets": {
 			"kind": "method",
 			"summary": "Lists the event types and contract scopes a subgraph's filters match.",
 			"sig": "sparseProbeTargets(subgraph: SubgraphDefinition): SparseProbeTarget[]",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-sparseProbeTargets"
 		},
 		"StxTransferFilter": {
@@ -9837,7 +9837,7 @@
 					"type": "bigint"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-StxTransferFilter"
 		},
 		"SubgraphColumn": {
@@ -9865,7 +9865,7 @@
 					"type": "string | number | boolean"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-SubgraphColumn"
 		},
 		"SubgraphContext": {
@@ -9906,7 +9906,7 @@
 				}
 			],
 			"more": 2,
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-SubgraphContext"
 		},
 		"SubgraphDefinition": {
@@ -9942,25 +9942,25 @@
 					"type": "Record<string, SubgraphHandler>"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-SubgraphDefinition"
 		},
 		"SubgraphFilter": {
 			"kind": "type",
 			"summary": "A subgraph filter, discriminated on type.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-SubgraphFilter"
 		},
 		"SubgraphHandler": {
 			"kind": "type",
 			"summary": "Handler function that processes events and writes to the subgraph",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-SubgraphHandler"
 		},
 		"SubgraphSchema": {
 			"kind": "type",
 			"summary": "Maps table names to table definitions.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-SubgraphSchema"
 		},
 		"SubgraphTable": {
@@ -9980,7 +9980,7 @@
 					"type": "readonly readonly string[][]"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-SubgraphTable"
 		},
 		"SubgraphTestResult": {
@@ -10021,7 +10021,7 @@
 				}
 			],
 			"more": 1,
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-SubgraphTestResult"
 		},
 		"SubgraphTip": {
@@ -10041,7 +10041,7 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-SubgraphTip"
 		},
 		"SubscribeOptions": {
@@ -10061,7 +10061,7 @@
 					"type": "(err: unknown) => void"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-SubscribeOptions"
 		},
 		"SystemRow": {
@@ -10085,7 +10085,7 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-SystemRow"
 		},
 		"SystemWhereAliases": {
@@ -10109,7 +10109,7 @@
 					"type": "string | ComparisonFilter<string>"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-SystemWhereAliases"
 		},
 		"TableDiff": {
@@ -10133,7 +10133,7 @@
 					"type": "Record<string, ConstraintDiff>"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-TableDiff"
 		},
 		"TestSubgraphContext": {
@@ -10174,21 +10174,21 @@
 				}
 			],
 			"more": 7,
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-TestSubgraphContext"
 		},
 		"toContractCallPayload": {
 			"kind": "method",
 			"summary": "Map an Index contract-call row onto the ContractCallEvent handler shape.",
 			"sig": "toContractCallPayload(row: IndexContractCallRow): Record<string, unknown>",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-toContractCallPayload"
 		},
 		"toHandlerPayload": {
 			"kind": "method",
 			"summary": "Map an Index event row onto the payload shape a handler expects.",
 			"sig": "toHandlerPayload(_filter: { type: string } | undefined, row: IndexEventRow): Record<string, unknown>",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-toHandlerPayload"
 		},
 		"TraitPrintEventFilter": {
@@ -10224,7 +10224,7 @@
 					"type": "PrintEventPrints"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-TraitPrintEventFilter"
 		},
 		"TxMeta": {
@@ -10256,7 +10256,7 @@
 					"type": "string | null"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-TxMeta"
 		},
 		"TxRecord": {
@@ -10297,13 +10297,13 @@
 				}
 			],
 			"more": 1,
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-TxRecord"
 		},
 		"TypedHandlers": {
 			"kind": "type",
 			"summary": "Handlers keyed by source name, one per source.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-TypedHandlers"
 		},
 		"TypedSubgraphContext": {
@@ -10344,7 +10344,7 @@
 				}
 			],
 			"more": 2,
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-TypedSubgraphContext"
 		},
 		"TypedSubgraphDefinition": {
@@ -10380,7 +10380,7 @@
 					"type": "TypedHandlers<Sources, S>"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-TypedSubgraphDefinition"
 		},
 		"UnpinnedPrintEventFilter": {
@@ -10416,32 +10416,32 @@
 					"type": "PrintEventPrints"
 				}
 			],
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-UnpinnedPrintEventFilter"
 		},
 		"validateSubgraphDefinition": {
 			"kind": "method",
 			"summary": "Validates a subgraph definition and returns the parsed result.",
 			"sig": "validateSubgraphDefinition(def: unknown): SubgraphDefinition",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "m-validateSubgraphDefinition"
 		},
 		"VarSetPayload": {
 			"kind": "type",
 			"summary": "State-write payloads.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-VarSetPayload"
 		},
 		"WhereInput": {
 			"kind": "type",
 			"summary": "Where clause — each column accepts a scalar (eq) or comparison object",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-WhereInput"
 		},
 		"WriteRow": {
 			"kind": "type",
 			"summary": "Row shape accepted by ctx.insert.",
-			"route": "/docs/subgraphs-reference",
+			"route": "/docs/subgraphs",
 			"anchor": "t-WriteRow"
 		},
 		"Ancestry": {

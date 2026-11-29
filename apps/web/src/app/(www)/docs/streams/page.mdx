@@ -2,39 +2,32 @@
 
 Exactly what the Stacks node emitted, in order, from any block: raw node output, nothing added or dropped. Want it readable? Use [Index](/docs/index), which is built on this.
 
-Hosted reads are keyed ([Keys and billing](/docs/authentication)); on your own box see [Self-host](/docs/self-host#instance-token). Cold history beyond what your instance holds restores from the signed archive ([credits](tip "Your prepaid balance, spent per archive bundle you fetch. Verifying is always free.")).
-
-<Yields page="streams" />
+Hosted reads are keyed ([Keys and billing](/docs/authentication)); on your own box see [Self-host](/docs/self-host#instance-token). History beyond what your instance holds restores from the signed archive ([credits](/docs/authentication#archive-fetches)).
 
 ## Build an indexer on it
 
-`events.consume` is the checkpointed consumer with automatic reorg rewind; the loop is the one on [Index](/docs/index#build-your-index-on-it).
+A consumer [opens at your checkpoint](focus:open) (null on the first run), [writes rows and cursor in one transaction](focus:save), and [rewinds when a reorg lands](focus:reorg) by deleting from the fork height. Options and progress: [Checkpoints](/docs/checkpoints).
 
 ```ts indexer.ts figure
 await sl.streams.events.consume({
   types: ["ft_transfer"],
   // !ref[/fromCursor/] next
   // !ref open
-  // !callout[/fromCursor/] Null on first run.
   fromCursor: await db.loadCheckpoint(),
   onBatch: async (events, ctx) => {
     // !ref(1:4) save
     await db.transaction(async (tx) => {
       await tx.insertEvents(events);
-      // !callout[/saveCheckpoint/] Commits with the rows.
       await tx.saveCheckpoint(ctx.cursor);
     });
     return ctx.cursor;
   },
   // !ref reorg
-  // !callout[/onReorg/] Delete from the fork height, inclusive.
   onReorg: (reorg) => db.deleteFromHeight(reorg.fork_point_height),
 });
 ```
 
-A consumer [opens at your checkpoint](focus:open), [writes rows and cursor in one transaction](focus:save), and [rewinds when a reorg lands](focus:reorg). Each page ends with [`next_cursor`](hover:next); hand it back as [`fromCursor`](hover:next) and the next page starts right after it.
-
-Where to run it: [Deploy](/docs/deploy). Dated changes land in the [changelog](/docs/changelog).
+Each page ends with [`next_cursor`](hover:next); hand it back as [`fromCursor`](hover:next) and the next page starts right after it. Where to run it: [Deploy](/docs/deploy).
 
 ## Read it directly
 
@@ -47,19 +40,6 @@ The loop is this call on repeat. A live page from mainnet, trimmed:
 curl "$SECONDLAYER_API_URL/v1/streams/events?types=ft_transfer&limit=100" \
   -H "Authorization: Bearer $SECONDLAYER_API_KEY"
 ```
-
-Pass the response's `next_cursor` back as `cursor`. Filters are exact-match, and event types without a given field don't match.
-
-| Filter | Narrows to |
-| --- | --- |
-| `types`, `not_types` | Event types, included or excluded |
-| `contract_id` | One contract |
-| `sender`, `recipient` | The two sides of a transfer |
-| `asset_identifier` | One asset |
-| `filters` | Several named concerns on one cursor ([Filters](#filters)) |
-| `from_height`, `to_height` | A block-height range |
-
-Full grammar: [API reference](/docs/api-reference#list-stream-events).
 
 ```json response.json status=200
 {
@@ -86,9 +66,23 @@ Full grammar: [API reference](/docs/api-reference#list-stream-events).
 }
 ```
 
+Filters are exact-match, and event types without a given field don't match. Full grammar: [API reference](/docs/api-reference#list-stream-events).
+
+| Filter | Narrows to |
+| --- | --- |
+| `types`, `not_types` | Event types, included or excluded |
+| `contract_id` | One contract |
+| `sender`, `recipient` | The two sides of a transfer |
+| `asset_identifier` | One asset |
+| `filters` | Several named concerns on one cursor: [Filters](/docs/filters#several-concerns-one-cursor) |
+| `clock=vm` | Contract changes in block order: [Contract State](/docs/contract-state#find-out-the-moment-it-changes); those cursors resume only on the same clock |
+| `from_height`, `to_height` | A block-height range |
+
+Fully-finalized pages are served `Cache-Control: public, immutable` with an `ETag` (`304` on `If-None-Match`); the moving tip stays short-lived.
+
 ## Check it
 
-The SDK checks every frame's ed25519 signature before `onBatch` sees it; pin the key and you trust only the key ([Per-frame signatures](#per-frame-signatures)). To check what you stored, compare it with the signed archive. A divergence reads as it does on [Archive](/docs/archive#check-it).
+The SDK checks every frame's ed25519 signature before `onBatch` sees it, so pin the key and you trust only the key. To check what you stored, compare it with the signed archive; a divergence reads as on [Archive](/docs/archive#check-it).
 
 ```text ~/secondlayer exit=0
 $ secondlayer verify raw --against https://archive.secondlayer.tools/latest.json
@@ -96,28 +90,25 @@ $ secondlayer verify raw --against https://archive.secondlayer.tools/latest.json
   reference signature verified
 ```
 
-<Seam page="streams" />
+### Per-frame signatures
 
-## Reorg behavior
+| Detail | Rule |
+| --- | --- |
+| Frame | `{ event, sig, key_id }`; the signature is ed25519 over `JSON.stringify(event)` |
+| Key | `/public/streams/signing-key`; the SDK verifies every frame by default |
+| Modes | Lenient, strict, skip and pinned key: [SDK](/docs/sdk#verifying-responses) |
 
-Reorgs rewind to the fork point and re-deliver, inclusive of the fork block. Delivery is at-least-once, so keep writes idempotent.
+## More ways to read
 
-- Only forks at or below your checkpoint roll back; a fork above it has nothing to undo.
-- A rewind deeper than `maxRollbackDepth` (default 1000 blocks) is refused before anything is deleted.
-- On empty pages the loop polls `reorgs.list`, so a fork that lands while idle at the tip is caught too. The cost is one extra request per idle poll.
-- A fork at genesis hands `onReorg` a `null` cursor.
+### Cold history
 
-## Cold history
-
-`events.replay` backfills from the signed bulk dumps, then tails live from the manifest's `latest_finalized_cursor`, no gap or dupe at the seam:
+`events.replay` backfills from the signed bulk dumps, then tails live from the manifest's `latest_finalized_cursor`, with no gap or dupe at the seam. `from: "genesis"` covers every window the dumps hold, starting where the dump program began, not chain block 1; pass a cursor for a partial backfill.
 
 ```ts backfill.ts
 await streams.events.replay({
-  // !callout[/genesis/] Covers every window the dumps hold.
   from: "genesis",
   async onDumpFile(file, { from }) {
-    // !callout[/download/] sha256-verified.
-    const bytes = await streams.dumps.download(file);
+    const bytes = await streams.dumps.download(file); // sha256-verified
     await ingestParquet(bytes, { after: from }); // file-granular, at-least-once: skip rows at or below `from`
   },
   async onBatch(events, ctx) {
@@ -128,11 +119,9 @@ await streams.events.replay({
 });
 ```
 
-`from: "genesis"` covers every window the dumps hold; the manifest's `coverage` reports that range, which starts where the dump program began, not chain block 1. Pass a cursor for a partial backfill.
+### Dumps and DuckDB
 
-## Dumps and DuckDB
-
-Plain parquet. Pull a verified range and query it locally:
+Plain parquet, sha256-verified against the ed25519-signed manifest (`verifyDumpsManifest: false` opts out). Pull a range and query it locally:
 
 ```text ~/indexer
 $ secondlayer streams dumps --to ./dump   # sha256-verified against the signed manifest
@@ -150,30 +139,41 @@ $ duckdb -c "SELECT event_type, count(*) AS events
 └──────────────┴────────┘
 ```
 
-<Callout type="note" title="Manifest signature is the root of trust">
+### Real-time firehose (SSE)
 
-The bulk manifest is itself ed25519-signed and verified before any per-file hash is trusted. Listing dumps and `events.replay()` both enforce it; opt out with `verifyDumpsManifest: false`.
+Near-real-time, not instant: the server polls about every 1.5s from a tip held a couple of blocks back, so events land seconds after the chain. Wire contract: [API reference](/docs/api-reference#streaming-sse).
 
-</Callout>
+```bash
+curl -N "$SECONDLAYER_API_URL/v1/streams/events/stream?types=ft_transfer" \
+  -H "Authorization: Bearer $SECONDLAYER_API_KEY"
+```
 
-## From the CLI
+| Param | Does |
+| --- | --- |
+| Same filters as `/events` | `GET /v1/streams/events/stream` |
+| `cursor` (or `from_cursor`), `from_height` | Start position; with none it live-tails from the reorg-clamped tip |
+| `ping` | Keepalive, every 20s |
+
+`client.events.subscribe(...)` reconnects from the last delivered cursor and verifies per-frame signatures. To fan out to your backend: [Webhooks](/docs/webhooks).
+
+### From the CLI
 
 Every read has a `secondlayer streams` subcommand that prints JSON.
 
 | Command | Does |
 | --- | --- |
-| `tip` | Current canonical tip. |
-| `events` | One page of events; takes the REST filters as flags. |
-| `by-tx <txId>` | Every event a transaction emitted. |
-| `block-events <heightOrHash>` | Every event in one block. |
-| `canonical <height>` | Canonical block metadata at a height. |
-| `consume` | Long-running pull from a cursor, one event per line, until SIGINT or `--max-pages`. |
-| `reorgs` | Recent reorgs, cursor-paginated. |
-| `dumps` | Download finalized parquet dumps to a local dir, sha256-verified. |
+| `tip` | Current canonical tip |
+| `events` | One page of events; takes the REST filters as flags |
+| `by-tx <txId>` | Every event a transaction emitted |
+| `block-events <heightOrHash>` | Every event in one block |
+| `canonical <height>` | Canonical block metadata at a height |
+| `consume` | Long-running pull from a cursor, one event per line, until SIGINT or `--max-pages` |
+| `reorgs` | Recent reorgs, cursor-paginated |
+| `dumps` | Download finalized parquet dumps to a local dir, sha256-verified |
 
-## Bitcoin events (Runes)
+### Bitcoin events (Runes)
 
-`chain=bitcoin` serves Runes events on their own cursor space.
+`chain=bitcoin` serves Runes events on their own cursor space: the raw log under the [Runes](/docs/runes) catalog, activity and balances. `events.consume` takes `chain: "bitcoin"` with the same checkpointed loop.
 
 | Event types |
 | --- |
@@ -187,132 +187,18 @@ curl "$SECONDLAYER_API_URL/v1/streams/events?chain=bitcoin&rune=840000:3" \
   -H "Authorization: Bearer $SECONDLAYER_API_KEY"
 ```
 
-- Bitcoin cursors carry a `btc:` prefix and only resume with `chain=bitcoin` set again. The `vm:` prefix does the same for `clock=vm`; a cursor from another feed answers 400.
-- Stacks-only filters (`contract_id`, `sender`, `recipient`, `asset_identifier`, `filters`, `clock`) answer 400 here.
-- `rune` and `address` are bitcoin-only.
-- The tip and canonical block drop the burn-chain fields Stacks carries, since Bitcoin has no burn chain of its own.
-- Events carry `ts`, the block's time.
-
-The rune catalog, per-rune activity feed, and balances live on [Index](/docs/runes); this is the raw event log underneath them.
-
-### Index Runes into your own database
-
-`events.consume` takes `chain: "bitcoin"` and runs the same checkpointed loop as [Build an indexer on it](#build-an-indexer-on-it). Rows and cursor commit together, and a Bitcoin reorg deletes from the fork height.
-
-```ts runes-indexer.ts
-await sl.streams.events.consume({
-  chain: "bitcoin",
-  types: ["rune_etch", "rune_mint", "rune_transfer", "rune_burn"],
-  fromCursor: await db.loadCheckpoint(),
-  onBatch: async (events, ctx) => {
-    await db.transaction(async (tx) => {
-      await tx.insertRuneEvents(events);
-      await tx.saveCheckpoint(ctx.cursor);
-    });
-    return ctx.cursor;
-  },
-  onReorg: (reorg) => db.deleteFromHeight(reorg.fork_point_height),
-});
-```
-
-- `rune` (an id or name) or `address` narrows the feed.
-- `finalizedOnly: true` waits out the 6 confirmations instead of handling reorgs.
-
-## Filters
-
-One `filters` object can follow several concerns on one cursor.
-
-### Contract state
-
-Contract changes stream in block order too, from block 1. Pass `clock: "vm"` ([example](/docs/contract-state#find-out-the-moment-it-changes)); those cursors only resume on the same clock.
-
-### Two concerns, one loop
-
-A flat filter is one AND-ed set, so tracking sBTC mints *and* treasury spends
-meant two consume loops, two cursors, two checkpoints, or fetching the union
-and throwing half of it away. `filters` names each concern and the server ORs
-them into a single scan:
-
-```ts
-await sl.streams.events.consume({
-  filters: {
-    peg: { types: ["ft_transfer"], assetIdentifier: `${SBTC}::sbtc-token` },
-    treasury: { types: ["stx_transfer"], sender: TREASURY },
-  },
-  on: {
-    peg: (events) => events.map((event) => event.payload.asset_identifier),
-    treasury: (events) => events.map((event) => event.payload.sender),
-  },
-});
-```
-
-Each label's declared types narrow its handler, so `event.payload` is typed
-without an `event_type` guard.
-
-A label added to `filters` is a compile error until `on` handles it.
-
-- A label's own events arrive in cursor order.
-- Events of different labels don't interleave within a page.
-- Add `onBatch` for the whole page when you need strict global order.
-
-One cursor covers all of it. The position is computed over the block's full
-event set, not the filtered one, so you can add or drop labels between restarts
-and keep the checkpoint.
-
-Over REST it's one JSON query param, and each event echoes the labels it hit:
-
-```bash
-curl -G --data-urlencode 'filters={"peg":{"types":["ft_transfer"]}}' \
-  -H "Authorization: Bearer $SECONDLAYER_API_KEY" \
-  "$SECONDLAYER_API_URL/v1/streams/events"
-```
-
-```json response.json status=200
-{ "cursor": "8054704:12", "event_type": "ft_transfer", "matched": ["peg"] }
-```
-
-SSE takes the same param, so `subscribe` narrows the same way.
-
-Deliveries are idempotent, so retries never double-count.
-
-- Fully-finalized pages are served `Cache-Control: public, immutable` with an `ETag` (`304` on `If-None-Match`).
-- The moving tip stays short-lived.
-
-## Real-time firehose (SSE)
-
-```bash
-curl -N "$SECONDLAYER_API_URL/v1/streams/events/stream?types=ft_transfer" \
-  -H "Authorization: Bearer $SECONDLAYER_API_KEY"
-```
-
-`GET /v1/streams/events/stream` takes the same filters as `/events`.
-
-| Param | Does |
+| Rule | Detail |
 | --- | --- |
-| `cursor` (or `from_cursor`), `from_height` | Start position. With none it live-tails from the reorg-clamped tip |
-| `ping` | Keepalive, every 20s |
-
-Wire contract: [API reference](/docs/api-reference#streaming-sse).
-
-<Callout type="warning" title="Near-real-time, not instant">
-
-The server polls roughly every 1.5s from a tip held a couple of blocks back for reorg safety, so events land seconds after they appear on chain.
-
-</Callout>
-
-`client.events.subscribe(...)` auto-reconnects from the last delivered cursor and verifies per-frame signatures; verification modes are under [per-frame signatures](#per-frame-signatures). Fan out to your backend instead with [Webhooks](/docs/webhooks).
-
-## Per-frame signatures
-
-Each frame body is `{ event, sig, key_id }`. The signature is ed25519 over `JSON.stringify(event)`.
-
-The SDK verifies every frame by default, against the key at `/public/streams/signing-key`. Lenient, strict, skip, and pinned-key modes: [SDK](/docs/sdk#verifying-responses).
+| Cursors | `btc:` prefix, resumable only with `chain=bitcoin` set again; the `vm:` prefix does the same for `clock=vm`; a cursor from another feed answers 400 |
+| Filters | `rune` (an id or name) and `address` are bitcoin-only; Stacks-only filters (`contract_id`, `sender`, `recipient`, `asset_identifier`, `filters`, `clock`) answer 400 |
+| Finality | `finalizedOnly: true` waits out the 6 confirmations instead of handling reorgs |
+| Shape | The tip and canonical block drop the burn-chain fields Stacks carries; events carry `ts`, the block's time |
 
 export const agent = `
-- Firehose: 'GET $SECONDLAYER_API_URL/v1/streams/events' with 'Authorization: Bearer $SECONDLAYER_API_KEY'. Filter by types, contract_id, sender; page forward with next_cursor; deliveries are idempotent, so loop to stay live.
-- Indexer: streams.events.consume. Write rows in onBatch and return ctx.cursor (or nothing), never envelope.next_cursor; a finalizedOnly consumer throws on it; roll back in onReorg from reorg.fork_point_height (inclusive).
+- Firehose: 'GET $SECONDLAYER_API_URL/v1/streams/events' with 'Authorization: Bearer $SECONDLAYER_API_KEY'. Filter by types, contract_id, sender; page forward with next_cursor.
+- Indexer: streams.events.consume. Write rows in onBatch and return ctx.cursor (never envelope.next_cursor; a finalizedOnly consumer throws on it); roll back in onReorg from reorg.fork_point_height inclusive.
 - Cold history: events.replay({ from: 'genesis' }), then tail live at the seam.
-- Bulk dumps: 'secondlayer streams dumps' (sha256-verified against the signed manifest); query locally in DuckDB with read_parquet('./**/*.parquet'). No indexer required.
+- Bulk dumps: 'secondlayer streams dumps'; query locally with DuckDB read_parquet. No indexer required.
 `;
 
 export const metadata = {

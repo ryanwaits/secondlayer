@@ -1,5 +1,3 @@
-import { PACKAGE_PAGES } from "./sdk-reference/pages";
-
 export interface DocsNavItem {
 	title: string;
 	href: string;
@@ -65,13 +63,6 @@ export const DOCS_NAV: DocsNavGroup[] = [
 			{ title: "Sinks", href: "/docs/sinks" },
 			{ title: "Deploy your app", href: "/docs/deploy" },
 		],
-	},
-	{
-		label: "Packages",
-		tab: "docs",
-		items: PACKAGE_PAGES.filter(({ key }) => key === "subgraphs").map(
-			({ title, href }) => ({ title, href }),
-		),
 	},
 	{
 		label: "Agents",

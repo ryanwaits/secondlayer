@@ -625,7 +625,7 @@
 					"name": "runtime",
 					"type": "string",
 					"required": false,
-					"description": "Defaults to [`SUBGRAPHS_RUNTIME`](/docs/subgraphs-reference#c-SUBGRAPHS_RUNTIME)."
+					"description": "Defaults to [`SUBGRAPHS_RUNTIME`](/docs/subgraphs#c-SUBGRAPHS_RUNTIME)."
 				}
 			]
 		},
