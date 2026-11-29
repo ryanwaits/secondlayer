@@ -1,0 +1,74 @@
+# Build Your First Index
+
+Copy every sBTC transfer into a SQLite file on your machine, reorg-safe and resumable, in four steps.
+
+## Install the SDK
+
+```bash
+bun add @secondlayer/sdk
+```
+
+## Set your key
+
+The SDK reads two variables. Hosted reads use an account key from [Keys and Billing](/docs/authentication); on your own box, see [Use these docs on your box](/docs/self-host#use-these-docs-on-your-box).
+
+```bash
+export SECONDLAYER_API_URL=https://api.secondlayer.tools
+export SECONDLAYER_API_KEY=sk-sl_...
+```
+
+## Write the consume loop
+
+The [sink](/docs/sinks) commits rows and the checkpoint together and rolls back when a reorg lands, so a crash resumes where it stopped.
+
+```ts index.ts
+import { Database } from "bun:sqlite";
+import { Index } from "@secondlayer/sdk";
+import { bunSqliteSink } from "@secondlayer/sdk/sinks/bun-sqlite";
+
+const db = new Database("transfers.db");
+db.exec(
+  "CREATE TABLE IF NOT EXISTS transfers (cursor TEXT PRIMARY KEY, block_height INTEGER, tx_id TEXT, sender TEXT, recipient TEXT, amount TEXT)",
+);
+
+await new Index().events.consume({
+  // !ref event
+  eventType: "ft_transfer",
+  assetIdentifier: "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token::sbtc-token",
+  // !ref start
+  fromHeight: 9_340_000,
+  // !ref sink
+  sink: bunSqliteSink(db, { id: "sbtc-transfers", tables: ["transfers"], height: "block_height" }),
+  onBatch: (events, ctx) => {
+    for (const event of events) {
+      ctx.tx.run("INSERT OR IGNORE INTO transfers VALUES (?, ?, ?, ?, ?, ?)", [
+        event.cursor, event.block_height, event.tx_id, event.sender, event.recipient, event.amount,
+      ]);
+    }
+  },
+});
+```
+
+[Name the event](focus:event), [pick a start block](focus:start) (`fromHeight: 0` backfills from genesis) and [hand the checkpoint to a sink](focus:sink). Run it with `bun index.ts`.
+
+## Read the rows
+
+```bash
+bun -e 'import { Database } from "bun:sqlite"; console.log(new Database("transfers.db").query("SELECT count(*) AS rows, max(block_height) AS tip FROM transfers").get())'
+```
+
+The count grows until the loop catches up with the chain. Stop it and run it again: it resumes from the committed checkpoint.
+
+Index hands you rows in the shape we decode. For your own API shape and a hosted table, use [Subgraphs](/docs/subgraphs); to run the loop somewhere permanent, see [Deploy a Consumer](/docs/deploy).
+
+export const agent = `
+- Install '@secondlayer/sdk' and set SECONDLAYER_API_URL and SECONDLAYER_API_KEY (or the instance token on a self-hosted box). new Index() reads them from env.
+- index.events.consume({ eventType, fromHeight, sink, onBatch }) with bunSqliteSink: write only through ctx.tx so rows and checkpoint commit in one transaction; the sink rolls back reorgs. Create the table with a block_height column first.
+`;
+
+export const metadata = {
+	title: "Build Your First Index",
+	description:
+		"Mirror every sBTC transfer into a local SQLite file with a reorg-safe, resumable consume loop: install, key, loop, read rows.",
+	alternates: { canonical: "/docs/first-index" },
+};

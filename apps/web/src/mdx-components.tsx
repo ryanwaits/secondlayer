@@ -9,9 +9,6 @@ import { QuickstartPrompt } from "@/components/docs-prompt/quickstart-prompt";
 import { Banner, Callout } from "@/components/docs/callout";
 import { Checks } from "@/components/docs/checks";
 import { Cmd } from "@/components/docs/cmd";
-import { Seam } from "@/components/docs/seam";
-import { Steps } from "@/components/docs/steps";
-import { Yields } from "@/components/docs/yields";
 import { parseFenceOptions } from "@/lib/code/annotations";
 import type { MDXComponents } from "mdx/types";
 import Link from "next/link";
@@ -134,9 +131,6 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
 		Step,
 		Checks,
 		Cmd,
-		Yields,
-		Seam,
-		Steps,
 		PromptBlock,
 		QuickstartPrompt,
 		CardGrid,

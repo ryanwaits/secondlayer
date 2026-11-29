@@ -1,14 +1,10 @@
 # Self-host
 
-The same product on your Postgres: one container, no cluster, no queue. Bring your own node, or bundle one.
-
-<Yields page="selfhost" />
-
-Install the CLI with <Cmd>bun add -g @secondlayer/cli</Cmd>. Sizing: [Hardware](#hardware); [Runes](/docs/runes#run-it-on-your-box) adds a Bitcoin node.
+The same product on your Postgres: one container, no cluster, no queue, no meter.
 
 ## Start it
 
-<Steps>
+You need Docker, the [hardware](#hardware) and the CLI: <Cmd>bun add -g @secondlayer/cli</Cmd>.
 
 ### Configure
 
@@ -28,40 +24,34 @@ docker compose up -d
 curl http://127.0.0.1:3800/health
 ```
 
-- Set `POSTGRES_PASSWORD` in `.env` after copying it.
-- `init` generates the instance token and signing keys. Appending them puts everything compose reads in one `.env`.
-- `pull` fetches the published images. Without it, compose reuses any older copy already on the box.
-- If `/health` never answers, `docker compose logs secondlayer` says why, most often a [floor](#floors-enforced-at-start).
+| Step | What it does |
+| --- | --- |
+| `POSTGRES_PASSWORD` | Set it in `.env` after copying |
+| `init` | Generates the instance token and signing keys; appending them puts everything compose reads in one `.env` |
+| `pull` | Fetches the published images; without it compose reuses any older copy on the box |
+| `/health` never answers | `docker compose logs secondlayer` says why, most often a [floor](#floors-enforced-at-start) |
 
 ### Use these docs on your box
 
-Every example in these docs reads `SECONDLAYER_API_URL` (and `SECONDLAYER_API_KEY` where a header is shown). On your box, point the URL at your own API.
+Point `SECONDLAYER_API_URL` at your own API.
 
 ```bash
 export SECONDLAYER_API_URL=http://127.0.0.1:3800
-```
-
-- Reads on a loopback bind need no key. A header carrying an unknown or empty key is ignored there, so the same curl lines work unchanged.
-- Writes over curl, and any read past loopback, send `Authorization: Bearer $INSTANCE_TOKEN`.
-- The CLI, SDK and MCP send `INSTANCE_TOKEN` for you on any URL that is not the hosted API.
-- MCP needs the token in the client config's `env`, not just your shell.
-
-So `secondlayer subgraphs deploy` needs only the token in your env:
-
-```bash
 export INSTANCE_TOKEN=…            # from .env.local
 secondlayer subgraphs deploy ./my-subgraph.ts
 ```
 
-Leave `SECONDLAYER_API_KEY` for the hosted account: archive quote, fetch and credits read it as the account key, so setting it to the instance token breaks them.
-
-With that key set and no `INSTANCE_TOKEN`, the SDK, MCP and CLI use the hosted API unless the URL above is set.
-
-Keep `POSTGRES_PORT` and `INDEXER_PORT` on loopback.
+| Case | Credential |
+| --- | --- |
+| Reads on a loopback bind | None. A header with an unknown or empty key is ignored, so the same curl lines work unchanged |
+| Writes over curl, any read past loopback | `Authorization: Bearer $INSTANCE_TOKEN` |
+| CLI, SDK, MCP | Send `INSTANCE_TOKEN` for you on any URL that is not the hosted API; MCP needs it in the client config's `env`, not just your shell |
+| `SECONDLAYER_API_KEY` | Leave it for the hosted account: archive quote, fetch and credits read it, so setting it to the instance token breaks them. With it set and no `INSTANCE_TOKEN`, tools use the hosted API unless the URL is set |
+| `POSTGRES_PORT`, `INDEXER_PORT` | Keep on loopback |
 
 ### Fill it with history
 
-A new box holds only what your node sends from now on. Restore verified history from the [archive](/docs/archive):
+A new box holds only what your node sends from now on. Restore verified history from the [archive](/docs/archive); it quotes [credits](/docs/authentication#archive-fetches) before it fetches, and verify is free.
 
 ```bash
 export DATABASE_URL=postgres://secondlayer:<POSTGRES_PASSWORD>@127.0.0.1:5432/secondlayer
@@ -78,12 +68,6 @@ signature  verified
   restore from archive ~2.3 hours
 ```
 
-The official archive quotes a price in [credits](/docs/authentication#archive-fetches) before it fetches. Verify is free.
-
-### Check it
-
-Compare what you restored with the signed archive. Free, and read-only.
-
 ```text ~/secondlayer exit=0
 $ secondlayer verify raw --against https://archive.secondlayer.tools/latest.json
 ✓ Local data matches the archive across 183 ranges.
@@ -92,33 +76,29 @@ $ secondlayer verify raw --against https://archive.secondlayer.tools/latest.json
 
 ### Stop it
 
+The index, chainstate and keys survive. Never add `-v`.
+
 ```bash
 docker compose down
 ```
 
-The index, chainstate and keys survive. Never add `-v`: it deletes the index volume.
-
-</Steps>
-
-<Seam page="selfhost" />
-
 ## Production
 
-Ready for real traffic: your node, a pinned version, backups, upgrades. Starting out? Run it locally first with [Start it](#start-it).
+Support is community: [github.com/ryanwaits/secondlayer](https://github.com/ryanwaits/secondlayer).
 
 ### Profiles
+
+Set them in `.env`.
+
+```bash .env
+COMPOSE_PROFILES=full-node
+```
 
 | Profile | What runs |
 | --- | --- |
 | default | `postgres` + `secondlayer` (API, ingest, decoder, subgraph, webhooks) |
 | `full-node` | + bundled Stacks node and bitcoind |
-| `bitcoin` | + `runes`, the [Runes](/docs/runes#run-it-on-your-box) indexer |
-
-Set them in `.env` so every `docker compose` command picks them up:
-
-```bash .env
-COMPOSE_PROFILES=full-node
-```
+| `bitcoin` | + `runes`, the [Runes](/docs/runes#run-it-on-your-box) indexer (needs a Bitcoin node with `txindex=1`) |
 
 | `NODE_MODE` | You bring | Also set |
 | --- | --- | --- |
@@ -126,22 +106,24 @@ COMPOSE_PROFILES=full-node
 | `stacks` | Your Stacks node, same as `external` | |
 | `full` | Nothing: both nodes run in the box | `BITCOIN_RPC_PASSWORD`, the `full-node` profile |
 
-There is no bundled Stacks-only mode: a bundled node needs Bitcoin data, and there is no public RPC default for it. Sizing for each: [Hardware](#hardware).
+There is no bundled Stacks-only mode: it needs Bitcoin data, with no public RPC default.
 
 ### Pin a version
 
-`docker compose up` runs `latest`. Pin a commit so a restart never changes what you run:
+`docker compose up` runs `latest`; pin a commit instead.
 
 ```bash .env
 SECONDLAYER_VERSION=975e0b9
 ```
 
-- Images are `ghcr.io/ryanwaits/secondlayer-runtime` and `secondlayer-bitcoin`, tagged by short commit.
-- `docker compose up -d --build` builds your checkout instead.
+| Fact | Detail |
+| --- | --- |
+| Images | `ghcr.io/ryanwaits/secondlayer-runtime` and `secondlayer-bitcoin`, tagged by short commit |
+| `docker compose up -d --build` | Builds your checkout instead |
 
 ### Connect your node
 
-With `NODE_MODE=external`, this entry in your node's `Config.toml` sends Secondlayer every block.
+With `NODE_MODE=external`, this `Config.toml` entry sends every block: <Cmd>secondlayer observer --mode signer-shared --endpoint 10.0.0.5:3700</Cmd> prints it.
 
 ```toml Config.toml
 [[events_observer]]
@@ -151,8 +133,6 @@ timeout_ms = 500
 disable_retries = true
 ```
 
-<Cmd>secondlayer observer --mode signer-shared --endpoint 10.0.0.5:3700</Cmd> prints it.
-
 | Field | `indexer` | `signer-shared` | Effect |
 | --- | --- | --- | --- |
 | `endpoint` | `host:port` | `host:port` | Where the node posts blocks. No scheme. |
@@ -160,23 +140,17 @@ disable_retries = true
 | `timeout_ms` | `2000` | `500` | How long the node waits on each delivery. |
 | `disable_retries` | `false` | `true` | `false` retries until delivered, holding up the node meanwhile. |
 
-Node on another host:
-
-| Setting | Value | Why |
+| Node on another host | Value | Why |
 | --- | --- | --- |
-| `INDEXER_PORT` in `.env` | `10.0.0.5:3700` | The default `127.0.0.1:3700` is unreachable off-box. |
-| `STACKS_NODE_RPC_URL` in `.env` | `http://<node-ip>:20443` | Polled for the tip when pushes stop. |
-| Firewall | `3700` open to the node's IP only | The observer port takes unauthenticated posts. |
+| `INDEXER_PORT` in `.env` | `10.0.0.5:3700` | The default `127.0.0.1:3700` is unreachable off-box |
+| `STACKS_NODE_RPC_URL` in `.env` | `http://<node-ip>:20443` | Polled for the tip when pushes stop |
+| Firewall | `3700` open to the node's IP only | The observer port takes unauthenticated posts |
 
-<Callout type="warning" title="Signer on the same node">
-
-Use `signer-shared`, so a stalled Secondlayer can't hold up the signer. Tradeoff: a missed block stays a gap until `secondlayer repair` pays [credits](/docs/authentication#archive-fetches) to fetch it.
-
-</Callout>
+Beside a signer, use `signer-shared`. The tradeoff: a missed block stays a gap until `secondlayer repair` pays [credits](/docs/authentication#archive-fetches) to fetch it.
 
 ### Config
 
-Six required non-secrets, plus one compose derives for you. Secrets come from `secondlayer init`.
+Six required non-secrets and one derived. Secrets come from `secondlayer init`; unknown keys fail before ingest.
 
 | Key | Default | Notes |
 | --- | --- | --- |
@@ -188,14 +162,9 @@ Six required non-secrets, plus one compose derives for you. Secrets come from `s
 | `INDEXER_PORT` | `127.0.0.1:3700` | Publish spec for the observer port |
 | `API_PUBLISH_ADDR` | compose | Injected from the same `API_PORT` value the port is published with |
 
-Unknown keys and contradictions fail before ingest.
-
 ### Instance token
 
-The instance token opens your box. `init` writes it to `.env.local`.
-
-- The variable is `INSTANCE_TOKEN`. It is not the account key from [Keys and billing](/docs/authentication).
-- Never put `sk-sl_*` in `INSTANCE_TOKEN`, or the hex token in `SECONDLAYER_API_KEY`.
+`init` writes `INSTANCE_TOKEN` to `.env.local`. It is not the account key from [Keys and Billing](/docs/authentication); never swap the two.
 
 | Surface | Credential | Behavior |
 | --- | --- | --- |
@@ -212,18 +181,13 @@ curl -X POST http://127.0.0.1:3800/api/subgraphs/my-balances/reindex \
   -H "Authorization: Bearer $INSTANCE_TOKEN"
 ```
 
-Loopback is the publish spec (`API_PUBLISH_ADDR`), not the caller's address. On a keyless read, a wrong key is ignored; a matching token is used.
+Loopback is the publish spec (`API_PUBLISH_ADDR`), not the caller's address.
 
-Compose requires the token, for two reasons:
-
-- The container process has to bind `0.0.0.0` or the published port never reaches it.
-- An instance that binds past loopback with no token refuses to start.
-
-`API_PUBLISH_ADDR` is how the API learns which of those two facts to serve on. It carries the publish spec:
-
-- With the default `API_PORT` of `127.0.0.1:3800`, the `/v1` reads stay keyless.
-- Changing `API_PORT` to `0.0.0.0:3800` makes every `/v1` request carry the token.
-- Writes take the token either way.
+| `API_PORT` | Effect |
+| --- | --- |
+| `127.0.0.1:3800` (default) | `/v1` reads stay keyless |
+| `0.0.0.0:3800` | Every `/v1` request carries the token |
+| Either | Writes take the token. The container binds `0.0.0.0` so the published port reaches it, and an instance that binds past loopback with no token refuses to start |
 
 ### What differs on your box
 
@@ -238,10 +202,11 @@ Compose requires the token, for two reasons:
 | Proof routes | Witness, burn and Bitcoin-header routes answer `503 PROOFS_UNAVAILABLE` until `PROOF_SIDECAR_URL` points at a proof sidecar. The Bitcoin transaction route reads the bundled bitcoind (full-node profile, `txindex=1`) or the node at `BITCOIN_RPC_URL`, and answers `502 PROOF_SOURCE_ERROR` when it can't reach one |
 | Bitcoin output spends | `/v1/bitcoin/outspend` reads the same node and needs Bitcoin Core 24 or later. It answers `503 BITCOIN_UNAVAILABLE` until `BITCOIN_RPC_URL` is set, and `502 BITCOIN_SOURCE_ERROR` when it can't read the node |
 | Error reports | No `/v1/feedback`. Error bodies link to a GitHub issue instead |
-
-Consumers running on another box: [Deploy your app](/docs/deploy).
+| Consumers on another box | [Deploy a Consumer](/docs/deploy) |
 
 ### Verify and repair
+
+[Archive](/docs/archive#flags) owns flags and exit codes.
 
 ```bash
 secondlayer verify all --against <manifest>
@@ -249,60 +214,49 @@ secondlayer repair --against <manifest>          # plan
 secondlayer repair --against <manifest> --apply
 ```
 
-[Verified archive](/docs/archive#flags) owns flags and exit codes.
-
 ### Archive trust root
 
-Every archive manifest is checked against one key before the CLI acts on it. The key comes from, in order:
+One key checks every manifest. The tradeoff: rotating it means a CLI release.
 
-1. `--public-key`
-2. `ARCHIVE_SIGNING_PUBLIC_KEY` in your env
-3. The key compiled into the CLI release
+| Order | Key source |
+| --- | --- |
+| 1 | `--public-key` |
+| 2 | `ARCHIVE_SIGNING_PUBLIC_KEY` in your env |
+| 3 | The key compiled into the CLI release |
 
-- It applies to `bootstrap`, `verify` and `repair`.
-- `init` writes the resolved key into `.env.local`, so the instance verifies with no path to any Secondlayer host.
-- Plaintext `http://` key sources are never consulted.
-- A signed `latest.json` pointer has to verify against the same key before its snapshot is followed.
-
-The tradeoff: rotating the archive key means a CLI release until a key ceremony lands. To pin a different archive:
-
-- Replace `ARCHIVE_SIGNING_PUBLIC_KEY` in `.env`.
-- A value you set there survives `init` re-runs.
+| Fact | Detail |
+| --- | --- |
+| Applies to | `bootstrap`, `verify` and `repair` |
+| `init` | Writes the resolved key into `.env.local`, so the instance verifies with no path to any Secondlayer host |
+| `http://` key sources | Never consulted |
+| `latest.json` pointer | Must verify against the same key before its snapshot is followed |
+| Pin a different archive | Replace `ARCHIVE_SIGNING_PUBLIC_KEY` in `.env`; a value you set there survives `init` re-runs |
 
 ### Running other teams' subgraphs
 
-A subgraph handler is code you deploy into the instance, so it runs with the instance's trust. That is fine for your own subgraphs.
+Handlers run with the instance's trust. For another team's, give each its own stack.
 
-To run another team's on one box, give each team its own stack instead of sharing one:
+| Per team | Setting |
+| --- | --- |
+| Database | Its own Postgres and its own network |
+| Containers | `api` and `subgraph-processor` under gVisor (`runtime: runsc`), as a non-root user |
+| Limits | Read-only root filesystem, bounded memory, CPU and process count |
+| Networking | gVisor can't reach Docker's embedded DNS: a static address for Postgres and a plain `resolv.conf` |
 
-- Its own Postgres and its own network.
-- Its `api` and `subgraph-processor` containers under gVisor (`runtime: runsc`), as a non-root user.
-- A read-only root filesystem, with bounded memory, CPU and process count.
-
-[`docker/workload/tenant.compose.yml`](https://github.com/ryanwaits/secondlayer/blob/main/docker/workload/tenant.compose.yml) is the working shape. gVisor can't reach Docker's embedded DNS, so give each stack a static address for Postgres and a plain `resolv.conf`. The file explains both.
+[`docker/workload/tenant.compose.yml`](https://github.com/ryanwaits/secondlayer/blob/main/docker/workload/tenant.compose.yml) is the working shape.
 
 ### Not in the box
 
-- Multi-tenant catalog
-- A managed stack: [hosted subgraphs](/docs/subgraphs#deploy) and [webhooks](/docs/webhooks) run on `api.secondlayer.tools` with an account key
-- Archive publisher (separate image)
-- Pay-per-call metering on your instance (the x402 rail was removed)
-
-Support is community: [github.com/ryanwaits/secondlayer](https://github.com/ryanwaits/secondlayer).
-
-## Runes
-
-Runes needs a Bitcoin node with `txindex=1` and adds RAM and disk: [Runes](/docs/runes#run-it-on-your-box).
+| Missing | Instead |
+| --- | --- |
+| Multi-tenant catalog | None |
+| A managed stack | [Hosted subgraphs](/docs/subgraphs#deploy) and [webhooks](/docs/webhooks) run on `api.secondlayer.tools` with an account key |
+| Archive publisher | A separate image |
+| Pay-per-call metering | The x402 rail was removed |
 
 ## Hardware
 
-What a self-hosted box needs, so you size it before the sync starts rather than after.
-
-Mainnet full history is large: the reference index measures ~500 GB.
-
-- About 250 GB is `blocks`, `transactions`, and `events`. The rest is the decoded plane.
-- Budget roughly 3 GB per 100k blocks for core datasets, or 6 GB with a broad decoder set.
-- Those are averages over history that is much denser at the tip.
+Mainnet full history is about 500 GB, half of it `blocks`, `transactions` and `events`.
 
 | Setup | RAM | Disk |
 | --- | --- | --- |
@@ -311,25 +265,23 @@ Mainnet full history is large: the reference index measures ~500 GB.
 | Bundled node, mainnet (floor) | 96 GB | 2.5 TB |
 | Bundled node, mainnet (recommended) | 128 GB | 3 TB NVMe |
 
-### Postgres
-
-Postgres `max_connections` ≥ 50.
-
-- Compose sets the Postgres cache to 1 GB (`POSTGRES_SHARED_BUFFERS`).
-- For a full-chain sync, give it about 25% of RAM. At the stock 128 MB, inserts wait on index reads from disk and the sync runs slower.
-- The bundled-node figure is dominated by the chain itself: Stacks chainstate alone measures 1.3 TB, and bitcoind is additional.
+| Sizing fact | Detail |
+| --- | --- |
+| Growth | About 3 GB per 100k blocks for core datasets, 6 GB with a broad decoder set; averages over history much denser at the tip |
+| Bundled node | Stacks chainstate alone measures 1.3 TB, and bitcoind is additional |
+| Postgres | `max_connections` of 50 or more |
+| `POSTGRES_SHARED_BUFFERS` | Compose sets 1 GB; for a full-chain sync give it about 25% of RAM, since at the stock 128 MB inserts wait on index reads |
+| Runes | Adds RAM and disk: [Runes](/docs/runes#run-it-on-your-box) |
 
 ### Floors enforced at start
 
-The runtime checks RAM, disk, and `max_connections` at start and refuses to boot below these floors, so an undersized box finds out before it spends hours acquiring an index it cannot hold. Disk is total filesystem capacity, not free space, since a healthy instance legitimately fills most of its disk. An unmeasurable dimension is reported and skipped rather than assumed bad.
-
-To run below a floor anyway:
+The runtime refuses to boot below these RAM, disk (total, not free) and `max_connections` floors, so an undersized box finds out before the sync. An unmeasurable dimension is skipped.
 
 ```bash
 SECONDLAYER_ALLOW_UNDERSIZED=true
 ```
 
-That downgrades the refusal to a warning at every start. It exists so a box that was already undersized can still come back up after an upgrade: you keep the ability to run your own hardware, you just do it knowingly.
+That downgrades the refusal to a warning, so an undersized box can still come back after an upgrade.
 
 ## Upgrades
 
@@ -337,7 +289,7 @@ Back up first, then move to a newer release.
 
 ### Backup
 
-`secondlayer backup` writes one bundle: the index, plus the keys encrypted under a passphrase you supply.
+One bundle: the index plus the keys, encrypted under your passphrase. Confirm a restore with `verify all`.
 
 ```bash
 secondlayer backup --out ./backups/$(date +%F)
@@ -351,38 +303,24 @@ secondlayer restore --from ./backups/2026-08-16 --apply
 | `--no-secrets` | Writes a data-only bundle |
 | `--force` (restore) | Lets a restore write over a database that already holds chain data |
 
-A restore refuses before writing anything if the secrets key the instance will use is not the key the data was encrypted with.
+| Restore guarantee | Detail |
+| --- | --- |
+| Key mismatch | Refuses before writing if the instance's secrets key isn't the one the data was encrypted with |
+| All or nothing | `pg_restore` runs in one transaction and stops on the first error, so a full disk leaves the target as it was. The tradeoff is no parallel restore |
+| Scope check | After the load, the canonical block range is compared with the manifest; a dump that stops short exits 1 |
+| Digest | Streamed, so a multi-gigabyte bundle hashes without loading into memory |
 
-A restore is all or nothing:
-
-- `pg_restore` runs in one transaction and stops on the first error, so a disk that fills mid-load leaves the target as it was rather than half replaced.
-- The tradeoff is no parallel restore.
-- After the load the canonical block range is compared with the manifest's scope. A dump that stops short of what it promised exits 1 instead of reporting success.
-- The dump digest is streamed, so a multi-gigabyte bundle hashes without being read into memory.
-
-The bundle carries three keys:
-
-- `INSTANCE_TOKEN`
-- `SECONDLAYER_SECRETS_KEY`
-- `STREAMS_SIGNING_PRIVATE_KEY`
-
-Losing those costs you more than losing the index. The index can be rebuilt from the [archive](/docs/archive); the keys cannot. Store the bundle somewhere your Postgres backups are not.
-
-Confirm any restore with `secondlayer verify all --against <manifest>` before trusting the result. Take a backup before you [upgrade](#upgrade).
+The bundle carries `INSTANCE_TOKEN`, `SECONDLAYER_SECRETS_KEY` and `STREAMS_SIGNING_PRIVATE_KEY`. The [archive](/docs/archive) rebuilds the index, not the keys: store the bundle apart from Postgres backups.
 
 ### Upgrade
 
-Move from the commit you run (X) to a later one (Y), keeping the database and the keys.
+Move from commit X to Y, keeping the database and keys. Read the [changelog](/docs/changelog) after X first; the CLI is a separate npm version.
 
 ```bash
 curl -s "$SECONDLAYER_API_URL/health"
 docker compose images
 secondlayer --version
 ```
-
-One jump to Y; read every [changelog](/docs/changelog) entry dated after X first, since that page owns what broke. The CLI is a separate npm version: bump it to match the instance you land on.
-
-The index can be rebuilt from the [archive](/docs/archive). The keys cannot.
 
 | Keep | Why |
 | --- | --- |
@@ -394,18 +332,13 @@ The index can be rebuilt from the [archive](/docs/archive). The keys cannot.
 | `STREAMS_SIGNING_PRIVATE_KEY`, `SECONDLAYER_WEBHOOK_SIGNING_PRIVATE_KEY` | platform signature on deliveries |
 | `POSTGRES_PASSWORD` | the volume already uses it |
 
-Losing `SECONDLAYER_SECRETS_KEY` makes every existing `whsec_` unreadable; rotate each webhook rather than minting a new master key ([signing secrets](tip "A per-webhook secret (whsec_…) that proves a delivery came from your instance.")). A full dump of a mainnet index takes hours, so a filesystem snapshot of the volume is the faster [backup](#backup) if the host can take one.
+Losing `SECONDLAYER_SECRETS_KEY` makes every [signing secret](tip "A per-webhook secret (whsec_…) that proves a delivery came from your instance.") unreadable: rotate each webhook. A mainnet dump takes hours, so snapshot the volume if you can.
 
-<Callout type="danger" title="Do not wipe the volume">
-
-- `docker compose down -v` deletes `postgres_data`.
-- `secondlayer init --force` mints a new secrets key that leaves existing webhook secrets unreadable.
-- Stop with `docker compose down` (no `-v`).
-- Bootstrap is not an upgrade: it refuses a database that already has blocks.
-
-</Callout>
-
-Check out Y for its compose file, pin the same commit, then restart:
+| Never | Why |
+| --- | --- |
+| `docker compose down -v` | Deletes `postgres_data` |
+| `secondlayer init --force` | Mints a new secrets key, leaving webhook secrets unreadable |
+| Bootstrap as an upgrade | It refuses a database that already has blocks |
 
 ```bash
 git fetch && git checkout <Y>
@@ -414,7 +347,7 @@ docker compose pull
 docker compose up -d --remove-orphans
 ```
 
-`--remove-orphans` stops services Y's compose file no longer lists. Migrations run at boot under an advisory lock, forward-only. Then confirm `/health` is ok and verify against the archive:
+Migrations run at boot under an advisory lock, forward-only; `--remove-orphans` stops services Y no longer lists.
 
 ```bash
 curl "$SECONDLAYER_API_URL/health"
@@ -424,25 +357,15 @@ secondlayer verify all --against <manifest>
 To roll back, pin X again. A migrated schema stays migrated, so roll back the image, not the database.
 
 export const agent = `
-- Start: 'git clone https://github.com/ryanwaits/secondlayer', 'cd secondlayer/docker/oss', 'cp .env.example .env' (set POSTGRES_PASSWORD), 'secondlayer init --network mainnet' (writes .env.local), 'cat .env.local >> .env', 'docker compose pull', 'docker compose up -d', then 'curl http://127.0.0.1:3800/health'. If health never answers, 'docker compose logs secondlayer' names the refusal (usually a disk or RAM floor; SECONDLAYER_ALLOW_UNDERSIZED=true in .env overrides). There is no 'secondlayer setup' or 'secondlayer uninstall'.
-- History: export DATABASE_URL=postgres://secondlayer:<POSTGRES_PASSWORD>@127.0.0.1:5432/secondlayer, then 'secondlayer bootstrap --against https://archive.secondlayer.tools/latest.json' (quotes the price in credits first) and 'secondlayer verify all --against <same>'. For an external node, 'secondlayer observer --mode indexer' prints the Config.toml stanza.
-- Profiles and version live in .env: COMPOSE_PROFILES=full-node|bitcoin (comma-separated), SECONDLAYER_VERSION=<short commit> (default latest).
-- Point the docs examples at the box: export SECONDLAYER_API_URL=http://127.0.0.1:3800. Loopback reads need no key; writes and any read past loopback send 'Authorization: Bearer $INSTANCE_TOKEN' (the CLI and SDK send it).
-- Leave SECONDLAYER_API_KEY alone: it is the hosted account key that credits and archive fetches read. With it set and no INSTANCE_TOKEN or SECONDLAYER_API_URL, the SDK, MCP and CLI use the hosted API.
-- Published images: 'ghcr.io/ryanwaits/secondlayer-runtime' and 'secondlayer-bitcoin', tagged by short commit; compose pulls them. 'docker compose up -d --build' builds the checkout instead.
-- Genesis sync needs a Stacks node that is itself syncing from genesis (an already-synced node only sends new blocks). Start with TIP_FOLLOWER_ENABLED=false, track 'curl http://localhost:3700/health | jq .block_height' against the chain tip, re-enable the tip follower, run 'secondlayer verify all --against <manifest>', then deploy with SECONDLAYER_API_URL=http://127.0.0.1:3800.
-- Backup: 'secondlayer backup --out ./backups/$(date +%F)' with --passphrase or SECONDLAYER_BACKUP_PASSPHRASE. The bundle carries INSTANCE_TOKEN, SECONDLAYER_SECRETS_KEY and STREAMS_SIGNING_PRIVATE_KEY, so store it apart from Postgres backups. Restore: 'secondlayer restore --from <dir>' is a dry run; --apply writes; confirm with 'secondlayer verify all --against <manifest>'.
-- Upgrade X to Y: identify X with 'curl -s $SECONDLAYER_API_URL/health', 'docker compose images', 'secondlayer --version'. Ask for Y (a git commit). Read changelog entries dated after X. Keep postgres_data, subgraphs_data and .env (a new SECONDLAYER_SECRETS_KEY makes existing whsec_ secrets unreadable). 'git checkout <Y>', set SECONDLAYER_VERSION=<Y> in .env, 'docker compose pull', 'docker compose up -d --remove-orphans'. Confirm /health and verify all. Rollback pins X; the schema stays migrated, so only the image rolls back.
-- Runes: see /docs/runes.
-- Never 'docker compose down -v'. Never 'secondlayer init --force' on a running instance (new secrets key).
-- Floors: app services with an external node need 4 GB RAM and a 600 GB SSD on mainnet (80 GB on testnet and devnet). A bundled node needs 96 GB RAM and 2.5 TB; 128 GB and 3 TB NVMe recommended.
-- Postgres max_connections must be at least 50. Set POSTGRES_SHARED_BUFFERS to about 25% of RAM for a full-chain sync.
-- The runtime refuses to boot below the floors unless SECONDLAYER_ALLOW_UNDERSIZED=true.
+- Start: 'cd secondlayer/docker/oss', 'cp .env.example .env' (set POSTGRES_PASSWORD), 'secondlayer init --network mainnet', 'cat .env.local >> .env', 'docker compose pull', 'docker compose up -d', 'curl http://127.0.0.1:3800/health'. No 'secondlayer setup' or 'uninstall' exists; 'docker compose logs secondlayer' names a refusal.
+- Genesis sync needs a Stacks node that is itself syncing from genesis: set TIP_FOLLOWER_ENABLED=false, track 'curl http://localhost:3700/health | jq .block_height' against the tip, re-enable it, then 'secondlayer verify all --against <manifest>'.
+- Leave SECONDLAYER_API_KEY alone: it is the hosted account key. Upgrade X to Y: read changelog entries after X, keep volumes and .env, pin SECONDLAYER_VERSION=<Y>, 'up -d --remove-orphans'; rollback pins X.
+- Never 'docker compose down -v' or 'secondlayer init --force' on a running instance.
 `;
 
 export const metadata = {
 	title: "Self-host a Stacks API and indexer (Docker Compose)",
 	description:
-		"Run a Stacks API and indexer on your own box with Docker Compose: start it, fill it with history, connect your node, index Runes, size the hardware.",
+		"Run a Stacks API and indexer on your own box with Docker Compose: start it, fill it with history, connect your node, size the hardware, back up and upgrade.",
 	alternates: { canonical: "/docs/self-host" },
 };

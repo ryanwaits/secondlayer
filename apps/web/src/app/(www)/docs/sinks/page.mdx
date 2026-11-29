@@ -1,8 +1,10 @@
 # Sinks
 
-A sink is the destination your consume loop writes through. It owns the checkpoint, the transaction boundary, and the reorg rollback, so your handler only inserts rows.
+A sink is the destination your consume loop writes through: it owns the checkpoint, the transaction and the reorg rollback, so your handler only inserts rows.
 
 ## With a sink
+
+Write only through `ctx.tx`, the sink's transaction, and rows plus checkpoint commit together. The return value of `onBatch` is ignored: the sink owns the cursor.
 
 ```ts indexer.ts
 import { SecondLayer } from "@secondlayer/sdk";
@@ -34,33 +36,11 @@ await sl.streams.events.consume({
 });
 ```
 
-That is the whole indexer. Write only through `ctx.tx`, the sink's transaction,
-and rows plus checkpoint commit together. `onBatch`'s return value is ignored:
-the sink owns the cursor.
-
-<Callout type="warning" title="A sink without reorg handling would be a no-op">
-
-A sink makes rollback unconditional: omitting `onReorg` no longer skips reorgs.
-
-- `onReorg` still runs after the sink transaction commits.
-- Fold current-state (balances) in the sink's `onRollback`, not there.
-
-</Callout>
-
-## Three sinks ship
-
-| Sink | Import | Store |
-| --- | --- | --- |
-| `kyselySink` | `@secondlayer/sdk/sinks/kysely` | Postgres via [Kysely](https://kysely.dev) |
-| `drizzleSink` | `@secondlayer/sdk/sinks/drizzle` | Postgres or SQLite via [drizzle](https://orm.drizzle.team) |
-| `bunSqliteSink` | `@secondlayer/sdk/sinks/bun-sqlite` | `bun:sqlite` (one file, zero dependencies) |
-
-Any other store: [write your own](#write-your-own-sink) and prove it with the conformance kit.
+A sink makes rollback unconditional, so omitting `onReorg` no longer skips reorgs. `onReorg` still runs after the sink transaction commits; fold current-state (balances) in the sink's `onRollback`.
 
 ### The problem it removes
 
-Hand-rolled, a correct consumer is about ninety lines, most of them not about
-your data:
+Hand-rolled, a correct consumer is about ninety lines, mostly not about your data.
 
 ```ts
 // load the cursor, in your own table
@@ -75,37 +55,60 @@ your data:
 //   rewind the cursor, both atomically
 ```
 
-[Miss the shared transaction](focus:txn) and you double-count on restart. [Use `>` instead of
-`>=`](focus:fork) and one block of orphaned rows survives the fork.
+[Miss the shared transaction](focus:txn) and you double-count on restart. [Use `>` instead of `>=`](focus:fork) and one orphaned block survives. Skip `onReorg` and nothing errors.
 
-Skip `onReorg` and nothing errors; you keep rows from a chain that no longer exists.
+### Resuming
 
-### Keyed on the query builder, not the driver
+The sink loads its committed cursor on start. An explicit `fromCursor` replays a range; the sink still initializes.
 
-`kyselySink(db, …)` takes a [Kysely](https://kysely.dev) instance, not a driver.
-`drizzleSink` does the same with your schema objects.
+### Health and shutdown
 
-A bare `pg.Pool` carries no schema type, which would mean:
+The SDK never starts a server for you.
 
-- `tables` goes unchecked.
-- `ctx.tx` is `any`, exactly where correctness matters.
+```ts
+import { consumerHealth, shutdownSignal } from "@secondlayer/sdk";
 
-kysely and drizzle-orm are optional peer dependencies; the root entry stays
-dependency-free.
+const health = consumerHealth({ staleAfterMs: 60_000 });
+Bun.serve({ port: 8080, fetch: health.handler });
 
-### Rollback is height-stamped
+await sl.streams.events.consume({
+  signal: shutdownSignal(),   // SIGTERM/SIGINT → clean stop at a batch boundary
+  onProgress: health.record,
+  sink,
+  onBatch: …,
+});
+```
 
-v1 deletes `height >= fork_point_height` (the fork block included) from every declared table. That is
-correct for one-row-per-event tables, which is why `height` is required.
+| Member | Use |
+| --- | --- |
+| `record` | Feed it from `onProgress` |
+| `handler` | Mount it yourself |
 
-A running balance is a fold of those rows, not a row to delete. Keep it off
-`tables` and invert (or recompute) it in `onRollback`.
+## Three sinks ship
 
-- It runs in the same transaction, while the doomed facts are still visible.
-- Remaining facts are `height < fork`.
-- Throwing aborts the rewind.
+| Sink | Import | Store |
+| --- | --- | --- |
+| `kyselySink` | `@secondlayer/sdk/sinks/kysely` | Postgres via [Kysely](https://kysely.dev) |
+| `drizzleSink` | `@secondlayer/sdk/sinks/drizzle` | Postgres or SQLite via [drizzle](https://orm.drizzle.team) |
+| `bunSqliteSink` | `@secondlayer/sdk/sinks/bun-sqlite` | `bun:sqlite` (one file, zero dependencies) |
 
-A [subgraph](/docs/subgraphs) still owns this if you do not want to keep the events.
+Sinks take a query builder, not a driver. A bare `pg.Pool` carries no schema type.
+
+| Without the builder | Result |
+| --- | --- |
+| `tables` | Goes unchecked |
+| `ctx.tx` | Is `any`, exactly where correctness matters |
+| Dependencies | kysely and drizzle-orm stay optional peers; the root entry has none |
+
+## Rollback is height-stamped
+
+v1 deletes `height >= fork_point_height` (the fork block included) from every declared table, which is correct for one-row-per-event tables, so `height` is required. A running balance is a fold of those rows: keep it off `tables` and invert it in `onRollback`.
+
+| `onRollback` | Rule |
+| --- | --- |
+| Transaction | Same as the delete, while the doomed facts are still visible |
+| Remaining facts | `height < fork` |
+| Throwing | Aborts the rewind |
 
 ```ts sink.ts
 import { sql } from "kysely";
@@ -137,42 +140,15 @@ kyselySink(db, {
 });
 ```
 
-### Resuming
+A [subgraph](/docs/subgraphs) still owns this when you would rather not keep the events.
 
-The sink loads its committed cursor on start, so a restart continues with no
-arguments. An explicit `fromCursor` overrides the position for replaying a
-range; the sink still initializes.
+## Write your own sink
 
-### Health and shutdown
+`createSink(driver, options)` from `@secondlayer/sdk/sinks/core` owns the transaction sequences and guards, and your driver speaks your database's dialect.
 
-```ts
-import { consumerHealth, shutdownSignal } from "@secondlayer/sdk";
+### The contract
 
-const health = consumerHealth({ staleAfterMs: 60_000 });
-Bun.serve({ port: 8080, fetch: health.handler });
-
-await sl.streams.events.consume({
-  signal: shutdownSignal(),   // SIGTERM/SIGINT → clean stop at a batch boundary
-  onProgress: health.record,
-  sink,
-  onBatch: …,
-});
-```
-
-`consumerHealth` returns two members; the SDK never starts a server for you.
-
-| Member | Use |
-| --- | --- |
-| `record` | Feed it from `onProgress` |
-| `handler` | Mount it yourself |
-
-### Write your own sink
-
-`createSink(driver, options)` from `@secondlayer/sdk/sinks/core` owns the transaction sequences and guards; your driver only speaks your database's dialect.
-
-#### The contract
-
-Three methods, thirteen invariants. Each one is silent in production when violated, so the conformance kit tests them mechanically.
+Three methods, thirteen invariants, each silent in production when violated.
 
 ```ts
 interface ConsumerSink<Tx> {
@@ -198,9 +174,9 @@ interface ConsumerSink<Tx> {
 | 12 | Throw, don't swallow; no internal retry |
 | 13 | One writer per checkpoint id; a lock must fail loudly, never block |
 
-#### The driver
+### The driver
 
-A complete [postgres.js](https://github.com/porsager/postgres) sink:
+A complete [postgres.js](https://github.com/porsager/postgres) sink. `createSink` also takes `onRollback`: same transaction, before the delete.
 
 ```ts postgres-sink.ts
 import postgres from "postgres";
@@ -244,13 +220,13 @@ export function postgresJsSink(
 }
 ```
 
-`createSink` also takes `onRollback`: same transaction, before the delete. Fold pattern: [Rollback is height-stamped](#rollback-is-height-stamped).
+| Driver rule | Why |
+| --- | --- |
+| Identifiers are pre-validated (`[A-Za-z_][A-Za-z0-9_]*`) | Safe to interpolate after `quoteIdent` |
+| Values | Stay bound parameters |
+| `acquireLock` | Optional seventh method: throw when another writer holds your id |
 
-- Identifiers arrive pre-validated (`[A-Za-z_][A-Za-z0-9_]*`), safe to interpolate after `quoteIdent`.
-- Values stay bound parameters.
-- `acquireLock` is the optional seventh method: throw when another writer holds your id.
-
-#### Prove it
+### Prove it
 
 `@secondlayer/sdk/sinks/testing` probes every invariant against your real store: torn batches, cursor replay, inclusive `>=`, mismatched rollback pairs, lock contention.
 
@@ -278,13 +254,15 @@ attachSinkConformance(test, {
 });
 ```
 
-- One probe per test; the `test` argument accepts bun:test, vitest, or jest.
-- Every shipped sink passes this exact kit in CI.
-- `insertRow` must be replay-safe, so upsert keyed on `key`.
+| Kit rule | Detail |
+| --- | --- |
+| One probe per test | `test` accepts bun:test, vitest or jest |
+| CI | Every shipped sink passes this exact kit |
+| `insertRow` | Must be replay-safe: upsert keyed on `key` |
 
-#### Append-only stores
+### Append-only stores
 
-A store that can't delete (ClickHouse, parquet, an append log) can't implement `rollback`. Declare it:
+A store that can't delete (ClickHouse, parquet, an append log) can't implement `rollback`, so declare it.
 
 ```ts
 const sink: ConsumerSink<MyWriter> = {
@@ -294,15 +272,21 @@ const sink: ConsumerSink<MyWriter> = {
 };
 ```
 
-The loop refuses to run without `finalizedOnly: true`, at startup, before data flows. Finalized rows never reorg; deterministic replay makes `cursor` a dedup token for exactly-once reads.
+The loop refuses to run without `finalizedOnly: true`, at startup, before data flows. Finalized rows never reorg, and deterministic replay makes `cursor` a dedup token for exactly-once reads.
 
-#### Store caveats
+### Store caveats
 
 | Store | Caveat |
 | --- | --- |
 | Prisma | `$transaction` defaults to a 5s interactive timeout, so raise it; writes through the GLOBAL client escape the lent `tx` silently |
 | libsql / Turso remote | 5s write lock; remote statement-per-request can't hold the commit transaction open, so local files only |
 | ClickHouse / parquet | No deletes: `capabilities: { finalizedOnly: true }`, dedup on `cursor` |
+
+export const agent = `
+- Pass a sink to consume() and write only through ctx.tx; rows and checkpoint commit together and the sink owns the cursor.
+- Rollback deletes height >= fork_point_height from declared tables, so 'height' is required. Invert running balances in onRollback.
+- Custom store: createSink from @secondlayer/sdk/sinks/core, tested with attachSinkConformance; append-only stores declare finalizedOnly.
+`;
 
 export const metadata = {
 	title: "Sinks",

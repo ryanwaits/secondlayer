@@ -238,7 +238,7 @@ const nextConfig: NextConfig = {
 			},
 			{
 				source: "/docs/deploy/docker",
-				destination: "/docs/deploy#docker-and-ec2",
+				destination: "/docs/deploy#run-it",
 				permanent: true,
 			},
 			// Quickstart folded into the Introduction's Get started panel.

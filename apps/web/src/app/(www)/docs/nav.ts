@@ -11,11 +11,12 @@ export interface DocsNavGroup {
 
 export const DOCS_NAV: DocsNavGroup[] = [
 	{
-		label: "Start",
+		label: "Overview",
 		tab: "docs",
 		items: [
 			{ title: "Get Started", href: "/docs" },
-			{ title: "Self-host", href: "/docs/self-host" },
+			{ title: "How It Fits", href: "/docs/how-it-fits" },
+			{ title: "Build Your First Index", href: "/docs/first-index" },
 			{ title: "Changelog", href: "/docs/changelog" },
 		],
 	},
@@ -57,11 +58,13 @@ export const DOCS_NAV: DocsNavGroup[] = [
 		],
 	},
 	{
-		label: "Tools",
+		label: "Run It",
 		tab: "docs",
 		items: [
+			{ title: "Self-host", href: "/docs/self-host" },
+			{ title: "Deploy a Consumer", href: "/docs/deploy" },
 			{ title: "Sinks", href: "/docs/sinks" },
-			{ title: "Deploy your app", href: "/docs/deploy" },
+			{ title: "Local Chain", href: "/docs/local-chain" },
 		],
 	},
 	{

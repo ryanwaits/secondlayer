@@ -1,0 +1,44 @@
+# How It Fits
+
+Five products read the chain in stages, from signed history to a POST on your endpoint. Start at the stage that does the most work for you.
+
+```text
+chain → Archive → Streams → Index → Subgraphs → Webhooks → your app
+```
+
+## The stack
+
+Each product reads the one before it.
+
+| Product | You get | You write |
+| --- | --- | --- |
+| [Archive](/docs/archive) | Signed history an instance boots from | Nothing; run `bootstrap` |
+| [Streams](/docs/streams) | Every event in order, signed | Your own decoder |
+| [Index](/docs/index) | Every event, already decoded, in your own tables | A `consume()` loop |
+| [Subgraphs](/docs/subgraphs) | A table you define, plus a REST API over it | One `.ts` file |
+| [Webhooks](/docs/webhooks) | A signed POST when a chain event happens | An endpoint |
+
+## Do you already have an API layer?
+
+That one question picks the stage. Every answer reads the same chain and checks the same way: [Verify](/docs/verification).
+
+| Your answer | Start with | Tradeoff |
+| --- | --- | --- |
+| Yes, I run one | [Index](/docs/index): rows in your schema, served however you already do | You write the loop |
+| No, I need one | [Subgraphs](/docs/subgraphs): a table and a REST API you didn't write | The API shape is ours; for your own, use Index |
+| I decode it myself | [Streams](/docs/streams): raw signed frames, reorgs rewound | You own the decoder, which is what Index is built on |
+| I only need to be told | [Webhooks](/docs/webhooks): a POST per matched event | No backfill: a table does that |
+
+Build the Index path end to end: [Build Your First Index](/docs/first-index).
+
+export const agent = `
+- Pick by one question: do you already have an API layer? Yes: Index (consume loop into your schema). No: Subgraphs (one file, a table and a REST API). Decode yourself: Streams. Only need a POST: Webhooks, which never backfill.
+- Archive is the signed history an instance boots from; each product reads the one before it (Archive, Streams, Index, Subgraphs, Webhooks).
+`;
+
+export const metadata = {
+	title: "How It Fits",
+	description:
+		"The five products as one stack, chain to app, and the one question that picks where to start: do you already have an API layer?",
+	alternates: { canonical: "/docs/how-it-fits" },
+};
