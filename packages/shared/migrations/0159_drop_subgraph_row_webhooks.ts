@@ -19,7 +19,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 		`.execute(db);
 		if (rows.length > 0) {
 			console.warn(
-				`[0159] Deleted ${rows.length} subgraph webhook(s): ${rows.map((r) => r.name).join(", ")}. Subgraph webhooks were removed; react to rows from your Postgres or the subgraph API: https://www.secondlayer.tools/docs/subgraphs/reading#react-to-your-rows`,
+				`[0159] Deleted ${rows.length} subgraph webhook(s): ${rows.map((r) => r.name).join(", ")}. Subgraph webhooks were removed; react to rows from your Postgres or the subgraph API: https://www.secondlayer.tools/docs/subgraphs#react-to-your-rows`,
 			);
 		}
 		// FK ON DELETE CASCADE removes their outbox (0057) and delivery rows (0140).

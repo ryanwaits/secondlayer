@@ -174,7 +174,7 @@ Webhooks fire on raw chain events. `secondlayer webhooks create` takes
 `--trigger` or `--triggers-file`; SDK, REST, and MCP take the same `triggers`
 array. To react to your subgraph rows, watch the table from your own Postgres
 or poll the subgraph API: see
-[React to your rows](https://www.secondlayer.tools/docs/subgraphs/reading#react-to-your-rows).
+[React to your rows](https://www.secondlayer.tools/docs/subgraphs#react-to-your-rows).
 
 ### Other
 

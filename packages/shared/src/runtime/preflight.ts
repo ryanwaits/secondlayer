@@ -55,7 +55,7 @@ export function decidePreflight(input: {
 	}
 
 	messages.push(
-		`Refusing to start. Resize the box, or set ${UNDERSIZED_OVERRIDE}=true to proceed at your own risk. Sizing guidance: https://www.secondlayer.tools/docs/self-host/hardware`,
+		`Refusing to start. Resize the box, or set ${UNDERSIZED_OVERRIDE}=true to proceed at your own risk. Sizing guidance: https://www.secondlayer.tools/docs/self-host#hardware`,
 	);
 	return { action: "refuse", messages };
 }

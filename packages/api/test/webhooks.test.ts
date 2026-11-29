@@ -75,9 +75,7 @@ describe.skipIf(SKIP)("Webhooks API validation", () => {
 		expect(res.status).toBe(400);
 		expect(await res.json()).toMatchObject({
 			code: "SUBGRAPH_WEBHOOKS_REMOVED",
-			error: expect.stringContaining(
-				"/docs/subgraphs/reading#react-to-your-rows",
-			),
+			error: expect.stringContaining("/docs/subgraphs#react-to-your-rows"),
 		});
 	});
 

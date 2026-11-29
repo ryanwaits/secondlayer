@@ -521,7 +521,7 @@ Deprecated aliases (`sl.subscriptions`, `Subscriptions`) keep working for one re
 Signed HTTP POSTs on raw chain events. A webhook starts at the chain tip and
 never backfills; it is the turnkey "webhook on a contract / event / function /
 trait". To react to your subgraph rows, watch the table from your own Postgres
-or poll the subgraph API: see [React to your rows](https://www.secondlayer.tools/docs/subgraphs/reading#react-to-your-rows).
+or poll the subgraph API: see [React to your rows](https://www.secondlayer.tools/docs/subgraphs#react-to-your-rows).
 
 ```typescript
 import { SecondLayer, trigger } from "@secondlayer/sdk";

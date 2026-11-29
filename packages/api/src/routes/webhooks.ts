@@ -191,7 +191,7 @@ function subgraphWebhooksRemoved(body: unknown): boolean {
 
 const SUBGRAPH_WEBHOOKS_REMOVED_RESPONSE = {
 	error:
-		"Subgraph webhooks were removed; webhooks fire on chain events only. React to your rows from your Postgres or the subgraph API: https://www.secondlayer.tools/docs/subgraphs/reading#react-to-your-rows",
+		"Subgraph webhooks were removed; webhooks fire on chain events only. React to your rows from your Postgres or the subgraph API: https://www.secondlayer.tools/docs/subgraphs#react-to-your-rows",
 	code: "SUBGRAPH_WEBHOOKS_REMOVED",
 } as const;
 

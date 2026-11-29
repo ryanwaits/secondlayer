@@ -4,7 +4,7 @@ Typed on-chain indexing for Stacks. Declare event filters + column schema with `
 
 Run subgraphs on your own instance, or hosted on `api.secondlayer.tools` with `secondlayer subgraphs deploy` and your account key (`SECONDLAYER_API_KEY`). Hosted subgraphs are private to your account and limited to event filters and `contract_call`/`contract_deploy` sources (`422 SOURCE_NOT_HOSTABLE` otherwise); set `startBlock`.
 
-Chain events fan out to HTTP subscribers through an outbox emitter: signed Standard Webhooks POSTs with retries, circuit breaker, and replay. To react to your subgraph rows, watch the table from your own Postgres or poll the subgraph API; see [React to your rows](https://www.secondlayer.tools/docs/subgraphs/reading#react-to-your-rows).
+Chain events fan out to HTTP subscribers through an outbox emitter: signed Standard Webhooks POSTs with retries, circuit breaker, and replay. To react to your subgraph rows, watch the table from your own Postgres or poll the subgraph API; see [React to your rows](https://www.secondlayer.tools/docs/subgraphs#react-to-your-rows).
 
 ## Install
 
