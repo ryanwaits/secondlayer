@@ -19,11 +19,9 @@ await sl.streams.events.consume({
     tables: ["transfers"],     // rolled back on reorg
     height: "height",          // the column carrying block height
   }),
-  // !callout[/onBatch/] The return value is ignored.
   onBatch: async (events, ctx) => {
     for (const event of events) {
       if (event.event_type !== "ft_transfer") continue; // narrows `payload`
-      // !callout[/ctx\.tx/] Rows and checkpoint commit together.
       await ctx.tx.insertInto("transfers").values({
         cursor: event.cursor,
         sender: event.payload.sender,
@@ -97,7 +95,7 @@ dependency-free.
 
 ### Rollback is height-stamped
 
-v1 deletes `height >= fork_point_height` from every declared table. That is
+v1 deletes `height >= fork_point_height` (the fork block included) from every declared table. That is
 correct for one-row-per-event tables, which is why `height` is required.
 
 A running balance is a fold of those rows, not a row to delete. Keep it off
@@ -117,11 +115,9 @@ kyselySink(db, {
   id: "sbtc",
   tables: ["transfers"],
   height: "block_height",
-  // !callout[/onRollback/] Same transaction, before the delete.
   onRollback: async (tx, { forkPointHeight }) => {
     const doomed = await tx
       .selectFrom("transfers")
-      // !callout[/>=/] Inclusive of the fork block.
       .where("block_height", ">=", forkPointHeight)
       .selectAll()
       .execute();

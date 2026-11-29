@@ -15,9 +15,7 @@ Install the CLI with <Cmd>bun add -g @secondlayer/cli</Cmd>. Sizing: [Hardware](
 ```bash
 git clone https://github.com/ryanwaits/secondlayer
 cd secondlayer/docker/oss
-# !callout[/\.env\.example/] Set POSTGRES_PASSWORD in .env.
 cp .env.example .env
-# !callout[/init/] Writes the instance token and signing keys.
 secondlayer init --network mainnet
 cat .env.local >> .env
 ```
@@ -30,6 +28,7 @@ docker compose up -d
 curl http://127.0.0.1:3800/health
 ```
 
+- Set `POSTGRES_PASSWORD` in `.env` after copying it.
 - `init` generates the instance token and signing keys. Appending them puts everything compose reads in one `.env`.
 - `pull` fetches the published images. Without it, compose reuses any older copy already on the box.
 - If `/health` never answers, `docker compose logs secondlayer` says why, most often a [floor](#floors-enforced-at-start).

@@ -321,13 +321,13 @@ guides. A callout counts toward its section's 120-word lead. Most blocks stay pl
 | Caveats | a list |
 | Reference detail | linked, not narrated |
 
-`!callout` only on a product page's hero figure; install and CLI commands are bare blocks; elsewhere prose with focus/hover links. `docs/prose-budget.test.ts` fails on any new paragraph past the limits and on any allowlisted paragraph that no longer breaks them: the allowlist only shrinks (`PROSE_BUDGET_WRITE=1` regenerates it after a rewrite).
+Docs never use `!callout` (the feature stays for blog posts): a note that carries a fact goes in the lead sentence as a `[text](focus:name)` or `[text](hover:name)` link with `!ref`, or in the caveat list under the code. Install and CLI commands are bare blocks. `docs/prose-budget.test.ts` fails on any new paragraph past the limits and on any allowlisted paragraph that no longer breaks them: the allowlist only shrinks (`PROSE_BUDGET_WRITE=1` regenerates it after a rewrite).
 
 **Which format when.**
 
 | Pattern | When | Treatment |
 |---|---|---|
-| Hero | The section's one working example | Title = file, up to 3 callouts |
+| Hero | The section's one working example | Title = file, `!ref` focus links, no callouts |
 | Setup | Install, export, 1-3 line commands | `sh`, no title |
 | Command, output | A command and what it prints | One `text` transcript (`$` line, then output), titled with the cwd |
 | Request, response | curl and SDK for the same call, then JSON | `<CodeTabs>` plus a `json status=200` block |
