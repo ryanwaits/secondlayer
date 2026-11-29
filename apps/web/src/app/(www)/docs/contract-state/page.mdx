@@ -53,9 +53,9 @@ That ALEX swap ran 22 calls between contracts and wrote two maps; the response s
 
 ## What You Can Know
 
-Five event types cover what a contract stores and every call it makes. Values are Clarity `0x` hex. Filters: [List events](/docs/api-reference#list-events).
+Five event types cover what a contract stores and every call it makes. Values are Clarity `0x` hex. Every type filters by contract, transaction and height; the rest are below. Filters: [List events](/docs/api-reference#list-events).
 
-| `event_type` | Tells you | Filters beyond `contractId`, `txId` and heights |
+| `event_type` | Tells you | Extra filters |
 | --- | --- | --- |
 | `nested_contract_call` | Who really uses a contract, including apps that route through another one, and calls that failed and were handled | `functionName`, `caller`, `sender` |
 | `var_set` | A setting or counter changed | `varName` |

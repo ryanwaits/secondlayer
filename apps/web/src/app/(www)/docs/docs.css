@@ -1075,9 +1075,9 @@ button.docs-nav-item {
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
 	color: var(--sub);
-	white-space: nowrap;
 }
 .docs-article tbody td {
+	min-width: 14ch;
 	padding: 10px 14px;
 	border-bottom: 1px solid var(--line);
 	vertical-align: top;
