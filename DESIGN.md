@@ -311,7 +311,7 @@ outside guides, more than two prose tips under one `##`, prose tip words that br
 rules above, any tip under `/p/*` or `/verify`, and more than 33 automatic tips across the
 guides. A callout counts toward its section's 120-word lead. Most blocks stay plain: annotate only when the paragraph points at a token or line.
 
-**Prose rule (scan, don't read).** Model page: `/docs/subgraphs`.
+**Prose rule (scan, don't read).** Model pages: Cursors and Pages, Transfers, Connect an Agent (see Docs shell and page anatomy).
 
 | Rule | Limit |
 |---|---|
@@ -560,22 +560,67 @@ hairline, the same renderer as docs. Rules:
 This is a **product depiction**, not decorative chrome: it must always show plausible real
 output (real heights, real commands). Never wrap it in a fake browser frame.
 
-### Docs page anatomy
-The rule: **map at the hub, file on the product, fork at the seam.** Mock:
-https://claude.ai/artifact/CbWRAKbBjUox3fqZGufXvP.
-- `/docs` shows the five products as one stack, then a fork whose answer swaps the code.
-- A product page runs: Yields, hero `##` with the figure, Run it, Check it, Seam, then the
-  reference `##`s.
-- `<Stack />`: the five products as rows, Webhooks on top to Archive at the bottom, Verify
-  under all. Each row is a link: glyph, name, what you get, what you write.
-- `<Yields page>`: a hairline pair, "You get" and "You write". Opens every product page.
-- `<Seam page>`: two cells linking one layer toward the chain and one toward your app, each
-  with a line of that layer's code. The stack's ends say where it stops. Marks where
-  reference sections start.
-- `<Fork question name>` with `<ForkPath value label>`: a Choice whose answer shows one of up
-  to four paths. No script.
-All four read `docs/products.ts`; blocks sit as direct children of the article so the scope
-runtime still finds each `##` section.
+### Docs shell and page anatomy
+The shell is the ui-sdk.dev/docs layout on our tokens. Mock:
+https://claude.ai/artifact/VfuzuYNY49rY3CNSkYZmvQ.
+
+```
+logo | Docs  Guides  Agents  Reference | [Quickstart] [Search /] [GitHub]   56px bar
+sidebar 255 | column <=594, centered      [<][>]  | rail 252
+  group label |  H1, lede, H2 + hairline          |  On this page
+  page        |  ...                              |  Open as Markdown
+  page        |  Previous ------------- Next      |  Copy page for agent
+              |                                   |  Scroll to top
+footer: source link left, System / Light / Dark right
+```
+
+| Part | Rule |
+|---|---|
+| Header | 56px bar, full-width `--line` bottom border, 15px/500 brand, 14px/460 links. Tabs: Docs, Guides, Agents, Reference. No Products tab: product pages live under Docs. Active tab = `--ink`. |
+| Header actions | Right side, in order: Quickstart (`--pri` button, 32px, radius 4px), search (34px, radius 8px, `--line` border, `/` keycap), GitHub icon button (32px, `--line` border). Quickstart opens the Copy Prompt dialog. |
+| Sidebar | Flat list of pages for the active tab. Mono uppercase group label (11px, `--faint`, letter-spacing .06em) only when the tab has 2+ groups, never repeating the tab name. Row pitch 28px. Sections never appear here. |
+| Column | Max 594px, centered. H1 28px/500. Title row carries prev/next arrow buttons (28px, `--soft`, radius 4px). H2 = text plus a hairline filling the row. Pager above the footer. |
+| Rail | "On this page" lists the page's `##` headings with scrollspy, then Open as Markdown, Copy page for agent, Scroll to top, one key/billing line. Full-height `--line` left border, sticky inner block. Hidden under 1180px; the sidebar becomes the drawer under 760px. |
+| Corners and lines | Our radii (4/6/8/12), never square. Borders are `--line`, never ink. |
+| Code | A docs change never alters code rendering or the syntax theme. Code Hike annotations, `<Code>`, figures and `lib/syntax-theme.ts` stay as shipped. |
+
+Tab to sidebar groups:
+
+| Tab | Groups |
+|---|---|
+| Docs | OVERVIEW, CORE, PRODUCTS, DATA, RUN IT |
+| Guides | none (end-to-end builds only) |
+| Agents | BUILD WITH AN AGENT, CONNECT AN AGENT |
+| Reference | none (API, SDK, CLI) |
+
+**Prompt vocabulary.** "Prompt" and "Ask your agent" are allowed on agent hand-off
+controls only: Copy Prompt, Copy page for agent, prompt blocks, the Quickstart dialog.
+Product claims and headlines never sound like an LLM product; we ship a database.
+
+**Prompt components.**
+- `PromptBlock`: bordered box, header with the label `Prompt` (or a product picker) on the
+  left and **Copy Prompt** on the right, body below. The body renders through the existing
+  markdown highlighter. It adds no theme scopes and no new code styling.
+- `QuickstartPrompt`: a `PromptBlock` with a product `<select>` that drives a second block
+  ("Then ask your agent to build something").
+- Quickstart dialog: title "Copy Prompt", a PRODUCT label, 2x2 tiles (icon, name, checkbox;
+  selected = `--pri` border and tint), the prompt, Close and Copy Prompt (`--pri`). Shares its
+  selection with `QuickstartPrompt`.
+- `CardGrid` / `Card`: two-column bordered link cards (title, description clamped to 2 lines),
+  radius 8px, hover border `--faint`, one column under 520px.
+
+**Page shape.** One job per page. Model pages: Cursors and Pages (CORE), Transfers (DATA),
+Connect an Agent (hub).
+
+| Kind | Shape | Prose words |
+|---|---|---|
+| CORE, DATA, RUN IT | H1, one-sentence lede, main example in the first screen, at most 4 `##`, tradeoff line | 400 |
+| PRODUCTS | same, plus Run it and Check it | 600 |
+| Hubs (Get Started, Connect an Agent, Guides) | lede, prompt or command, card grids | 250 |
+| Guides | step by step, Code Hike annotations kept | 800 |
+
+Get Started runs H1, lede, Quick Start (prompt), Keys and Billing, then card sections. The docs
+total stays at or under 8,900 prose words (API, SDK reference and changelog not counted).
 
 ### Trail (docs Back bar)
 A prose link in a docs guide that scrolls its own sentence off screen leaves a **Back** at the
