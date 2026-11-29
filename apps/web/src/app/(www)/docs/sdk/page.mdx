@@ -1,4 +1,8 @@
-import { SdkClientSurface, SdkReference } from "../sdk-reference/sdk-reference";
+import {
+	PackageReferencePage,
+	SdkClientSurface,
+	SdkReference,
+} from "../sdk-reference/sdk-reference";
 
 # SDK
 
@@ -37,7 +41,7 @@ The client reads `SECONDLAYER_API_URL` for the host. Leave `apiKey` out and the 
 | `sl.archive` | Signed history manifests: verify, quote, fetch | [Archive](/docs/archive) |
 | `sl.instance` | Status and diagnosis | [Instance](/docs/api-reference#instance-api) |
 
-Function-first packages have their own pages: [Subgraphs](/docs/subgraphs#reference), [Verify](/docs/verification#reference), [Filters](/docs/filters#reference). A checkpointed loop is [Checkpoints](/docs/checkpoints).
+Function-first packages have their own pages: [Subgraphs](/docs/subgraphs#reference), [Verify](/docs/verification#reference), [Filters](#filters-package). A checkpointed loop is [Checkpoints](/docs/checkpoints).
 
 ```ts
 const tip = await sl.streams.tip();
@@ -87,6 +91,12 @@ Each surface documents its own calls:
 | Where | On `createStreamsClient`; `new SecondLayer()` does not accept `verify` |
 
 <SdkReference />
+
+## Filters Package
+
+Every export of `@secondlayer/stacks/filters`, with its signature, parameters and types. How to use it: [Filters](/docs/filters).
+
+<PackageReferencePage pkg="filters" />
 
 export const agent = `
 - new SecondLayer() reads SECONDLAYER_API_URL; the key follows the host (SECONDLAYER_API_KEY hosted, INSTANCE_TOKEN self-hosted). accountKey is for archive operations only.

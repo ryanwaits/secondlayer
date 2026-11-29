@@ -1,8 +1,6 @@
-import { PackageReferencePage } from "../sdk-reference/sdk-reference";
-
 # Filters
 
-Describe a chain event once, then read it from Index, Streams, Webhooks or Subgraphs in the shape each expects.
+Describe a chain event once, then read it from Index, Streams, Webhooks or Subgraphs in the shape each expects. Every export and its types: [SDK reference](/docs/sdk#filters-package).
 
 ```ts filters.ts
 import { on } from "@secondlayer/stacks/filters";
@@ -140,12 +138,6 @@ curl "$SECONDLAYER_API_URL/v1/subgraphs/sbtc-flows/transfers/aggregate" \
 | `400 TOO_MANY_AGGREGATES` | Past 32 aggregate columns per request |
 
 The SDK types it as `sl.subgraphs.typed(def).<table>.aggregate(spec)`, or untyped as `sl.subgraphs.aggregate(name, table, params)`: [SDK reference](/docs/sdk).
-
-## Reference
-
-Every export of `@secondlayer/stacks/filters`, with its signature, parameters and types.
-
-<PackageReferencePage pkg="filters" />
 
 export const agent = `
 - Import from '@secondlayer/stacks/filters'. 'on.<event>(fields)' returns a filter with toIndexParams, toStreamsParams, toChainTrigger and toSubgraphSource.

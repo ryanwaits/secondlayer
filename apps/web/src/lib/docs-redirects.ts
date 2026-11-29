@@ -39,8 +39,8 @@ export const DOCS_REDIRECTS: readonly DocsRedirect[] = [
 	["/docs/rest-api.md", "/docs/cursors.md"],
 	["/docs/guides/handle-reorgs", "/docs/reorgs"],
 	["/docs/guides/handle-reorgs.md", "/docs/reorgs.md"],
-	["/docs/filters-reference", "/docs/filters#reference"],
-	["/docs/filters-reference.md", "/docs/filters.md"],
+	["/docs/filters-reference", "/docs/sdk#filters-package"],
+	["/docs/filters-reference.md", "/docs/sdk.md"],
 	["/docs/verify-reference", "/docs/verification#reference"],
 	["/docs/verify-reference.md", "/docs/verification.md"],
 	[

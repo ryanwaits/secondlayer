@@ -121,9 +121,10 @@ export const PACKAGE_PAGES: PackagePageInfo[] = [
 	},
 	{
 		key: "filters",
-		href: "/docs/filters",
+		href: "/docs/sdk",
 		title: "Filters package",
 		specifier: "@secondlayer/stacks/filters",
+		guide: { title: "Filters guide", href: "/docs/filters" },
 		groups: {
 			builders:
 				"`on.*` builds one filter that every surface can project to its own shape.",

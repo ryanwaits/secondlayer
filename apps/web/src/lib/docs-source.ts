@@ -179,9 +179,8 @@ export async function readDocsMarkdown(
 					? markdown
 							.replace(SDK_CLIENT_SLOT, sdkClientMarkdown())
 							.replace(SDK_REFERENCE_SLOT, sdkReferenceMarkdown())
-					: packageBody
-						? `${markdown}\n\n${packageBody}`
-						: markdown;
+					: markdown;
+		if (packageBody) out += `\n\n${packageBody}`;
 		if (setup && linked.length) out += `\n\n${readNextMarkdown(linked)}`;
 		if (notes) out += `\n\n## Notes for agents\n\n${notes}`;
 		if (setup) out += `\n\n${AGENT_SETUP_MD}`;
