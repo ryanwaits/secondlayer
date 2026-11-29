@@ -1,5 +1,14 @@
 # @secondlayer/subgraphs
 
+## 8.1.23
+
+### Patch Changes
+
+- c8a2eae: Point the README's docs link at the consolidated Subgraphs page.
+- Updated dependencies [c8a2eae]
+- Updated dependencies [7c197dc]
+  - @secondlayer/shared@21.0.1
+
 ## 8.1.22
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @secondlayer/shared
 
+## 21.0.1
+
+### Patch Changes
+
+- c8a2eae: Point the sizing-guidance link and the subgraph-webhook migration message at the consolidated docs pages.
+- 7c197dc: Add `OBSERVER_APPEND_LOCK_KEY`, the advisory lock that serializes observer-journal appends so journal sequence order is commit order.
+
 ## 21.0.0
 
 ### Major Changes
