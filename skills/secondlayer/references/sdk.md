@@ -674,7 +674,7 @@ Note `.walk()` defaults `fromHeight: 0` when neither `cursor` nor `fromCursor` i
 
 ### Every other Index resource
 
-Same `list` (one page) / `walk` (every page) shape and envelope as the transfers above. Full param and row types are in the generated [SDK reference](https://secondlayer.tools/docs/sdk-reference).
+Same `list` (one page) / `walk` (every page) shape and envelope as the transfers above. Full param and row types are in the generated [SDK reference](https://secondlayer.tools/docs/sdk).
 
 | Resource | Methods | Route |
 | --- | --- | --- |

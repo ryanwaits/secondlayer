@@ -1,20 +1,65 @@
-import { ApiPageList } from "./api-reference";
+import { ApiReference, ApiToolbar } from "./api-reference";
 
-# API reference
+# API
 
-Every endpoint and object, generated from the API's own OpenAPI description, in six pages by job. Each page shows every endpoint in full, with its parameters, an agent prompt, a request and a response; the sidebar lists them by family.
+Every endpoint, generated from the OpenAPI description. One page, and every endpoint also as Markdown at `/docs/api-reference/<anchor>.md`.
 
-<ApiPageList />
+| Base URL | Auth |
+| --- | --- |
+| `https://api.secondlayer.tools` | `Authorization: Bearer sk-sl_…` ([Keys and billing](/docs/authentication)) |
+| `http://127.0.0.1:3800` | None on loopback, `INSTANCE_TOKEN` past it |
 
-<Callout type="note" title="Start here">
+Envelope, cursors, errors and filters work the same on every endpoint: [REST conventions](/docs/rest-api).
 
-The [SDK](/docs/sdk) already walks cursors, checkpoints, and rewinds reorgs. Credentials: [Keys and billing](/docs/authentication). Envelope, cursors, and filter grammar: [REST API](/docs/rest-api). Each endpoint's markdown is at `/docs/api-reference/<anchor>.md`, e.g. [`list-pox5-events.md`](/docs/api-reference/list-pox5-events.md).
+<ApiToolbar />
 
-</Callout>
+## Streaming (SSE)
+
+Two endpoints push rows over one long-lived `text/event-stream` connection, with a `ping` every 20 seconds.
+
+| Endpoint | Streams |
+| --- | --- |
+| `GET /v1/streams/events/stream` | Raw chain events. Same filters as `/v1/streams/events`; with no start position it tails from the reorg-clamped tip. |
+| `GET /v1/subgraphs/:name/:table/stream` | New rows. `?since=<block_height>` replays from a height, then tails. |
+
+```bash
+curl -N "$SECONDLAYER_API_URL/v1/streams/events/stream?types=ft_transfer" \
+  -H "Authorization: Bearer $SECONDLAYER_API_KEY"
+```
+
+On hosted, the firehose is checked while it runs:
+
+- A key, allowance or balance that stops qualifying ends the stream with a final `end` event, and reconnecting gets the matching `402` or `401`.
+- A stream closes after 15 minutes with `reason: "max_age"`. Reconnect from the last `cursor`; the SDK does this for you.
+- An account holds at most 3 live streams. A fourth gets `429` with `Retry-After`.
+- It can't run inside `POST /v1/batch` or the hosted MCP.
+
+## Batch reads
+
+`POST /v1/batch` runs up to 10 `/v1` reads in one round trip.
+
+```bash
+curl -X POST "$SECONDLAYER_API_URL/v1/batch" \
+  -H "Authorization: Bearer $SECONDLAYER_API_KEY" \
+  -H "content-type: application/json" -d '{
+  "requests": [
+    { "path": "/v1/index/pox5/events", "params": { "topic": "stake", "limit": 5 } },
+    { "path": "/v1/streams/tip" }
+  ]
+}'
+```
+
+Results come back in order as `{ "results": [{ "path", "status", "body" }] }`.
+
+- Each item runs through the same auth and limits as a direct call, with your `Authorization` header forwarded.
+- Only paths under `/v1/index/`, `/v1/subgraphs`, `/v1/streams/` and `/v1/contracts` are allowed. Anything else is a per-item `400`.
+
+<ApiReference />
 
 export const agent = `
-- Every endpoint and object is generated from the OpenAPI spec at 'https://www.secondlayer.tools/docs/api-reference.md'; the pages by job are 'https://www.secondlayer.tools/docs/api/<index|streams|proofs|subgraphs|webhooks|instance>' (each with a .md twin).
-- One endpoint as markdown: 'https://www.secondlayer.tools/docs/api-reference/<anchor>.md', where <anchor> is its operationId in kebab case (e.g. list-pox5-events).
+- Every endpoint and object is generated from the OpenAPI spec; this whole page as markdown is 'https://www.secondlayer.tools/docs/api-reference.md'.
+- One endpoint as markdown: 'https://www.secondlayer.tools/docs/api-reference/<anchor>.md', where <anchor> is its operationId in kebab case (e.g. list-pox5-events). On the page the same anchor is the endpoint's heading id.
+- Sections: index-api, streams-api, proofs-api, subgraphs-api, webhooks-api, instance-api.
 - Base URL: hosted needs SECONDLAYER_API_KEY; a loopback instance needs no key. Page by passing next_cursor back as cursor, and undo rows named in reorgs[].
 - Live spec: 'GET $SECONDLAYER_API_URL/v1/openapi.json'. operationIds are stable, so keep them as method names; auth is an optional bearer.
 - Prefer @secondlayer/sdk over hand-rolled paging: walk() follows cursors, consume() runs a checkpointed sweep.

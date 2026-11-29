@@ -427,19 +427,3 @@ export function objectMarkdown(entry: ObjectEntry): string {
 		.filter(Boolean)
 		.join("\n\n");
 }
-
-export function referenceMarkdown(): string {
-	const objects = objectsByTag();
-	return tagGroups()
-		.map((group) =>
-			[
-				`# ${group.name}`,
-				group.description ?? "",
-				...(objects.get(group.name) ?? []).map(objectMarkdown),
-				...group.endpoints.map(endpointMarkdown),
-			]
-				.filter(Boolean)
-				.join("\n\n"),
-		)
-		.join("\n\n---\n\n");
-}

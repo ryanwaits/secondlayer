@@ -37,21 +37,3 @@ export function objectPrompt(entry: ObjectEntry): string {
 		`It describes the ${objectName(entry.name)} object, returned by ${entry.returnedBy.map((e) => `${e.method} ${e.path}`).join(", ")}.`,
 	].join("\n");
 }
-
-export type PromptPart = { text: string; href?: string; strong?: boolean };
-
-const PROMPT_TOKENS =
-	/(https:\/\/www\.secondlayer\.tools\/docs\/api-reference\/[\w.-]+\.md|\$?SECONDLAYER_API_(?:KEY|URL)|\$INSTANCE_TOKEN)/;
-
-export function promptParts(text: string): PromptPart[] {
-	return text
-		.split(PROMPT_TOKENS)
-		.filter((part) => part !== "")
-		.map((part) => {
-			if (part.startsWith("https://"))
-				return { text: part.slice(part.lastIndexOf("/") + 1), href: part };
-			if (part.includes("SECONDLAYER_API_") || part === "$INSTANCE_TOKEN")
-				return { text: part, strong: true };
-			return { text: part };
-		});
-}

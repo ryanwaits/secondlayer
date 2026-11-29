@@ -1,4 +1,7 @@
-import { apiPageHref, pageForTag } from "@/app/(www)/docs/api-reference/pages";
+import {
+	apiEndpointHref,
+	pageForTag,
+} from "@/app/(www)/docs/api-reference/pages";
 import { docsNavPages } from "@/app/(www)/docs/nav";
 import { actions } from "@/lib/actions/registry";
 
@@ -99,13 +102,12 @@ export function docsEndpointItems(
 	return nav.flatMap((group) => {
 		const page = pageForTag(group.tag);
 		if (!page) return [];
-		const base = apiPageHref(page.slug);
 		return group.endpoints.map((e) => ({
-			id: `docs:${base}#${e.anchor}`,
+			id: `docs:${apiEndpointHref(e.anchor)}`,
 			group: "docs" as const,
 			label: e.title,
 			sub: "endpoint",
-			href: `${base}#${e.anchor}`,
+			href: apiEndpointHref(e.anchor),
 			keywords: [e.method, group.tag],
 		}));
 	});

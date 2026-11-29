@@ -1,17 +1,22 @@
 import { Code } from "@/components/code/code";
 import { CodeTabs } from "@/components/code/code-tabs";
-import Link from "next/link";
+import { PromptBlock } from "@/components/docs-prompt/prompt-block";
+import { MdxH2 } from "@/mdx-components";
 import { Fragment, type ReactNode } from "react";
 import {
 	ApiHashRedirect,
 	BaseUrlSwitch,
 	CopyUrl,
-	PromptBar,
 	SectionActions,
 } from "./client";
 import { anchorPages, pageContent } from "./page-content";
-import { API_PAGES, apiPageHref, findApiPage } from "./pages";
-import { endpointPrompt, objectPrompt, promptParts } from "./prompt";
+import {
+	API_PAGES,
+	type ApiPage,
+	apiSectionId,
+	apiSectionTitle,
+} from "./pages";
+import { endpointPrompt, objectPrompt } from "./prompt";
 import {
 	type Endpoint,
 	type ObjectEntry,
@@ -176,13 +181,10 @@ function ResponsePanel({
 	);
 }
 
-type HrefFor = (anchor: string) => string;
-
 function EndpointSection({
 	endpoint,
 	family,
-	hrefFor,
-}: { endpoint: Endpoint; family: string; hrefFor: HrefFor }) {
+}: { endpoint: Endpoint; family: string }) {
 	const { op, anchor } = endpoint;
 	const title = op.summary ?? op.operationId;
 	const prompt = endpointPrompt(endpoint);
@@ -251,14 +253,14 @@ function EndpointSection({
 								{returned.list ? (
 									<>
 										A cursor envelope. <code>{returned.key}</code> holds{" "}
-										<a href={hrefFor(objectAnchor(returned.name))}>
+										<a href={`#${objectAnchor(returned.name)}`}>
 											{objectName(returned.name)} objects
 										</a>
 										.
 									</>
 								) : (
 									<>
-										<a href={hrefFor(objectAnchor(returned.name))}>
+										<a href={`#${objectAnchor(returned.name)}`}>
 											{objectTitle(returned.name)}
 										</a>
 										.
@@ -290,7 +292,7 @@ function EndpointSection({
 					className="apiref-aside"
 					aria-label="Agent prompt, request and response"
 				>
-					<PromptBar text={prompt} parts={promptParts(prompt)} />
+					<PromptBlock code={prompt} />
 					<RequestPanel endpoint={endpoint} />
 					{example !== undefined ? (
 						<ResponsePanel
@@ -305,10 +307,7 @@ function EndpointSection({
 	);
 }
 
-function ObjectSection({
-	entry,
-	hrefFor,
-}: { entry: ObjectEntry; hrefFor: HrefFor }) {
+function ObjectSection({ entry, slug }: { entry: ObjectEntry; slug: string }) {
 	const { schema, anchor } = entry;
 	const title = objectTitle(entry.name);
 	const prompt = objectPrompt(entry);
@@ -319,7 +318,7 @@ function ObjectSection({
 					<h3
 						id={anchor}
 						className="apiref-ep-title"
-						data-outline-child="objects"
+						data-outline-child={`${slug}-objects`}
 						data-outline={objectName(entry.name)}
 					>
 						<a href={`#${anchor}`} className="heading-anchor">
@@ -342,9 +341,7 @@ function ObjectSection({
 						{entry.returnedBy.map((e, i) => (
 							<Fragment key={e.anchor}>
 								{i > 0 ? ", " : ""}
-								<a href={hrefFor(e.anchor)}>
-									{e.op.summary ?? e.op.operationId}
-								</a>
+								<a href={`#${e.anchor}`}>{e.op.summary ?? e.op.operationId}</a>
 							</Fragment>
 						))}
 					</p>
@@ -369,7 +366,7 @@ function ObjectSection({
 					className="apiref-aside"
 					aria-label="Agent prompt and example object"
 				>
-					<PromptBar text={prompt} parts={promptParts(prompt)} />
+					<PromptBlock code={prompt} />
 					{schema.example !== undefined ? (
 						<ResponsePanel title={title} example={schema.example} />
 					) : null}
@@ -405,7 +402,7 @@ function ObjectRow({ entry }: { entry: ObjectEntry }) {
 	);
 }
 
-function FamilyIndex({
+function FamilyLabel({
 	id,
 	title,
 	summary,
@@ -418,52 +415,45 @@ function FamilyIndex({
 }) {
 	return (
 		<div className="apiref-family">
-			<h2 id={id} className="apiref-family-title" data-outline-family="">
-				<a href={`#${id}`} className="heading-anchor">
-					{title}
-				</a>
-			</h2>
+			<div id={id} className="apiref-fam">
+				{title}
+			</div>
 			<p className="apiref-family-desc">{summary}</p>
 			<div className="apiref-rows">{children}</div>
 		</div>
 	);
 }
 
-export function ApiPage({ slug }: { slug: string }) {
-	const page = findApiPage(slug);
-	if (!page) throw new Error(`No API reference page "${slug}"`);
+function ApiSection({ page }: { page: ApiPage }) {
 	const { families, objects } = pageContent(page);
-	const owners = anchorPages();
-	const hrefFor: HrefFor = (anchor) =>
-		owners[anchor] ? `${apiPageHref(owners[anchor])}#${anchor}` : `#${anchor}`;
+	const id = apiSectionId(page.slug);
+	const objectsId = `${page.slug}-objects`;
 	return (
-		<div className="apiref">
-			<div className="apiref-toolbar">
-				<BaseUrlSwitch />
-			</div>
-			<nav className="apiref-index" aria-label="Endpoints on this page">
+		<section className="apiref" aria-labelledby={id}>
+			<MdxH2 id={id}>{apiSectionTitle(page)}</MdxH2>
+			<nav className="apiref-index" aria-label={`Endpoints in ${page.title}`}>
 				{families.map((family) => (
-					<FamilyIndex
+					<FamilyLabel
 						key={family.id}
-						id={family.id}
+						id={`${page.slug}-${family.id}`}
 						title={family.title}
 						summary={family.summary}
 					>
 						{family.endpoints.map((endpoint) => (
 							<EndpointRow key={endpoint.anchor} endpoint={endpoint} />
 						))}
-					</FamilyIndex>
+					</FamilyLabel>
 				))}
 				{objects.length ? (
-					<FamilyIndex
-						id="objects"
+					<FamilyLabel
+						id={objectsId}
 						title="Objects"
-						summary="The shapes this page's endpoints return."
+						summary="The shapes this section's endpoints return."
 					>
 						{objects.map((entry) => (
 							<ObjectRow key={entry.anchor} entry={entry} />
 						))}
-					</FamilyIndex>
+					</FamilyLabel>
 				) : null}
 			</nav>
 			{families.flatMap((family) =>
@@ -471,39 +461,32 @@ export function ApiPage({ slug }: { slug: string }) {
 					<EndpointSection
 						key={endpoint.anchor}
 						endpoint={endpoint}
-						family={family.id}
-						hrefFor={hrefFor}
+						family={`${page.slug}-${family.id}`}
 					/>
 				)),
 			)}
 			{objects.map((entry) => (
-				<ObjectSection key={entry.anchor} entry={entry} hrefFor={hrefFor} />
+				<ObjectSection key={entry.anchor} entry={entry} slug={page.slug} />
 			))}
+		</section>
+	);
+}
+
+export function ApiToolbar() {
+	return (
+		<div className="apiref-toolbar">
+			<BaseUrlSwitch />
 		</div>
 	);
 }
 
-export function ApiPageList() {
+export function ApiReference() {
 	return (
-		<div className="apiref-rows apiref-pages">
+		<>
 			<ApiHashRedirect owners={anchorPages()} />
-			{API_PAGES.map((page) => {
-				const { families } = pageContent(page);
-				const count = families.reduce((n, f) => n + f.endpoints.length, 0);
-				return (
-					<Link
-						key={page.slug}
-						href={apiPageHref(page.slug)}
-						className="apiref-row"
-					>
-						<span className="apiref-row-name">{page.title}</span>
-						<span className="apiref-row-sum">
-							{families.map((f) => f.title).join(" · ")}
-						</span>
-						<span className="apiref-row-count">{count}</span>
-					</Link>
-				);
-			})}
-		</div>
+			{API_PAGES.map((page) => (
+				<ApiSection key={page.slug} page={page} />
+			))}
+		</>
 	);
 }

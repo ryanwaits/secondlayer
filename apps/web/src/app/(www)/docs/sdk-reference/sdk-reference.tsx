@@ -5,8 +5,10 @@ import { parseAnnotations } from "@/lib/code/annotations";
 import { scanLine } from "@/lib/code/tip-scan.mjs";
 import { tipTable } from "@/lib/code/tip-table";
 import { GITHUB_URL } from "@/lib/site";
+import { MdxH2 } from "@/mdx-components";
 import Link from "next/link";
-import { apiPageHref, pageForTag } from "../api-reference/pages";
+import { Fragment } from "react";
+import { apiEndpointHref, pageForTag } from "../api-reference/pages";
 import { allEndpoints, curlFor } from "../api-reference/spec";
 import { GlanceFilter, SdkHashRedirect } from "./client";
 import {
@@ -15,17 +17,16 @@ import {
 	errorTreeHtml,
 	glanceGroupsHtml,
 	glanceHtml,
-	mapBoxHtml,
 	paramGroupsHtml,
 	typeListHtml,
 } from "./html";
 import { Paragraphs, Text } from "./markdown-text";
 import {
 	type PackageKey,
-	SDK_BASE,
 	SDK_SURFACES,
 	findPackagePage,
 	findSurface,
+	surfaceId,
 } from "./pages";
 import {
 	type Method,
@@ -46,7 +47,6 @@ import {
 	refKey,
 	restTarget,
 	returnFields,
-	shortHelpers,
 	signatureOf,
 	surface,
 	typeMap,
@@ -72,9 +72,7 @@ function endpointHref(rest: string): string | null {
 	endpointIndex ??= new Map(
 		allEndpoints().flatMap((e) => {
 			const page = pageForTag(e.tag);
-			return page
-				? [[`${e.method} ${e.path}`, `${apiPageHref(page.slug)}#${e.anchor}`]]
-				: [];
+			return page ? [[`${e.method} ${e.path}`, apiEndpointHref(e.anchor)]] : [];
 		}),
 	);
 	const { method, path } = restTarget(rest);
@@ -121,17 +119,20 @@ async function MethodEntry({
 	method,
 	types,
 	tips,
+	scope,
 }: {
 	method: Method;
 	types: ReadonlyMap<string, TypeDoc>;
 	tips: readonly string[];
+	scope?: string;
 }) {
+	const Heading = scope ? "h3" : "h2";
 	const rows = paramRows(method, types);
 	const names = new Set(rows.map((r) => refKey(r.name)));
 	const labels = tabLabels(method);
 	const first = method.overloads[0];
 	const args = (first?.params ?? []).map((p) => p.name).join(", ");
-	const anchor = methodAnchor(method.id);
+	const anchor = methodAnchor(method.id, scope);
 	const rest = method.rest ? restTarget(method.rest) : null;
 	const restHref = method.rest ? endpointHref(method.rest) : null;
 	const endpoint = rest
@@ -176,7 +177,7 @@ async function MethodEntry({
 	return (
 		<section className="sdkr-m" data-scope>
 			<div className="sdkr-mh">
-				<h2 id={anchor} data-outline={method.id}>
+				<Heading id={anchor} data-outline={method.id}>
 					<a
 						href={`#${anchor}`}
 						className="heading-anchor"
@@ -185,7 +186,7 @@ async function MethodEntry({
 						<span className="obj">{prefix}</span>
 						{method.id}({args})
 					</a>
-				</h2>
+				</Heading>
 				<div className="sdkr-chips">
 					{method.deprecated ? (
 						<span className="sdkr-chip">deprecated</span>
@@ -245,7 +246,7 @@ async function MethodEntry({
 			{groups.length ? (
 				<>
 					<div className="sdkr-sub">
-						<h3>Parameters</h3>
+						<h4>Parameters</h4>
 						<span>hover a row to find it in the code</span>
 					</div>
 					<Html html={paramGroupsHtml(groups)} />
@@ -261,9 +262,9 @@ async function MethodEntry({
 	);
 }
 
-export async function SdkSurfacePage({ slug }: { slug: string }) {
+async function SdkSurface({ slug }: { slug: string }) {
 	const info = findSurface(slug);
-	if (!info) throw new Error(`No SDK reference page "${slug}"`);
+	if (!info) throw new Error(`No SDK reference surface "${slug}"`);
 	const data = surface(slug);
 	const m = manifest();
 	const types = typeMap(data);
@@ -290,7 +291,7 @@ export async function SdkSurfacePage({ slug }: { slug: string }) {
 			</div>
 
 			<GlanceFilter count={entries.length}>
-				<Html html={glanceHtml(entries)} />
+				<Html html={glanceHtml(entries, slug)} />
 			</GlanceFilter>
 
 			{entries.map((method) => (
@@ -299,19 +300,23 @@ export async function SdkSurfacePage({ slug }: { slug: string }) {
 					method={method}
 					types={types}
 					tips={tips.get(method.id) ?? []}
+					scope={slug}
 				/>
 			))}
 
 			{data.types.length ? (
 				<section className="sdkr-m">
 					<div className="sdkr-mh">
-						<h2 id="types" data-outline="Types">
-							<a href="#types" className="heading-anchor">
-								Types on this page
+						<h3 id={`${slug}-types`} data-outline="Types">
+							<a href={`#${slug}-types`} className="heading-anchor">
+								Types
 							</a>
-						</h2>
+						</h3>
 					</div>
-					<Html className="sdkr-typelist" html={typeListHtml(data.types)} />
+					<Html
+						className="sdkr-typelist"
+						html={typeListHtml(data.types, slug)}
+					/>
 				</section>
 			) : null}
 		</div>
@@ -414,25 +419,22 @@ export async function PackageReferencePage({ pkg }: { pkg: PackageKey }) {
 	);
 }
 
-export async function SdkHelpersPage() {
+function SdkHelpers() {
 	const m = manifest();
 	return (
 		<div className="sdkr">
 			<div className="sdkr-meta">
-				<span className="v">
-					{m.package}@{m.version}
-				</span>
 				<span>{m.helpers.length} helpers</span>
 				<span>from source with openpkg</span>
 			</div>
 			{m.helpers.map((h) => (
 				<section key={h.name} className="sdkr-m">
 					<div className="sdkr-mh">
-						<h2 id={helperAnchor(h.name)} data-outline={h.name}>
+						<h3 id={helperAnchor(h.name)} data-outline={h.name}>
 							<a href={`#${helperAnchor(h.name)}`} className="heading-anchor">
 								{h.name}
 							</a>
-						</h2>
+						</h3>
 						<div className="sdkr-chips">
 							{h.source ? (
 								<a
@@ -456,7 +458,7 @@ export async function SdkHelpersPage() {
 	);
 }
 
-export function SdkErrorsPage() {
+function SdkErrors() {
 	const m = manifest();
 	const tree = errorTree(m.errors);
 	return (
@@ -488,73 +490,35 @@ export function SdkErrorsPage() {
 	);
 }
 
-export function SdkOverview() {
-	const m = manifest();
-	const counts = new Map(m.surfaces.map((s) => [s.slug, s.methodCount]));
-	const total = m.surfaces.reduce((n, s) => n + s.methodCount, 0);
-	const featured = shortHelpers(m.helpers);
+export function SdkReference() {
 	return (
-		<div className="sdkr">
+		<>
 			<SdkHashRedirect owners={legacyOwners()} />
-			<div className="sdkr-meta">
-				<span className="v">
-					{m.package}@{m.version}
-				</span>
-				<span>{total} methods</span>
-				<span>from source with openpkg</span>
-			</div>
-			<div className="sdkr-map">
-				<div className="sdkr-root">
-					const sl = new SecondLayer() <span>· {m.package}</span>
-				</div>
-				<Html
-					className="sdkr-kids"
-					html={SDK_SURFACES.map((s) => {
-						const count = counts.get(s.slug) ?? 0;
-						const name =
-							s.slug === "client"
-								? surface("client")
-										.methods.map((x) => x.path)
-										.join(" · ")
-								: (m.surfaces.find((x) => x.slug === s.slug)?.root ?? s.title);
-						return mapBoxHtml(
-							`${SDK_BASE}/${s.slug}`,
-							name,
-							s.blurb,
-							`${count} ${count === 1 ? "method" : "methods"}`,
-						);
-					}).join("")}
-				/>
-				<div className="sdkr-maprow">
-					<p className="sdkr-lbl">Helpers you import directly</p>
-					<Html
-						className="sdkr-kids"
-						html={[
-							...featured.map((h) =>
-								mapBoxHtml(
-									`${SDK_BASE}/helpers#${helperAnchor(h.name)}`,
-									h.name,
-									h.summary,
-								),
-							),
-							mapBoxHtml(
-								`${SDK_BASE}/helpers`,
-								`All ${m.helpers.length} helpers`,
-								"Decoders, type guards, signature and proof checks",
-							),
-						].join("")}
-					/>
-				</div>
-				<div className="sdkr-maprow">
-					<p className="sdkr-lbl">Errors</p>
-					<Html
-						html={errorTreeHtml(
-							errorTree(m.errors),
-							(name) => `${SDK_BASE}/errors#${errorAnchor(name)}`,
-						)}
-					/>
-				</div>
-			</div>
-		</div>
+			{SDK_SURFACES.filter((s) => s.slug !== "client").map((s) => (
+				<Fragment key={s.slug}>
+					<MdxH2 id={surfaceId(s.slug)}>{s.title}</MdxH2>
+					<p>{s.lede}</p>
+					<SdkSurface slug={s.slug} />
+				</Fragment>
+			))}
+			<MdxH2 id="helpers">Helpers</MdxH2>
+			<p>
+				Functions you import from <code>@secondlayer/sdk</code> rather than call
+				on the client: decoders and type guards, signature and proof checks, and
+				consume-loop helpers.
+			</p>
+			<SdkHelpers />
+			<MdxH2 id="errors">Errors</MdxH2>
+			<p>
+				Every error class the SDK throws, rooted at{" "}
+				<code>SecondLayerError</code>. Catch the root to handle all of them, or
+				a subclass to handle one.
+			</p>
+			<SdkErrors />
+		</>
 	);
+}
+
+export function SdkClientSurface() {
+	return <SdkSurface slug="client" />;
 }

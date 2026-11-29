@@ -131,7 +131,7 @@ await sl.webhooks.create({
 });`,
 		},
 		docsHref: "/docs/index#pox-5",
-		apiHref: "/docs/api/index#list-pox5-events",
+		apiHref: "/docs/api-reference#list-pox5-events",
 		libraryHref: "https://stacks.secondlayer.tools/guide/pox5",
 		extraLine: {
 			text: "Every row is an index you can check, not one you have to trust.",
@@ -222,7 +222,7 @@ await sl.webhooks.create({
 });`,
 		},
 		docsHref: "/docs/index#sbtc",
-		apiHref: "/docs/api/index#list-sbtc-withdrawals",
+		apiHref: "/docs/api-reference#list-sbtc-withdrawals",
 		libraryHref: "https://stacks.secondlayer.tools/reference/sbtc",
 		extraLine: {
 			text: "Emily tracks an operation in flight; this is the decoded history and the push.",
@@ -320,7 +320,7 @@ await sl.webhooks.create({
 });`,
 		},
 		docsHref: "/docs/index#runes",
-		apiHref: "/docs/api/index#list-runes",
+		apiHref: "/docs/api-reference#list-runes",
 		stats: "runes",
 		live: true,
 	},

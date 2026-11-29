@@ -369,7 +369,7 @@
 /* A tip on its own reference page lights the entry it names, the way a parameter row lights its token. */
 .sdkr-tr.lit,
 .sdkr-mh.lit,
-.sdkr-mh h2.lit {
+.sdkr-mh :is(h2, h3).lit {
 	background: var(--soft);
 }
 

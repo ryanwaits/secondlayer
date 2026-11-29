@@ -81,7 +81,7 @@ function HeadingAnchor({
 
 /** Section heading — marketing's text-over-a-rule treatment. The id stays on
  *  the <h2> (not the wrap) so rehype-slug anchors + the scrollspy TOC work. */
-function MdxH2({ id, children }: { id?: string; children?: ReactNode }) {
+export function MdxH2({ id, children }: { id?: string; children?: ReactNode }) {
 	return (
 		<div className="section-heading-wrap">
 			<hr />

@@ -1,4 +1,4 @@
-import { sdkPages } from "./sdk-reference/pages";
+import { PACKAGE_PAGES } from "./sdk-reference/pages";
 
 export interface DocsNavItem {
 	title: string;
@@ -20,6 +20,8 @@ export const DOCS_NAV: DocsNavGroup[] = [
 			{ title: "Keys and billing", href: "/docs/authentication" },
 			{ title: "Self-host", href: "/docs/self-host" },
 			{ title: "Verify", href: "/docs/verification" },
+			{ title: "REST conventions", href: "/docs/rest-api" },
+			{ title: "Changelog", href: "/docs/changelog" },
 		],
 	},
 	{
@@ -37,11 +39,14 @@ export const DOCS_NAV: DocsNavGroup[] = [
 		label: "Tools",
 		tab: "docs",
 		items: [
-			{ title: "CLI", href: "/docs/cli" },
-			{ title: "SDK", href: "/docs/sdk" },
 			{ title: "Sinks", href: "/docs/sinks" },
 			{ title: "Deploy your app", href: "/docs/deploy" },
 		],
+	},
+	{
+		label: "Packages",
+		tab: "docs",
+		items: PACKAGE_PAGES.map(({ title, href }) => ({ title, href })),
 	},
 	{
 		label: "Agents",
@@ -90,29 +95,12 @@ export const DOCS_NAV: DocsNavGroup[] = [
 		],
 	},
 	{
-		label: "API reference",
-		tab: "reference",
-		items: [
-			{ title: "Index API", href: "/docs/api/index" },
-			{ title: "Streams API", href: "/docs/api/streams" },
-			{ title: "Proofs API", href: "/docs/api/proofs" },
-			{ title: "Subgraphs API", href: "/docs/api/subgraphs" },
-			{ title: "Webhooks API", href: "/docs/api/webhooks" },
-			{ title: "Instance API", href: "/docs/api/instance" },
-		],
-	},
-	{
-		label: "SDK reference",
-		tab: "reference",
-		items: sdkPages().map(({ title, href }) => ({ title, href })),
-	},
-	{
 		label: "Reference",
 		tab: "reference",
 		items: [
-			{ title: "REST conventions", href: "/docs/rest-api" },
-			{ title: "API reference", href: "/docs/api-reference" },
-			{ title: "Changelog", href: "/docs/changelog" },
+			{ title: "API", href: "/docs/api-reference" },
+			{ title: "SDK", href: "/docs/sdk" },
+			{ title: "CLI", href: "/docs/cli" },
 		],
 	},
 ];
@@ -153,9 +141,7 @@ export function docsTabOf(pathname: string): DocsTab {
 	const page = docsNavPages().find((p) => p.href === route);
 	if (page) return page.tab;
 	if (route.startsWith("/docs/guides/")) return "guides";
-	if (route.startsWith("/docs/api/") || route.startsWith("/docs/sdk/")) {
-		return "reference";
-	}
+	if (route.startsWith("/docs/api-reference/")) return "reference";
 	return "docs";
 }
 

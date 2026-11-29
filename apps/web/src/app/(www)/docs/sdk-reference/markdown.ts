@@ -2,10 +2,8 @@ import { stripAnnotations } from "@/lib/code/annotations";
 import {
 	PACKAGE_PAGES,
 	type PackageKey,
-	SDK_BASE,
 	SDK_SURFACES,
 	findPackagePage,
-	findSurface,
 } from "./pages";
 import {
 	type Field,
@@ -16,6 +14,7 @@ import {
 	packageTypes,
 	paramRows,
 	restTarget,
+	sdkHref,
 	signatureOf,
 	surface,
 	typeMap,
@@ -97,14 +96,11 @@ function typeMarkdown(type: TypeDoc): string {
 function surfaceMarkdown(slug: string): string {
 	const data = surface(slug);
 	const types = typeMap(data);
-	const out = [
-		"## Methods",
-		...[constructorEntry(data), ...data.methods]
-			.filter((m) => m !== null)
-			.map((m) => methodMarkdown(m, types)),
-	];
+	const out = [constructorEntry(data), ...data.methods]
+		.filter((m) => m !== null)
+		.map((m) => methodMarkdown(m, types));
 	if (data.types.length)
-		out.push("## Types", data.types.map(typeMarkdown).join("\n"));
+		out.push("### Types", data.types.map(typeMarkdown).join("\n"));
 	return out.join("\n\n");
 }
 
@@ -128,19 +124,26 @@ function errorsMarkdown(): string {
 	].join("\n");
 }
 
-function overviewMarkdown(): string {
-	const m = manifest();
-	const counts = new Map(m.surfaces.map((s) => [s.slug, s.methodCount]));
-	return [
-		`\`${m.package}@${m.version}\`, read from source with openpkg.`,
-		"## Surfaces",
-		SDK_SURFACES.map(
-			(s) =>
-				`- [${s.title}](${SDK_BASE}/${s.slug}): ${s.blurb} (${counts.get(s.slug) ?? 0} methods)`,
-		).join("\n"),
-		`## Helpers\n\n${m.helpers.length} functions you import directly: [Helpers](${SDK_BASE}/helpers).`,
-		`## Errors\n\n${m.errors.length} error classes: [Errors](${SDK_BASE}/errors).`,
-	].join("\n\n");
+const pageLinks = (markdown: string) =>
+	markdown.replace(
+		/\]\((\/docs\/sdk-reference[^)\s]*)\)/g,
+		(_m, href) => `](${sdkHref(href)})`,
+	);
+
+export function sdkClientMarkdown(): string {
+	return pageLinks(surfaceMarkdown("client"));
+}
+
+export function sdkReferenceMarkdown(): string {
+	return pageLinks(
+		[
+			...SDK_SURFACES.filter((s) => s.slug !== "client").map(
+				(s) => `## ${s.title}\n\n${s.lede}\n\n${surfaceMarkdown(s.slug)}`,
+			),
+			`## Helpers\n\n${helpersMarkdown()}`,
+			`## Errors\n\n${errorsMarkdown()}`,
+		].join("\n\n"),
+	);
 }
 
 function packageMarkdown(key: PackageKey): string {
@@ -177,13 +180,7 @@ function packageMarkdown(key: PackageKey): string {
 	return out.join("\n\n");
 }
 
-export function sdkPageMarkdown(href: string): string | null {
+export function packagePageMarkdown(href: string): string | null {
 	const pkg = PACKAGE_PAGES.find((p) => p.href === href);
-	if (pkg) return packageMarkdown(pkg.key);
-	if (href === SDK_BASE) return overviewMarkdown();
-	const slug = href.slice(`${SDK_BASE}/`.length);
-	if (!href.startsWith(`${SDK_BASE}/`)) return null;
-	if (slug === "helpers") return helpersMarkdown();
-	if (slug === "errors") return errorsMarkdown();
-	return findSurface(slug) ? surfaceMarkdown(slug) : null;
+	return pkg ? packageMarkdown(pkg.key) : null;
 }

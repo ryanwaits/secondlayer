@@ -8,7 +8,7 @@ Every `/v1` surface answers with the same envelope, cursor, and filter grammar, 
 Where the detail lives:
 
 - Per-endpoint parameters and response codes: [API reference](/docs/api-reference).
-- Print-event schemas: [`get-print-schema`](/docs/api/index#get-print-schema).
+- Print-event schemas: [`get-print-schema`](/docs/api-reference#get-print-schema).
 - Proof routes (`/v1/proofs/*`, `/v1/index/transactions/:tx_id/proof`): [Verify](/docs/verification#proofs-api).
 
 ## Response envelope
@@ -183,7 +183,7 @@ Result types:
 | `400 INVALID_COLUMN` | An unknown column |
 | `400 TOO_MANY_AGGREGATES` | Past 32 aggregate columns per request |
 
-Typed as `sl.subgraphs.typed(def).<table>.aggregate(spec)`, or untyped as `sl.subgraphs.aggregate(name, table, params)`: signatures in the [SDK reference](/docs/sdk-reference).
+Typed as `sl.subgraphs.typed(def).<table>.aggregate(spec)`, or untyped as `sl.subgraphs.aggregate(name, table, params)`: signatures in the [SDK reference](/docs/sdk).
 
 ### Batch reads
 

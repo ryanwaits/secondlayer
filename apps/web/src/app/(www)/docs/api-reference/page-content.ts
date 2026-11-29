@@ -1,7 +1,9 @@
 import GithubSlugger from "github-slugger";
 import {
+	API_PAGES,
 	type ApiFamily,
 	type ApiPage,
+	apiSectionTitle,
 	familiesClaiming,
 	pageForTag,
 } from "./pages";
@@ -65,9 +67,10 @@ export function pageContent(page: ApiPage): PageContent {
 	};
 }
 
-export function pageMarkdown(page: ApiPage): string {
+const demote = (md: string) => md.replace(/^(#{2,3}) /gm, "#$1 ");
+
+function pageMarkdown(page: ApiPage): string {
 	const { families, objects } = pageContent(page);
-	const demote = (md: string) => md.replace(/^(#{2,3}) /gm, "#$1 ");
 	return [
 		...families.map((family) =>
 			[
@@ -84,6 +87,12 @@ export function pageMarkdown(page: ApiPage): string {
 				]
 			: []),
 	].join("\n\n");
+}
+
+export function referenceMarkdown(): string {
+	return API_PAGES.map(
+		(page) => `## ${apiSectionTitle(page)}\n\n${demote(pageMarkdown(page))}`,
+	).join("\n\n");
 }
 
 export function anchorPages(): Record<string, string> {

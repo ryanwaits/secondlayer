@@ -12,12 +12,12 @@
 import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-	apiPageHref,
+	API_BASE,
 	pageForTag,
 } from "../src/app/(www)/docs/api-reference/pages";
 import { allEndpoints } from "../src/app/(www)/docs/api-reference/spec";
 import {
-	SDK_BASE,
+	SDK_PAGE,
 	SDK_SURFACES,
 	findPackagePage,
 } from "../src/app/(www)/docs/sdk-reference/pages";
@@ -28,7 +28,9 @@ import {
 	constructorEntry,
 	manifest,
 	methodAnchor,
+	sdkHref,
 	surface,
+	typeAnchor,
 } from "../src/app/(www)/docs/sdk-reference/reference";
 import type { Tip, TipTable } from "../src/lib/code/tip-table";
 
@@ -117,18 +119,18 @@ function packages(): ReferencePackage[] {
 	return names as ReferencePackage[];
 }
 
-/** A package's surfaces with the page each renders on: one per SDK surface, one page for a function-first package. */
+/** A package's surfaces with the page each renders on: the SDK page scopes anchors by surface, a function-first package has one page. */
 function surfacesOf(
 	pkg: ReferencePackage,
-): { route: string; surface: Surface }[] {
+): { route: string; scope?: string; surface: Surface }[] {
 	const slugs = new Set(manifest(pkg).surfaces.map((s) => s.slug));
 	if (pkg === "sdk") for (const s of SDK_SURFACES) slugs.add(s.slug);
 	return [...slugs].flatMap((slug) => {
 		try {
 			return [
 				{
-					route:
-						pkg === "sdk" ? `${SDK_BASE}/${slug}` : findPackagePage(pkg).href,
+					route: pkg === "sdk" ? SDK_PAGE : findPackagePage(pkg).href,
+					scope: pkg === "sdk" ? slug : undefined,
 					surface: surface(slug, pkg),
 				},
 			];
@@ -142,21 +144,22 @@ export function buildTips(): TipTable {
 	const routes = docsRoutes();
 	const symbols: Record<string, Tip> = {};
 	for (const pkg of packages()) {
-		// Anchors repeat across an SDK package's pages (`m-events-consume` is on
-		// Streams and on Index), so entries are found by page and anchor.
+		// Anchors repeat across an SDK package's surfaces (`events.consume` is on
+		// Streams and on Index), so the SDK page scopes them by surface.
 		const methods = new Map<string, Method>();
 		const types = new Map<string, Surface["types"][number]>();
-		for (const { route, surface: s } of surfacesOf(pkg)) {
+		for (const { route, scope, surface: s } of surfacesOf(pkg)) {
 			const ctor = constructorEntry(s);
-			if (ctor) methods.set(`${route}#${methodAnchor(ctor.id)}`, ctor);
+			if (ctor) methods.set(`${route}#${methodAnchor(ctor.id, scope)}`, ctor);
 			for (const m of s.methods)
-				methods.set(`${route}#${methodAnchor(m.id)}`, m);
+				methods.set(`${route}#${methodAnchor(m.id, scope)}`, m);
 			for (const t of s.types) {
-				const key = `${route}#t-${t.name}`;
+				const key = `${route}#${typeAnchor(t.name, scope)}`;
 				if (!types.has(key)) types.set(key, t);
 			}
 		}
-		for (const [name, href] of Object.entries(manifest(pkg).symbols)) {
+		for (const [name, symbolHref] of Object.entries(manifest(pkg).symbols)) {
+			const href = pkg === "sdk" ? sdkHref(symbolHref) : symbolHref;
 			const route = pathOf(href);
 			const anchor = anchorOf(href);
 			if (symbols[name] || !routes.has(route)) continue;
@@ -200,7 +203,7 @@ export function buildTips(): TipTable {
 	for (const e of allEndpoints()) {
 		const page = pageForTag(e.tag);
 		if (!page || seen.has(e.path)) continue;
-		const route = apiPageHref(page.slug);
+		const route = API_BASE;
 		const summary = firstSentence(e.op.description ?? "");
 		if (!summary || !routes.has(route)) continue;
 		seen.add(e.path);

@@ -1,7 +1,9 @@
+import { apiSectionHref } from "../api-reference/pages";
+
 export type SdkSurfacePageInfo = {
 	slug: string;
 	title: string;
-	blurb: string;
+	lede: string;
 	guide?: { title: string; href: string };
 	api?: { title: string; href: string };
 };
@@ -10,60 +12,63 @@ export const SDK_SURFACES: SdkSurfacePageInfo[] = [
 	{
 		slug: "client",
 		title: "Client",
-		blurb: "Batched reads and the agent snapshot",
-		guide: { title: "SDK guide", href: "/docs/sdk" },
-		api: { title: "Instance API", href: "/docs/api/instance" },
+		lede: "What the client does itself, beside its surfaces: batched reads and the one-call account snapshot.",
+		api: { title: "Instance API", href: apiSectionHref("instance") },
 	},
 	{
 		slug: "streams",
 		title: "sl.streams",
-		blurb: "Ordered events, cursors, dumps",
+		lede: "Every Stacks event in order, as a loop you checkpoint or a page you read.",
 		guide: { title: "Streams guide", href: "/docs/streams" },
-		api: { title: "Streams API", href: "/docs/api/streams" },
+		api: { title: "Streams API", href: apiSectionHref("streams") },
 	},
 	{
 		slug: "index",
 		title: "sl.index",
-		blurb: "Decoded rows, sBTC, PoX-5, Runes",
+		lede: "Decoded rows: transfers, events, contract calls, blocks, transactions, sBTC, PoX and Runes.",
 		guide: { title: "Index guide", href: "/docs/index" },
-		api: { title: "Index API", href: "/docs/api/index" },
+		api: { title: "Index API", href: apiSectionHref("index") },
 	},
 	{
 		slug: "subgraphs",
 		title: "sl.subgraphs",
-		blurb: "Deploy, read rows, operations",
+		lede: "Deploy a subgraph, read its rows and watch its operations.",
 		guide: { title: "Subgraphs guide", href: "/docs/subgraphs" },
-		api: { title: "Subgraphs API", href: "/docs/api/subgraphs" },
+		api: { title: "Subgraphs API", href: apiSectionHref("subgraphs") },
 	},
 	{
 		slug: "webhooks",
 		title: "sl.webhooks",
-		blurb: "Create, deliveries, replay",
+		lede: "Create webhooks, read their deliveries and replay history.",
 		guide: { title: "Webhooks guide", href: "/docs/webhooks" },
-		api: { title: "Webhooks API", href: "/docs/api/webhooks" },
+		api: { title: "Webhooks API", href: apiSectionHref("webhooks") },
 	},
 	{
 		slug: "archive",
 		title: "sl.archive",
-		blurb: "Verify, quote, fetch",
+		lede: "Load a signed archive manifest, verify your data against it, and price and fetch what you are missing.",
 		guide: { title: "Archive guide", href: "/docs/archive" },
 	},
 	{
 		slug: "contracts",
 		title: "sl.contracts",
-		blurb: "Find by trait, ABI",
+		lede: "Find contracts that conform to a trait, or get one from the registry by id.",
 		guide: { title: "Index guide", href: "/docs/index" },
 	},
 	{
 		slug: "instance",
 		title: "sl.instance",
-		blurb: "Status, diagnose",
+		lede: "The instance's public status report, and a verdict with next steps made from it.",
 		guide: { title: "Self-host guide", href: "/docs/self-host" },
-		api: { title: "Instance API", href: "/docs/api/instance" },
+		api: { title: "Instance API", href: apiSectionHref("instance") },
 	},
 ];
 
-export const SDK_BASE = "/docs/sdk-reference";
+export const SDK_PAGE = "/docs/sdk";
+
+export function surfaceId(slug: string): string {
+	return slug === "client" ? "client" : `sl-${slug}`;
+}
 
 export type PackageKey = "subgraphs" | "verify" | "filters";
 
@@ -120,7 +125,7 @@ export const PACKAGE_PAGES: PackagePageInfo[] = [
 		href: "/docs/filters-reference",
 		title: "Filters package",
 		specifier: "@secondlayer/stacks/filters",
-		guide: { title: "SDK guide", href: "/docs/sdk" },
+		guide: { title: "Filters guide", href: "/docs/sdk#filters" },
 		groups: {
 			builders:
 				"`on.*` builds one filter that every surface can project to its own shape.",
@@ -135,21 +140,6 @@ export function findPackagePage(key: PackageKey): PackagePageInfo {
 	const page = PACKAGE_PAGES.find((p) => p.key === key);
 	if (!page) throw new Error(`No reference package "${key}"`);
 	return page;
-}
-
-export type SdkPage = { href: string; title: string };
-
-export function sdkPages(): SdkPage[] {
-	return [
-		{ href: SDK_BASE, title: "Overview" },
-		...SDK_SURFACES.map((s) => ({
-			href: `${SDK_BASE}/${s.slug}`,
-			title: s.title,
-		})),
-		{ href: `${SDK_BASE}/helpers`, title: "Helpers" },
-		{ href: `${SDK_BASE}/errors`, title: "Errors" },
-		...PACKAGE_PAGES.map(({ href, title }) => ({ href, title })),
-	];
 }
 
 export function findSurface(slug: string): SdkSurfacePageInfo | undefined {

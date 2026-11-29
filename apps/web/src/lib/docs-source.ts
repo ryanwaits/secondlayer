@@ -1,19 +1,17 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { pageMarkdown } from "@/app/(www)/docs/api-reference/page-content";
-import {
-	API_PAGES,
-	apiPageHref,
-	findApiPage,
-} from "@/app/(www)/docs/api-reference/pages";
-import { referenceMarkdown } from "@/app/(www)/docs/api-reference/spec";
+import { referenceMarkdown } from "@/app/(www)/docs/api-reference/page-content";
 import {
 	mcpResourcesMarkdown,
 	mcpToolsMarkdown,
 } from "@/app/(www)/docs/mcp/tools";
 import { docsNavPages } from "@/app/(www)/docs/nav";
-import { sdkPageMarkdown } from "@/app/(www)/docs/sdk-reference/markdown";
-import { sdkPages } from "@/app/(www)/docs/sdk-reference/pages";
+import {
+	packagePageMarkdown,
+	sdkClientMarkdown,
+	sdkReferenceMarkdown,
+} from "@/app/(www)/docs/sdk-reference/markdown";
+import { PACKAGE_PAGES } from "@/app/(www)/docs/sdk-reference/pages";
 import { methodNav } from "@/app/(www)/docs/sdk-reference/reference";
 import { promptProduct } from "@/components/docs-prompt/prompts";
 import docsPhrasings from "@/generated/docs-phrasings.json";
@@ -30,6 +28,9 @@ import GithubSlugger from "github-slugger";
  */
 
 const DOCS_ROOT = join(process.cwd(), "src", "app", "(www)", "docs");
+
+const SDK_CLIENT_SLOT = "@@sdk-client@@";
+const SDK_REFERENCE_SLOT = "@@sdk-reference@@";
 
 const AGENT_SETUP_MD = `## Setup\n\n${AGENT_SETUP}`;
 
@@ -121,19 +122,25 @@ export async function readDocsMarkdown(
 				.replace("<McpResources />", mcpResourcesMarkdown())
 				.replace("<McpTools />", mcpToolsMarkdown());
 		}
+		if (href === "/docs/sdk") {
+			source = source
+				.replace("<SdkClientSurface />", SDK_CLIENT_SLOT)
+				.replace("<SdkReference />", SDK_REFERENCE_SLOT);
+		}
 		const { notes, rest } = extractAgentNotes(source);
 		const markdown = mdxToMarkdown(rest);
-		// The reference's body is a component, which mdxToMarkdown strips; its
-		// markdown comes from the same spec the page renders.
-		const apiPage = findApiPage(href.replace(/^\/docs\/api\//, ""));
-		const sdkBody = sdkPageMarkdown(href);
+		// The reference bodies are components, which mdxToMarkdown strips; their
+		// markdown comes from the same data the pages render.
+		const packageBody = packagePageMarkdown(href);
 		let out =
 			href === "/docs/api-reference"
 				? `${markdown}\n\n${referenceMarkdown()}`
-				: apiPage && href.startsWith("/docs/api/")
-					? `${markdown}\n\n${pageMarkdown(apiPage)}`
-					: sdkBody
-						? `${markdown}\n\n${sdkBody}`
+				: href === "/docs/sdk"
+					? markdown
+							.replace(SDK_CLIENT_SLOT, sdkClientMarkdown())
+							.replace(SDK_REFERENCE_SLOT, sdkReferenceMarkdown())
+					: packageBody
+						? `${markdown}\n\n${packageBody}`
 						: markdown;
 		if (notes) out += `\n\n## Notes for agents\n\n${notes}`;
 		if (setup) out += `\n\n${AGENT_SETUP_MD}`;
@@ -170,8 +177,8 @@ export type DocsHeading = {
 /** Pages generated from the spec: hundreds of repeated headings, searched by endpoint instead. */
 const GENERATED_PAGES = new Set([
 	"/docs/api-reference",
-	...API_PAGES.map((p) => apiPageHref(p.slug)),
-	...sdkPages().map((p) => p.href),
+	"/docs/sdk",
+	...PACKAGE_PAGES.map((p) => p.href),
 	"/docs/changelog",
 ]);
 

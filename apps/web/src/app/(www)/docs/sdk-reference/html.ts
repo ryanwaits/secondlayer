@@ -42,24 +42,10 @@ export function inlineHtml(text: string, { links = true } = {}): string {
 	return piecesHtml(parseInline(text.replace(/\s*\n\s*/g, " ").trim()), links);
 }
 
-export function mapBoxHtml(
-	href: string,
-	name: string,
-	blurb: string,
-	meta?: string,
-): string {
-	return `<a class="sdkr-box" href="${escAttr(href)}"><b>${esc(name)}</b><span>${inlineHtml(blurb, { links: false })}</span>${meta ? `<em>${esc(meta)}</em>` : ""}</a>`;
-}
-
-export function errorTreeHtml(
-	lines: ErrorLine[],
-	href?: (name: string) => string,
-): string {
+export function errorTreeHtml(lines: ErrorLine[]): string {
 	const rows = lines
 		.map((l) => {
-			const name = href
-				? `<a href="${escAttr(href(l.name))}"><b>${esc(l.name)}</b></a>`
-				: `<b>${esc(l.name)}</b>`;
+			const name = `<b>${esc(l.name)}</b>`;
 			const note = l.note ? ` ${esc(l.note)}` : "";
 			const summary = l.summary
 				? ` <span class="sdkr-faint">${inlineHtml(l.summary, { links: false })}</span>`
@@ -127,14 +113,14 @@ export function disclosuresHtml(
 		: "";
 }
 
-function glanceRow(m: Method): string {
+function glanceRow(m: Method, scope?: string): string {
 	const first = m.overloads[0];
 	const args = (first?.params ?? []).map((p) => p.name).join(", ");
-	return `<tr data-q="${escAttr(`${m.path} ${m.summary}`.toLowerCase())}"><td class="mn"><a href="#${methodAnchor(m.id)}">${esc(m.path.startsWith("new ") ? m.path : m.id)}(${esc(args)})</a></td><td class="ret">${first ? esc(glanceReturn(first.returns.type)) : ""}</td><td class="use">${inlineHtml(m.summary)}</td></tr>`;
+	return `<tr data-q="${escAttr(`${m.path} ${m.summary}`.toLowerCase())}"><td class="mn"><a href="#${methodAnchor(m.id, scope)}">${esc(m.path.startsWith("new ") ? m.path : m.id)}(${esc(args)})</a></td><td class="ret">${first ? esc(glanceReturn(first.returns.type)) : ""}</td><td class="use">${inlineHtml(m.summary)}</td></tr>`;
 }
 
-export function glanceHtml(methods: Method[]): string {
-	return `<table class="sdkr-t sdkr-glance"><tbody>${methods.map(glanceRow).join("")}</tbody></table>`;
+export function glanceHtml(methods: Method[], scope?: string): string {
+	return `<table class="sdkr-t sdkr-glance"><tbody>${methods.map((m) => glanceRow(m, scope)).join("")}</tbody></table>`;
 }
 
 export function glanceGroupsHtml(
@@ -144,10 +130,10 @@ export function glanceGroupsHtml(
 		.filter((g) => g.methods.length)
 		.map(
 			(g) =>
-				`<tr class="sdkr-grow" data-group><td colspan="3">${esc(g.title)}</td></tr>${g.methods.map(glanceRow).join("")}`,
+				`<tr class="sdkr-grow" data-group><td colspan="3">${esc(g.title)}</td></tr>${g.methods.map((m) => glanceRow(m)).join("")}`,
 		)
 		.join("");
-	return `<table class="sdkr-t sdkr-glance sdkr-glance-pkg"><tbody>${rows}</tbody></table>`;
+	return `<table class="sdkr-t sdkr-glance"><tbody>${rows}</tbody></table>`;
 }
 
 export function constantListHtml(constants: Constant[]): string {
@@ -166,7 +152,7 @@ export function constantListHtml(constants: Constant[]): string {
 
 const FIELDS_SHOWN = 6;
 
-export function typeListHtml(types: TypeDoc[]): string {
+export function typeListHtml(types: TypeDoc[], scope?: string): string {
 	return types
 		.map((t) => {
 			const names = (t.fields ?? []).map((f) => f.name);
@@ -178,9 +164,9 @@ export function typeListHtml(types: TypeDoc[]): string {
 						? `<code class="sdkr-def">${esc(`${names.slice(0, FIELDS_SHOWN).join(", ")}${names.length > FIELDS_SHOWN ? ", …" : ""}`)}</code>`
 						: "";
 			const dep = t.deprecated
-				? ` Deprecated.${t.deprecated.use ? ` Use <a href="#${typeAnchor(t.deprecated.use)}"><code>${esc(t.deprecated.use)}</code></a>.` : ""}`
+				? ` Deprecated.${t.deprecated.use ? ` Use <a href="#${typeAnchor(t.deprecated.use, scope)}"><code>${esc(t.deprecated.use)}</code></a>.` : ""}`
 				: "";
-			return `<div id="${typeAnchor(t.name)}" class="sdkr-tr${t.deprecated ? " dep" : ""}"><code>${esc(t.name)}</code><div>${lead}${dep}</div></div>`;
+			return `<div id="${typeAnchor(t.name, scope)}" class="sdkr-tr${t.deprecated ? " dep" : ""}"><code>${esc(t.name)}</code><div>${lead}${dep}</div></div>`;
 		})
 		.join("");
 }

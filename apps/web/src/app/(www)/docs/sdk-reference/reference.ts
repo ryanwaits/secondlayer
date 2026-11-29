@@ -26,7 +26,7 @@ import verifyProofs from "@/generated/reference/verify/proofs.json";
 import verifySources from "@/generated/reference/verify/sources.json";
 import verifyBlock from "@/generated/reference/verify/verify-block.json";
 import { ANNOTATION_LIMITS, parseAnnotations } from "@/lib/code/annotations";
-import { PACKAGE_PAGES, type PackageKey, SDK_BASE } from "./pages";
+import { PACKAGE_PAGES, type PackageKey, SDK_PAGE, surfaceId } from "./pages";
 
 export type Field = {
 	name: string;
@@ -178,11 +178,13 @@ export function surface(slug: string, pkg: ReferencePackage = "sdk"): Surface {
 	return found;
 }
 
-export function methodAnchor(id: string): string {
-	return `m-${id.replace(/\./g, "-")}`;
+export function methodAnchor(id: string, scope?: string): string {
+	const slug = id.replace(/\./g, "-");
+	return scope ? `m-${scope}-${slug}` : `m-${slug}`;
 }
 
-export const typeAnchor = (name: string) => `t-${name}`;
+export const typeAnchor = (name: string, scope?: string) =>
+	scope ? `t-${scope}-${name}` : `t-${name}`;
 export const constantAnchor = (name: string) => `c-${name}`;
 export const groupAnchor = (slug: string) => `g-${slug}`;
 export const helperAnchor = (name: string) => `h-${name}`;
@@ -603,20 +605,22 @@ export type MethodNav = {
 	methods: { anchor: string; path: string; summary: string }[];
 };
 
-const navMethods = (pkg: ReferencePackage, slug: string) =>
+const navMethods = (pkg: ReferencePackage, slug: string, scope?: string) =>
 	surface(slug, pkg).methods.map(({ id, path, summary }) => ({
-		anchor: methodAnchor(id),
+		anchor: methodAnchor(id, scope),
 		path,
 		summary,
 	}));
 
 export function methodNav(): MethodNav[] {
 	return [
-		...manifest().surfaces.map((s) => ({
-			page: `${SDK_BASE}/${s.slug}`,
-			keywords: ["sdk", s.slug],
-			methods: navMethods("sdk", s.slug),
-		})),
+		{
+			page: SDK_PAGE,
+			keywords: ["sdk"],
+			methods: manifest().surfaces.flatMap((s) =>
+				navMethods("sdk", s.slug, s.slug),
+			),
+		},
 		...PACKAGE_PAGES.map((p) => ({
 			page: p.href,
 			keywords: [p.key],
@@ -627,6 +631,20 @@ export function methodNav(): MethodNav[] {
 	];
 }
 
+const LEGACY_SDK_HREF = /^\/docs\/sdk-reference(?:\/([\w-]+))?(?:#(.+))?$/;
+const UNSCOPED_SURFACES = new Set(["helpers", "errors"]);
+
+export function sdkHref(href: string): string {
+	const found = LEGACY_SDK_HREF.exec(href);
+	if (!found) return href;
+	const [, slug, fragment] = found;
+	if (!slug) return fragment ? `${SDK_PAGE}#${fragment}` : SDK_PAGE;
+	if (!fragment)
+		return `${SDK_PAGE}#${slug === "helpers" || slug === "errors" ? slug : surfaceId(slug)}`;
+	if (UNSCOPED_SURFACES.has(slug)) return `${SDK_PAGE}#${fragment}`;
+	return `${SDK_PAGE}#${fragment.replace(/^([a-z])-/, `$1-${slug}-`)}`;
+}
+
 const slugOf = (name: string) =>
 	name
 		.toLowerCase()
@@ -635,23 +653,19 @@ const slugOf = (name: string) =>
 
 export function legacyOwners(): Record<string, string> {
 	const owners: Record<string, string> = {
-		client: "/docs/sdk-reference/client",
-		index: "/docs/sdk-reference/index",
-		subgraphs: "/docs/sdk-reference/subgraphs",
-		streams: "/docs/sdk-reference/streams",
-		"subscriptions-and-webhooks": "/docs/sdk-reference/webhooks",
-		contracts: "/docs/sdk-reference/contracts",
-		errors: "/docs/sdk-reference/errors",
-		proofs: "/docs/sdk-reference/helpers",
+		index: sdkHref("/docs/sdk-reference/index"),
+		subgraphs: sdkHref("/docs/sdk-reference/subgraphs"),
+		streams: sdkHref("/docs/sdk-reference/streams"),
+		"subscriptions-and-webhooks": sdkHref("/docs/sdk-reference/webhooks"),
+		contracts: sdkHref("/docs/sdk-reference/contracts"),
+		proofs: sdkHref("/docs/sdk-reference/helpers"),
 	};
 	const m = manifest();
 	for (const [name, href] of Object.entries(m.symbols))
-		owners[`x-${slugOf(name)}`] ??= href;
+		owners[`x-${slugOf(name)}`] ??= sdkHref(href);
 	for (const h of m.helpers)
-		owners[`x-${slugOf(h.name)}`] ??=
-			`/docs/sdk-reference/helpers#${helperAnchor(h.name)}`;
+		owners[`x-${slugOf(h.name)}`] ??= `${SDK_PAGE}#${helperAnchor(h.name)}`;
 	for (const e of m.errors)
-		owners[`x-${slugOf(e.name)}`] ??=
-			`/docs/sdk-reference/errors#${errorAnchor(e.name)}`;
+		owners[`x-${slugOf(e.name)}`] ??= `${SDK_PAGE}#${errorAnchor(e.name)}`;
 	return owners;
 }

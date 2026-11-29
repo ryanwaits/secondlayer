@@ -3,7 +3,7 @@
  * reading. Each link carries `data-link` where the docs trail reads it:
  * `jump` scrolls this page (`#x`, or this page's own `/docs/<page>#x`), `peek`
  * goes to another docs page. A peek also carries `data-peek-kind`: `api` for
- * `/docs/api/*`, `section` when it names a heading, `page` otherwise. Anything
+ * `/docs/api-reference`, `section` when it names a heading, `page` otherwise. Anything
  * else (external, `hover:`, `focus:`, `tip`) stays untagged, and so does a link
  * inside a heading, which is navigation rather than prose.
  *
@@ -19,11 +19,8 @@ export function classifyLink(href, route) {
 	const [path, hash] = href.split("#");
 	const target = path.split("?")[0].replace(/\/$/, "");
 	if (target === route && hash) return { link: "jump" };
-	const kind = target.startsWith("/docs/api/")
-		? "api"
-		: hash
-			? "section"
-			: "page";
+	const kind =
+		target === "/docs/api-reference" ? "api" : hash ? "section" : "page";
 	return { link: "peek", kind };
 }
 

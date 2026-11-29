@@ -13,14 +13,14 @@
 					"type": "…"
 				}
 			],
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "t-ArchiveCreditsBalance"
+			"route": "/docs/sdk",
+			"anchor": "t-archive-ArchiveCreditsBalance"
 		},
 		"ArchiveDataset": {
 			"kind": "type",
 			"summary": "One archive dataset: blocks, transactions, events or state writes.",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "t-ArchiveDataset"
+			"route": "/docs/sdk",
+			"anchor": "t-archive-ArchiveDataset"
 		},
 		"ArchiveFetchResult": {
 			"kind": "type",
@@ -39,14 +39,14 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "t-ArchiveFetchResult"
+			"route": "/docs/sdk",
+			"anchor": "t-archive-ArchiveFetchResult"
 		},
 		"ArchiveFlow": {
 			"kind": "type",
 			"summary": "Whether an archive purchase is a bootstrap or a repair.",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "t-ArchiveFlow"
+			"route": "/docs/sdk",
+			"anchor": "t-archive-ArchiveFlow"
 		},
 		"ArchiveLoadOptions": {
 			"kind": "type",
@@ -57,8 +57,8 @@
 					"type": "boolean"
 				}
 			],
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "t-ArchiveLoadOptions"
+			"route": "/docs/sdk",
+			"anchor": "t-archive-ArchiveLoadOptions"
 		},
 		"ArchivePartition": {
 			"kind": "type",
@@ -93,8 +93,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "t-ArchivePartition"
+			"route": "/docs/sdk",
+			"anchor": "t-archive-ArchivePartition"
 		},
 		"ArchiveQuote": {
 			"kind": "type",
@@ -133,8 +133,8 @@
 					"type": "boolean"
 				}
 			],
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "t-ArchiveQuote"
+			"route": "/docs/sdk",
+			"anchor": "t-archive-ArchiveQuote"
 		},
 		"ArchiveStatus": {
 			"kind": "type",
@@ -174,8 +174,8 @@
 				}
 			],
 			"more": 4,
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "t-ArchiveStatus"
+			"route": "/docs/sdk",
+			"anchor": "t-archive-ArchiveStatus"
 		},
 		"ArchiveVerifyInput": {
 			"kind": "type",
@@ -206,8 +206,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "t-ArchiveVerifyInput"
+			"route": "/docs/sdk",
+			"anchor": "t-archive-ArchiveVerifyInput"
 		},
 		"ArchiveVerifyResult": {
 			"kind": "type",
@@ -242,8 +242,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "t-ArchiveVerifyResult"
+			"route": "/docs/sdk",
+			"anchor": "t-archive-ArchiveVerifyResult"
 		},
 		"BitcoinOutputSpent": {
 			"kind": "type",
@@ -283,8 +283,8 @@
 				}
 			],
 			"more": 2,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-BitcoinOutputSpent"
+			"route": "/docs/sdk",
+			"anchor": "t-index-BitcoinOutputSpent"
 		},
 		"BitcoinOutputUnspent": {
 			"kind": "type",
@@ -303,15 +303,15 @@
 					"type": "false"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-BitcoinOutputUnspent"
+			"route": "/docs/sdk",
+			"anchor": "t-index-BitcoinOutputUnspent"
 		},
 		"BitcoinResource.outspend": {
 			"kind": "method",
 			"summary": "Whether a Bitcoin output is spent, and by which transaction.",
 			"sig": "sl.index.bitcoin.outspend(txid: string, vout: number): Promise<BitcoinOutputUnspent | BitcoinOutputSpent | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-bitcoin-outspend"
+			"route": "/docs/sdk",
+			"anchor": "m-index-bitcoin-outspend"
 		},
 		"BlockEnvelope": {
 			"kind": "type",
@@ -326,8 +326,8 @@
 					"type": "IndexTip"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-BlockEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-BlockEnvelope"
 		},
 		"BlocksEnvelope": {
 			"kind": "type",
@@ -346,8 +346,8 @@
 					"type": "IndexTip"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-BlocksEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-BlocksEnvelope"
 		},
 		"BlocksListParams": {
 			"kind": "type",
@@ -374,8 +374,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-BlocksListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-BlocksListParams"
 		},
 		"BlocksWalkParams": {
 			"kind": "type",
@@ -415,8 +415,8 @@
 				}
 			],
 			"more": 1,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-BlocksWalkParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-BlocksWalkParams"
 		},
 		"BundleSubgraphResponse": {
 			"kind": "type",
@@ -455,8 +455,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "t-BundleSubgraphResponse"
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-BundleSubgraphResponse"
 		},
 		"CanonicalEnvelope": {
 			"kind": "type",
@@ -475,8 +475,8 @@
 					"type": "IndexTip"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-CanonicalEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-CanonicalEnvelope"
 		},
 		"CanonicalListParams": {
 			"kind": "type",
@@ -503,8 +503,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-CanonicalListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-CanonicalListParams"
 		},
 		"CanonicalWalkParams": {
 			"kind": "type",
@@ -544,26 +544,26 @@
 				}
 			],
 			"more": 1,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-CanonicalWalkParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-CanonicalWalkParams"
 		},
 		"ChainTrigger": {
 			"kind": "type",
 			"summary": "JSON mirror of the subgraph runtime's SubgraphFilter union.",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-ChainTrigger"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-ChainTrigger"
 		},
 		"ChainTriggerAmount": {
 			"kind": "type",
 			"summary": "Non-negative integer amount over JSON (string for uint128 safety, or number).",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-ChainTriggerAmount"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-ChainTriggerAmount"
 		},
 		"ColumnType": {
 			"kind": "type",
 			"summary": "Supported column types for subgraph schemas",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-ColumnType"
+			"route": "/docs/sdk",
+			"anchor": "t-index-ColumnType"
 		},
 		"ConsumerBatchContext": {
 			"kind": "type",
@@ -598,8 +598,8 @@
 					"type": "readonly TReorg[]"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-ConsumerBatchContext"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-ConsumerBatchContext"
 		},
 		"ConsumerSink": {
 			"kind": "type",
@@ -626,8 +626,8 @@
 					"type": "…"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-ConsumerSink"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-ConsumerSink"
 		},
 		"ContextField": {
 			"kind": "type",
@@ -642,8 +642,8 @@
 					"type": "ContextFieldError"
 				}
 			],
-			"route": "/docs/sdk-reference/client",
-			"anchor": "t-ContextField"
+			"route": "/docs/sdk",
+			"anchor": "t-client-ContextField"
 		},
 		"ContextFieldError": {
 			"kind": "type",
@@ -666,8 +666,8 @@
 					"type": "boolean"
 				}
 			],
-			"route": "/docs/sdk-reference/client",
-			"anchor": "t-ContextFieldError"
+			"route": "/docs/sdk",
+			"anchor": "t-client-ContextFieldError"
 		},
 		"ContextSnapshot": {
 			"kind": "type",
@@ -702,8 +702,8 @@
 					"type": "ContextField<InstanceDiagnosis>"
 				}
 			],
-			"route": "/docs/sdk-reference/client",
-			"anchor": "t-ContextSnapshot"
+			"route": "/docs/sdk",
+			"anchor": "t-client-ContextSnapshot"
 		},
 		"ContractCallsEnvelope": {
 			"kind": "type",
@@ -726,8 +726,8 @@
 					"type": "IndexReorg[]"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-ContractCallsEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-ContractCallsEnvelope"
 		},
 		"ContractCallsListParams": {
 			"kind": "type",
@@ -767,8 +767,8 @@
 				}
 			],
 			"more": 1,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-ContractCallsListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-ContractCallsListParams"
 		},
 		"ContractCallsWalkParams": {
 			"kind": "type",
@@ -808,28 +808,28 @@
 				}
 			],
 			"more": 5,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-ContractCallsWalkParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-ContractCallsWalkParams"
 		},
 		"ContractConformance": {
 			"kind": "type",
 			"summary": "Whether a trait match must be declared in source, inferred from ABI, or either.",
-			"route": "/docs/sdk-reference/contracts",
-			"anchor": "t-ContractConformance"
+			"route": "/docs/sdk",
+			"anchor": "t-contracts-ContractConformance"
 		},
 		"Contracts.get": {
 			"kind": "method",
 			"summary": "Get one contract from the registry by id, or null.",
 			"sig": "sl.contracts.get(contractId: string, opts?: …): Promise<ContractSummary | null>",
-			"route": "/docs/sdk-reference/contracts",
-			"anchor": "m-get"
+			"route": "/docs/sdk",
+			"anchor": "m-contracts-get"
 		},
 		"Contracts.list": {
 			"kind": "method",
 			"summary": "Find contracts conforming to trait.",
 			"sig": "sl.contracts.list(params: ContractsListParams): Promise<ContractsEnvelope>",
-			"route": "/docs/sdk-reference/contracts",
-			"anchor": "m-list"
+			"route": "/docs/sdk",
+			"anchor": "m-contracts-list"
 		},
 		"ContractsEnvelope": {
 			"kind": "type",
@@ -844,8 +844,8 @@
 					"type": "string | null"
 				}
 			],
-			"route": "/docs/sdk-reference/contracts",
-			"anchor": "t-ContractsEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-contracts-ContractsEnvelope"
 		},
 		"ContractsListParams": {
 			"kind": "type",
@@ -872,8 +872,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/contracts",
-			"anchor": "t-ContractsListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-contracts-ContractsListParams"
 		},
 		"ContractSummary": {
 			"kind": "type",
@@ -913,8 +913,8 @@
 				}
 			],
 			"more": 1,
-			"route": "/docs/sdk-reference/contracts",
-			"anchor": "t-ContractSummary"
+			"route": "/docs/sdk",
+			"anchor": "t-contracts-ContractSummary"
 		},
 		"CreateWebhookRequest": {
 			"kind": "type",
@@ -953,8 +953,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-CreateWebhookRequest"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-CreateWebhookRequest"
 		},
 		"CreateWebhookResponse": {
 			"kind": "type",
@@ -969,8 +969,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-CreateWebhookResponse"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-CreateWebhookResponse"
 		},
 		"DeadRow": {
 			"kind": "type",
@@ -1009,8 +1009,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-DeadRow"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-DeadRow"
 		},
 		"DeliveriesPage": {
 			"kind": "type",
@@ -1029,8 +1029,8 @@
 					"type": "DeliveryRow[]"
 				}
 			],
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-DeliveriesPage"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-DeliveriesPage"
 		},
 		"DeliveriesQuery": {
 			"kind": "type",
@@ -1065,8 +1065,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-DeliveriesQuery"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-DeliveriesQuery"
 		},
 		"DeliveryRow": {
 			"kind": "type",
@@ -1106,8 +1106,8 @@
 				}
 			],
 			"more": 3,
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-DeliveryRow"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-DeliveryRow"
 		},
 		"DeploySubgraphRequest": {
 			"kind": "type",
@@ -1146,8 +1146,8 @@
 					"type": "boolean"
 				}
 			],
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "t-DeploySubgraphRequest"
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-DeploySubgraphRequest"
 		},
 		"DeploySubgraphResponse": {
 			"kind": "type",
@@ -1187,8 +1187,8 @@
 				}
 			],
 			"more": 4,
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "t-DeploySubgraphResponse"
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-DeploySubgraphResponse"
 		},
 		"EtagCache": {
 			"kind": "type",
@@ -1203,8 +1203,8 @@
 					"type": "…"
 				}
 			],
-			"route": "/docs/sdk-reference/client",
-			"anchor": "t-EtagCache"
+			"route": "/docs/sdk",
+			"anchor": "t-client-EtagCache"
 		},
 		"EtagEntry": {
 			"kind": "type",
@@ -1219,8 +1219,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/client",
-			"anchor": "t-EtagEntry"
+			"route": "/docs/sdk",
+			"anchor": "t-client-EtagEntry"
 		},
 		"EventsEnvelope": {
 			"kind": "type",
@@ -1243,8 +1243,8 @@
 					"type": "IndexReorg[]"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-EventsEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-EventsEnvelope"
 		},
 		"EventsListParams": {
 			"kind": "type",
@@ -1284,8 +1284,8 @@
 				}
 			],
 			"more": 11,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-EventsListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-EventsListParams"
 		},
 		"EventsWalkParams": {
 			"kind": "type",
@@ -1325,8 +1325,8 @@
 				}
 			],
 			"more": 15,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-EventsWalkParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-EventsWalkParams"
 		},
 		"FtTransfer": {
 			"kind": "type",
@@ -1366,8 +1366,8 @@
 				}
 			],
 			"more": 4,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-FtTransfer"
+			"route": "/docs/sdk",
+			"anchor": "t-index-FtTransfer"
 		},
 		"FtTransferFields": {
 			"kind": "type",
@@ -1386,8 +1386,8 @@
 					"type": "\"ft_transfer\""
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-FtTransferFields"
+			"route": "/docs/sdk",
+			"anchor": "t-index-FtTransferFields"
 		},
 		"FtTransfersEnvelope": {
 			"kind": "type",
@@ -1410,8 +1410,8 @@
 					"type": "IndexReorg[]"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-FtTransfersEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-FtTransfersEnvelope"
 		},
 		"FtTransfersListParams": {
 			"kind": "type",
@@ -1451,22 +1451,22 @@
 				}
 			],
 			"more": 3,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-FtTransfersListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-FtTransfersListParams"
 		},
 		"FtTransfersResource.list": {
 			"kind": "method",
 			"summary": "Read one page of fungible-token transfers, plus the cursor for the next.",
 			"sig": "sl.index.ftTransfers.list(params: …): Promise<FtTransfersEnvelope<FtTransferFields<F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-ftTransfers-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-ftTransfers-list"
 		},
 		"FtTransfersResource.walk": {
 			"kind": "method",
 			"summary": "Iterate every fungible-token transfer, paging for you.",
 			"sig": "sl.index.ftTransfers.walk(params: …): AsyncIterable<FtTransferFields<F>, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-ftTransfers-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-ftTransfers-walk"
 		},
 		"FtTransfersWalkParams": {
 			"kind": "type",
@@ -1506,162 +1506,162 @@
 				}
 			],
 			"more": 7,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-FtTransfersWalkParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-FtTransfersWalkParams"
 		},
 		"Index.blocks.get": {
 			"kind": "method",
 			"summary": "Get one block by height or hash, or null.",
 			"sig": "sl.index.blocks.get(ref: string | number): Promise<BlockEnvelope | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-blocks-get"
+			"route": "/docs/sdk",
+			"anchor": "m-index-blocks-get"
 		},
 		"Index.blocks.list": {
 			"kind": "method",
 			"summary": "Read one page of canonical blocks.",
 			"sig": "sl.index.blocks.list(params?: BlocksListParams): Promise<BlocksEnvelope>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-blocks-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-blocks-list"
 		},
 		"Index.blocks.walk": {
 			"kind": "method",
 			"summary": "Iterate every canonical block, paging for you.",
 			"sig": "sl.index.blocks.walk(params?: BlocksWalkParams): AsyncIterable<IndexBlock, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-blocks-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-blocks-walk"
 		},
 		"Index.canonical.list": {
 			"kind": "method",
 			"summary": "Read one page of the canonical block-hash map.",
 			"sig": "sl.index.canonical.list(params?: CanonicalListParams): Promise<CanonicalEnvelope>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-canonical-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-canonical-list"
 		},
 		"Index.canonical.walk": {
 			"kind": "method",
 			"summary": "Iterate every canonical block hash, paging for you.",
 			"sig": "sl.index.canonical.walk(params?: CanonicalWalkParams): AsyncIterable<IndexCanonicalBlock, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-canonical-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-canonical-walk"
 		},
 		"Index.contractCalls.consume": {
 			"kind": "method",
 			"summary": "Run a checkpointed, reorg-aware indexer over contract calls.",
 			"sig": "sl.index.contractCalls.consume(params: …): …",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-contractCalls-consume"
+			"route": "/docs/sdk",
+			"anchor": "m-index-contractCalls-consume"
 		},
 		"Index.contractCalls.list": {
 			"kind": "method",
 			"summary": "Read one page of decoded contract calls.",
 			"sig": "sl.index.contractCalls.list(params?: ContractCallsListParams): Promise<ContractCallsEnvelope>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-contractCalls-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-contractCalls-list"
 		},
 		"Index.contractCalls.walk": {
 			"kind": "method",
 			"summary": "Iterate every decoded contract call, paging for you.",
 			"sig": "sl.index.contractCalls.walk(params?: ContractCallsWalkParams): AsyncIterable<IndexContractCall, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-contractCalls-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-contractCalls-walk"
 		},
 		"Index.discover": {
 			"kind": "method",
 			"summary": "Get the live vocabulary of what Index can query.",
 			"sig": "sl.index.discover(): Promise<IndexDiscovery>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-discover"
+			"route": "/docs/sdk",
+			"anchor": "m-index-discover"
 		},
 		"Index.events": {
 			"kind": "method",
 			"summary": "Generic decoded events by event_type (the full /v1/index/events surface).",
 			"sig": "sl.index.events(params: …): Promise<EventsEnvelope<T, IndexEventFields<T, F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-events"
+			"route": "/docs/sdk",
+			"anchor": "m-index-events"
 		},
 		"Index.ftTransfers": {
 			"kind": "method",
 			"summary": "Callable: index.ftTransfers(params) ≡ index.ftTransfers.list(params).",
 			"sig": "sl.index.ftTransfers(params: …): Promise<FtTransfersEnvelope<FtTransferFields<F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-ftTransfers"
+			"route": "/docs/sdk",
+			"anchor": "m-index-ftTransfers"
 		},
 		"Index.mempool.get": {
 			"kind": "method",
 			"summary": "Get one pending transaction, or null.",
 			"sig": "sl.index.mempool.get(txId: string): Promise<MempoolTransactionEnvelope | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-mempool-get"
+			"route": "/docs/sdk",
+			"anchor": "m-index-mempool-get"
 		},
 		"Index.mempool.list": {
 			"kind": "method",
 			"summary": "Read one page of pending, unconfirmed transactions.",
 			"sig": "sl.index.mempool.list(params?: MempoolListParams): Promise<MempoolEnvelope>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-mempool-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-mempool-list"
 		},
 		"Index.mempool.walk": {
 			"kind": "method",
 			"summary": "Iterate every pending transaction, paging for you.",
 			"sig": "sl.index.mempool.walk(params?: MempoolWalkParams): AsyncIterable<IndexMempoolTransaction, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-mempool-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-mempool-walk"
 		},
 		"Index.nftTransfers": {
 			"kind": "method",
 			"summary": "Callable: index.nftTransfers(params) ≡ index.nftTransfers.list(params).",
 			"sig": "sl.index.nftTransfers(params: …): Promise<NftTransfersEnvelope<NftTransferFields<F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-nftTransfers"
+			"route": "/docs/sdk",
+			"anchor": "m-index-nftTransfers"
 		},
 		"Index.printSchema": {
 			"kind": "method",
 			"summary": "Get the print payload schema a contract actually emits.",
 			"sig": "sl.index.printSchema(contractId: string): Promise<PrintSchemaResponse | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-printSchema"
+			"route": "/docs/sdk",
+			"anchor": "m-index-printSchema"
 		},
 		"Index.stateWrites.list": {
 			"kind": "method",
 			"summary": "Read one page of the contract-state writes each block committed.",
 			"sig": "sl.index.stateWrites.list(params?: StateWritesListParams): Promise<StateWritesEnvelope>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-stateWrites-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-stateWrites-list"
 		},
 		"Index.stateWrites.walk": {
 			"kind": "method",
 			"summary": "Iterate every state write, paging for you.",
 			"sig": "sl.index.stateWrites.walk(params?: StateWritesWalkParams): AsyncIterable<IndexStateWrite, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-stateWrites-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-stateWrites-walk"
 		},
 		"Index.transactions.get": {
 			"kind": "method",
 			"summary": "Get one transaction by id, or null.",
 			"sig": "sl.index.transactions.get(txId: string): Promise<TransactionEnvelope | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-transactions-get"
+			"route": "/docs/sdk",
+			"anchor": "m-index-transactions-get"
 		},
 		"Index.transactions.getProof": {
 			"kind": "method",
 			"summary": "Get a transaction's inclusion proof, or null.",
 			"sig": "sl.index.transactions.getProof(txId: string): Promise<TransactionProof | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-transactions-getProof"
+			"route": "/docs/sdk",
+			"anchor": "m-index-transactions-getProof"
 		},
 		"Index.transactions.list": {
 			"kind": "method",
 			"summary": "Read one page of full transaction documents.",
 			"sig": "sl.index.transactions.list(params: …): Promise<TransactionsEnvelope<TransactionFields<F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-transactions-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-transactions-list"
 		},
 		"Index.transactions.walk": {
 			"kind": "method",
 			"summary": "Iterate every transaction document, paging for you.",
 			"sig": "sl.index.transactions.walk(params?: TransactionsWalkParams): AsyncIterable<IndexTransaction, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-transactions-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-transactions-walk"
 		},
 		"IndexBitcoinTip": {
 			"kind": "type",
@@ -1680,8 +1680,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexBitcoinTip"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexBitcoinTip"
 		},
 		"IndexBlock": {
 			"kind": "type",
@@ -1720,8 +1720,8 @@
 					"type": "boolean"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexBlock"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexBlock"
 		},
 		"IndexBtcReorg": {
 			"kind": "type",
@@ -1760,8 +1760,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexBtcReorg"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexBtcReorg"
 		},
 		"IndexCanonicalBlock": {
 			"kind": "type",
@@ -1792,8 +1792,8 @@
 					"type": "string | null"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexCanonicalBlock"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexCanonicalBlock"
 		},
 		"IndexConsumeOptions": {
 			"kind": "type",
@@ -1833,8 +1833,8 @@
 				}
 			],
 			"more": 10,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexConsumeOptions"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexConsumeOptions"
 		},
 		"IndexContractCall": {
 			"kind": "type",
@@ -1874,8 +1874,8 @@
 				}
 			],
 			"more": 4,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexContractCall"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexContractCall"
 		},
 		"IndexDiscovery": {
 			"kind": "type",
@@ -1886,8 +1886,8 @@
 					"type": "Record<string, IndexEventTypeFilters>"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexDiscovery"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexDiscovery"
 		},
 		"IndexEventFields": {
 			"kind": "type",
@@ -1906,35 +1906,35 @@
 					"type": "IndexEventOf<T>[\"event_type\"]"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexEventFields"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexEventFields"
 		},
 		"IndexEventOf": {
 			"kind": "type",
 			"summary": "The single decoded-event member matching one event_type literal.",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexEventOf"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexEventOf"
 		},
 		"IndexEventsResource.consume": {
 			"kind": "method",
 			"summary": "Run a checkpointed, reorg-aware indexer over decoded events.",
 			"sig": "sl.index.events.consume(params: …): …",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-events-consume"
+			"route": "/docs/sdk",
+			"anchor": "m-index-events-consume"
 		},
 		"IndexEventsResource.list": {
 			"kind": "method",
 			"summary": "Read one page of decoded events of one type.",
 			"sig": "sl.index.events.list(params: …): Promise<EventsEnvelope<T, IndexEventFields<T, F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-events-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-events-list"
 		},
 		"IndexEventsResource.walk": {
 			"kind": "method",
 			"summary": "Iterate every decoded event of one type, paging for you.",
 			"sig": "sl.index.events.walk(params: …): AsyncIterable<IndexEventFields<T, F>, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-events-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-events-walk"
 		},
 		"IndexEventTypeFilters": {
 			"kind": "type",
@@ -1957,8 +1957,8 @@
 					"type": "string[]"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexEventTypeFilters"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexEventTypeFilters"
 		},
 		"IndexFtBurn": {
 			"kind": "type",
@@ -1998,8 +1998,8 @@
 				}
 			],
 			"more": 8,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexFtBurn"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexFtBurn"
 		},
 		"IndexFtMint": {
 			"kind": "type",
@@ -2039,8 +2039,8 @@
 				}
 			],
 			"more": 8,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexFtMint"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexFtMint"
 		},
 		"IndexFtTransfer": {
 			"kind": "type",
@@ -2080,8 +2080,8 @@
 				}
 			],
 			"more": 9,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexFtTransfer"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexFtTransfer"
 		},
 		"IndexMapDelete": {
 			"kind": "type",
@@ -2121,8 +2121,8 @@
 				}
 			],
 			"more": 8,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexMapDelete"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexMapDelete"
 		},
 		"IndexMapInsert": {
 			"kind": "type",
@@ -2162,8 +2162,8 @@
 				}
 			],
 			"more": 9,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexMapInsert"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexMapInsert"
 		},
 		"IndexMapSet": {
 			"kind": "type",
@@ -2203,8 +2203,8 @@
 				}
 			],
 			"more": 9,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexMapSet"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexMapSet"
 		},
 		"IndexMempoolTransaction": {
 			"kind": "type",
@@ -2244,8 +2244,8 @@
 				}
 			],
 			"more": 8,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexMempoolTransaction"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexMempoolTransaction"
 		},
 		"IndexNestedContractCall": {
 			"kind": "type",
@@ -2285,8 +2285,8 @@
 				}
 			],
 			"more": 10,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexNestedContractCall"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexNestedContractCall"
 		},
 		"IndexNftBurn": {
 			"kind": "type",
@@ -2326,8 +2326,8 @@
 				}
 			],
 			"more": 8,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexNftBurn"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexNftBurn"
 		},
 		"IndexNftMint": {
 			"kind": "type",
@@ -2367,8 +2367,8 @@
 				}
 			],
 			"more": 8,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexNftMint"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexNftMint"
 		},
 		"IndexNftTransfer": {
 			"kind": "type",
@@ -2408,14 +2408,14 @@
 				}
 			],
 			"more": 9,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexNftTransfer"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexNftTransfer"
 		},
 		"IndexOrder": {
 			"kind": "type",
 			"summary": "Read direction for decoded-event lists.",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexOrder"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexOrder"
 		},
 		"IndexPox5Event": {
 			"kind": "type",
@@ -2455,8 +2455,8 @@
 				}
 			],
 			"more": 12,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexPox5Event"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexPox5Event"
 		},
 		"IndexPoxCycle": {
 			"kind": "type",
@@ -2496,8 +2496,8 @@
 				}
 			],
 			"more": 13,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexPoxCycle"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexPoxCycle"
 		},
 		"IndexPoxCycleSigner": {
 			"kind": "type",
@@ -2528,8 +2528,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexPoxCycleSigner"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexPoxCycleSigner"
 		},
 		"IndexPrint": {
 			"kind": "type",
@@ -2569,8 +2569,8 @@
 				}
 			],
 			"more": 6,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexPrint"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexPrint"
 		},
 		"IndexReorg": {
 			"kind": "type",
@@ -2605,8 +2605,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexReorg"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexReorg"
 		},
 		"IndexRuneBalance": {
 			"kind": "type",
@@ -2633,8 +2633,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexRuneBalance"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexRuneBalance"
 		},
 		"IndexRuneEntry": {
 			"kind": "type",
@@ -2674,8 +2674,8 @@
 				}
 			],
 			"more": 7,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexRuneEntry"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexRuneEntry"
 		},
 		"IndexRuneEvent": {
 			"kind": "type",
@@ -2715,8 +2715,8 @@
 				}
 			],
 			"more": 2,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexRuneEvent"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexRuneEvent"
 		},
 		"IndexRuneRefSummary": {
 			"kind": "type",
@@ -2743,8 +2743,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexRuneRefSummary"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexRuneRefSummary"
 		},
 		"IndexRuneTerms": {
 			"kind": "type",
@@ -2775,8 +2775,8 @@
 					"type": "string | null"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexRuneTerms"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexRuneTerms"
 		},
 		"IndexSbtcDeposit": {
 			"kind": "type",
@@ -2816,8 +2816,8 @@
 				}
 			],
 			"more": 4,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexSbtcDeposit"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexSbtcDeposit"
 		},
 		"IndexSbtcDepositDetail": {
 			"kind": "type",
@@ -2857,8 +2857,8 @@
 				}
 			],
 			"more": 5,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexSbtcDepositDetail"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexSbtcDepositDetail"
 		},
 		"IndexSbtcEvent": {
 			"kind": "type",
@@ -2898,8 +2898,8 @@
 				}
 			],
 			"more": 19,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexSbtcEvent"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexSbtcEvent"
 		},
 		"IndexSbtcSummary": {
 			"kind": "type",
@@ -2934,8 +2934,8 @@
 					"type": "string | null"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexSbtcSummary"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexSbtcSummary"
 		},
 		"IndexSbtcWithdrawal": {
 			"kind": "type",
@@ -2975,8 +2975,8 @@
 				}
 			],
 			"more": 7,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexSbtcWithdrawal"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexSbtcWithdrawal"
 		},
 		"IndexSbtcWithdrawalDetail": {
 			"kind": "type",
@@ -3016,8 +3016,8 @@
 				}
 			],
 			"more": 3,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexSbtcWithdrawalDetail"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexSbtcWithdrawalDetail"
 		},
 		"IndexSbtcWithdrawalPhase": {
 			"kind": "type",
@@ -3036,8 +3036,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexSbtcWithdrawalPhase"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexSbtcWithdrawalPhase"
 		},
 		"IndexStateWrite": {
 			"kind": "type",
@@ -3077,8 +3077,8 @@
 				}
 			],
 			"more": 4,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexStateWrite"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexStateWrite"
 		},
 		"IndexStxBurn": {
 			"kind": "type",
@@ -3118,8 +3118,8 @@
 				}
 			],
 			"more": 7,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexStxBurn"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexStxBurn"
 		},
 		"IndexStxLock": {
 			"kind": "type",
@@ -3159,8 +3159,8 @@
 				}
 			],
 			"more": 8,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexStxLock"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexStxLock"
 		},
 		"IndexStxMint": {
 			"kind": "type",
@@ -3200,8 +3200,8 @@
 				}
 			],
 			"more": 7,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexStxMint"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexStxMint"
 		},
 		"IndexStxTransfer": {
 			"kind": "type",
@@ -3241,8 +3241,8 @@
 				}
 			],
 			"more": 9,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexStxTransfer"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexStxTransfer"
 		},
 		"IndexTransaction": {
 			"kind": "type",
@@ -3282,8 +3282,8 @@
 				}
 			],
 			"more": 11,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexTransaction"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexTransaction"
 		},
 		"IndexVarSet": {
 			"kind": "type",
@@ -3323,8 +3323,8 @@
 				}
 			],
 			"more": 8,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-IndexVarSet"
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexVarSet"
 		},
 		"InferredTopicSchema": {
 			"kind": "type",
@@ -3355,22 +3355,22 @@
 					"type": "InferredPrintField[]"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-InferredTopicSchema"
+			"route": "/docs/sdk",
+			"anchor": "t-index-InferredTopicSchema"
 		},
 		"InstanceClient.diagnose": {
 			"kind": "method",
 			"summary": "Turn the status report into a verdict with next steps.",
 			"sig": "sl.instance.diagnose(): Promise<InstanceDiagnosis>",
-			"route": "/docs/sdk-reference/instance",
-			"anchor": "m-diagnose"
+			"route": "/docs/sdk",
+			"anchor": "m-instance-diagnose"
 		},
 		"InstanceClient.status": {
 			"kind": "method",
 			"summary": "Get the instance's public status report.",
 			"sig": "sl.instance.status(): Promise<PublicStatus>",
-			"route": "/docs/sdk-reference/instance",
-			"anchor": "m-status"
+			"route": "/docs/sdk",
+			"anchor": "m-instance-status"
 		},
 		"InstanceDiagnosis": {
 			"kind": "type",
@@ -3389,8 +3389,8 @@
 					"type": "InstanceIssue[]"
 				}
 			],
-			"route": "/docs/sdk-reference/instance",
-			"anchor": "t-InstanceDiagnosis"
+			"route": "/docs/sdk",
+			"anchor": "t-instance-InstanceDiagnosis"
 		},
 		"LoadedArchive": {
 			"kind": "type",
@@ -3417,8 +3417,8 @@
 					"type": "{ verified: boolean; reason?: string }"
 				}
 			],
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "t-LoadedArchive"
+			"route": "/docs/sdk",
+			"anchor": "t-archive-LoadedArchive"
 		},
 		"MempoolEnvelope": {
 			"kind": "type",
@@ -3437,8 +3437,8 @@
 					"type": "IndexTip"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-MempoolEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-MempoolEnvelope"
 		},
 		"MempoolListParams": {
 			"kind": "type",
@@ -3473,8 +3473,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-MempoolListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-MempoolListParams"
 		},
 		"MempoolTransactionEnvelope": {
 			"kind": "type",
@@ -3489,8 +3489,8 @@
 					"type": "IndexTip"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-MempoolTransactionEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-MempoolTransactionEnvelope"
 		},
 		"MempoolWalkParams": {
 			"kind": "type",
@@ -3530,8 +3530,8 @@
 				}
 			],
 			"more": 3,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-MempoolWalkParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-MempoolWalkParams"
 		},
 		"MerkleProofStep": {
 			"kind": "type",
@@ -3546,8 +3546,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-MerkleProofStep"
+			"route": "/docs/sdk",
+			"anchor": "t-index-MerkleProofStep"
 		},
 		"NftTransfer": {
 			"kind": "type",
@@ -3587,8 +3587,8 @@
 				}
 			],
 			"more": 4,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-NftTransfer"
+			"route": "/docs/sdk",
+			"anchor": "t-index-NftTransfer"
 		},
 		"NftTransferFields": {
 			"kind": "type",
@@ -3607,8 +3607,8 @@
 					"type": "\"nft_transfer\""
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-NftTransferFields"
+			"route": "/docs/sdk",
+			"anchor": "t-index-NftTransferFields"
 		},
 		"NftTransfersEnvelope": {
 			"kind": "type",
@@ -3631,8 +3631,8 @@
 					"type": "IndexReorg[]"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-NftTransfersEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-NftTransfersEnvelope"
 		},
 		"NftTransfersListParams": {
 			"kind": "type",
@@ -3672,22 +3672,22 @@
 				}
 			],
 			"more": 3,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-NftTransfersListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-NftTransfersListParams"
 		},
 		"NftTransfersResource.list": {
 			"kind": "method",
 			"summary": "Read one page of NFT transfers, plus the cursor for the next.",
 			"sig": "sl.index.nftTransfers.list(params: …): Promise<NftTransfersEnvelope<NftTransferFields<F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-nftTransfers-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-nftTransfers-list"
 		},
 		"NftTransfersResource.walk": {
 			"kind": "method",
 			"summary": "Iterate every NFT transfer, paging for you.",
 			"sig": "sl.index.nftTransfers.walk(params: …): AsyncIterable<NftTransferFields<F>, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-nftTransfers-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-nftTransfers-walk"
 		},
 		"NftTransfersWalkParams": {
 			"kind": "type",
@@ -3727,8 +3727,8 @@
 				}
 			],
 			"more": 7,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-NftTransfersWalkParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-NftTransfersWalkParams"
 		},
 		"PageRetryOptions": {
 			"kind": "type",
@@ -3747,8 +3747,8 @@
 					"type": "…"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-PageRetryOptions"
+			"route": "/docs/sdk",
+			"anchor": "t-index-PageRetryOptions"
 		},
 		"Pox5EventFields": {
 			"kind": "type",
@@ -3767,8 +3767,8 @@
 					"type": "IndexPox5EventTopic"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-Pox5EventFields"
+			"route": "/docs/sdk",
+			"anchor": "t-index-Pox5EventFields"
 		},
 		"Pox5EventsEnvelope": {
 			"kind": "type",
@@ -3795,8 +3795,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-Pox5EventsEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-Pox5EventsEnvelope"
 		},
 		"Pox5EventsListParams": {
 			"kind": "type",
@@ -3836,8 +3836,8 @@
 				}
 			],
 			"more": 5,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-Pox5EventsListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-Pox5EventsListParams"
 		},
 		"Pox5EventsWalkParams": {
 			"kind": "type",
@@ -3877,29 +3877,29 @@
 				}
 			],
 			"more": 9,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-Pox5EventsWalkParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-Pox5EventsWalkParams"
 		},
 		"Pox5Resource.events.consume": {
 			"kind": "method",
 			"summary": "Run a checkpointed, reorg-aware indexer over PoX-5 events.",
 			"sig": "sl.index.pox5.events.consume(params: …): …",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-pox5-events-consume"
+			"route": "/docs/sdk",
+			"anchor": "m-index-pox5-events-consume"
 		},
 		"Pox5Resource.events.list": {
 			"kind": "method",
 			"summary": "Read one page of decoded PoX-5 staking events.",
 			"sig": "sl.index.pox5.events.list(params: …): Promise<Pox5EventsEnvelope<Pox5EventFields<F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-pox5-events-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-pox5-events-list"
 		},
 		"Pox5Resource.events.walk": {
 			"kind": "method",
 			"summary": "Iterate every PoX-5 event, paging for you.",
 			"sig": "sl.index.pox5.events.walk(params?: Pox5EventsWalkParams): AsyncIterable<IndexPox5Event, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-pox5-events-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-pox5-events-walk"
 		},
 		"PoxCycleEnvelope": {
 			"kind": "type",
@@ -3918,8 +3918,8 @@
 					"type": "IndexTip"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-PoxCycleEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-PoxCycleEnvelope"
 		},
 		"PoxCyclesEnvelope": {
 			"kind": "type",
@@ -3942,8 +3942,8 @@
 					"type": "IndexTip"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-PoxCyclesEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-PoxCyclesEnvelope"
 		},
 		"PoxCyclesListParams": {
 			"kind": "type",
@@ -3958,8 +3958,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-PoxCyclesListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-PoxCyclesListParams"
 		},
 		"PoxCyclesWalkParams": {
 			"kind": "type",
@@ -3990,29 +3990,29 @@
 					"type": "AbortSignal"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-PoxCyclesWalkParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-PoxCyclesWalkParams"
 		},
 		"PoxResource.cycles.get": {
 			"kind": "method",
 			"summary": "Get one reward cycle by number, or null.",
 			"sig": "sl.index.pox.cycles.get(rewardCycle: number): Promise<PoxCycleEnvelope | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-pox-cycles-get"
+			"route": "/docs/sdk",
+			"anchor": "m-index-pox-cycles-get"
 		},
 		"PoxResource.cycles.list": {
 			"kind": "method",
 			"summary": "Read one page of PoX reward cycles, newest first.",
 			"sig": "sl.index.pox.cycles.list(params?: PoxCyclesListParams): Promise<PoxCyclesEnvelope>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-pox-cycles-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-pox-cycles-list"
 		},
 		"PoxResource.cycles.walk": {
 			"kind": "method",
 			"summary": "Iterate every reward cycle, paging for you.",
 			"sig": "sl.index.pox.cycles.walk(params?: PoxCyclesWalkParams): AsyncIterable<IndexPoxCycle, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-pox-cycles-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-pox-cycles-walk"
 		},
 		"PrintSchemaResponse": {
 			"kind": "type",
@@ -4047,8 +4047,8 @@
 					"type": "IndexTip"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-PrintSchemaResponse"
+			"route": "/docs/sdk",
+			"anchor": "t-index-PrintSchemaResponse"
 		},
 		"PublicStatus": {
 			"kind": "type",
@@ -4083,8 +4083,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/instance",
-			"anchor": "t-PublicStatus"
+			"route": "/docs/sdk",
+			"anchor": "t-instance-PublicStatus"
 		},
 		"ReindexResponse": {
 			"kind": "type",
@@ -4111,8 +4111,8 @@
 					"type": "…"
 				}
 			],
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "t-ReindexResponse"
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-ReindexResponse"
 		},
 		"ReplayResult": {
 			"kind": "type",
@@ -4131,8 +4131,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-ReplayResult"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-ReplayResult"
 		},
 		"RotateSecretResponse": {
 			"kind": "type",
@@ -4147,8 +4147,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-RotateSecretResponse"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-RotateSecretResponse"
 		},
 		"RuneActivityEnvelope": {
 			"kind": "type",
@@ -4175,8 +4175,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-RuneActivityEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-RuneActivityEnvelope"
 		},
 		"RuneActivityListParams": {
 			"kind": "type",
@@ -4216,8 +4216,8 @@
 				}
 			],
 			"more": 1,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-RuneActivityListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-RuneActivityListParams"
 		},
 		"RuneActivityWalkParams": {
 			"kind": "type",
@@ -4257,8 +4257,8 @@
 				}
 			],
 			"more": 5,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-RuneActivityWalkParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-RuneActivityWalkParams"
 		},
 		"RuneBalancesEnvelope": {
 			"kind": "type",
@@ -4285,14 +4285,14 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-RuneBalancesEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-RuneBalancesEnvelope"
 		},
 		"RuneBalancesListParams": {
 			"kind": "type",
 			"summary": "Rune balance filters; exactly one of address or outpoint.",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-RuneBalancesListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-RuneBalancesListParams"
 		},
 		"RuneEnvelope": {
 			"kind": "type",
@@ -4307,8 +4307,8 @@
 					"type": "IndexBitcoinTip"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-RuneEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-RuneEnvelope"
 		},
 		"RuneEtchEntry": {
 			"kind": "type",
@@ -4343,14 +4343,14 @@
 					"type": "…"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-RuneEtchEntry"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-RuneEtchEntry"
 		},
 		"RuneRef": {
 			"kind": "type",
 			"summary": "A rune id or name, in any case, with or without spacers.",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-RuneRef"
+			"route": "/docs/sdk",
+			"anchor": "t-index-RuneRef"
 		},
 		"RunesEnvelope": {
 			"kind": "type",
@@ -4377,8 +4377,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-RunesEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-RunesEnvelope"
 		},
 		"RunesListParams": {
 			"kind": "type",
@@ -4401,43 +4401,43 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-RunesListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-RunesListParams"
 		},
 		"RunesResource.activity.list": {
 			"kind": "method",
 			"summary": "Read one page of Rune etch, mint, transfer, and burn events.",
 			"sig": "sl.index.runes.activity.list(params?: RuneActivityListParams): Promise<RuneActivityEnvelope<IndexRuneEvent>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-runes-activity-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-runes-activity-list"
 		},
 		"RunesResource.activity.walk": {
 			"kind": "method",
 			"summary": "Iterate every Rune event, paging for you.",
 			"sig": "sl.index.runes.activity.walk(params?: RuneActivityWalkParams): AsyncIterable<IndexRuneEvent, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-runes-activity-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-runes-activity-walk"
 		},
 		"RunesResource.balances": {
 			"kind": "method",
 			"summary": "Current per-outpoint rune balances by address or outpoint.",
 			"sig": "sl.index.runes.balances(params: RuneBalancesListParams): Promise<RuneBalancesEnvelope<IndexRuneBalance>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-runes-balances"
+			"route": "/docs/sdk",
+			"anchor": "m-index-runes-balances"
 		},
 		"RunesResource.get": {
 			"kind": "method",
 			"summary": "Get one rune by id or name, or null.",
 			"sig": "sl.index.runes.get(rune: RuneRef): Promise<RuneEnvelope | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-runes-get"
+			"route": "/docs/sdk",
+			"anchor": "m-index-runes-get"
 		},
 		"RunesResource.list": {
 			"kind": "method",
 			"summary": "The rune catalog.",
 			"sig": "sl.index.runes.list(params?: RunesListParams): Promise<RunesEnvelope<IndexRuneEntry>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-runes-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-runes-list"
 		},
 		"RuneStreamsEvent": {
 			"kind": "type",
@@ -4477,8 +4477,8 @@
 				}
 			],
 			"more": 4,
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-RuneStreamsEvent"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-RuneStreamsEvent"
 		},
 		"SbtcDepositEnvelope": {
 			"kind": "type",
@@ -4493,8 +4493,8 @@
 					"type": "IndexTip"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-SbtcDepositEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-SbtcDepositEnvelope"
 		},
 		"SbtcDepositFields": {
 			"kind": "type",
@@ -4509,8 +4509,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-SbtcDepositFields"
+			"route": "/docs/sdk",
+			"anchor": "t-index-SbtcDepositFields"
 		},
 		"SbtcDepositsEnvelope": {
 			"kind": "type",
@@ -4537,8 +4537,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-SbtcDepositsEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-SbtcDepositsEnvelope"
 		},
 		"SbtcDepositsListParams": {
 			"kind": "type",
@@ -4578,8 +4578,8 @@
 				}
 			],
 			"more": 1,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-SbtcDepositsListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-SbtcDepositsListParams"
 		},
 		"SbtcDepositsWalkParams": {
 			"kind": "type",
@@ -4619,8 +4619,8 @@
 				}
 			],
 			"more": 5,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-SbtcDepositsWalkParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-SbtcDepositsWalkParams"
 		},
 		"SbtcEventsEnvelope": {
 			"kind": "type",
@@ -4647,8 +4647,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-SbtcEventsEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-SbtcEventsEnvelope"
 		},
 		"SbtcEventsListParams": {
 			"kind": "type",
@@ -4688,8 +4688,8 @@
 				}
 			],
 			"more": 3,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-SbtcEventsListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-SbtcEventsListParams"
 		},
 		"SbtcEventsWalkParams": {
 			"kind": "type",
@@ -4729,85 +4729,85 @@
 				}
 			],
 			"more": 7,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-SbtcEventsWalkParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-SbtcEventsWalkParams"
 		},
 		"SbtcResource.deposits.consume": {
 			"kind": "method",
 			"summary": "Run a checkpointed, reorg-aware indexer over completed deposits.",
 			"sig": "sl.index.sbtc.deposits.consume(params: …): …",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-deposits-consume"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-deposits-consume"
 		},
 		"SbtcResource.deposits.get": {
 			"kind": "method",
 			"summary": "Fetch a completed deposit by Bitcoin txid; 404 → null.",
 			"sig": "sl.index.sbtc.deposits.get(bitcoinTxid: string): Promise<SbtcDepositEnvelope | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-deposits-get"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-deposits-get"
 		},
 		"SbtcResource.deposits.list": {
 			"kind": "method",
 			"summary": "Read one page of completed sBTC deposits.",
 			"sig": "sl.index.sbtc.deposits.list(params: …): Promise<SbtcDepositsEnvelope<SbtcDepositFields<F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-deposits-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-deposits-list"
 		},
 		"SbtcResource.deposits.walk": {
 			"kind": "method",
 			"summary": "Iterate every completed sBTC deposit, paging for you.",
 			"sig": "sl.index.sbtc.deposits.walk(params?: SbtcDepositsWalkParams): AsyncIterable<IndexSbtcDeposit, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-deposits-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-deposits-walk"
 		},
 		"SbtcResource.events.consume": {
 			"kind": "method",
 			"summary": "Run a checkpointed, reorg-aware indexer over the raw peg event log.",
 			"sig": "sl.index.sbtc.events.consume(params: …): …",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-events-consume"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-events-consume"
 		},
 		"SbtcResource.events.list": {
 			"kind": "method",
 			"summary": "Read one page of the raw sBTC peg event log.",
 			"sig": "sl.index.sbtc.events.list(params?: SbtcEventsListParams): Promise<SbtcEventsEnvelope>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-events-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-events-list"
 		},
 		"SbtcResource.events.walk": {
 			"kind": "method",
 			"summary": "Iterate every sBTC peg event, paging for you.",
 			"sig": "sl.index.sbtc.events.walk(params?: SbtcEventsWalkParams): AsyncIterable<IndexSbtcEvent, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-events-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-events-walk"
 		},
 		"SbtcResource.summary": {
 			"kind": "method",
 			"summary": "Get the all-time sBTC peg scoreboard.",
 			"sig": "sl.index.sbtc.summary(): Promise<SbtcSummaryEnvelope>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-summary"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-summary"
 		},
 		"SbtcResource.withdrawals.get": {
 			"kind": "method",
 			"summary": "Fetch a withdrawal's full lifecycle by request id; 404 → null.",
 			"sig": "sl.index.sbtc.withdrawals.get(requestId: number): Promise<SbtcWithdrawalEnvelope | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-withdrawals-get"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-withdrawals-get"
 		},
 		"SbtcResource.withdrawals.list": {
 			"kind": "method",
 			"summary": "Read one page of sBTC withdrawals, each with its current status.",
 			"sig": "sl.index.sbtc.withdrawals.list(params: …): Promise<SbtcWithdrawalsEnvelope<SbtcWithdrawalFields<F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-withdrawals-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-withdrawals-list"
 		},
 		"SbtcResource.withdrawals.walk": {
 			"kind": "method",
 			"summary": "Iterate every sBTC withdrawal, paging for you.",
 			"sig": "sl.index.sbtc.withdrawals.walk(params?: SbtcWithdrawalsWalkParams): AsyncIterable<IndexSbtcWithdrawal, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-withdrawals-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-withdrawals-walk"
 		},
 		"SbtcSummaryEnvelope": {
 			"kind": "type",
@@ -4826,8 +4826,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-SbtcSummaryEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-SbtcSummaryEnvelope"
 		},
 		"SbtcWithdrawalEnvelope": {
 			"kind": "type",
@@ -4842,8 +4842,8 @@
 					"type": "IndexTip"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-SbtcWithdrawalEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-SbtcWithdrawalEnvelope"
 		},
 		"SbtcWithdrawalFields": {
 			"kind": "type",
@@ -4858,8 +4858,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-SbtcWithdrawalFields"
+			"route": "/docs/sdk",
+			"anchor": "t-index-SbtcWithdrawalFields"
 		},
 		"SbtcWithdrawalsEnvelope": {
 			"kind": "type",
@@ -4886,8 +4886,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-SbtcWithdrawalsEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-SbtcWithdrawalsEnvelope"
 		},
 		"SbtcWithdrawalsListParams": {
 			"kind": "type",
@@ -4927,8 +4927,8 @@
 				}
 			],
 			"more": 3,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-SbtcWithdrawalsListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-SbtcWithdrawalsListParams"
 		},
 		"SbtcWithdrawalsWalkParams": {
 			"kind": "type",
@@ -4968,925 +4968,925 @@
 				}
 			],
 			"more": 7,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-SbtcWithdrawalsWalkParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-SbtcWithdrawalsWalkParams"
 		},
 		"SecondLayer.batch": {
 			"kind": "method",
 			"summary": "Run up to 10 public reads in one round trip (POST /v1/batch).",
 			"sig": "sl.batch(requests: …): …",
-			"route": "/docs/sdk-reference/client",
-			"anchor": "m-batch"
+			"route": "/docs/sdk",
+			"anchor": "m-client-batch"
 		},
 		"SecondLayer.context": {
 			"kind": "method",
 			"summary": "Get a one-call snapshot of your account and instance.",
 			"sig": "sl.context(): Promise<ContextSnapshot>",
-			"route": "/docs/sdk-reference/client",
-			"anchor": "m-context"
+			"route": "/docs/sdk",
+			"anchor": "m-client-context"
 		},
 		"SecondLayerArchive.credits.balance": {
 			"kind": "method",
 			"summary": "Get your archive credit balance.",
 			"sig": "sl.archive.credits.balance(): Promise<ArchiveCreditsBalance>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-credits-balance"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-credits-balance"
 		},
 		"SecondLayerArchive.credits.checkout": {
 			"kind": "method",
 			"summary": "Start a card checkout for a credit pack.",
 			"sig": "sl.archive.credits.checkout(input: …): Promise<{ url: string }>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-credits-checkout"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-credits-checkout"
 		},
 		"SecondLayerArchive.credits.refill": {
 			"kind": "method",
 			"summary": "Set or turn off automatic credit refill.",
 			"sig": "sl.archive.credits.refill(input: …): Promise<{ belowUsd: number | null; packUsd: number | null }>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-credits-refill"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-credits-refill"
 		},
 		"SecondLayerArchive.download": {
 			"kind": "method",
 			"summary": "Download a partition's bytes and verify them.",
 			"sig": "sl.archive.download(partition: ArchivePartition, opts?: { url?: string }): Promise<Uint8Array>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-download"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-download"
 		},
 		"SecondLayerArchive.fetch": {
 			"kind": "method",
 			"summary": "Get presigned download URLs for archive partitions.",
 			"sig": "sl.archive.fetch(input: { paths: string[]; flow: ArchiveFlow }): Promise<ArchiveFetchResult>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-fetch"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-fetch"
 		},
 		"SecondLayerArchive.latest": {
 			"kind": "method",
 			"summary": "Load the latest signed archive manifest.",
 			"sig": "sl.archive.latest(against?: string, opts?: ArchiveLoadOptions): Promise<LoadedArchive>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-latest"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-latest"
 		},
 		"SecondLayerArchive.load": {
 			"kind": "method",
 			"summary": "Load an archive manifest from a URL.",
 			"sig": "sl.archive.load(against: string, opts?: ArchiveLoadOptions): Promise<LoadedArchive>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-load"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-load"
 		},
 		"SecondLayerArchive.partitions": {
 			"kind": "method",
 			"summary": "List a loaded archive's partitions, optionally filtered.",
 			"sig": "sl.archive.partitions(ref: LoadedArchive, filter?: …): ArchivePartition[]",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-partitions"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-partitions"
 		},
 		"SecondLayerArchive.quote": {
 			"kind": "method",
 			"summary": "Price a fetch against your balance before you pay for it.",
 			"sig": "sl.archive.quote(input: { paths: string[]; flow: ArchiveFlow }): Promise<ArchiveQuote>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-quote"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-quote"
 		},
 		"SecondLayerArchive.status": {
 			"kind": "method",
 			"summary": "Get the archive's current operational state.",
 			"sig": "sl.archive.status(): Promise<ArchiveStatus>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-status"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-status"
 		},
 		"SecondLayerArchive.verify": {
 			"kind": "method",
 			"summary": "Check your instance's data against a signed archive.",
 			"sig": "sl.archive.verify(input: ArchiveVerifyInput): Promise<ArchiveVerifyResult>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-verify"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-verify"
 		},
 		"sl.archive.credits.balance": {
 			"kind": "method",
 			"summary": "Get your archive credit balance.",
 			"sig": "sl.archive.credits.balance(): Promise<ArchiveCreditsBalance>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-credits-balance"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-credits-balance"
 		},
 		"sl.archive.credits.checkout": {
 			"kind": "method",
 			"summary": "Start a card checkout for a credit pack.",
 			"sig": "sl.archive.credits.checkout(input: …): Promise<{ url: string }>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-credits-checkout"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-credits-checkout"
 		},
 		"sl.archive.credits.refill": {
 			"kind": "method",
 			"summary": "Set or turn off automatic credit refill.",
 			"sig": "sl.archive.credits.refill(input: …): Promise<{ belowUsd: number | null; packUsd: number | null }>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-credits-refill"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-credits-refill"
 		},
 		"sl.archive.download": {
 			"kind": "method",
 			"summary": "Download a partition's bytes and verify them.",
 			"sig": "sl.archive.download(partition: ArchivePartition, opts?: { url?: string }): Promise<Uint8Array>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-download"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-download"
 		},
 		"sl.archive.fetch": {
 			"kind": "method",
 			"summary": "Get presigned download URLs for archive partitions.",
 			"sig": "sl.archive.fetch(input: { paths: string[]; flow: ArchiveFlow }): Promise<ArchiveFetchResult>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-fetch"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-fetch"
 		},
 		"sl.archive.latest": {
 			"kind": "method",
 			"summary": "Load the latest signed archive manifest.",
 			"sig": "sl.archive.latest(against?: string, opts?: ArchiveLoadOptions): Promise<LoadedArchive>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-latest"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-latest"
 		},
 		"sl.archive.load": {
 			"kind": "method",
 			"summary": "Load an archive manifest from a URL.",
 			"sig": "sl.archive.load(against: string, opts?: ArchiveLoadOptions): Promise<LoadedArchive>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-load"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-load"
 		},
 		"sl.archive.partitions": {
 			"kind": "method",
 			"summary": "List a loaded archive's partitions, optionally filtered.",
 			"sig": "sl.archive.partitions(ref: LoadedArchive, filter?: …): ArchivePartition[]",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-partitions"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-partitions"
 		},
 		"sl.archive.quote": {
 			"kind": "method",
 			"summary": "Price a fetch against your balance before you pay for it.",
 			"sig": "sl.archive.quote(input: { paths: string[]; flow: ArchiveFlow }): Promise<ArchiveQuote>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-quote"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-quote"
 		},
 		"sl.archive.status": {
 			"kind": "method",
 			"summary": "Get the archive's current operational state.",
 			"sig": "sl.archive.status(): Promise<ArchiveStatus>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-status"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-status"
 		},
 		"sl.archive.verify": {
 			"kind": "method",
 			"summary": "Check your instance's data against a signed archive.",
 			"sig": "sl.archive.verify(input: ArchiveVerifyInput): Promise<ArchiveVerifyResult>",
-			"route": "/docs/sdk-reference/archive",
-			"anchor": "m-verify"
+			"route": "/docs/sdk",
+			"anchor": "m-archive-verify"
 		},
 		"sl.batch": {
 			"kind": "method",
 			"summary": "Run up to 10 public reads in one round trip (POST /v1/batch).",
 			"sig": "sl.batch(requests: …): …",
-			"route": "/docs/sdk-reference/client",
-			"anchor": "m-batch"
+			"route": "/docs/sdk",
+			"anchor": "m-client-batch"
 		},
 		"sl.context": {
 			"kind": "method",
 			"summary": "Get a one-call snapshot of your account and instance.",
 			"sig": "sl.context(): Promise<ContextSnapshot>",
-			"route": "/docs/sdk-reference/client",
-			"anchor": "m-context"
+			"route": "/docs/sdk",
+			"anchor": "m-client-context"
 		},
 		"sl.contracts.get": {
 			"kind": "method",
 			"summary": "Get one contract from the registry by id, or null.",
 			"sig": "sl.contracts.get(contractId: string, opts?: …): Promise<ContractSummary | null>",
-			"route": "/docs/sdk-reference/contracts",
-			"anchor": "m-get"
+			"route": "/docs/sdk",
+			"anchor": "m-contracts-get"
 		},
 		"sl.contracts.list": {
 			"kind": "method",
 			"summary": "Find contracts conforming to trait.",
 			"sig": "sl.contracts.list(params: ContractsListParams): Promise<ContractsEnvelope>",
-			"route": "/docs/sdk-reference/contracts",
-			"anchor": "m-list"
+			"route": "/docs/sdk",
+			"anchor": "m-contracts-list"
 		},
 		"sl.index.bitcoin.outspend": {
 			"kind": "method",
 			"summary": "Whether a Bitcoin output is spent, and by which transaction.",
 			"sig": "sl.index.bitcoin.outspend(txid: string, vout: number): Promise<BitcoinOutputUnspent | BitcoinOutputSpent | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-bitcoin-outspend"
+			"route": "/docs/sdk",
+			"anchor": "m-index-bitcoin-outspend"
 		},
 		"sl.index.blocks.get": {
 			"kind": "method",
 			"summary": "Get one block by height or hash, or null.",
 			"sig": "sl.index.blocks.get(ref: string | number): Promise<BlockEnvelope | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-blocks-get"
+			"route": "/docs/sdk",
+			"anchor": "m-index-blocks-get"
 		},
 		"sl.index.blocks.list": {
 			"kind": "method",
 			"summary": "Read one page of canonical blocks.",
 			"sig": "sl.index.blocks.list(params?: BlocksListParams): Promise<BlocksEnvelope>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-blocks-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-blocks-list"
 		},
 		"sl.index.blocks.walk": {
 			"kind": "method",
 			"summary": "Iterate every canonical block, paging for you.",
 			"sig": "sl.index.blocks.walk(params?: BlocksWalkParams): AsyncIterable<IndexBlock, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-blocks-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-blocks-walk"
 		},
 		"sl.index.canonical.list": {
 			"kind": "method",
 			"summary": "Read one page of the canonical block-hash map.",
 			"sig": "sl.index.canonical.list(params?: CanonicalListParams): Promise<CanonicalEnvelope>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-canonical-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-canonical-list"
 		},
 		"sl.index.canonical.walk": {
 			"kind": "method",
 			"summary": "Iterate every canonical block hash, paging for you.",
 			"sig": "sl.index.canonical.walk(params?: CanonicalWalkParams): AsyncIterable<IndexCanonicalBlock, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-canonical-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-canonical-walk"
 		},
 		"sl.index.contractCalls.consume": {
 			"kind": "method",
 			"summary": "Run a checkpointed, reorg-aware indexer over contract calls.",
 			"sig": "sl.index.contractCalls.consume(params: …): …",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-contractCalls-consume"
+			"route": "/docs/sdk",
+			"anchor": "m-index-contractCalls-consume"
 		},
 		"sl.index.contractCalls.list": {
 			"kind": "method",
 			"summary": "Read one page of decoded contract calls.",
 			"sig": "sl.index.contractCalls.list(params?: ContractCallsListParams): Promise<ContractCallsEnvelope>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-contractCalls-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-contractCalls-list"
 		},
 		"sl.index.contractCalls.walk": {
 			"kind": "method",
 			"summary": "Iterate every decoded contract call, paging for you.",
 			"sig": "sl.index.contractCalls.walk(params?: ContractCallsWalkParams): AsyncIterable<IndexContractCall, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-contractCalls-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-contractCalls-walk"
 		},
 		"sl.index.discover": {
 			"kind": "method",
 			"summary": "Get the live vocabulary of what Index can query.",
 			"sig": "sl.index.discover(): Promise<IndexDiscovery>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-discover"
+			"route": "/docs/sdk",
+			"anchor": "m-index-discover"
 		},
 		"sl.index.events": {
 			"kind": "method",
 			"summary": "Generic decoded events by event_type (the full /v1/index/events surface).",
 			"sig": "sl.index.events(params: …): Promise<EventsEnvelope<T, IndexEventFields<T, F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-events"
+			"route": "/docs/sdk",
+			"anchor": "m-index-events"
 		},
 		"sl.index.events.consume": {
 			"kind": "method",
 			"summary": "Run a checkpointed, reorg-aware indexer over decoded events.",
 			"sig": "sl.index.events.consume(params: …): …",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-events-consume"
+			"route": "/docs/sdk",
+			"anchor": "m-index-events-consume"
 		},
 		"sl.index.events.list": {
 			"kind": "method",
 			"summary": "Read one page of decoded events of one type.",
 			"sig": "sl.index.events.list(params: …): Promise<EventsEnvelope<T, IndexEventFields<T, F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-events-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-events-list"
 		},
 		"sl.index.events.walk": {
 			"kind": "method",
 			"summary": "Iterate every decoded event of one type, paging for you.",
 			"sig": "sl.index.events.walk(params: …): AsyncIterable<IndexEventFields<T, F>, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-events-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-events-walk"
 		},
 		"sl.index.ftTransfers": {
 			"kind": "method",
 			"summary": "Callable: index.ftTransfers(params) ≡ index.ftTransfers.list(params).",
 			"sig": "sl.index.ftTransfers(params: …): Promise<FtTransfersEnvelope<FtTransferFields<F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-ftTransfers"
+			"route": "/docs/sdk",
+			"anchor": "m-index-ftTransfers"
 		},
 		"sl.index.ftTransfers.list": {
 			"kind": "method",
 			"summary": "Read one page of fungible-token transfers, plus the cursor for the next.",
 			"sig": "sl.index.ftTransfers.list(params: …): Promise<FtTransfersEnvelope<FtTransferFields<F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-ftTransfers-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-ftTransfers-list"
 		},
 		"sl.index.ftTransfers.walk": {
 			"kind": "method",
 			"summary": "Iterate every fungible-token transfer, paging for you.",
 			"sig": "sl.index.ftTransfers.walk(params: …): AsyncIterable<FtTransferFields<F>, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-ftTransfers-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-ftTransfers-walk"
 		},
 		"sl.index.mempool.get": {
 			"kind": "method",
 			"summary": "Get one pending transaction, or null.",
 			"sig": "sl.index.mempool.get(txId: string): Promise<MempoolTransactionEnvelope | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-mempool-get"
+			"route": "/docs/sdk",
+			"anchor": "m-index-mempool-get"
 		},
 		"sl.index.mempool.list": {
 			"kind": "method",
 			"summary": "Read one page of pending, unconfirmed transactions.",
 			"sig": "sl.index.mempool.list(params?: MempoolListParams): Promise<MempoolEnvelope>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-mempool-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-mempool-list"
 		},
 		"sl.index.mempool.walk": {
 			"kind": "method",
 			"summary": "Iterate every pending transaction, paging for you.",
 			"sig": "sl.index.mempool.walk(params?: MempoolWalkParams): AsyncIterable<IndexMempoolTransaction, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-mempool-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-mempool-walk"
 		},
 		"sl.index.nftTransfers": {
 			"kind": "method",
 			"summary": "Callable: index.nftTransfers(params) ≡ index.nftTransfers.list(params).",
 			"sig": "sl.index.nftTransfers(params: …): Promise<NftTransfersEnvelope<NftTransferFields<F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-nftTransfers"
+			"route": "/docs/sdk",
+			"anchor": "m-index-nftTransfers"
 		},
 		"sl.index.nftTransfers.list": {
 			"kind": "method",
 			"summary": "Read one page of NFT transfers, plus the cursor for the next.",
 			"sig": "sl.index.nftTransfers.list(params: …): Promise<NftTransfersEnvelope<NftTransferFields<F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-nftTransfers-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-nftTransfers-list"
 		},
 		"sl.index.nftTransfers.walk": {
 			"kind": "method",
 			"summary": "Iterate every NFT transfer, paging for you.",
 			"sig": "sl.index.nftTransfers.walk(params: …): AsyncIterable<NftTransferFields<F>, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-nftTransfers-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-nftTransfers-walk"
 		},
 		"sl.index.pox.cycles.get": {
 			"kind": "method",
 			"summary": "Get one reward cycle by number, or null.",
 			"sig": "sl.index.pox.cycles.get(rewardCycle: number): Promise<PoxCycleEnvelope | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-pox-cycles-get"
+			"route": "/docs/sdk",
+			"anchor": "m-index-pox-cycles-get"
 		},
 		"sl.index.pox.cycles.list": {
 			"kind": "method",
 			"summary": "Read one page of PoX reward cycles, newest first.",
 			"sig": "sl.index.pox.cycles.list(params?: PoxCyclesListParams): Promise<PoxCyclesEnvelope>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-pox-cycles-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-pox-cycles-list"
 		},
 		"sl.index.pox.cycles.walk": {
 			"kind": "method",
 			"summary": "Iterate every reward cycle, paging for you.",
 			"sig": "sl.index.pox.cycles.walk(params?: PoxCyclesWalkParams): AsyncIterable<IndexPoxCycle, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-pox-cycles-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-pox-cycles-walk"
 		},
 		"sl.index.pox5.events.consume": {
 			"kind": "method",
 			"summary": "Run a checkpointed, reorg-aware indexer over PoX-5 events.",
 			"sig": "sl.index.pox5.events.consume(params: …): …",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-pox5-events-consume"
+			"route": "/docs/sdk",
+			"anchor": "m-index-pox5-events-consume"
 		},
 		"sl.index.pox5.events.list": {
 			"kind": "method",
 			"summary": "Read one page of decoded PoX-5 staking events.",
 			"sig": "sl.index.pox5.events.list(params: …): Promise<Pox5EventsEnvelope<Pox5EventFields<F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-pox5-events-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-pox5-events-list"
 		},
 		"sl.index.pox5.events.walk": {
 			"kind": "method",
 			"summary": "Iterate every PoX-5 event, paging for you.",
 			"sig": "sl.index.pox5.events.walk(params?: Pox5EventsWalkParams): AsyncIterable<IndexPox5Event, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-pox5-events-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-pox5-events-walk"
 		},
 		"sl.index.printSchema": {
 			"kind": "method",
 			"summary": "Get the print payload schema a contract actually emits.",
 			"sig": "sl.index.printSchema(contractId: string): Promise<PrintSchemaResponse | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-printSchema"
+			"route": "/docs/sdk",
+			"anchor": "m-index-printSchema"
 		},
 		"sl.index.runes.activity.list": {
 			"kind": "method",
 			"summary": "Read one page of Rune etch, mint, transfer, and burn events.",
 			"sig": "sl.index.runes.activity.list(params?: RuneActivityListParams): Promise<RuneActivityEnvelope<IndexRuneEvent>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-runes-activity-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-runes-activity-list"
 		},
 		"sl.index.runes.activity.walk": {
 			"kind": "method",
 			"summary": "Iterate every Rune event, paging for you.",
 			"sig": "sl.index.runes.activity.walk(params?: RuneActivityWalkParams): AsyncIterable<IndexRuneEvent, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-runes-activity-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-runes-activity-walk"
 		},
 		"sl.index.runes.balances": {
 			"kind": "method",
 			"summary": "Current per-outpoint rune balances by address or outpoint.",
 			"sig": "sl.index.runes.balances(params: RuneBalancesListParams): Promise<RuneBalancesEnvelope<IndexRuneBalance>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-runes-balances"
+			"route": "/docs/sdk",
+			"anchor": "m-index-runes-balances"
 		},
 		"sl.index.runes.get": {
 			"kind": "method",
 			"summary": "Get one rune by id or name, or null.",
 			"sig": "sl.index.runes.get(rune: RuneRef): Promise<RuneEnvelope | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-runes-get"
+			"route": "/docs/sdk",
+			"anchor": "m-index-runes-get"
 		},
 		"sl.index.runes.list": {
 			"kind": "method",
 			"summary": "The rune catalog.",
 			"sig": "sl.index.runes.list(params?: RunesListParams): Promise<RunesEnvelope<IndexRuneEntry>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-runes-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-runes-list"
 		},
 		"sl.index.sbtc.deposits.consume": {
 			"kind": "method",
 			"summary": "Run a checkpointed, reorg-aware indexer over completed deposits.",
 			"sig": "sl.index.sbtc.deposits.consume(params: …): …",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-deposits-consume"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-deposits-consume"
 		},
 		"sl.index.sbtc.deposits.get": {
 			"kind": "method",
 			"summary": "Fetch a completed deposit by Bitcoin txid; 404 → null.",
 			"sig": "sl.index.sbtc.deposits.get(bitcoinTxid: string): Promise<SbtcDepositEnvelope | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-deposits-get"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-deposits-get"
 		},
 		"sl.index.sbtc.deposits.list": {
 			"kind": "method",
 			"summary": "Read one page of completed sBTC deposits.",
 			"sig": "sl.index.sbtc.deposits.list(params: …): Promise<SbtcDepositsEnvelope<SbtcDepositFields<F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-deposits-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-deposits-list"
 		},
 		"sl.index.sbtc.deposits.walk": {
 			"kind": "method",
 			"summary": "Iterate every completed sBTC deposit, paging for you.",
 			"sig": "sl.index.sbtc.deposits.walk(params?: SbtcDepositsWalkParams): AsyncIterable<IndexSbtcDeposit, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-deposits-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-deposits-walk"
 		},
 		"sl.index.sbtc.events.consume": {
 			"kind": "method",
 			"summary": "Run a checkpointed, reorg-aware indexer over the raw peg event log.",
 			"sig": "sl.index.sbtc.events.consume(params: …): …",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-events-consume"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-events-consume"
 		},
 		"sl.index.sbtc.events.list": {
 			"kind": "method",
 			"summary": "Read one page of the raw sBTC peg event log.",
 			"sig": "sl.index.sbtc.events.list(params?: SbtcEventsListParams): Promise<SbtcEventsEnvelope>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-events-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-events-list"
 		},
 		"sl.index.sbtc.events.walk": {
 			"kind": "method",
 			"summary": "Iterate every sBTC peg event, paging for you.",
 			"sig": "sl.index.sbtc.events.walk(params?: SbtcEventsWalkParams): AsyncIterable<IndexSbtcEvent, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-events-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-events-walk"
 		},
 		"sl.index.sbtc.summary": {
 			"kind": "method",
 			"summary": "Get the all-time sBTC peg scoreboard.",
 			"sig": "sl.index.sbtc.summary(): Promise<SbtcSummaryEnvelope>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-summary"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-summary"
 		},
 		"sl.index.sbtc.withdrawals.get": {
 			"kind": "method",
 			"summary": "Fetch a withdrawal's full lifecycle by request id; 404 → null.",
 			"sig": "sl.index.sbtc.withdrawals.get(requestId: number): Promise<SbtcWithdrawalEnvelope | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-withdrawals-get"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-withdrawals-get"
 		},
 		"sl.index.sbtc.withdrawals.list": {
 			"kind": "method",
 			"summary": "Read one page of sBTC withdrawals, each with its current status.",
 			"sig": "sl.index.sbtc.withdrawals.list(params: …): Promise<SbtcWithdrawalsEnvelope<SbtcWithdrawalFields<F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-withdrawals-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-withdrawals-list"
 		},
 		"sl.index.sbtc.withdrawals.walk": {
 			"kind": "method",
 			"summary": "Iterate every sBTC withdrawal, paging for you.",
 			"sig": "sl.index.sbtc.withdrawals.walk(params?: SbtcWithdrawalsWalkParams): AsyncIterable<IndexSbtcWithdrawal, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-sbtc-withdrawals-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-sbtc-withdrawals-walk"
 		},
 		"sl.index.stateWrites.list": {
 			"kind": "method",
 			"summary": "Read one page of the contract-state writes each block committed.",
 			"sig": "sl.index.stateWrites.list(params?: StateWritesListParams): Promise<StateWritesEnvelope>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-stateWrites-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-stateWrites-list"
 		},
 		"sl.index.stateWrites.walk": {
 			"kind": "method",
 			"summary": "Iterate every state write, paging for you.",
 			"sig": "sl.index.stateWrites.walk(params?: StateWritesWalkParams): AsyncIterable<IndexStateWrite, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-stateWrites-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-stateWrites-walk"
 		},
 		"sl.index.transactions.get": {
 			"kind": "method",
 			"summary": "Get one transaction by id, or null.",
 			"sig": "sl.index.transactions.get(txId: string): Promise<TransactionEnvelope | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-transactions-get"
+			"route": "/docs/sdk",
+			"anchor": "m-index-transactions-get"
 		},
 		"sl.index.transactions.getProof": {
 			"kind": "method",
 			"summary": "Get a transaction's inclusion proof, or null.",
 			"sig": "sl.index.transactions.getProof(txId: string): Promise<TransactionProof | null>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-transactions-getProof"
+			"route": "/docs/sdk",
+			"anchor": "m-index-transactions-getProof"
 		},
 		"sl.index.transactions.list": {
 			"kind": "method",
 			"summary": "Read one page of full transaction documents.",
 			"sig": "sl.index.transactions.list(params: …): Promise<TransactionsEnvelope<TransactionFields<F>>>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-transactions-list"
+			"route": "/docs/sdk",
+			"anchor": "m-index-transactions-list"
 		},
 		"sl.index.transactions.walk": {
 			"kind": "method",
 			"summary": "Iterate every transaction document, paging for you.",
 			"sig": "sl.index.transactions.walk(params?: TransactionsWalkParams): AsyncIterable<IndexTransaction, any, any>",
-			"route": "/docs/sdk-reference/index",
-			"anchor": "m-transactions-walk"
+			"route": "/docs/sdk",
+			"anchor": "m-index-transactions-walk"
 		},
 		"sl.instance.diagnose": {
 			"kind": "method",
 			"summary": "Turn the status report into a verdict with next steps.",
 			"sig": "sl.instance.diagnose(): Promise<InstanceDiagnosis>",
-			"route": "/docs/sdk-reference/instance",
-			"anchor": "m-diagnose"
+			"route": "/docs/sdk",
+			"anchor": "m-instance-diagnose"
 		},
 		"sl.instance.status": {
 			"kind": "method",
 			"summary": "Get the instance's public status report.",
 			"sig": "sl.instance.status(): Promise<PublicStatus>",
-			"route": "/docs/sdk-reference/instance",
-			"anchor": "m-status"
+			"route": "/docs/sdk",
+			"anchor": "m-instance-status"
 		},
 		"sl.streams.blocks.events": {
 			"kind": "method",
 			"summary": "Read every event in one block, by height or hash.",
 			"sig": "sl.streams.blocks.events(heightOrHash: string | number): Promise<StreamsEventsListEnvelope<StreamsEvent, StreamsTip>>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-blocks-events"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-blocks-events"
 		},
 		"sl.streams.canonical": {
 			"kind": "method",
 			"summary": "Get the canonical block at a height.",
 			"sig": "sl.streams.canonical(height: number): Promise<StreamsCanonicalBlock>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-canonical"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-canonical"
 		},
 		"sl.streams.consume": {
 			"kind": "method",
 			"summary": "Read Streams page by page as an async iterator.",
 			"sig": "sl.streams.consume(params: …): …",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-consume"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-consume"
 		},
 		"sl.streams.dumps.download": {
 			"kind": "method",
 			"summary": "Download a parquet file and verify its sha256 against the manifest.",
 			"sig": "sl.streams.dumps.download(file: StreamsDumpFile): Promise<Uint8Array>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-dumps-download"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-dumps-download"
 		},
 		"sl.streams.dumps.fileUrl": {
 			"kind": "method",
 			"summary": "Absolute URL for a manifest file.",
 			"sig": "sl.streams.dumps.fileUrl(file: StreamsDumpFile): string",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-dumps-fileUrl"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-dumps-fileUrl"
 		},
 		"sl.streams.dumps.list": {
 			"kind": "method",
 			"summary": "Fetch and parse the latest dumps manifest.",
 			"sig": "sl.streams.dumps.list(): Promise<StreamsDumpsManifest>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-dumps-list"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-dumps-list"
 		},
 		"sl.streams.events.byTxId": {
 			"kind": "method",
 			"summary": "Read every event a transaction emitted.",
 			"sig": "sl.streams.events.byTxId(txId: string): Promise<StreamsEventsListEnvelope<StreamsEvent, StreamsTip>>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-events-byTxId"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-events-byTxId"
 		},
 		"sl.streams.events.consume": {
 			"kind": "method",
 			"summary": "Run a checkpointed indexer that rewinds on reorgs.",
 			"sig": "sl.streams.events.consume(params: …): Promise<StreamsEventsConsumeResult>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-events-consume"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-events-consume"
 		},
 		"sl.streams.events.list": {
 			"kind": "method",
 			"summary": "Read one page of chain events and the next cursor.",
 			"sig": "sl.streams.events.list(params: …): Promise<StreamsEventsEnvelope<VmStreamsEvent, StreamsTip>>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-events-list"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-events-list"
 		},
 		"sl.streams.events.replay": {
 			"kind": "method",
 			"summary": "Backfill from bulk dumps, then continue live in one call.",
 			"sig": "sl.streams.events.replay(params: StreamsEventsReplayParams): Promise<StreamsEventsConsumeResult>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-events-replay"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-events-replay"
 		},
 		"sl.streams.events.stream": {
 			"kind": "method",
 			"summary": "Read events one at a time as an async iterator.",
 			"sig": "sl.streams.events.stream(params: …): AsyncIterable<StreamsEventOfTypes<T>, any, any>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-events-stream"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-events-stream"
 		},
 		"sl.streams.events.subscribe": {
 			"kind": "method",
 			"summary": "Get each new event pushed to onEvent as it lands.",
 			"sig": "sl.streams.events.subscribe(params: StreamsEventsSubscribeStacksParams): StreamsSubscription",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-events-subscribe"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-events-subscribe"
 		},
 		"sl.streams.reorgs.list": {
 			"kind": "method",
 			"summary": "List chain reorgs since a cursor.",
 			"sig": "sl.streams.reorgs.list(params: StreamsReorgsListParams): Promise<StreamsReorgsListEnvelope>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-reorgs-list"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-reorgs-list"
 		},
 		"sl.streams.tip": {
 			"kind": "method",
 			"summary": "Get the current chain tip.",
 			"sig": "sl.streams.tip(): Promise<StreamsTip>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-tip"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-tip"
 		},
 		"sl.subgraphs.aggregate": {
 			"kind": "method",
 			"summary": "Compute scalar aggregates over a table's matching rows.",
 			"sig": "sl.subgraphs.aggregate(name: string, table: string, params?: SubgraphAggregateParams): Promise<SubgraphAggregateResponse>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-aggregate"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-aggregate"
 		},
 		"sl.subgraphs.backfill": {
 			"kind": "method",
 			"summary": "Process one block range.",
 			"sig": "sl.subgraphs.backfill(name: string, options: { fromBlock: number; toBlock: number }): Promise<ReindexResponse>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-backfill"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-backfill"
 		},
 		"sl.subgraphs.bundle": {
 			"kind": "method",
 			"summary": "Bundle a TypeScript subgraph source on the server.",
 			"sig": "sl.subgraphs.bundle(data: { code: string }): Promise<BundleSubgraphResponse>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-bundle"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-bundle"
 		},
 		"sl.subgraphs.count": {
 			"kind": "method",
 			"summary": "Count the rows in a table that match a filter.",
 			"sig": "sl.subgraphs.count(name: string, table: string, params?: { filters?: Record<string, string> }): Promise<{ count: number }>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-count"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-count"
 		},
 		"sl.subgraphs.delete": {
 			"kind": "method",
 			"summary": "Delete a subgraph and its tables.",
 			"sig": "sl.subgraphs.delete(name: string, options?: { force?: boolean }): Promise<{ message: string }>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-delete"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-delete"
 		},
 		"sl.subgraphs.deploy": {
 			"kind": "method",
 			"summary": "Create or update a subgraph.",
 			"sig": "sl.subgraphs.deploy(data: DeploySubgraphRequest): Promise<DeploySubgraphResponse>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-deploy"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-deploy"
 		},
 		"sl.subgraphs.gaps": {
 			"kind": "method",
 			"summary": "List the block ranges a subgraph is missing.",
 			"sig": "sl.subgraphs.gaps(name: string, opts?: …): Promise<SubgraphGapsResponse>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-gaps"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-gaps"
 		},
 		"sl.subgraphs.getOperation": {
 			"kind": "method",
 			"summary": "Get the status of one reindex, backfill, or stop operation.",
 			"sig": "sl.subgraphs.getOperation(name: string, operationId: string): Promise<SubgraphOperationStatus>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-getOperation"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-getOperation"
 		},
 		"sl.subgraphs.getSource": {
 			"kind": "method",
 			"summary": "Get a deployed subgraph's source.",
 			"sig": "sl.subgraphs.getSource(name: string): Promise<SubgraphSource>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-getSource"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-getSource"
 		},
 		"sl.subgraphs.list": {
 			"kind": "method",
 			"summary": "List the subgraphs deployed to this instance.",
 			"sig": "sl.subgraphs.list(): Promise<{ data: SubgraphSummary[] }>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-list"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-list"
 		},
 		"sl.subgraphs.markdown": {
 			"kind": "method",
 			"summary": "Get a subgraph's generated API docs as Markdown text.",
 			"sig": "sl.subgraphs.markdown(name: string, options?: SubgraphSpecOptions): Promise<string>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-markdown"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-markdown"
 		},
 		"sl.subgraphs.openapi": {
 			"kind": "method",
 			"summary": "Get a subgraph's OpenAPI spec.",
 			"sig": "sl.subgraphs.openapi(name: string, options?: SubgraphSpecOptions): Promise<Record<string, unknown>>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-openapi"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-openapi"
 		},
 		"sl.subgraphs.operations": {
 			"kind": "method",
 			"summary": "Recent reindex/backfill operations for a subgraph, newest first.",
 			"sig": "sl.subgraphs.operations(name: string): Promise<{ operations: SubgraphOperationStatus[] }>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-operations"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-operations"
 		},
 		"sl.subgraphs.reindex": {
 			"kind": "method",
 			"summary": "Rebuild a subgraph from scratch.",
 			"sig": "sl.subgraphs.reindex(name: string): Promise<ReindexResponse>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-reindex"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-reindex"
 		},
 		"sl.subgraphs.rows": {
 			"kind": "method",
 			"summary": "Read a table's rows, one cursor page at a time.",
 			"sig": "sl.subgraphs.rows(name: string, table: string, params?: …): Promise<SubgraphRowsEnvelope<T>>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-rows"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-rows"
 		},
 		"sl.subgraphs.schema": {
 			"kind": "method",
 			"summary": "Get a subgraph's schema as JSON, shaped for agents.",
 			"sig": "sl.subgraphs.schema(name: string, options?: SubgraphSpecOptions): Promise<SubgraphAgentSchema>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-schema"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-schema"
 		},
 		"sl.subgraphs.status": {
 			"kind": "method",
 			"summary": "Get a subgraph's health, sync position, and tables.",
 			"sig": "sl.subgraphs.status(name: string): Promise<SubgraphDetail>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-status"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-status"
 		},
 		"sl.subgraphs.stop": {
 			"kind": "method",
 			"summary": "Stop a running reindex or backfill.",
 			"sig": "sl.subgraphs.stop(name: string): …",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-stop"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-stop"
 		},
 		"sl.subgraphs.typed": {
 			"kind": "method",
 			"summary": "Returns a typed client for a subgraph defined with defineSubgraph().",
 			"sig": "sl.subgraphs.typed(def: T): InferSubgraphClient<T>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-typed"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-typed"
 		},
 		"sl.webhooks.activity": {
 			"kind": "method",
 			"summary": "Get a webhook's hourly delivery counts for the last 7 days.",
 			"sig": "sl.webhooks.activity(id: string, opts?: { days?: 30 }): Promise<WebhookActivity>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-activity"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-activity"
 		},
 		"sl.webhooks.create": {
 			"kind": "method",
 			"summary": "Create a webhook that POSTs chain events to your URL.",
 			"sig": "sl.webhooks.create(input: CreateWebhookRequest): Promise<CreateWebhookResponse>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-create"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-create"
 		},
 		"sl.webhooks.dead": {
 			"kind": "method",
 			"summary": "List the events a webhook gave up delivering.",
 			"sig": "sl.webhooks.dead(id: string): Promise<{ data: DeadRow[] }>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-dead"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-dead"
 		},
 		"sl.webhooks.delete": {
 			"kind": "method",
 			"summary": "Delete a webhook.",
 			"sig": "sl.webhooks.delete(id: string): Promise<{ ok: true }>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-delete"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-delete"
 		},
 		"sl.webhooks.deliveries": {
 			"kind": "method",
 			"summary": "One page of delivery attempts, newest first, up to 100.",
 			"sig": "sl.webhooks.deliveries(id: string, query?: DeliveriesQuery): Promise<DeliveriesPage>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-deliveries"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-deliveries"
 		},
 		"sl.webhooks.delivery": {
 			"kind": "method",
 			"summary": "Get one delivery attempt with its payload and response.",
 			"sig": "sl.webhooks.delivery(id: string, deliveryId: string): Promise<WebhookDeliveryDetail>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-delivery"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-delivery"
 		},
 		"sl.webhooks.get": {
 			"kind": "method",
 			"summary": "Get one webhook's full configuration.",
 			"sig": "sl.webhooks.get(id: string): Promise<WebhookDetail>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-get"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-get"
 		},
 		"sl.webhooks.list": {
 			"kind": "method",
 			"summary": "List one page of your webhooks, newest first.",
 			"sig": "sl.webhooks.list(opts?: { limit?: number; offset?: number }): Promise<{ data: WebhookSummary[] }>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-list"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-list"
 		},
 		"sl.webhooks.listAll": {
 			"kind": "method",
 			"summary": "Every webhook on the account, newest first, read 200 at a time.",
 			"sig": "sl.webhooks.listAll(): Promise<WebhookSummary[]>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-listAll"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-listAll"
 		},
 		"sl.webhooks.pause": {
 			"kind": "method",
 			"summary": "Stop deliveries without deleting the webhook.",
 			"sig": "sl.webhooks.pause(id: string): Promise<WebhookDetail>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-pause"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-pause"
 		},
 		"sl.webhooks.replay": {
 			"kind": "method",
 			"summary": "Re-deliver historical events over an existing webhook.",
 			"sig": "sl.webhooks.replay(id: string, range: …): Promise<ReplayResult>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-replay"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-replay"
 		},
 		"sl.webhooks.requeue": {
 			"kind": "method",
 			"summary": "Push one dead-lettered event back onto the delivery queue.",
 			"sig": "sl.webhooks.requeue(id: string, outboxId: string): Promise<{ ok: true }>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-requeue"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-requeue"
 		},
 		"sl.webhooks.resume": {
 			"kind": "method",
 			"summary": "Start delivering again after a pause.",
 			"sig": "sl.webhooks.resume(id: string): Promise<WebhookDetail>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-resume"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-resume"
 		},
 		"sl.webhooks.rotateSecret": {
 			"kind": "method",
 			"summary": "Issue a new signing secret.",
 			"sig": "sl.webhooks.rotateSecret(id: string): Promise<RotateSecretResponse>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-rotateSecret"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-rotateSecret"
 		},
 		"sl.webhooks.test": {
 			"kind": "method",
 			"summary": "Send a one-off test delivery to a webhook's URL.",
 			"sig": "sl.webhooks.test(id: string): Promise<WebhookTestResult>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-test"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-test"
 		},
 		"sl.webhooks.update": {
 			"kind": "method",
 			"summary": "Change a webhook's name, URL, format, auth, or delivery limits.",
 			"sig": "sl.webhooks.update(id: string, patch: UpdateWebhookRequest): Promise<WebhookDetail>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-update"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-update"
 		},
 		"StateWritesEnvelope": {
 			"kind": "type",
@@ -5909,8 +5909,8 @@
 					"type": "IndexReorg[]"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-StateWritesEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-StateWritesEnvelope"
 		},
 		"StateWritesListParams": {
 			"kind": "type",
@@ -5949,8 +5949,8 @@
 					"type": "boolean"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-StateWritesListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-StateWritesListParams"
 		},
 		"StateWritesWalkParams": {
 			"kind": "type",
@@ -5990,8 +5990,8 @@
 				}
 			],
 			"more": 4,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-StateWritesWalkParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-StateWritesWalkParams"
 		},
 		"StreamsBatch": {
 			"kind": "type",
@@ -6014,8 +6014,8 @@
 					"type": "StreamsReorg[]"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsBatch"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsBatch"
 		},
 		"StreamsBitcoinCanonicalBlock": {
 			"kind": "type",
@@ -6034,8 +6034,8 @@
 					"type": "true"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsBitcoinCanonicalBlock"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsBitcoinCanonicalBlock"
 		},
 		"StreamsBitcoinTip": {
 			"kind": "type",
@@ -6058,8 +6058,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsBitcoinTip"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsBitcoinTip"
 		},
 		"StreamsCanonicalBlock": {
 			"kind": "type",
@@ -6086,91 +6086,91 @@
 					"type": "true"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsCanonicalBlock"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsCanonicalBlock"
 		},
 		"StreamsClarityValue": {
 			"kind": "type",
 			"summary": "A Clarity value as Streams serves it: the canonical hex string, a typed object carrying that hex ({ hex }), or a decoded Clarity-JSON object.",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsClarityValue"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsClarityValue"
 		},
 		"StreamsClient.blocks.events": {
 			"kind": "method",
 			"summary": "Read every event in one block, by height or hash.",
 			"sig": "sl.streams.blocks.events(heightOrHash: string | number): Promise<StreamsEventsListEnvelope<StreamsEvent, StreamsTip>>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-blocks-events"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-blocks-events"
 		},
 		"StreamsClient.canonical": {
 			"kind": "method",
 			"summary": "Get the canonical block at a height.",
 			"sig": "sl.streams.canonical(height: number): Promise<StreamsCanonicalBlock>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-canonical"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-canonical"
 		},
 		"StreamsClient.consume": {
 			"kind": "method",
 			"summary": "Read Streams page by page as an async iterator.",
 			"sig": "sl.streams.consume(params: …): …",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-consume"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-consume"
 		},
 		"StreamsClient.events.byTxId": {
 			"kind": "method",
 			"summary": "Read every event a transaction emitted.",
 			"sig": "sl.streams.events.byTxId(txId: string): Promise<StreamsEventsListEnvelope<StreamsEvent, StreamsTip>>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-events-byTxId"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-events-byTxId"
 		},
 		"StreamsClient.events.consume": {
 			"kind": "method",
 			"summary": "Run a checkpointed indexer that rewinds on reorgs.",
 			"sig": "sl.streams.events.consume(params: …): Promise<StreamsEventsConsumeResult>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-events-consume"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-events-consume"
 		},
 		"StreamsClient.events.list": {
 			"kind": "method",
 			"summary": "Read one page of chain events and the next cursor.",
 			"sig": "sl.streams.events.list(params: …): Promise<StreamsEventsEnvelope<VmStreamsEvent, StreamsTip>>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-events-list"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-events-list"
 		},
 		"StreamsClient.events.replay": {
 			"kind": "method",
 			"summary": "Backfill from bulk dumps, then continue live in one call.",
 			"sig": "sl.streams.events.replay(params: StreamsEventsReplayParams): Promise<StreamsEventsConsumeResult>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-events-replay"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-events-replay"
 		},
 		"StreamsClient.events.stream": {
 			"kind": "method",
 			"summary": "Read events one at a time as an async iterator.",
 			"sig": "sl.streams.events.stream(params: …): AsyncIterable<StreamsEventOfTypes<T>, any, any>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-events-stream"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-events-stream"
 		},
 		"StreamsClient.events.subscribe": {
 			"kind": "method",
 			"summary": "Get each new event pushed to onEvent as it lands.",
 			"sig": "sl.streams.events.subscribe(params: StreamsEventsSubscribeStacksParams): StreamsSubscription",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-events-subscribe"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-events-subscribe"
 		},
 		"StreamsClient.reorgs.list": {
 			"kind": "method",
 			"summary": "List chain reorgs since a cursor.",
 			"sig": "sl.streams.reorgs.list(params: StreamsReorgsListParams): Promise<StreamsReorgsListEnvelope>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-reorgs-list"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-reorgs-list"
 		},
 		"StreamsClient.tip": {
 			"kind": "method",
 			"summary": "Get the current chain tip.",
 			"sig": "sl.streams.tip(): Promise<StreamsTip>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-tip"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-tip"
 		},
 		"StreamsConsumeBitcoinParams": {
 			"kind": "type",
@@ -6210,8 +6210,8 @@
 				}
 			],
 			"more": 1,
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsConsumeBitcoinParams"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsConsumeBitcoinParams"
 		},
 		"StreamsConsumeCommon": {
 			"kind": "type",
@@ -6234,8 +6234,8 @@
 					"type": "AbortSignal"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsConsumeCommon"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsConsumeCommon"
 		},
 		"StreamsConsumeStacksParams": {
 			"kind": "type",
@@ -6275,8 +6275,8 @@
 				}
 			],
 			"more": 4,
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsConsumeStacksParams"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsConsumeStacksParams"
 		},
 		"StreamsDumpFile": {
 			"kind": "type",
@@ -6316,29 +6316,29 @@
 				}
 			],
 			"more": 2,
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsDumpFile"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsDumpFile"
 		},
 		"StreamsDumps.download": {
 			"kind": "method",
 			"summary": "Download a parquet file and verify its sha256 against the manifest.",
 			"sig": "sl.streams.dumps.download(file: StreamsDumpFile): Promise<Uint8Array>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-dumps-download"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-dumps-download"
 		},
 		"StreamsDumps.fileUrl": {
 			"kind": "method",
 			"summary": "Absolute URL for a manifest file.",
 			"sig": "sl.streams.dumps.fileUrl(file: StreamsDumpFile): string",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-dumps-fileUrl"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-dumps-fileUrl"
 		},
 		"StreamsDumps.list": {
 			"kind": "method",
 			"summary": "Fetch and parse the latest dumps manifest.",
 			"sig": "sl.streams.dumps.list(): Promise<StreamsDumpsManifest>",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "m-dumps-list"
+			"route": "/docs/sdk",
+			"anchor": "m-streams-dumps-list"
 		},
 		"StreamsDumpsManifest": {
 			"kind": "type",
@@ -6378,20 +6378,20 @@
 				}
 			],
 			"more": 4,
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsDumpsManifest"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsDumpsManifest"
 		},
 		"StreamsEvent": {
 			"kind": "type",
 			"summary": "A raw Streams event.",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEvent"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEvent"
 		},
 		"StreamsEventOfTypes": {
 			"kind": "type",
 			"summary": "The event union narrowed to a types selection.",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEventOfTypes"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEventOfTypes"
 		},
 		"StreamsEventsBitcoinListParams": {
 			"kind": "type",
@@ -6431,8 +6431,8 @@
 				}
 			],
 			"more": 1,
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEventsBitcoinListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEventsBitcoinListParams"
 		},
 		"StreamsEventsConsumeBitcoinParams": {
 			"kind": "type",
@@ -6472,8 +6472,8 @@
 				}
 			],
 			"more": 14,
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEventsConsumeBitcoinParams"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEventsConsumeBitcoinParams"
 		},
 		"StreamsEventsConsumeParams": {
 			"kind": "type",
@@ -6513,8 +6513,8 @@
 				}
 			],
 			"more": 19,
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEventsConsumeParams"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEventsConsumeParams"
 		},
 		"StreamsEventsConsumeResult": {
 			"kind": "type",
@@ -6533,8 +6533,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEventsConsumeResult"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEventsConsumeResult"
 		},
 		"StreamsEventsEnvelope": {
 			"kind": "type",
@@ -6557,8 +6557,8 @@
 					"type": "StreamsReorg[]"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEventsEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEventsEnvelope"
 		},
 		"StreamsEventsListEnvelope": {
 			"kind": "type",
@@ -6577,14 +6577,14 @@
 					"type": "StreamsReorg[]"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEventsListEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEventsListEnvelope"
 		},
 		"StreamsEventsListParams": {
 			"kind": "type",
 			"summary": "Chain, cursor, height range, and filters for listing Streams events.",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEventsListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEventsListParams"
 		},
 		"StreamsEventsListParamsCommon": {
 			"kind": "type",
@@ -6607,8 +6607,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEventsListParamsCommon"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEventsListParamsCommon"
 		},
 		"StreamsEventsReplayParams": {
 			"kind": "type",
@@ -6648,8 +6648,8 @@
 				}
 			],
 			"more": 5,
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEventsReplayParams"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEventsReplayParams"
 		},
 		"StreamsEventsStacksListParams": {
 			"kind": "type",
@@ -6689,8 +6689,8 @@
 				}
 			],
 			"more": 5,
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEventsStacksListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEventsStacksListParams"
 		},
 		"StreamsEventsStreamBitcoinParams": {
 			"kind": "type",
@@ -6730,8 +6730,8 @@
 				}
 			],
 			"more": 3,
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEventsStreamBitcoinParams"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEventsStreamBitcoinParams"
 		},
 		"StreamsEventsStreamCommon": {
 			"kind": "type",
@@ -6762,8 +6762,8 @@
 					"type": "AbortSignal"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEventsStreamCommon"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEventsStreamCommon"
 		},
 		"StreamsEventsStreamStacksParams": {
 			"kind": "type",
@@ -6803,8 +6803,8 @@
 				}
 			],
 			"more": 6,
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEventsStreamStacksParams"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEventsStreamStacksParams"
 		},
 		"StreamsEventsSubscribeBitcoinParams": {
 			"kind": "type",
@@ -6844,8 +6844,8 @@
 				}
 			],
 			"more": 4,
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEventsSubscribeBitcoinParams"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEventsSubscribeBitcoinParams"
 		},
 		"StreamsEventsSubscribeStacksParams": {
 			"kind": "type",
@@ -6885,20 +6885,20 @@
 				}
 			],
 			"more": 7,
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsEventsSubscribeStacksParams"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsEventsSubscribeStacksParams"
 		},
 		"StreamsFilterMap": {
 			"kind": "type",
 			"summary": "A map of label → filter group.",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsFilterMap"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsFilterMap"
 		},
 		"StreamsFilterValue": {
 			"kind": "type",
 			"summary": "A single value or a list of values to match.",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsFilterValue"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsFilterValue"
 		},
 		"StreamsLabelledFilter": {
 			"kind": "type",
@@ -6925,8 +6925,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsLabelledFilter"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsLabelledFilter"
 		},
 		"StreamsReorgContext": {
 			"kind": "type",
@@ -6937,8 +6937,8 @@
 					"type": "string | null"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsReorgContext"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsReorgContext"
 		},
 		"StreamsReorgsListEnvelope": {
 			"kind": "type",
@@ -6953,8 +6953,8 @@
 					"type": "string | null"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsReorgsListEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsReorgsListEnvelope"
 		},
 		"StreamsReorgsListParams": {
 			"kind": "type",
@@ -6969,8 +6969,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsReorgsListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsReorgsListParams"
 		},
 		"StreamsSubscription": {
 			"kind": "type",
@@ -6981,14 +6981,14 @@
 					"type": "Promise<void>"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsSubscription"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsSubscription"
 		},
 		"StreamsSubscriptionState": {
 			"kind": "type",
 			"summary": "Where a subscribe connection is in its lifecycle.",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsSubscriptionState"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsSubscriptionState"
 		},
 		"StreamsTip": {
 			"kind": "type",
@@ -7023,14 +7023,14 @@
 					"type": "string | null"
 				}
 			],
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsTip"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsTip"
 		},
 		"StreamsWireEvent": {
 			"kind": "type",
 			"summary": "Any row GET /v1/streams/events can return.",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-StreamsWireEvent"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-StreamsWireEvent"
 		},
 		"SubgraphAgentSchema": {
 			"kind": "type",
@@ -7070,8 +7070,8 @@
 				}
 			],
 			"more": 1,
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "t-SubgraphAgentSchema"
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-SubgraphAgentSchema"
 		},
 		"SubgraphAggregateParams": {
 			"kind": "type",
@@ -7102,8 +7102,8 @@
 					"type": "string[]"
 				}
 			],
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "t-SubgraphAggregateParams"
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-SubgraphAggregateParams"
 		},
 		"SubgraphAggregateResponse": {
 			"kind": "type",
@@ -7130,8 +7130,8 @@
 					"type": "Record<string, string | null>"
 				}
 			],
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "t-SubgraphAggregateResponse"
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-SubgraphAggregateResponse"
 		},
 		"SubgraphDetail": {
 			"kind": "type",
@@ -7171,8 +7171,8 @@
 				}
 			],
 			"more": 7,
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "t-SubgraphDetail"
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-SubgraphDetail"
 		},
 		"SubgraphGapsResponse": {
 			"kind": "type",
@@ -7187,8 +7187,8 @@
 					"type": "…"
 				}
 			],
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "t-SubgraphGapsResponse"
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-SubgraphGapsResponse"
 		},
 		"SubgraphOperationStatus": {
 			"kind": "type",
@@ -7228,8 +7228,8 @@
 				}
 			],
 			"more": 5,
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "t-SubgraphOperationStatus"
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-SubgraphOperationStatus"
 		},
 		"SubgraphRowsEnvelope": {
 			"kind": "type",
@@ -7248,141 +7248,141 @@
 					"type": "…"
 				}
 			],
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "t-SubgraphRowsEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-SubgraphRowsEnvelope"
 		},
 		"Subgraphs.aggregate": {
 			"kind": "method",
 			"summary": "Compute scalar aggregates over a table's matching rows.",
 			"sig": "sl.subgraphs.aggregate(name: string, table: string, params?: SubgraphAggregateParams): Promise<SubgraphAggregateResponse>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-aggregate"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-aggregate"
 		},
 		"Subgraphs.backfill": {
 			"kind": "method",
 			"summary": "Process one block range.",
 			"sig": "sl.subgraphs.backfill(name: string, options: { fromBlock: number; toBlock: number }): Promise<ReindexResponse>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-backfill"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-backfill"
 		},
 		"Subgraphs.bundle": {
 			"kind": "method",
 			"summary": "Bundle a TypeScript subgraph source on the server.",
 			"sig": "sl.subgraphs.bundle(data: { code: string }): Promise<BundleSubgraphResponse>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-bundle"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-bundle"
 		},
 		"Subgraphs.count": {
 			"kind": "method",
 			"summary": "Count the rows in a table that match a filter.",
 			"sig": "sl.subgraphs.count(name: string, table: string, params?: { filters?: Record<string, string> }): Promise<{ count: number }>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-count"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-count"
 		},
 		"Subgraphs.delete": {
 			"kind": "method",
 			"summary": "Delete a subgraph and its tables.",
 			"sig": "sl.subgraphs.delete(name: string, options?: { force?: boolean }): Promise<{ message: string }>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-delete"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-delete"
 		},
 		"Subgraphs.deploy": {
 			"kind": "method",
 			"summary": "Create or update a subgraph.",
 			"sig": "sl.subgraphs.deploy(data: DeploySubgraphRequest): Promise<DeploySubgraphResponse>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-deploy"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-deploy"
 		},
 		"Subgraphs.gaps": {
 			"kind": "method",
 			"summary": "List the block ranges a subgraph is missing.",
 			"sig": "sl.subgraphs.gaps(name: string, opts?: …): Promise<SubgraphGapsResponse>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-gaps"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-gaps"
 		},
 		"Subgraphs.getOperation": {
 			"kind": "method",
 			"summary": "Get the status of one reindex, backfill, or stop operation.",
 			"sig": "sl.subgraphs.getOperation(name: string, operationId: string): Promise<SubgraphOperationStatus>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-getOperation"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-getOperation"
 		},
 		"Subgraphs.getSource": {
 			"kind": "method",
 			"summary": "Get a deployed subgraph's source.",
 			"sig": "sl.subgraphs.getSource(name: string): Promise<SubgraphSource>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-getSource"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-getSource"
 		},
 		"Subgraphs.list": {
 			"kind": "method",
 			"summary": "List the subgraphs deployed to this instance.",
 			"sig": "sl.subgraphs.list(): Promise<{ data: SubgraphSummary[] }>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-list"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-list"
 		},
 		"Subgraphs.markdown": {
 			"kind": "method",
 			"summary": "Get a subgraph's generated API docs as Markdown text.",
 			"sig": "sl.subgraphs.markdown(name: string, options?: SubgraphSpecOptions): Promise<string>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-markdown"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-markdown"
 		},
 		"Subgraphs.openapi": {
 			"kind": "method",
 			"summary": "Get a subgraph's OpenAPI spec.",
 			"sig": "sl.subgraphs.openapi(name: string, options?: SubgraphSpecOptions): Promise<Record<string, unknown>>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-openapi"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-openapi"
 		},
 		"Subgraphs.operations": {
 			"kind": "method",
 			"summary": "Recent reindex/backfill operations for a subgraph, newest first.",
 			"sig": "sl.subgraphs.operations(name: string): Promise<{ operations: SubgraphOperationStatus[] }>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-operations"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-operations"
 		},
 		"Subgraphs.reindex": {
 			"kind": "method",
 			"summary": "Rebuild a subgraph from scratch.",
 			"sig": "sl.subgraphs.reindex(name: string): Promise<ReindexResponse>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-reindex"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-reindex"
 		},
 		"Subgraphs.rows": {
 			"kind": "method",
 			"summary": "Read a table's rows, one cursor page at a time.",
 			"sig": "sl.subgraphs.rows(name: string, table: string, params?: …): Promise<SubgraphRowsEnvelope<T>>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-rows"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-rows"
 		},
 		"Subgraphs.schema": {
 			"kind": "method",
 			"summary": "Get a subgraph's schema as JSON, shaped for agents.",
 			"sig": "sl.subgraphs.schema(name: string, options?: SubgraphSpecOptions): Promise<SubgraphAgentSchema>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-schema"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-schema"
 		},
 		"Subgraphs.status": {
 			"kind": "method",
 			"summary": "Get a subgraph's health, sync position, and tables.",
 			"sig": "sl.subgraphs.status(name: string): Promise<SubgraphDetail>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-status"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-status"
 		},
 		"Subgraphs.stop": {
 			"kind": "method",
 			"summary": "Stop a running reindex or backfill.",
 			"sig": "sl.subgraphs.stop(name: string): …",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-stop"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-stop"
 		},
 		"Subgraphs.typed": {
 			"kind": "method",
 			"summary": "Returns a typed client for a subgraph defined with defineSubgraph().",
 			"sig": "sl.subgraphs.typed(def: T): InferSubgraphClient<T>",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "m-typed"
+			"route": "/docs/sdk",
+			"anchor": "m-subgraphs-typed"
 		},
 		"SubgraphSource": {
 			"kind": "type",
@@ -7422,8 +7422,8 @@
 				}
 			],
 			"more": 1,
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "t-SubgraphSource"
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-SubgraphSource"
 		},
 		"SubgraphSpecOptions": {
 			"kind": "type",
@@ -7438,8 +7438,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "t-SubgraphSpecOptions"
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-SubgraphSpecOptions"
 		},
 		"SubgraphSummary": {
 			"kind": "type",
@@ -7479,14 +7479,14 @@
 				}
 			],
 			"more": 13,
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "t-SubgraphSummary"
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-SubgraphSummary"
 		},
 		"SubgraphSyncState": {
 			"kind": "type",
 			"summary": "What an operator sees: synced and catching_up are both active rows.",
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "t-SubgraphSyncState"
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-SubgraphSyncState"
 		},
 		"SubgraphVerification": {
 			"kind": "type",
@@ -7505,8 +7505,8 @@
 					"type": "string[]"
 				}
 			],
-			"route": "/docs/sdk-reference/subgraphs",
-			"anchor": "t-SubgraphVerification"
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-SubgraphVerification"
 		},
 		"TransactionEnvelope": {
 			"kind": "type",
@@ -7521,8 +7521,8 @@
 					"type": "IndexTip"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-TransactionEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-TransactionEnvelope"
 		},
 		"TransactionFields": {
 			"kind": "type",
@@ -7541,8 +7541,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-TransactionFields"
+			"route": "/docs/sdk",
+			"anchor": "t-index-TransactionFields"
 		},
 		"TransactionProof": {
 			"kind": "type",
@@ -7581,8 +7581,8 @@
 					"type": "…"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-TransactionProof"
+			"route": "/docs/sdk",
+			"anchor": "t-index-TransactionProof"
 		},
 		"TransactionsEnvelope": {
 			"kind": "type",
@@ -7605,8 +7605,8 @@
 					"type": "IndexReorg[]"
 				}
 			],
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-TransactionsEnvelope"
+			"route": "/docs/sdk",
+			"anchor": "t-index-TransactionsEnvelope"
 		},
 		"TransactionsListParams": {
 			"kind": "type",
@@ -7646,8 +7646,8 @@
 				}
 			],
 			"more": 1,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-TransactionsListParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-TransactionsListParams"
 		},
 		"TransactionsWalkParams": {
 			"kind": "type",
@@ -7687,8 +7687,8 @@
 				}
 			],
 			"more": 5,
-			"route": "/docs/sdk-reference/index",
-			"anchor": "t-TransactionsWalkParams"
+			"route": "/docs/sdk",
+			"anchor": "t-index-TransactionsWalkParams"
 		},
 		"UpdateWebhookRequest": {
 			"kind": "type",
@@ -7723,14 +7723,14 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-UpdateWebhookRequest"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-UpdateWebhookRequest"
 		},
 		"VmStreamsEvent": {
 			"kind": "type",
 			"summary": "A Streams clock=vm row.",
-			"route": "/docs/sdk-reference/streams",
-			"anchor": "t-VmStreamsEvent"
+			"route": "/docs/sdk",
+			"anchor": "t-streams-VmStreamsEvent"
 		},
 		"WebhookActivity": {
 			"kind": "type",
@@ -7765,8 +7765,8 @@
 					"type": "WebhookActivityDay[]"
 				}
 			],
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-WebhookActivity"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-WebhookActivity"
 		},
 		"WebhookActivityDay": {
 			"kind": "type",
@@ -7785,8 +7785,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-WebhookActivityDay"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-WebhookActivityDay"
 		},
 		"WebhookActivityHour": {
 			"kind": "type",
@@ -7813,8 +7813,8 @@
 					"type": "number"
 				}
 			],
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-WebhookActivityHour"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-WebhookActivityHour"
 		},
 		"WebhookAuth": {
 			"kind": "type",
@@ -7833,8 +7833,8 @@
 					"type": "boolean"
 				}
 			],
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-WebhookAuth"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-WebhookAuth"
 		},
 		"WebhookDeliveryDetail": {
 			"kind": "type",
@@ -7874,8 +7874,8 @@
 				}
 			],
 			"more": 8,
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-WebhookDeliveryDetail"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-WebhookDeliveryDetail"
 		},
 		"WebhookDetail": {
 			"kind": "type",
@@ -7915,120 +7915,120 @@
 				}
 			],
 			"more": 15,
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-WebhookDetail"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-WebhookDetail"
 		},
 		"Webhooks.activity": {
 			"kind": "method",
 			"summary": "Get a webhook's hourly delivery counts for the last 7 days.",
 			"sig": "sl.webhooks.activity(id: string, opts?: { days?: 30 }): Promise<WebhookActivity>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-activity"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-activity"
 		},
 		"Webhooks.create": {
 			"kind": "method",
 			"summary": "Create a webhook that POSTs chain events to your URL.",
 			"sig": "sl.webhooks.create(input: CreateWebhookRequest): Promise<CreateWebhookResponse>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-create"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-create"
 		},
 		"Webhooks.dead": {
 			"kind": "method",
 			"summary": "List the events a webhook gave up delivering.",
 			"sig": "sl.webhooks.dead(id: string): Promise<{ data: DeadRow[] }>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-dead"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-dead"
 		},
 		"Webhooks.delete": {
 			"kind": "method",
 			"summary": "Delete a webhook.",
 			"sig": "sl.webhooks.delete(id: string): Promise<{ ok: true }>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-delete"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-delete"
 		},
 		"Webhooks.deliveries": {
 			"kind": "method",
 			"summary": "One page of delivery attempts, newest first, up to 100.",
 			"sig": "sl.webhooks.deliveries(id: string, query?: DeliveriesQuery): Promise<DeliveriesPage>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-deliveries"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-deliveries"
 		},
 		"Webhooks.delivery": {
 			"kind": "method",
 			"summary": "Get one delivery attempt with its payload and response.",
 			"sig": "sl.webhooks.delivery(id: string, deliveryId: string): Promise<WebhookDeliveryDetail>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-delivery"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-delivery"
 		},
 		"Webhooks.get": {
 			"kind": "method",
 			"summary": "Get one webhook's full configuration.",
 			"sig": "sl.webhooks.get(id: string): Promise<WebhookDetail>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-get"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-get"
 		},
 		"Webhooks.list": {
 			"kind": "method",
 			"summary": "List one page of your webhooks, newest first.",
 			"sig": "sl.webhooks.list(opts?: { limit?: number; offset?: number }): Promise<{ data: WebhookSummary[] }>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-list"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-list"
 		},
 		"Webhooks.listAll": {
 			"kind": "method",
 			"summary": "Every webhook on the account, newest first, read 200 at a time.",
 			"sig": "sl.webhooks.listAll(): Promise<WebhookSummary[]>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-listAll"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-listAll"
 		},
 		"Webhooks.pause": {
 			"kind": "method",
 			"summary": "Stop deliveries without deleting the webhook.",
 			"sig": "sl.webhooks.pause(id: string): Promise<WebhookDetail>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-pause"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-pause"
 		},
 		"Webhooks.replay": {
 			"kind": "method",
 			"summary": "Re-deliver historical events over an existing webhook.",
 			"sig": "sl.webhooks.replay(id: string, range: …): Promise<ReplayResult>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-replay"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-replay"
 		},
 		"Webhooks.requeue": {
 			"kind": "method",
 			"summary": "Push one dead-lettered event back onto the delivery queue.",
 			"sig": "sl.webhooks.requeue(id: string, outboxId: string): Promise<{ ok: true }>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-requeue"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-requeue"
 		},
 		"Webhooks.resume": {
 			"kind": "method",
 			"summary": "Start delivering again after a pause.",
 			"sig": "sl.webhooks.resume(id: string): Promise<WebhookDetail>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-resume"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-resume"
 		},
 		"Webhooks.rotateSecret": {
 			"kind": "method",
 			"summary": "Issue a new signing secret.",
 			"sig": "sl.webhooks.rotateSecret(id: string): Promise<RotateSecretResponse>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-rotateSecret"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-rotateSecret"
 		},
 		"Webhooks.test": {
 			"kind": "method",
 			"summary": "Send a one-off test delivery to a webhook's URL.",
 			"sig": "sl.webhooks.test(id: string): Promise<WebhookTestResult>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-test"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-test"
 		},
 		"Webhooks.update": {
 			"kind": "method",
 			"summary": "Change a webhook's name, URL, format, auth, or delivery limits.",
 			"sig": "sl.webhooks.update(id: string, patch: UpdateWebhookRequest): Promise<WebhookDetail>",
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "m-update"
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-update"
 		},
 		"WebhookSummary": {
 			"kind": "type",
@@ -8068,8 +8068,8 @@
 				}
 			],
 			"more": 7,
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-WebhookSummary"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-WebhookSummary"
 		},
 		"WebhookTestResult": {
 			"kind": "type",
@@ -8096,8 +8096,8 @@
 					"type": "string"
 				}
 			],
-			"route": "/docs/sdk-reference/webhooks",
-			"anchor": "t-WebhookTestResult"
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-WebhookTestResult"
 		},
 		"AbiContract": {
 			"kind": "type",
@@ -11635,7 +11635,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Lists the public read surfaces on this instance, where this document lives, the list envelope shape, and the cursor format.",
-				"route": "/docs/api/instance",
+				"route": "/docs/api-reference",
 				"anchor": "discover-surfaces"
 			}
 		},
@@ -11645,7 +11645,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Up to 10 GET reads under /v1/index/, /v1/subgraphs, /v1/streams/ and /v1/contracts in one round trip.",
-				"route": "/docs/api/instance",
+				"route": "/docs/api-reference",
 				"anchor": "batch-read"
 			}
 		},
@@ -11655,7 +11655,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "The OpenAPI 3.1 description of this instance, as JSON.",
-				"route": "/docs/api/instance",
+				"route": "/docs/api-reference",
 				"anchor": "get-open-api-spec"
 			}
 		},
@@ -11665,7 +11665,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Lists every Index route with its accepted filters, plus the per-event_type column and filter vocabulary for /v1/index/events.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "discover-index"
 			}
 		},
@@ -11675,7 +11675,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "One event_type per request, oldest first unless order=desc.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-events"
 			}
 		},
@@ -11685,7 +11685,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Same rows as /v1/index/events?event_type=ft_transfer, oldest first unless order=desc, with a typed row.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-ft-transfers"
 			}
 		},
@@ -11695,7 +11695,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Same rows as /v1/index/events?event_type=nft_transfer, oldest first unless order=desc, with a typed row.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-nft-transfers"
 			}
 		},
@@ -11705,7 +11705,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Top-level contract_call transactions in canonical blocks, oldest first, with arguments and result decoded.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-contract-calls"
 			}
 		},
@@ -11715,7 +11715,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "One row per height on the canonical chain, oldest first.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-canonical-blocks"
 			}
 		},
@@ -11725,7 +11725,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "The exact MARF writes each canonical block committed, in the node's write order: every changed leaf of the block's state trie, named.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-state-writes"
 			}
 		},
@@ -11735,7 +11735,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Canonical blocks, oldest first.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-blocks"
 			}
 		},
@@ -11745,7 +11745,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "A height returns the canonical block there.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "get-block"
 			}
 		},
@@ -11755,7 +11755,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Transactions in canonical blocks, oldest first, with fee, nonce, post-conditions and payload detail decoded from the raw bytes.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-transactions"
 			}
 		},
@@ -11765,7 +11765,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "One transaction document, only if it sits in a canonical block.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "get-transaction"
 			}
 		},
@@ -11775,7 +11775,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Deployed contracts that declare or implement a SIP standard, in contract_id order.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-contracts-by-trait"
 			}
 		},
@@ -11785,7 +11785,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "One deployed contract: deployer, deploy height and the standards it conforms to.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "get-contract"
 			}
 		},
@@ -11795,7 +11795,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "What you need to check, without trusting this API, that a transaction is in a signed Nakamoto block: the raw tx, the raw block header, and the tx merkle path.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "get-transaction-proof"
 			}
 		},
@@ -11805,7 +11805,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Pending transactions this instance's node has seen since the observer connected, in arrival order.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-mempool-transactions"
 			}
 		},
@@ -11815,7 +11815,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "One pending transaction.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "get-mempool-transaction"
 			}
 		},
@@ -11825,7 +11825,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Infers the shape of a contract's print payloads from its canonical print events, grouped by the tuple's topic field.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "get-print-schema"
 			}
 		},
@@ -11835,7 +11835,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "One row per pox-5 reward cycle, descending, exact to the node.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-pox4-cycles"
 			}
 		},
@@ -11845,7 +11845,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "One pox-5 reward cycle, the same shape as a row of /v1/index/pox/cycles plus its per-signer breakdown.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "get-pox4-cycle"
 			}
 		},
@@ -11855,7 +11855,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Decoded print log of the pox-5 boot contract (SIP-045 Bitcoin Staking).",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-pox5-events"
 			}
 		},
@@ -11865,7 +11865,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "One rune's full entry by id or name, with computed supply (premine + mints × terms.amount).",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "get-rune"
 			}
 		},
@@ -11875,7 +11875,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Every rune-moving event — etch, mint, transfer, burn — filterable by rune/address/kind/txid and cursor-paginated.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-rune-activity"
 			}
 		},
@@ -11885,7 +11885,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Current per-outpoint rune balances.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-rune-balances"
 			}
 		},
@@ -11895,7 +11895,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Every decoded sbtc-registry print, all topics, one row per event, oldest first.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-sbtc-events"
 			}
 		},
@@ -11905,7 +11905,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Completed deposits, one row per completed-deposit event, oldest first.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-sbtc-deposits"
 			}
 		},
@@ -11915,7 +11915,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "One completed deposit, looked up by the Bitcoin txid of the deposit.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "get-sbtc-deposit"
 			}
 		},
@@ -11925,7 +11925,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Withdrawals, one row per request_id, ordered by when they were requested.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "list-sbtc-withdrawals"
 			}
 		},
@@ -11935,7 +11935,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "One withdrawal's full lifecycle: the request, the accept or reject, and the Bitcoin settlement of its sweep.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "get-sbtc-withdrawal"
 			}
 		},
@@ -11945,7 +11945,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "All-time totals for the whole bridge: deposit and withdrawal counts, net peg flow, and circulating sBTC supply read from sbtc-token on this instance's node.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "get-sbtc-summary"
 			}
 		},
@@ -11955,7 +11955,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Lists the Streams routes, the event types and filters /v1/streams/events accepts, and the cursor format.",
-				"route": "/docs/api/streams",
+				"route": "/docs/api-reference",
 				"anchor": "discover-streams"
 			}
 		},
@@ -11965,7 +11965,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Canonical chain events in chain order: block height, then transaction position, then event position.",
-				"route": "/docs/api/streams",
+				"route": "/docs/api-reference",
 				"anchor": "list-stream-events"
 			}
 		},
@@ -11975,7 +11975,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Server-sent events over the same read as /v1/streams/events, with the same parameters.",
-				"route": "/docs/api/streams",
+				"route": "/docs/api-reference",
 				"anchor": "tail-stream-events"
 			}
 		},
@@ -11985,7 +11985,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "All canonical chain events emitted by a single transaction, in event order, alongside the current tip and any reorgs touching that block.",
-				"route": "/docs/api/streams",
+				"route": "/docs/api-reference",
 				"anchor": "get-stream-events-by-tx"
 			}
 		},
@@ -11995,7 +11995,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "All canonical chain events emitted in a single block, looked up by height or block hash, alongside the current tip and any reorgs touching that block.",
-				"route": "/docs/api/streams",
+				"route": "/docs/api-reference",
 				"anchor": "get-stream-events-by-block"
 			}
 		},
@@ -12005,7 +12005,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Reorgs the indexer recorded, oldest first.",
-				"route": "/docs/api/streams",
+				"route": "/docs/api-reference",
 				"anchor": "list-reorgs"
 			}
 		},
@@ -12015,7 +12015,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "The canonical Stacks block at one height and the Bitcoin block it anchors to.",
-				"route": "/docs/api/streams",
+				"route": "/docs/api-reference",
 				"anchor": "get-streams-canonical-block"
 			}
 		},
@@ -12025,7 +12025,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "The newest canonical block this instance has indexed, the finality boundary, and how far back this caller can seek.",
-				"route": "/docs/api/streams",
+				"route": "/docs/api-reference",
 				"anchor": "get-tip"
 			}
 		},
@@ -12035,7 +12035,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "The block's MARF state witness (wire v3) from the proof sidecar: the trie nodes the block wrote, ancestor roots, and the names of every write.",
-				"route": "/docs/api/proofs",
+				"route": "/docs/api-reference",
 				"anchor": "get-state-witness"
 			}
 		},
@@ -12045,7 +12045,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "The sortition preimage that hashes to a block header's consensus_hash (RIPEMD160(SHA256(preimage))).",
-				"route": "/docs/api/proofs",
+				"route": "/docs/api-reference",
 				"anchor": "get-burn-block-proof"
 			}
 		},
@@ -12055,7 +12055,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Raw 80-byte Bitcoin headers from from, at most 2016 (one difficulty period) per call.",
-				"route": "/docs/api/proofs",
+				"route": "/docs/api-reference",
 				"anchor": "list-bitcoin-headers"
 			}
 		},
@@ -12065,7 +12065,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "A confirmed Bitcoin transaction with its merkle branch (internal byte order) and block header, from the instance's own Bitcoin node.",
-				"route": "/docs/api/proofs",
+				"route": "/docs/api-reference",
 				"anchor": "get-bitcoin-tx-proof"
 			}
 		},
@@ -12075,7 +12075,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "The consensus-serialized Nakamoto block from the Stacks node (/v3/blocks/{id}): header with signer signatures, then transactions.",
-				"route": "/docs/api/proofs",
+				"route": "/docs/api-reference",
 				"anchor": "get-signed-block"
 			}
 		},
@@ -12085,7 +12085,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "The node's block at a Stacks height (/v3/blocks/height/{height}), same bytes as the by-id route.",
-				"route": "/docs/api/proofs",
+				"route": "/docs/api-reference",
 				"anchor": "get-signed-block-by-height"
 			}
 		},
@@ -12095,7 +12095,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "A pre-Nakamoto block's header from the Stacks node (/v2/headers/1?tip={id}), as the node's one-element array.",
-				"route": "/docs/api/proofs",
+				"route": "/docs/api-reference",
 				"anchor": "get-epoch2-header"
 			}
 		},
@@ -12105,7 +12105,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Every MARF write the canonical block at height committed, in the node's write order, from this instance's indexed state_writes.",
-				"route": "/docs/api/proofs",
+				"route": "/docs/api-reference",
 				"anchor": "get-block-state-writes"
 			}
 		},
@@ -12115,7 +12115,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "A value and its MARF inclusion proof as of block tip, from the node (/v2/clarity/marf/{path}?proof=1).",
-				"route": "/docs/api/proofs",
+				"route": "/docs/api-reference",
 				"anchor": "get-marf-proof"
 			}
 		},
@@ -12125,7 +12125,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Whether one Bitcoin output is spent, and by which transaction, read live from this instance's Bitcoin node.",
-				"route": "/docs/api/index",
+				"route": "/docs/api-reference",
 				"anchor": "get-bitcoin-outspend"
 			}
 		},
@@ -12135,7 +12135,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Every subgraph deployed on this instance, with its tables, sync position, and approximate row count.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "list-subgraphs"
 			}
 		},
@@ -12145,7 +12145,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Metadata for one subgraph: each table's read endpoint and declared columns, how far indexing has reached, and links to its generated docs.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "get-subgraph"
 			}
 		},
@@ -12155,7 +12155,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "An OpenAPI 3.1 document generated from the subgraph's definition.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "get-subgraph-open-api-spec"
 			}
 		},
@@ -12165,7 +12165,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "A compact JSON description of the subgraph for agents and tools.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "get-subgraph-schema"
 			}
 		},
@@ -12175,7 +12175,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "The agent schema rendered as markdown: a section per table with its endpoints, row count, column table, query params, filters, and a curl example.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "get-subgraph-docs"
 			}
 		},
@@ -12185,7 +12185,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Rows from one subgraph table, keyset-paginated.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "list-subgraph-rows"
 			}
 		},
@@ -12195,7 +12195,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "How many rows match the filters.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "count-subgraph-rows"
 			}
 		},
@@ -12205,7 +12205,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Scalar aggregates over the rows that match the filters: count, distinct counts, and sum, min and max of numeric columns.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "aggregate-subgraph-rows"
 			}
 		},
@@ -12215,7 +12215,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Server-Sent Events of rows as they are indexed.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "tail-subgraph-rows"
 			}
 		},
@@ -12225,7 +12225,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "One row by its _id, wrapped as { data }.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "get-subgraph-row"
 			}
 		},
@@ -12235,7 +12235,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Compares identity digests of this instance's blocks, transactions and events against the range digests in a signed archive manifest.",
-				"route": "/docs/api/instance",
+				"route": "/docs/api-reference",
 				"anchor": "verify-archive"
 			}
 		},
@@ -12245,7 +12245,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Every subgraph on this instance with its status, sync progress, row count and open gap count.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "list-deployments"
 			}
 		},
@@ -12255,7 +12255,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Compiles a TypeScript subgraph module on the server and returns the bundle plus the metadata read from it, ready to POST to /api/subgraphs.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "bundle-subgraph"
 			}
 		},
@@ -12265,7 +12265,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Definition, health, sync progress and per-table columns and exact row counts.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "get-deployment"
 			}
 		},
@@ -12275,7 +12275,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Drops the subgraph's tables and rebuilds them from its start block to the chain tip.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "reindex-deployment"
 			}
 		},
@@ -12285,7 +12285,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Re-runs handlers over fromBlock to toBlock, inclusive, without dropping data.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "backfill-deployment"
 			}
 		},
@@ -12295,7 +12295,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Takes no body.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "stop-deployment"
 			}
 		},
@@ -12305,7 +12305,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "The 20 most recent reindex and backfill operations, newest first, with progress.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "list-deployment-operations"
 			}
 		},
@@ -12315,7 +12315,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "One reindex or backfill by id.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "get-deployment-operation"
 			}
 		},
@@ -12325,7 +12325,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Block ranges the subgraph failed to process, ordered by start height.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "list-deployment-gaps"
 			}
 		},
@@ -12335,7 +12335,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Hourly buckets from the snapshot the subgraph records every minute: blocks behind the chain tip, rows written, handler errors and events handled.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "get-deployment-health"
 			}
 		},
@@ -12345,7 +12345,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Handler errors grouped by message and stack frame, most frequent first.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "list-deployment-errors"
 			}
 		},
@@ -12355,7 +12355,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "The newest 20 rows across all of the subgraph's tables in one call, newest block first (then newest _id).",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "list-deployment-recent-rows"
 			}
 		},
@@ -12365,7 +12365,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Print events a handler skipped because the payload did not match the source's declared prints schema, newest first.",
-				"route": "/docs/api/subgraphs",
+				"route": "/docs/api-reference",
 				"anchor": "list-deployment-violations"
 			}
 		},
@@ -12375,7 +12375,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Every webhook on this instance, newest first, with status and last delivery times.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "list-webhooks"
 			}
 		},
@@ -12385,7 +12385,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Hourly delivered and failed attempt counts over the last 168 hours (7 days) for every webhook on this instance, aligned to UTC hour boundaries.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "get-webhooks-activity"
 			}
 		},
@@ -12395,7 +12395,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Full config and delivery health for one webhook.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "get-webhook"
 			}
 		},
@@ -12405,7 +12405,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Sets status to paused.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "pause-webhook"
 			}
 		},
@@ -12415,7 +12415,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Sets status to active and resets the circuit breaker (circuitFailures, circuitOpenedAt).",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "resume-webhook"
 			}
 		},
@@ -12425,7 +12425,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Issues a new signing secret and returns it, once.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "rotate-webhook-secret"
 			}
 		},
@@ -12435,7 +12435,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Posts one sample event, built and signed in the webhook's format, to its URL through the SSRF guard, and logs it under deliveries.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "test-webhook"
 			}
 		},
@@ -12445,7 +12445,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Delivery attempts, newest first, including test deliveries, up to 100 a page.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "list-webhook-deliveries"
 			}
 		},
@@ -12455,7 +12455,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Full record of one HTTP delivery attempt, including the complete response body, response headers, outbox status, and the delivered event payload.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "get-webhook-delivery"
 			}
 		},
@@ -12465,7 +12465,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Events that used up maxRetries without a 2xx, newest failure first, up to 100.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "list-dead-webhook-events"
 			}
 		},
@@ -12475,7 +12475,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Moves one dead event back to pending with its attempt count reset.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "requeue-dead-webhook-event"
 			}
 		},
@@ -12485,7 +12485,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Queues historical events in a block range for redelivery, capped at 100,000 blocks.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "replay-webhook"
 			}
 		},
@@ -12495,7 +12495,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Replays still scanning or delivering, plus any started in the last 24 hours, across every webhook on this instance.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "list-recent-webhook-replays"
 			}
 		},
@@ -12505,7 +12505,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "The ed25519 public key for checking x-secondlayer-signature on deliveries.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "get-webhook-signing-key"
 			}
 		},
@@ -12515,7 +12515,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "The webhook's last 10 replays with live progress, newest first, and the block ranges a new replay can start from.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "list-webhook-replays"
 			}
 		},
@@ -12525,7 +12525,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Where one replay stands: how many events it queued, how many are done, and once nothing is left pending, how many delivered and how many gave up.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "get-webhook-replay"
 			}
 		},
@@ -12535,7 +12535,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Moves dead events back to pending with their attempt counts reset, at live priority.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "requeue-dead-webhook-events"
 			}
 		},
@@ -12545,7 +12545,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Ranked findings about this instance's webhooks and subgraphs: losing events first, then about to fail, then costing money, then recently recovered.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "list-insights"
 			}
 		},
@@ -12555,7 +12555,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Hides this incident.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "dismiss-insight"
 			}
 		},
@@ -12565,7 +12565,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Hides this insight until the time you give, at most 7 days ahead.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "snooze-insight"
 			}
 		},
@@ -12575,7 +12575,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Mutes this rule for this resource, including future incidents, until you remove the mute.",
-				"route": "/docs/api/webhooks",
+				"route": "/docs/api-reference",
 				"anchor": "mark-insight-expected"
 			}
 		},
@@ -12585,7 +12585,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Fetches the contract's interface from the Stacks node this instance follows (/v2/contracts/interface) and returns it unchanged.",
-				"route": "/docs/api/instance",
+				"route": "/docs/api-reference",
 				"anchor": "get-contract-abi"
 			}
 		},
@@ -12595,7 +12595,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "What this instance is and holds: its mode and network, the feature manifest, the history it claims, and the subgraphs and webhooks deployed on it.",
-				"route": "/docs/api/instance",
+				"route": "/docs/api-reference",
 				"anchor": "get-instance"
 			}
 		},
@@ -12605,7 +12605,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Which modules this instance runs, including which protocol decoders are on.",
-				"route": "/docs/api/instance",
+				"route": "/docs/api-reference",
 				"anchor": "get-instance-features"
 			}
 		},
@@ -12615,7 +12615,7 @@
 			"tip": {
 				"kind": "endpoint",
 				"summary": "Process uptime, database size, the last 24 hours of webhook delivery outcomes, and rows processed per hour.",
-				"route": "/docs/api/instance",
+				"route": "/docs/api-reference",
 				"anchor": "get-instance-metrics"
 			}
 		}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
+import { sdkHref } from "./reference";
 
 /**
  * JSDoc prose as the extractor leaves it: paragraphs, `inline code` and
@@ -23,7 +24,7 @@ export function parseInline(text: string): Piece[] {
 			out.push({
 				kind: "link",
 				label: parseInline(m[1] ?? ""),
-				href: m[2] as string,
+				href: sdkHref(m[2] as string),
 			});
 		at = m.index + m[0].length;
 	}

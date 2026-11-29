@@ -6,8 +6,7 @@ import {
 	HOSTED_BASE,
 	LOCAL_BASE,
 } from "@/lib/code/base-url";
-import { Fragment, type ReactNode, useEffect, useId, useState } from "react";
-import type { PromptPart } from "./prompt";
+import { type ReactNode, useEffect, useState } from "react";
 import { resolveAnchor } from "./resolve-anchor";
 
 const BASE_KEY = "apiref-base";
@@ -153,74 +152,22 @@ export function CopyText({
 	);
 }
 
-/**
- * The reference used to be one page, with an anchor per endpoint. A link
- * that still carries one (`/docs/api-reference#list-pox5-events`) lands here;
- * the hash isn't sent to the server, so this moves it to the API page that
- * holds the anchor, where the section sits. No hash, or one that names no
- * endpoint, stays on the index.
- */
 export function ApiHashRedirect({
 	owners,
 }: { owners: Record<string, string> }) {
 	useEffect(() => {
 		const go = () => {
 			const anchor = resolveAnchor(owners, location.hash);
-			if (anchor)
-				location.replace(`/docs/api/${owners[anchor]}${location.hash}`);
+			if (!anchor || document.getElementById(anchor) === null) return;
+			const raw = location.hash.slice(1);
+			if (document.getElementById(raw)) return;
+			location.replace(`#${anchor}`);
 		};
 		go();
 		window.addEventListener("hashchange", go);
 		return () => window.removeEventListener("hashchange", go);
 	}, [owners]);
 	return null;
-}
-
-export function PromptBar({
-	text,
-	parts,
-}: { text: string; parts: PromptPart[] }) {
-	const id = useId();
-	const [open, setOpen] = useState(false);
-	return (
-		<div className="apiref-prompt" data-open={open ? "" : undefined}>
-			<div className="apiref-prompt-bar">
-				<span className="apiref-prompt-label">Agent prompt</span>
-				<button
-					type="button"
-					className="apiref-prompt-toggle"
-					aria-expanded={open}
-					aria-controls={id}
-					onClick={() => setOpen(!open)}
-				>
-					{open ? "Hide" : "Show"}
-				</button>
-				<CopyText
-					text={text}
-					label="Copy prompt"
-					className="apiref-prompt-copy"
-				>
-					Copy prompt
-				</CopyText>
-			</div>
-			<pre id={id} className="apiref-prompt-text" hidden={!open}>
-				{parts.map((part, i) =>
-					part.href ? (
-						// biome-ignore lint/suspicious/noArrayIndexKey: static split of an immutable prompt
-						<a key={i} href={part.href}>
-							{part.text}
-						</a>
-					) : part.strong ? (
-						// biome-ignore lint/suspicious/noArrayIndexKey: static split of an immutable prompt
-						<b key={i}>{part.text}</b>
-					) : (
-						// biome-ignore lint/suspicious/noArrayIndexKey: static split of an immutable prompt
-						<Fragment key={i}>{part.text}</Fragment>
-					),
-				)}
-			</pre>
-		</div>
-	);
 }
 
 export function CopyUrl({ path }: { path: string }) {

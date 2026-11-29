@@ -1,6 +1,6 @@
 /**
- * The API reference as six pages by job. Each page owns some OpenAPI tags and
- * splits their endpoints into families (the page's `##` sections). A family
+ * The API reference as six sections by job. Each owns some OpenAPI tags and
+ * splits their endpoints into families (labels inside the section). A family
  * lists exact paths, or a prefix when it ends in `*`. Endpoints no family
  * claims land in a trailing "Other" family; the test keeps it empty, so a new
  * path must be assigned here.
@@ -275,6 +275,20 @@ export function findApiPage(slug: string): ApiPage | undefined {
 	return API_PAGES.find((p) => p.slug === slug);
 }
 
-export function apiPageHref(slug: string): string {
-	return `/docs/api/${slug}`;
+export const API_BASE = "/docs/api-reference";
+
+export function apiSectionTitle(page: ApiPage): string {
+	return page.title.replace(/ API$/, "");
+}
+
+export function apiSectionId(slug: string): string {
+	return `${slug}-api`;
+}
+
+export function apiSectionHref(slug: string): string {
+	return `${API_BASE}#${apiSectionId(slug)}`;
+}
+
+export function apiEndpointHref(anchor: string): string {
+	return `${API_BASE}#${anchor}`;
 }
