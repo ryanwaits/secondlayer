@@ -20,13 +20,14 @@ describe("docs site strip", () => {
 describe("docs sidebar invariant", () => {
 	const docsRoot = join(import.meta.dir, "docs");
 	const expectedGroups = [
-		"Start",
+		"Overview",
+		"Core",
 		"Products",
-		"Tools",
-		"Agents",
+		"Data",
+		"Run It",
+		"Build with an Agent",
+		"Connect an Agent",
 		"Guides",
-		"API reference",
-		"SDK reference",
 		"Reference",
 	] as const;
 
