@@ -1,5 +1,6 @@
 import { docsNavPages } from "@/app/(www)/docs/nav";
 import { ROUTES } from "@/app/sitemap";
+import { promptBodies } from "@/components/docs-prompt/bodies";
 import { NotFoundView } from "@/components/not-found/not-found-view";
 import type { Route } from "@/lib/not-found-match";
 import { PRODUCTS } from "@/lib/site";
@@ -19,7 +20,8 @@ const titleFor = (href: string) =>
 	SITE_TITLES[href] ??
 	(href.slice(1).charAt(0).toUpperCase() + href.slice(2) || "Home");
 
-export default function NotFound() {
+export default async function NotFound() {
+	const quickstartBodies = await promptBodies();
 	const docs: Route[] = [
 		...new Map(
 			docsNavPages().map((p) => {
@@ -32,5 +34,7 @@ export default function NotFound() {
 		...ROUTES.map((href) => ({ href, title: titleFor(href) })),
 		{ href: "/docs", title: "Docs" },
 	];
-	return <NotFoundView routes={{ site, docs }} />;
+	return (
+		<NotFoundView routes={{ site, docs }} quickstartBodies={quickstartBodies} />
+	);
 }

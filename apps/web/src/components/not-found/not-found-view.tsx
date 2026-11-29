@@ -3,6 +3,9 @@
 import { DocsDrawerProvider } from "@/app/(www)/docs/docs-drawer";
 import { DocsSidebar } from "@/app/(www)/docs/docs-sidebar";
 import { DASHBOARD_TABS } from "@/components/dashboard/shell/dashboard-tabs";
+import type { PromptBodies } from "@/components/docs-prompt/bodies";
+import { QuickstartProvider } from "@/components/docs-prompt/quickstart";
+import { QuickstartDialog } from "@/components/docs-prompt/quickstart-dialog";
 import { DocsTopNav } from "@/components/docs-top-nav";
 import { MarketingNav } from "@/components/marketing-nav";
 import { NotFoundTracker } from "@/components/not-found-tracker";
@@ -36,10 +39,19 @@ const ACCOUNT_ROUTES: Route[] = DASHBOARD_TABS.filter((t) => t.ready).map(
 const inSection = (path: string, root: string) =>
 	path === root || path.startsWith(`${root}/`);
 
-export function NotFoundView({ routes }: { routes: Routes }) {
+export function NotFoundView({
+	routes,
+	quickstartBodies,
+}: { routes: Routes; quickstartBodies: PromptBodies }) {
 	const path = usePathname() ?? "/";
 	if (inSection(path, "/docs")) {
-		return <DocsNotFound path={path} routes={routes.docs} />;
+		return (
+			<DocsNotFound
+				path={path}
+				routes={routes.docs}
+				quickstartBodies={quickstartBodies}
+			/>
+		);
 	}
 	if (inSection(path, "/account")) {
 		return <AccountNotFound path={path} routes={ACCOUNT_ROUTES} />;
@@ -161,64 +173,71 @@ function useDocsHits(path: string, closest: Route | undefined) {
 	return state;
 }
 
-function DocsNotFound({ path, routes }: { path: string; routes: Route[] }) {
+function DocsNotFound({
+	path,
+	routes,
+	quickstartBodies,
+}: { path: string; routes: Route[]; quickstartBodies: PromptBodies }) {
 	const [best] = closestRoutes(path, routes, 1);
 	const { lede, hits } = useDocsHits(path, best);
 	return (
-		<DocsDrawerProvider>
-			<NotFoundTracker boundary="docs" />
-			<DocsTopNav />
-			<div className="docs-shell">
-				<DocsSidebar />
-				<main className="docs-content">
-					<div className="nf-docs">
-						<div>
-							<span className="nf-eyebrow">404 · no docs page</span>
-							<h1>
-								Nothing at <code>{path}</code>
-							</h1>
-						</div>
-						{best ? (
-							<Link className="nf-near" href={best.href}>
-								<span className="nf-near-row">
-									<strong>{best.title}</strong>
-									<code>{best.href}</code>
-								</span>
-								{lede ? <span className="nf-near-lede">{lede}</span> : null}
-								<span className="nf-near-go">Open {best.title} ›</span>
-							</Link>
-						) : (
+		<QuickstartProvider bodies={quickstartBodies}>
+			<DocsDrawerProvider>
+				<NotFoundTracker boundary="docs" />
+				<DocsTopNav />
+				<div className="docs-shell">
+					<DocsSidebar />
+					<main className="docs-content">
+						<div className="nf-docs">
+							<div>
+								<span className="nf-eyebrow">404 · no docs page</span>
+								<h1>
+									Nothing at <code>{path}</code>
+								</h1>
+							</div>
+							{best ? (
+								<Link className="nf-near" href={best.href}>
+									<span className="nf-near-row">
+										<strong>{best.title}</strong>
+										<code>{best.href}</code>
+									</span>
+									{lede ? <span className="nf-near-lede">{lede}</span> : null}
+									<span className="nf-near-go">Open {best.title} ›</span>
+								</Link>
+							) : (
+								<p className="nf-muted">
+									No page is close to that path. Start from the{" "}
+									<Link href="/docs">introduction</Link> or search above.
+								</p>
+							)}
+							{hits.length ? (
+								<section className="nf-hits">
+									<h2>Sections that match</h2>
+									<ul>
+										{hits.map((h) => (
+											<li key={h.href}>
+												<Link href={h.href}>
+													<span>{h.label}</span>
+													<code>{h.href}</code>
+												</Link>
+											</li>
+										))}
+									</ul>
+								</section>
+							) : null}
 							<p className="nf-muted">
-								No page is close to that path. Start from the{" "}
-								<Link href="/docs">introduction</Link> or search above.
+								Agents: every page is in{" "}
+								<a href="/llms-full.txt">
+									<code>/llms-full.txt</code>
+								</a>
+								.
 							</p>
-						)}
-						{hits.length ? (
-							<section className="nf-hits">
-								<h2>Sections that match</h2>
-								<ul>
-									{hits.map((h) => (
-										<li key={h.href}>
-											<Link href={h.href}>
-												<span>{h.label}</span>
-												<code>{h.href}</code>
-											</Link>
-										</li>
-									))}
-								</ul>
-							</section>
-						) : null}
-						<p className="nf-muted">
-							Agents: every page is in{" "}
-							<a href="/llms-full.txt">
-								<code>/llms-full.txt</code>
-							</a>
-							.
-						</p>
-					</div>
-				</main>
-			</div>
-		</DocsDrawerProvider>
+						</div>
+					</main>
+				</div>
+				<QuickstartDialog />
+			</DocsDrawerProvider>
+		</QuickstartProvider>
 	);
 }
 
