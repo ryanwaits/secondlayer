@@ -3,11 +3,17 @@ import { getAgentPrompt } from "@/lib/agent-prompts";
 
 # Webhooks
 
-A signed POST to a URL you run, whenever a chain event you named happens. It starts at the tip and never backfills; to act on your own rows, [read the subgraph](/docs/subgraphs#react-to-your-rows).
+A signed POST to a URL you run, whenever a chain event you named happens.
 
-## Create a webhook
+It starts at the tip and never backfills. To act on your own rows, [read the subgraph](/docs/subgraphs#react-to-your-rows).
 
-[Name the calls](focus:call) (wildcards allowed) and [the transfers](focus:ft) (`trait` scopes to a SIP standard) you care about; each match posts to [your URL](hover:url).
+## Ask Your Agent
+
+<PromptBlock code="Send every sBTC deposit to `https://our-app.com/webhooks/sbtc` with Secondlayer Webhooks. Read https://www.secondlayer.tools/docs/webhooks.md first. Create it with `secondlayer webhooks create` and the `sbtc_deposit` trigger, verify the ed25519 signature in our handler, and send a test with `secondlayer webhooks test --post`." />
+
+## Create a Webhook
+
+[Name the calls](focus:call) and [the transfers](focus:ft) you care about; each match posts to [your URL](hover:url).
 
 ```ts create-webhook.ts figure
 import { trigger } from "@secondlayer/sdk";
@@ -28,7 +34,7 @@ await sl.webhooks.create({
 });
 ```
 
-The CLI takes the same triggers as JSON. One contract's prints: [guide](/docs/guides/listen-for-contract-events).
+The CLI takes them as JSON. One contract's prints: [guide](/docs/guides/listen-for-contract-events).
 
 ```bash
 secondlayer webhooks create sbtc-deposits \
@@ -36,9 +42,25 @@ secondlayer webhooks create sbtc-deposits \
   --trigger '{"type":"sbtc_deposit"}'
 ```
 
-## Check it
+## What You Can Do
 
-Every delivery, in every format, carries an ed25519 signature; a failed check is a 401, never a silent drop.
+| Job | How | Detail |
+| --- | --- | --- |
+| Check a delivery is ours | `verifySecondlayerSignature` | [Receive and verify](#receive-and-verify) |
+| Read a delivery, typed | `decodeChainWebhook` | [Decode the delivery](#decode-the-delivery) |
+| Undo a fork | `chain.reorg.rollback` | [Reorg rollback](#reorg-rollback) |
+| Pick what fires | 27 `trigger.*` builders | [Triggers](#triggers) |
+| Match print values | `where` | [Print fields](#print-fields) |
+| Try it on testnet, free | `https://api.secondlayer.tools/testnet` | [Testnet](#testnet) |
+| Re-deliver history | `sl.webhooks.replay` | [Replay](#replay) |
+| Find why deliveries fail | `secondlayer webhooks doctor` | [Troubleshooting](#troubleshooting) |
+| Move from Chainhook | One trigger per predicate | [Coming from Chainhook](#coming-from-chainhook) |
+
+## Reference
+
+### Receive and verify
+
+Every delivery carries an ed25519 signature; reject a failed check with a 401.
 
 ```ts handler.ts
 import { verifySecondlayerSignature } from "@secondlayer/sdk";
@@ -48,29 +70,17 @@ const valid = verifySecondlayerSignature(rawBody, req.headers, publicKeyPem);
 if (!valid) return new Response("bad signature", { status: 401 });
 ```
 
-| Key | Rule |
-| --- | --- |
-| Where | `GET /api/webhooks/signing-key` ([API reference](/docs/api-reference#get-webhook-signing-key)), with your account key; fetch once, cache, rotate on the `keyid` header |
-| Not this one | Each hosted stack signs with its own key; `/public/streams/signing-key` verifies Streams responses |
-
-### Receive and verify
-
 | Rule | Detail |
 | --- | --- |
+| Key | `GET /api/webhooks/signing-key` ([API reference](/docs/api-reference#get-webhook-signing-key)), with your account key; fetch once, cache, rotate on the `keyid` header |
+| Not this one | Each hosted stack signs with its own key; `/public/streams/signing-key` verifies Streams responses |
 | Dedupe | Key on `(tx_id, event_index, block_hash)`; a retry keeps its `webhook-id` |
 | Freshness | The signed timestamp isn't checked, so a captured delivery verifies later: keep the ids you handled |
 | Retries | Backoff, then the circuit opens so a downed endpoint can't block the queue |
 
 #### Verify the signature
 
-The default `standard-webhooks` format also carries a per-webhook HMAC; pass the raw body first.
-
-```ts
-import { verifyWebhookSignature } from "@secondlayer/sdk";
-
-const valid = verifyWebhookSignature(rawBody, req.headers, secret);
-if (!valid) return new Response("bad signature", { status: 401 });
-```
+`standard-webhooks` (the default) adds a per-webhook HMAC: `verifyWebhookSignature(rawBody, req.headers, secret)`.
 
 | Header | Purpose |
 | --- | --- |
@@ -80,7 +90,7 @@ if (!valid) return new Response("bad signature", { status: 401 });
 
 #### Delivery envelope
 
-A matched event delivers `chain.{trigger}.apply`; `block_time` is `null` when not recorded.
+A match delivers `chain.{trigger}.apply`; `block_time` may be `null`.
 
 ```json delivery.json
 {
@@ -106,17 +116,14 @@ A matched event delivers `chain.{trigger}.apply`; `block_time` is `null` when no
 }
 ```
 
-Other formats carry the same `data`:
-
 | Format | Where `data` lives |
 | --- | --- |
+| `standard-webhooks` | The envelope above (default) |
 | `raw` | The body IS `data`, no wrapper |
 | `cloudevents` | `{ specversion, type, source, id, time, datacontenttype, data }` |
 | `inngest` | A JSON array: `[{ name, data, id, ts, v }]` |
 | `trigger` | `{ payload: data, options: { idempotencyKey } }`; the key is `payload`, not `data` |
 | `cloudflare` | `{ params: { ...data, _type, _outboxId } }`, spread flat rather than nested |
-
-Not a [Streams](/docs/streams) event: those are `{ event_type, payload, cursor, … }`.
 
 #### Decode the delivery
 
@@ -138,21 +145,15 @@ if ("trigger" in delivery.data) {
 }
 ```
 
-Switch on `data.trigger`, never `event.type`. `decodeChainWebhook` returns a `ChainWebhookDelivery` union and reads only the `standard-webhooks` envelope.
-
-| Trigger | `event.type` |
+| Rule | Detail |
 | --- | --- |
-| `stx_transfer` | `stx_transfer_event` |
-| `contract_call` | `contract_call`, the bare Stacks transaction type |
-| `print_event` | `contract_event`, the node's raw event name |
-
-| Field | Note |
-| --- | --- |
+| Switch | On `data.trigger`, never `event.type`; `decodeChainWebhook` returns a `ChainWebhookDelivery` union and reads only the `standard-webhooks` envelope |
 | `event_index` | Tells apart deliveries that share a `tx_id`; `-1` for transaction-level triggers |
+| Not Streams | A Streams event is `{ event_type, payload, cursor, … }` |
 
 #### Event shapes
 
-Event-level triggers deliver `data.event` as `{ tx_id, type, event_index, data }`:
+Event-level triggers: `{ tx_id, type, event_index, data }`.
 
 | Trigger | `event.type` | `event.data` fields |
 | --- | --- | --- |
@@ -175,47 +176,10 @@ Event-level triggers deliver `data.event` as `{ tx_id, type, event_index, data }
 | `print_event` names | `event.type` is `contract_event`, not `print_event_event`; the contract field is `contract_identifier` |
 | `contract_deploy` | `event.type` is `smart_contract`; `function_name`, `function_args` and `result_hex` are `null` |
 
-```json
-"event": {
-  "type": "contract_event",
-  "event_index": 0,
-  "tx_id": "0x…",
-  "data": {
-    "topic": "print",
-    "contract_identifier": "SP….registry",
-    "value": { "updated": true },
-    "raw_value": "0x0c00000001…"
-  }
-}
-```
-
-`contract_call` and `contract_deploy` deliver a flat `data.event`; decode each raw argument with `decodeClarityValue`.
-
-```json
-"event": {
-  "tx_id": "0x…",
-  "type": "contract_call",
-  "sender": "SP…",
-  "status": "success",
-  "contract_id": "SP….amm",
-  "function_name": "swap-x-for-y",
-  "function_args": ["0x0100000000000000000000000000002710"],
-  "result_hex": "0x0703"
-}
-```
-
-The sBTC triggers deliver a flat, typed `event` keyed by `topic`:
-
-```json
-"event": {
-  "topic": "completed-deposit",
-  "recipient": "SP…",
-  "amount": "5000000",
-  "bitcoin_txid": "…",
-  "block_height": 123456,
-  "tx_id": "0x…"
-}
-```
+| Flat `event` | Fields |
+| --- | --- |
+| `contract_call`, `contract_deploy` | `tx_id`, `type`, `sender`, `status`, `contract_id`, `function_name`, `function_args` (raw hex, decode with `decodeClarityValue`), `result_hex` |
+| sBTC, keyed by `topic` | Fields below, plus `topic` |
 
 | `topic` | Carries |
 | --- | --- |
@@ -225,18 +189,15 @@ The sBTC triggers deliver a flat, typed `event` keyed by `topic`:
 
 #### Reorg rollback
 
-A reorg delivers `chain.reorg.rollback`: undo every entry, each `{ tx_id, block_hash, block_height, event }` from the original apply.
+Undo every `orphaned` entry: each is the original apply's `{ tx_id, block_hash, block_height, event }`.
 
 ```json
 {
   "type": "chain.reorg.rollback",
-  "timestamp": "2026-05-01T12:00:00.000Z",
   "data": {
     "action": "rollback",
     "fork_point_height": 123450,
-    "orphaned": [
-      { "tx_id": "0x…", "block_hash": "0x…", "block_height": 123450, "event": { "type": "stx_transfer_event", "event_index": 2240, "tx_id": "0x…", "data": { "…": "…" } } }
-    ],
+    "orphaned": [{ "tx_id": "0x…", "block_hash": "0x…", "block_height": 123450, "event": { "…": "…" } }],
     "truncated": false
   }
 }
@@ -247,15 +208,10 @@ A reorg delivers `chain.reorg.rollback`: undo every entry, each `{ tx_id, block_
 | Scope | Everything that may have reached you, even a delivery whose response was lost; only events from orphaned blocks, each in one rollback |
 | Match | Entry to apply by `block_hash` and `tx_id`; old rows have a `null` block hash, so match by transaction and height |
 | Cap | `orphaned` holds 500 entries per webhook; when `truncated` is `true`, treat everything at or above `fork_point_height` as orphaned |
-| Shape | Entries carry no `trigger` tag: you must know what you configured to read one |
-
-`decodeChainWebhook` throws on a wrong-typed entry. Other readers: [Reorgs](/docs/reorgs#pick-your-path).
-
-## Triggers and limits
+| Shape | Entries carry no `trigger` tag: you must know what you configured to read one. `decodeChainWebhook` throws on a wrong-typed entry |
+| Other readers | [Reorgs](/docs/reorgs#pick-your-path) |
 
 ### Triggers
-
-Use the `trigger.*` factories or the equivalent raw objects.
 
 | Builder | `type` | Fields |
 | --- | --- | --- |
@@ -305,7 +261,7 @@ Use the `trigger.*` factories or the equivalent raw objects.
 
 ### Print fields
 
-`where` delivers only the prints that carry your values. This one gets PoX-5 events for two signers:
+`where` delivers only prints carrying your values; here, PoX-5 events for two signers.
 
 ```ts
 const managers = [
@@ -337,25 +293,9 @@ const triggers = [
 
 ### Test delivery
 
-`secondlayer webhooks test <idOrName> --post` sends a logged test delivery; it is not a real chain event, so check `data.test`.
-
-```json delivery.json
-{
-  "type": "chain.test.apply",
-  "timestamp": "2026-05-01T12:00:00.000Z",
-  "data": {
-    // !mark[/true/]
-    "test": true,
-    "message": "Secondlayer test delivery",
-    "webhook_id": "sub-…",
-    "sent_at": "2026-05-01T12:00:00.000Z"
-  }
-}
-```
+`secondlayer webhooks test <idOrName> --post` sends a logged `chain.test.apply` with `data.test: true`.
 
 ### Hosted limits
-
-Hosted runs on `api.secondlayer.tools` with an account key and prepaid credits, or on [your own box](/docs/self-host#what-differs-on-your-box); delivery semantics match.
 
 | Limit | Hosted |
 | --- | --- |
@@ -378,13 +318,7 @@ Hosted runs on `api.secondlayer.tools` with an account key and prepaid credits, 
 | Alerts | No outage emails or pushes |
 | Cost | Free |
 
-This watches DIA's price oracle, which updates about every 15 minutes:
-
-<CodeTabs sync="lang">
-
 ```ts
-import { SecondLayer, trigger } from "@secondlayer/sdk";
-
 const sl = new SecondLayer({
   apiKey: process.env.SECONDLAYER_API_KEY,
   baseUrl: "https://api.secondlayer.tools/testnet",
@@ -394,21 +328,10 @@ await sl.webhooks.create({
   name: "testnet-oracle",
   url: "https://my-app.com/webhook",
   triggers: [
-    trigger.contractCall({
-      contractId: "ST1S5ZGRZV5K4S9205RWPRTX9RGS9JV40KQMR4G1J.dia-oracle",
-    }),
+    trigger.contractCall({ contractId: "ST1S5ZGRZV5K4S9205RWPRTX9RGS9JV40KQMR4G1J.dia-oracle" }),
   ],
 });
 ```
-
-```bash
-curl https://api.secondlayer.tools/testnet/api/webhooks \
-  -H "Authorization: Bearer $SECONDLAYER_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"name":"testnet-oracle","url":"https://my-app.com/webhook","triggers":[{"type":"contract_call","contractId":"ST1S5ZGRZV5K4S9205RWPRTX9RGS9JV40KQMR4G1J.dia-oracle"}]}'
-```
-
-</CodeTabs>
 
 ### Coming from Chainhook
 
@@ -422,34 +345,13 @@ curl https://api.secondlayer.tools/testnet/api/webhooks \
 | `contract_deployment` | `contract_deploy` | `trigger.contractDeploy` | Scope by `deployer` or `contractName` |
 | `txid` | none | none | Read the transaction from `/v1/index/transactions` |
 
-A v1 predicate and its trigger. Deliveries fire on confirmed blocks; `chain.reorg.rollback` covers orphaned ones.
-
-```json predicate.json
-{
-  "if_this": {
-    "scope": "contract_call",
-    "contract_identifier": "SP2C2YFP12AJZB4MABJBAJ55XECVS7E4PMMZ89YZR.arkadiko-swap-v2-1",
-    "method": "swap-x-for-y"
-  },
-  "then_that": { "http_post": { "url": "https://my-app.com/hook" } }
-}
-```
-
-```bash
-secondlayer webhooks create arkadiko-swaps \
-  --url https://my-app.com/hook \
-  --trigger '{"type":"contract_call","contractId":"SP2C2YFP12AJZB4MABJBAJ55XECVS7E4PMMZ89YZR.arkadiko-swap-v2-1","functionName":"swap-x-for-y"}'
-```
-
-Or map them all at once:
+Map them all at once:
 
 <PromptBlock code={getAgentPrompt("migrate-from-chainhook")} />
 
-## Replay and recovery
-
 ### Replay
 
-Re-deliver history over an existing webhook ([API reference](/docs/api-reference#replay-webhook)).
+History, over an existing webhook ([API reference](/docs/api-reference#replay-webhook)).
 
 ```ts
 const { replayId, enqueuedCount, scannedCount } = await sl.webhooks.replay(id, {
@@ -466,7 +368,7 @@ const { replayId, enqueuedCount, scannedCount } = await sl.webhooks.replay(id, {
 
 ### Account webhooks
 
-[`/account/webhooks`](/account/webhooks) watches and fixes hosted webhooks; create and edit stay on the CLI and SDK.
+[`/account/webhooks`](/account/webhooks) watches and fixes hosted webhooks; create on the CLI or SDK.
 
 | Detail page | API reference |
 | --- | --- |
@@ -476,7 +378,7 @@ const { replayId, enqueuedCount, scannedCount } = await sl.webhooks.replay(id, {
 
 ```ts
 const activity = await sl.webhooks.activity(id); // hourly counts, waiting, lastSuccessAt, byEventType
-const { data } = await sl.webhooks.deliveries(id); // 100 attempts a page, newest first
+const { data } = await sl.webhooks.deliveries(id, { fromHeight: 9566800, toHeight: 9566970 }); // or { txId }
 const one = await sl.webhooks.delivery(id, data[0].id); // payload, responseHeaders, outboxStatus
 const { data: dead } = await sl.webhooks.dead(id);
 await sl.webhooks.requeue(id, dead[0].id);
@@ -488,56 +390,35 @@ await sl.webhooks.requeue(id, dead[0].id);
 | Retention | Attempts are kept 30 days |
 | Count | Each matched event is its own delivery: a swap that writes 140 map entries makes 140 attempts |
 
-Check them against [Index](/docs/index) by transaction or block range:
-
-```ts
-const range = { fromHeight: 9566800, toHeight: 9566970 }; // or { txId }
-const page = await sl.webhooks.deliveries(id, range); // page.total counts every match
-const next = await sl.webhooks.deliveries(id, { ...range, cursor: page.next_cursor });
-```
-
 ### Troubleshooting
 
-`secondlayer webhooks doctor <idOrName>` and the dashboard run five deterministic rules over your last 100 attempts.
+`secondlayer webhooks doctor <idOrName>` runs five rules over the last 100 attempts.
 
 #### Receiver rate-limited
 
-10 or more of the last 100 are `429`s, at least half the window. Lower concurrency, or honor `Retry-After`.
-
-```bash
-secondlayer webhooks update <idOrName> --concurrency 2
-```
+10+ of the last 100 are `429`s. Lower `--concurrency` with `webhooks update`, or honor `Retry-After`.
 
 #### Receiver down
 
-The 5 latest are all `5xx` or got no response. Check your receiver, then test.
-
-```bash
-secondlayer webhooks test <idOrName>
-```
+The 5 latest are `5xx` or unanswered. Fix the receiver, then `webhooks test`.
 
 #### Receiver rejects
 
-The 5 latest are all `4xx` other than `429`: check auth and signature verification.
+The 5 latest are `4xx` (not `429`): check auth and signature checks.
 
 #### Receiver slow
 
-The median of the newest 20 is at least half `timeoutMs`. Speed up, or raise it (30s cap hosted).
-
-```bash
-secondlayer webhooks update <idOrName> --timeout-ms 30000
-```
+Median of the newest 20 is half `timeoutMs` or more. Speed up, or raise `--timeout-ms` (30000 cap).
 
 #### Delivery lag
 
-The median block-to-dispatch gap over the newest 20 exceeds 60 seconds: our side, nothing to do.
+Median block-to-dispatch over 60 s: our side, nothing to do.
 
 export const agent = `
-- Create: 'secondlayer webhooks create <name> --url <url> --trigger '<json>'' or sl.webhooks.create with trigger.* factories. Ask only for the HTTPS URL and the events to match.
-- The signing secret is shown once; capture it. Sign test fixtures only from a secret the user provides.
-- Webhooks never backfill; replay needs the user's confirmed from/to blocks.
-- PoX-5: two print_event triggers on SP000000000000000000002Q6VF78.pox-5, where signer and where 'signer-manager'. where values are strings.
-- Diagnose with 'webhooks doctor', then deliveries and dead rows; inspect dead rows before requeueing.
+- Create: 'secondlayer webhooks create <name> --url <url> --trigger <json>' or sl.webhooks.create with trigger.* factories. Ask only for the HTTPS URL and the events to match.
+- The signing secret shows once. Replay needs confirmed from/to blocks.
+- PoX-5: two print_event triggers on SP000000000000000000002Q6VF78.pox-5, where signer and where 'signer-manager'; values are strings.
+- Diagnose with 'webhooks doctor'; inspect dead rows before requeueing.
 `;
 
 export const metadata = {

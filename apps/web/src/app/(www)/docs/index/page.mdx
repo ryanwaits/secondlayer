@@ -1,16 +1,16 @@
 # Index
 
-Every Stacks event, already decoded, from block 1: you write filters, not parsers, and the backfill and reorg rewind are done. Want the node's own output? Use [Streams](/docs/streams).
+Every Stacks event, already decoded, from block 1. You write filters, not parsers.
 
-1M rows free a month hosted, [no meter on your own box](/docs/self-host#instance-token). The rows come in the shape we decode; for your own API shape, use [Subgraphs](/docs/subgraphs).
+The backfill and the reorg rewind are done for you. 1M rows free a month hosted, and [no meter on your own box](/docs/self-host#instance-token). For the node's raw output use [Streams](/docs/streams); for your own API shape, [Subgraphs](/docs/subgraphs).
 
-## Ask your agent
+## Ask Your Agent
 
 <PromptBlock code="Mirror every sBTC transfer into our Postgres with Secondlayer Index. Read https://www.secondlayer.tools/docs/index.md first. Backfill from block 1, commit rows and the cursor in one transaction, and delete from the fork height when a reorg lands. Show me the row count when it catches up." />
 
-## Build your index on it
+## Build Your Index on It
 
-[Name the event](focus:event), [commit rows and the checkpoint together](focus:save), and [delete from the fork height](focus:reorg) when a reorg lands. A crash resumes from your checkpoint, and `fromHeight: 0` backfills from genesis.
+[Name the event](focus:event), [commit rows and the checkpoint together](focus:save), and [delete from the fork height](focus:reorg) when a reorg lands. A crash resumes from your checkpoint.
 
 ```ts index.ts figure
 import { Index } from "@secondlayer/sdk";
@@ -37,17 +37,9 @@ await index.events.consume({
 
 <Pick name="event" default="ft_transfer" />
 
-Options, progress and `list`, `walk` or `consume`: [Checkpoints](/docs/checkpoints). Forks: [Reorgs](/docs/reorgs). Where to run it: [Deploy](/docs/deploy).
+Options: [Checkpoints](/docs/checkpoints). Where to run it: [Deploy](/docs/deploy). <Cmd>secondlayer codegen index --target kysely</Cmd> emits the mirror schema (also prisma, drizzle, json-schema).
 
-`secondlayer codegen index` emits the mirror schema (`--target` kysely, prisma, drizzle or json-schema), so your tables can't drift:
-
-```bash
-secondlayer codegen index --target kysely
-```
-
-## What you can read
-
-Every feed shares the verbs and envelope of [Cursors and Pages](/docs/cursors).
+## What You Can Read
 
 | Read | Call | Page |
 | --- | --- | --- |
@@ -55,120 +47,17 @@ Every feed shares the verbs and envelope of [Cursors and Pages](/docs/cursors).
 | Contract calls | `GET /v1/index/contract-calls` | [Contract Calls](/docs/contract-calls) |
 | Print payload shape | `GET /v1/index/contracts/:id/print-schema` | [Print Events](/docs/print-events) |
 | Contract state | `GET /v1/index/events` with `var_set`, `map_set` and more | [Contract State](/docs/contract-state) |
+| Storage keys per block | `GET /v1/index/state-writes` | [State writes](/docs/contract-state#state-writes) |
+| Contracts by standard | `GET /v1/contracts?trait=sip-010&conformance=any` | [API reference](/docs/api-reference#list-contracts-by-trait) |
 | Spent outputs | Bitcoin outspend | [Bitcoin Outputs](/docs/bitcoin-outputs) |
 | Stacking, peg, Runes | Decoded protocols | [PoX-5](/docs/pox5), [sBTC](/docs/sbtc), [Runes](/docs/runes) |
 
-### Plain HTTP
-
-No SDK needed; every endpoint, filter and response shape is in the [API reference](/docs/api-reference#list-events), and `GET /v1/index` describes itself at runtime.
-
-```bash
-curl "$SECONDLAYER_API_URL/v1/index/events?event_type=stx_transfer&limit=20" \
-  -H "Authorization: Bearer $SECONDLAYER_API_KEY"
-secondlayer index transactions get 0x<tx_id>
-secondlayer index mempool --contract-id SP….token
-```
-
-| Detail | Rule |
-| --- | --- |
-| Order | Oldest first; `order=desc` on events and ft/nft transfers pages newest first |
-| Tip | `tip.block_height` is the height committed for the event type you read, so two reads can differ; `/blocks` and `/transactions` stay on the ingest tip (`source_block_height`) |
-| `wait` | Holds an empty page open (max 25 s) until new data commits; an older instance answers `400`, so fall back to polling |
-| `contract_id` | A comma-separated set, max 20, on one cursor |
-| `tx_context=true` | Puts `tx_sender`, `tx_type`, `tx_status`, `tx_contract_id` and `tx_function_name` on every event; for `print` it is the only place the sender lives |
-
-To be pushed instead of pulling: [Webhooks](/docs/webhooks).
-
-### Find contracts by standard
-
-Every contract that conforms to a standard, without keeping a list of addresses: declared by `(impl-trait …)` in its source, or inferred from its ABI.
-
-```bash
-curl -G "$SECONDLAYER_API_URL/v1/contracts" \
-  -H "Authorization: Bearer $SECONDLAYER_API_KEY" \
-  -d "trait=sip-010" -d "conformance=any"
-```
-
-Params, the response and `GET /v1/contracts/{contract_id}`: [API reference](/docs/api-reference#list-contracts-by-trait). `trait` also filters events and contract calls, and a subgraph source can target it: [Index by standard](/docs/subgraphs#index-by-standard-not-by-address).
-
-### State writes
-
-The contract-state writes each canonical block committed, in node order: which key a transaction changed, which events alone don't show. The five event types that read like any event are on [Contract State](/docs/contract-state).
-
-<CodeTabs sync="lang">
-
-```bash
-curl "$SECONDLAYER_API_URL/v1/index/state-writes?block_height=8054704" \
-  -H "Authorization: Bearer $SECONDLAYER_API_KEY"
-```
-
-```ts
-const { state_writes, next_cursor } = await sl.index.stateWrites.list({
-  blockHeight: 8054704,
-  contractId: "SP1.vault", // only keys under this contract
-  txContext: true, // join the writing transaction
-});
-
-for await (const write of sl.index.stateWrites.walk({ fromHeight: 8_000_000 })) {
-  console.log(write.cursor, write.key, write.value_hex);
-}
-```
-
-</CodeTabs>
-
-| Field | Means |
-| --- | --- |
-| `cursor` | `<block_height>:<ordinal>` |
-| `block_height`, `ordinal` | The block, and the write's position in node order |
-| `tx_index` | `null` for block-level writes |
-| `key` | The chain's storage key |
-| `value_hex` | The new value |
-
-- Hosted mainnet serves them from genesis; your own box, from the block your node first sent the `state_writes` observer key, and only on a node build that emits them.
-- `block_height` reads one block and excludes `from_height` and `to_height`.
-
-### Cost and history
-
-| | |
-| --- | --- |
-| Self-hosted | Reads hit your Postgres, with no meter and no rate limit: [auth](/docs/self-host#instance-token) |
-| Hosted | Keyed, bills `rows.delivered`; 1M free per account per month: [Keys and billing](/docs/authentication) |
-| History | `from_height=0` reaches what your instance holds; more from the signed archive is metered ([credits](/docs/authentication#archive-fetches)) |
-
-## Check it
-
-Every row carries its `block_height`. Prove that block, its transactions and its Bitcoin anchor on your machine. This is the block of the sBTC transfer on [Streams](/docs/streams#read-it-directly):
-
-```text ~/secondlayer exit=0
-$ secondlayer verify block 9210757
-✓ block       9,210,757  c61897739dde0b73ac9c99d146c288ad0d5b728f07df7d728680bc57683c5604
-✓ bitcoin     headers 967,680..971,479, proof-of-work and retargets checked
-✓ burn        height 971,479  000000000000000000006445b9307441f663ae84a9fa66f5a50e4a8dc95b2ff5
-✓ cycle       145, signer set proven forward from checkpoint cycle 144
-✓ signatures  2,947 / 4,000 weight signed, threshold 2,800
-# !mark
-✓ txs         4 transactions match the tx merkle root
-✓ state root  a1a4bfd3784a6650af0e2afa707d256c3272c9ddad66314a212e6951c783d538 matches the witness
-✓ Block 9,210,757 is proven. Trusted: only the checkpoint (Stacks 9,055,251, Bitcoin 967,680).
-```
-
-To compare hashes instead, check your mirror against the canonical chain any time. Proofs: [Verify](/docs/verification).
-
-```ts
-const { canonical } = await sl.index.canonical({ fromHeight: myLowestHeight });
-for (const block of canonical) {
-  if (myHashAt(block.block_height) !== block.block_hash) {
-    await db.deleteFromHeight(block.block_height); // diverged — re-sweep from here
-    break;
-  }
-}
-```
+Paging: [Cursors and Pages](/docs/cursors). Every endpoint: [API reference](/docs/api-reference#list-events).
 
 export const agent = `
-- Events: 'GET /v1/index/events' (event_type such as ft_transfer, stx_transfer, print) and 'GET /v1/index/contract-calls'; cursor-paginate.
-- Mirror index: 'secondlayer codegen index --target kysely', then index.events.consume(). Write rows in onBatch, return the committed cursor, delete from the fork height inclusive in onReorg. fromHeight: 0 backfills from genesis.
-- Contracts by standard: 'GET /v1/contracts?trait=sip-010&conformance=any'.
-- State writes: sl.index.stateWrites.list({ blockHeight, contractId, txContext: true }). Cursor '<block_height>:<ordinal>'; rows start where the node first sent the state_writes observer key.
+- Read: 'GET /v1/index/events' (event_type ft_transfer, stx_transfer, print…) or 'GET /v1/index/contract-calls'; follow next_cursor. 'GET /v1/index' describes itself.
+- Mirror: 'secondlayer codegen index --target kysely', then index.events.consume(); return the committed cursor, delete from the fork height inclusive in onReorg.
+- Check a mirror against sl.index.canonical({ fromHeight }); prove a block with 'secondlayer verify block <height>'.
 `;
 
 export const metadata = {

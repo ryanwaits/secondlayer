@@ -88,7 +88,7 @@ export const DOCS_REDIRECTS: readonly DocsRedirect[] = [
 	["/docs/devnet", "/docs/local-chain"],
 	["/docs/devnet.md", "/docs/local-chain.md"],
 	["/docs/changelog/archive", "/docs/changelog#older-releases"],
-	["/docs/contracts", "/docs/index#find-contracts-by-standard"],
+	["/docs/contracts", "/docs/api-reference#list-contracts-by-trait"],
 	["/docs/pox5-events", "/docs/pox5"],
 	["/docs/x402", "/docs/self-host"],
 	["/docs/console", "/docs/self-host"],

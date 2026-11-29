@@ -2,11 +2,17 @@ import { PackageReferencePage } from "../sdk-reference/sdk-reference";
 
 # Subgraphs
 
-One TypeScript file, and you get a table plus a REST API over it. You don't pick the API shape; if you need your own, use [Index](/docs/index). One contract, end to end: [the guide](/docs/guides/index-contract-into-postgres).
+One TypeScript file, and you get a table plus a REST API over it.
 
-## Define a subgraph
+You don't pick the API shape: that's the tradeoff. For your own, use [Index](/docs/index).
 
-A subgraph [names its sources](focus:sources), [declares a table](focus:schema), and [writes one handler per source](focus:handlers). It [backfills from startBlock](hover:start), then follows the tip. This one reads state writes only, so anyone can rebuild its rows.
+## Ask Your Agent
+
+<PromptBlock code="Build a Secondlayer subgraph that tracks the reserves of `SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-vault-v2-01`. Read https://www.secondlayer.tools/docs/subgraphs.md first. Test it on real blocks with `secondlayer subgraphs test`, deploy it with a `startBlock` using `secondlayer subgraphs deploy`, then show me the first rows." />
+
+## Define a Subgraph
+
+[Name the sources](focus:sources), [declare a table](focus:schema), and [write one handler per source](focus:handlers). It [backfills from startBlock](hover:start), then follows the tip. One contract end to end: [the guide](/docs/guides/index-contract-into-postgres).
 
 ```ts subgraphs/pool-reserves.ts figure
 import { defineSubgraph } from "@secondlayer/subgraphs";
@@ -39,6 +45,21 @@ export default defineSubgraph({
 });
 ```
 
+## What You Can Do
+
+| Job | How | Detail |
+| --- | --- | --- |
+| Try it on real blocks | `secondlayer subgraphs test <file> --from <n> --to <n>` | [Test before you deploy](#test-before-you-deploy) |
+| Deploy hosted | `secondlayer subgraphs deploy <file>` | [Deploy](#deploy) |
+| Serve rows in seconds | `--tip-first` | [Tip-first deploys](#tip-first-deploys) |
+| Watch the backfill | `secondlayer subgraphs status <name>` | [Check status](#check-status) |
+| Read rows | `GET /v1/subgraphs/<name>/<table>` | [Read rows](#read-rows) |
+| Act on new rows | `pg_notify` on your box, polling hosted | [React to your rows](#react-to-your-rows) |
+| Recompute the rows yourself | `secondlayer verify subgraph <name> --replay` | [Check rows](#check-rows) |
+| Every export | `@secondlayer/subgraphs` | [Package reference](#package-reference) |
+
+## Reference
+
 ### Handler context
 
 | On `ctx` | For |
@@ -52,26 +73,16 @@ export default defineSubgraph({
 | --- | --- |
 | The contract's ABI | A `contract_call` source with a function name types `event.input`; deploy fetches the ABI. Pass `abi` for wildcard, multi-contract and trait sources, and local deploys |
 | Your `abi` | Map and variable write sources type decoded keys and values once you name the map or variable; without one they stay unknown |
-| `defineSchema()` | Hoists the schema so helpers stay typed (`TypedSubgraphContext`, `InferContext`): see [Reference](#reference) |
+| `defineSchema()` | Hoists the schema so helpers stay typed (`TypedSubgraphContext`, `InferContext`) |
 
 ### Indexing a contract set
 
-A fixed set is one source: `contractId` takes an array. A set that grows uses a `factory`, which reads addresses from another source's events.
-
-```ts
-sources: {
-  swaps: { type: "print_event", contractId: [ROUTER, POOL_A, POOL_B], topic: "swap" },
-}
-```
+An array `contractId` is a fixed set; a `factory` grows the set from another source.
 
 ```ts
 sources: {
   registry: { type: "print_event", contractId: REGISTRY, topic: "pool-created" },
-  swaps: {
-    type: "print_event",
-    topic: "swap",
-    factory: { from: "registry", field: "data.pool" },
-  },
+  swaps: { type: "print_event", topic: "swap", factory: { from: "registry", field: "data.pool" } },
 }
 ```
 
@@ -82,12 +93,11 @@ sources: {
 
 ### Index by standard, not by address
 
-`trait` matches every contract classified as that standard, including ones deployed after you ship.
+Matches every contract of a standard, including later ones.
 
 ```ts
 sources: {
-  // every SIP-010 token transfer on-chain
-  tokens: { type: "ft_transfer", trait: "sip-010" },
+  tokens: { type: "ft_transfer", trait: "sip-010" }, // every SIP-010 transfer
 },
 ```
 
@@ -97,13 +107,9 @@ sources: {
 | `sip-010` | Fungible token |
 | `sip-013` | Semi-fungible token |
 
-A reindex backfills each contract from its deploy block and bills the rows it reads. List the set: [Find contracts by standard](/docs/index#find-contracts-by-standard).
+A reindex backfills each from its deploy block, billing rows read. [List the set](/docs/api-reference#list-contracts-by-trait).
 
-### Handlers
-
-#### Counters and balances: use `increment`
-
-`ctx.increment` applies a delta in one atomic statement, upserting on the table's unique keys.
+### Counters and balances: use `increment`
 
 ```ts
 ctx.increment("balances", { holder }, { amount: -amount });
@@ -111,13 +117,13 @@ ctx.increment("balances", { holder }, { amount: -amount });
 
 | Rule | Detail |
 | --- | --- |
-| Why not read, compute, upsert | Two events on one row in one block both read the stale value and the second write wins; deltas commute within a block, and a reorg reverses them |
+| Why | One atomic delta, upserting on the unique keys. Read, compute, upsert loses a write when two events hit one row in a block; deltas commute, and a reorg reverses them |
 | Tip-first and `backfill` | Refuse handlers that call `increment`, `update`, `findOne` or `findMany`; those deploy with the default blocking backfill and rebuild with `reindex` |
-| System columns | Every row carries `_block_height` and `_tx_id` of the block and transaction that created it. Upsert or increment on an existing key leaves them unchanged; delete then write again is a new row with the new writer's |
+| System columns | Every row carries `_block_height` and `_tx_id` of its creator. Upsert or increment on an existing key leaves them; delete then write is a new row |
 
-#### Reading the chain from a handler
+### Reading the chain from a handler
 
-`ctx.client` reads contract state that events don't carry, such as a token's decimals, with read-only calls.
+`ctx.client` reads state events don't carry, like decimals.
 
 ```ts
 import { readContractAt } from "@secondlayer/subgraphs";
@@ -126,9 +132,7 @@ const SIP010 = { functions: [ /* get-decimals, get-symbol … */ ] } as const;
 
 handlers: {
   transfer: async (event, ctx) => {
-    const token = readContractAt(ctx, contractId, SIP010, {
-      cache: "contract-constant",
-    });
+    const token = readContractAt(ctx, contractId, SIP010, { cache: "contract-constant" });
     const decimals = await token.read.getDecimals({}); // bigint — typed from the ABI
   },
 },
@@ -138,16 +142,13 @@ handlers: {
 | --- | --- |
 | Pinning | Every read is pinned to the block being processed, so a reindex gives byte-identical rows; a block whose id was never stored throws instead of reading the tip |
 | Failure | A read that can't complete (no node, node down) halts the subgraph at that block with status `error`; a contract `err` answer fails only that event |
-| Caching | Reads cache per block. `cache: "contract-constant"` fetches once, ever, which makes a backfill affordable; it's opt-in, and on a value that changes it pins the first answer forever |
+| Caching | Per block. `cache: "contract-constant"` fetches once, ever, which makes a backfill affordable; on a value that changes it pins the first answer forever |
+| Hosted | Secondlayer's node, about 3,000 reads a minute per account, 5 s per read; over the limit, reads wait and retry |
+| Your own box | [Your node](/docs/self-host#config): set `STACKS_NODE_RPC_URL` on the processor |
 
-| Where it runs | Reads come from | Limits |
-| --- | --- | --- |
-| Hosted | Secondlayer's node, pinned to the block, no setup | About 3,000 reads a minute per account, 5 s per read. Over the limit, reads wait and retry |
-| Your own box | [Your node](/docs/self-host#config): set `STACKS_NODE_RPC_URL` on the processor | Your node's |
+### Typed print payloads
 
-#### Typed print payloads
-
-A `prints` map types `event.data` per topic, since ABIs don't describe prints. A guessed field is silently null forever.
+A `prints` map types `event.data` per topic; a guessed field is null forever.
 
 ```ts
 sources: {
@@ -155,35 +156,20 @@ sources: {
     type: "print_event",
     contractId: "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-registry",
     topic: "completed-deposit",
-    prints: {
-      "completed-deposit": { bitcoinTxid: "text", amount: "uint" },
-    },
+    prints: { "completed-deposit": { bitcoinTxid: "text", amount: "uint" } },
   },
 },
-handlers: {
-  registry: (event, ctx) => {
-    event.data.bitcoinTxid; // string — typed, no casting
-    event.data.amount;      // bigint
-  },
-},
-```
-
-Scaffold from the contract's observed history:
-
-```bash
-secondlayer subgraphs create sbtc-registry \
-  --from-contract SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-registry
 ```
 
 | Rule | Detail |
 | --- | --- |
-| Scaffold | Reads the [print-schema endpoint](tip "Returns each print topic's payload shape for one contract, sampled from indexed prints."); one source per topic with its `prints` map, plus one wide table (`--table-per-topic` splits it) |
+| Scaffold | `secondlayer subgraphs create <name> --from-contract <id>` reads the print schema: one source per topic with its `prints` map, plus one wide table (`--table-per-topic` splits it) |
 | Types | `secondlayer codegen prints <file>` writes a `.d.ts` of the payload types |
-| Deploy | Warns when a handler reads a field never seen for its topic (sources pinned to one contract); with a declared `prints` map it is an error and the deploy is refused |
+| Deploy | Warns when a handler reads a field never seen for its topic; with a declared `prints` map it is an error and the deploy is refused |
 
-## Deploy
+### Deploy
 
-Hosted is the default: one private stack per account. Create a key at [/account/keys](/account/keys), set the two variables from [Get Started](/docs#quick-start), and deploy with CLI 19.1 or later.
+Hosted by default, one private stack per account, CLI 19.1 or later.
 
 ```text ~/pool-reserves
 $ secondlayer subgraphs deploy subgraphs/pool-reserves.ts
@@ -195,12 +181,10 @@ $ secondlayer subgraphs deploy subgraphs/pool-reserves.ts
 
 | Line | Means |
 | --- | --- |
-| `startBlock` | Set one. Without it the deploy reindexes from genesis, and every matching event and transaction row it reads bills ([what it costs](tip "The first 1M rows a month are free, then $5 per 1M rows. Block headers are always free.")) |
+| `startBlock` | Set one. Without it the deploy reindexes from genesis, and every row it reads bills ([what it costs](/docs/authentication#what-it-costs)) |
 | `verification`, `pin` | The level your sources earn, and a hash of what you deployed: [Rows anyone can recompute](#rows-anyone-can-recompute) |
 
 ### Test before you deploy
-
-Real chain events, your local handler code, no deploy:
 
 ```bash
 secondlayer subgraphs test subgraphs/bns-names.ts --from 167484 --to 167600
@@ -209,31 +193,29 @@ secondlayer subgraphs test subgraphs/bns-names.ts --offline   # replay the casse
 
 | Rule | Detail |
 | --- | --- |
-| Cassette | The first run records one, so later runs are free and offline; changing a source filter discards it instead of passing on stale data |
-| Empty subgraph | If events arrive and no rows are written, the test fails: the mapping bug that ships an empty subgraph |
-| Unit tests | `@secondlayer/subgraphs/testing` (`createTestContext`, `buildEvent`) gives the runtime's context backed by memory. Stub chain reads with `reads: { "<contract>.<function-name>": value }`; an unstubbed read throws naming the key |
+| Cassette | The first run records one, so later runs are free and offline; changing a source filter discards it |
+| Empty subgraph | Events arrive and no rows are written: the test fails |
+| Unit tests | `@secondlayer/subgraphs/testing` (`createTestContext`, `buildEvent`) backs the context with memory. Stub reads with `reads: { "<contract>.<function-name>": value }`; an unstubbed read throws naming the key |
 
 ### Tip-first deploys
 
-`--tip-first` (or `backfillMode: "concurrent"`) goes live at the tip, so rows serve in seconds while history backfills.
+`--tip-first` (or `backfillMode: "concurrent"`) serves the tip while history backfills.
 
 | Handler writes with | Tip-first |
 | --- | --- |
 | `insert`, full-row `upsert` | Allowed |
-| `update`, `increment`, `findOne`, `findMany` | Refused: `TIP_FIRST_NON_REPLAYABLE_HANDLER`; deploy with the default blocking backfill. The same rule applies to `secondlayer subgraphs backfill`; rebuild with `reindex` |
+| `update`, `increment`, `findOne`, `findMany` | Refused: `TIP_FIRST_NON_REPLAYABLE_HANDLER`. The same rule applies to `secondlayer subgraphs backfill`; rebuild with `reindex` |
 
 ### Check status
 
-The table serves reads while the backfill drains:
+Reads work during the backfill.
 
 ```text ~/balances
 $ secondlayer subgraphs status balances
 Verification       events · ft_transfer source "balances" needs event proofs
 Status             reindexing
 Sync               reindexing — 14.2% (1174885 / 8263594 blocks, target #8263594)
-Reindex Remaining  7088709
 Gaps               none
-Rows Indexed       4,874
 Table Rows         balances: 4874
 ```
 
@@ -243,167 +225,90 @@ Table Rows         balances: 4874
 | --- | --- |
 | Sources | Event filters, `contract_call`, `contract_deploy`. Anything else is `422 SOURCE_NOT_HOSTABLE`, naming the source |
 | Isolation | A gVisor sandbox with 512 MB, reaching only Secondlayer's API and the public internet |
-| Contract reads (`ctx.client`) | Yes, pinned to the block, rate limited per account ([details](#reading-the-chain-from-a-handler)) |
 | Visibility | Private. No public catalog, fork or marketplace |
-| Failure | A processor that stalls or runs out of memory restarts; after 3 deaths at one height the subgraph is `error`: fix the handler and redeploy |
-
-[Your own box](/docs/self-host#what-differs-on-your-box) runs any source.
+| Failure | A stalled or out-of-memory processor restarts; after 3 deaths at one height the subgraph is `error`: fix and redeploy |
+| Your own box | [Runs any source](/docs/self-host#what-differs-on-your-box) |
 
 ### Read rows
 
-| Read | Where |
-| --- | --- |
-| Pages over REST | `/v1/subgraphs/<name>/<table>` |
-| A live stream | `…/stream`, Server-Sent Events |
-| A typed ORM schema | Your instance's Postgres, self-host only |
-| Cost | Hosted: $10 per 1M reads after the first 100,000 a month; a read costs the same at any page size, and a stream counts once each time it sends new rows |
-
-#### Pages, cursors, and sorting
-
-| Param | Does |
-| --- | --- |
-| `cursor` | Resumes from the last `next_cursor` |
-| `_order` | `asc` or `desc` |
-| `_sort` | Sorts by one column; the cursor adds `_id` as a tiebreaker |
-
-```bash
-# top holders by amount, paginated
-curl "$SECONDLAYER_API_URL/v1/subgraphs/asset-holdings/holdings" \
-  -H "Authorization: Bearer $SECONDLAYER_API_KEY" \
-  -G -d "_limit=5" -d "_sort=amount" -d "_order=desc"
-```
-
-| Rule | Detail |
-| --- | --- |
-| `400` | Replaying a sorted cursor under another sort or order (don't hand-build one); sorting by several columns, `jsonb` columns, `_offset` |
-| Shared | Limits, fields, search and filters work as on every read: [Cursors and Pages](/docs/cursors), [Filters](/docs/filters) |
-| `indexed: true` | An index in page order, so deep sorted pages stay fast; existing tables pick it up on reindex |
-| `search: true` | Enables `_search` on that column; with none marked, `_search` is a `400` |
-| Auth | Reads send your key as a bearer token, like Index and Streams. No per-subgraph visibility flag: hosted subgraphs are private to your account, and on your own box your proxy decides ([instance token](tip "The hex token your own box requires for reads past loopback and for every write.")). Every route: [API reference](/docs/api-reference#list-subgraph-rows) |
-
-#### Read your table
-
-From the SDK (it reads the two variables itself) or over REST, with wildcard CORS.
-
-<CodeTabs sync="lang">
-
-```bash
-curl "$SECONDLAYER_API_URL/v1/subgraphs/sbtc-flows/transfers" \
-  -H "Authorization: Bearer $SECONDLAYER_API_KEY" \
-  -G -d "_limit=10" -d "_order=desc"
-```
-
 ```ts
-// !ref[/next_cursor/] next
-const { rows, next_cursor, tip } = await sl.subgraphs.rows(
-  "sbtc-flows",
-  "transfers",
-  { limit: 10, order: "desc" },
-);
-```
-
-</CodeTabs>
-
-```json response.json status=200
-{
-  "rows": [
-    {
-      "_id": 48138,
-      "block_height": 8054704,
-      "tx_id": "0x5ee90c4f8a21d25b",
-      "amount": 697078828,
-      "sender": "SP3PE7Q9...X44J"
-    }
-  ],
-  // !ref[/next_cursor/] next
-  "next_cursor": "48137",
-  "tip": { "block_height": 8054704, "subgraph_height": 8054704, "blocks_behind": 0 }
-}
-```
-
-#### Stream rows in real time
-
-Tail a table from the tip, or from `since` to replay first. `subscribe` needs a global EventSource (browsers, Node 22+): [wire contract](/docs/api-reference#streaming-sse).
-
-```bash
-curl -N "$SECONDLAYER_API_URL/v1/subgraphs/sbtc-flows/transfers/stream" \
-  -H "Authorization: Bearer $SECONDLAYER_API_KEY" \
-  -G -d "since=8050000"
-```
-
-```ts
-const unsubscribe = subgraph.transfers.subscribe(
-  (row) => console.log(row),
-  { where: { sender: "SP3PE7Q9...X44J" }, since: 8050000, onError: console.error },
-);
-```
-
-#### React to your rows
-
-Webhooks fire on chain events; to act on your own rows, watch the table. On your own box it lives in schema `subgraph_<name>` (dashes as underscores):
-
-```sql
-CREATE OR REPLACE FUNCTION notify_sbtc_transfers() RETURNS trigger AS $$
-BEGIN
-  PERFORM pg_notify('sbtc_transfers', NEW._id::text);
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER sbtc_transfers_notify
-  AFTER INSERT OR UPDATE ON subgraph_sbtc_flows.transfers
-  FOR EACH ROW EXECUTE FUNCTION notify_sbtc_transfers();
-```
-
-```ts
-import postgres from "postgres";
-
-const sql = postgres(process.env.DATABASE_URL!); // your instance's Postgres
-
-await sql.listen("sbtc_transfers", async (id) => {
-  const [row] = await sql`SELECT * FROM subgraph_sbtc_flows.transfers WHERE _id = ${id}`;
-  if (row) await handle(row);
+const { rows, next_cursor, tip } = await sl.subgraphs.rows("sbtc-flows", "transfers", {
+  limit: 10,
+  order: "desc",
 });
 ```
 
-| Rule | Detail |
+| Read | Where |
 | --- | --- |
-| Commit | The notification goes out on commit, so you never act on a row that rolled back |
-| Payload | Send the id, not the row; a payload is capped at 8,000 bytes |
-| Missed | Nothing listening means the notification is gone: on start, read past the last id you handled, then listen |
-| Redeploy | A reindex or destructive redeploy drops your trigger; create it from the script that deploys |
+| Pages over REST | `GET /v1/subgraphs/<name>/<table>`, wildcard CORS ([every route](/docs/api-reference#list-subgraph-rows)) |
+| A live stream | `…/stream` with `since` to replay first; `subscribe` needs a global EventSource ([wire contract](/docs/api-reference#streaming-sse)) |
+| Envelope | `rows`, a numeric `next_cursor` and `tip.blocks_behind`: [Cursors and Pages](/docs/cursors#the-envelope) |
+| Cost | Hosted: $10 per 1M reads after the first 100,000 a month, whatever the page size; a stream counts once each time it sends new rows |
+| Auth | Your key as a bearer token; hosted subgraphs are private to your account, and on your own box your proxy decides |
 
-Hosted, poll the API and keep the last `next_cursor`:
+| Param | Rule |
+| --- | --- |
+| `cursor`, `_order` | Resume from `next_cursor`; `asc` or `desc` |
+| `_sort` | One column; the cursor adds `_id` as a tiebreaker. A sorted cursor under another sort, several columns, `jsonb` columns or `_offset` answer `400` |
+| `indexed: true` | An index in page order, so deep sorted pages stay fast; existing tables pick it up on reindex |
+| `search: true` | Enables `_search` on that column; with none marked, `_search` is a `400` |
+| Everything else | Limits, fields and filters as on every read: [Filters](/docs/filters) |
+
+### React to your rows
+
+Your own box: a trigger on `subgraph_<name>.<table>` calls `pg_notify` with the row id, and your app listens. Hosted, poll:
 
 ```ts
-let cursor = await loadCursor(); // last next_cursor saved, or undefined
-
+let cursor = await loadCursor();
 for (;;) {
   const page = await sl.subgraphs.rows("sbtc-flows", "transfers", { cursor, order: "asc", limit: 100 });
   for (const row of page.rows) await handle(row);
-  // !ref[/next_cursor/] next
   cursor = page.next_cursor ?? cursor;
   await saveCursor(cursor);
   if (page.rows.length < 100) await new Promise((resolve) => setTimeout(resolve, 5_000));
 }
 ```
 
-[`next_cursor`](hover:next) is null only on an empty page, so the old cursor keeps your place. A reorg rewrites rows under new ids: wait a few blocks behind `tip` before moving money.
+| Rule | Detail |
+| --- | --- |
+| Commit | A notification goes out on commit, so you never act on a row that rolled back |
+| Payload | Send the id, not the row; a payload is capped at 8,000 bytes |
+| Missed | Nothing listening means it's gone: on start, read past the last id you handled, then listen |
+| Redeploy | A reindex or destructive redeploy drops your trigger; create it from the deploy script |
+| Polling | `next_cursor` is null only on an empty page. A reorg rewrites rows under new ids: wait a few blocks behind `tip` before moving money |
 
-#### Typed ORM schemas (codegen)
+### Typed ORM schemas (codegen)
 
-Codegen needs direct database access, so it's self-host only.
+Self-host only; prisma, drizzle or kysely. Secondlayer owns the DDL: `prisma db pull`, never migrate.
 
 ```bash
 secondlayer codegen subgraph ./subgraph.config.ts --target prisma -o prisma/schema.prisma
-npx prisma generate
 ```
 
-`--target` takes prisma, drizzle or kysely. Secondlayer owns the DDL, so treat the tables as read-only: check with `prisma db pull`, never migrate.
+### Rows anyone can recompute
 
-## Check it
+State-write sources rebuild from headers alone, so handlers must be deterministic.
 
-Recompute the rows on your machine from proven blocks and compare them with what the API serves:
+| `verification.level` | Sources | Handler findings |
+| --- | --- | --- |
+| `state` | State writes only | Deploy refused: `422 NONDETERMINISTIC_HANDLER`, each as `file:line:column` |
+| `events` | Events, prints, contract calls, `map_insert`, or any chain read | Advice in `verification.reasons` |
+| `none` | Trait scope, or tip-first | Advice |
+
+| Refused at `state` | Use instead |
+| --- | --- |
+| `Date`, `performance`, timers, `fetch`, `process`, `crypto`, `Intl`, `toLocaleString` | Values from `event`, `ctx.block`, `ctx.tx` |
+| `Math.random`, `Math.sin` and other approximated `Math` | `bigint` math; `Math.abs/min/max/floor/ceil/trunc/sign/round` |
+| Non-integer or unsafe numbers in a row | `bigint` |
+| `findOne` calls in parallel (`Promise.all`) | Await each read in turn |
+
+| Rule | Detail |
+| --- | --- |
+| Runtime | The same list throws at runtime, and the block retries instead of skipping the event |
+| `pin` | Hashes schema, bundle, start block, network and runtime version, so a handler-only redeploy changes it even when `schemaHash` does not |
+| Source | State writes come from the node's `state_writes` once the instance holds them from the start block, and from `vm_events` until then |
+
+### Check rows
 
 ```text ~/pool-reserves exit=0
 $ secondlayer verify subgraph pool-reserves --replay --from 1230000 --to 1231000
@@ -416,55 +321,20 @@ $ secondlayer verify subgraph pool-reserves --replay --from 1230000 --to 1231000
 ✓ rows      reserves: 14 equal  digest 9a1f…03be
 ```
 
-### Rows anyone can recompute
-
-State-write sources can be rebuilt from block headers alone, so their handlers must be deterministic. The level comes from your sources and a bundle scan.
-
-| `verification.level` | Sources | Handler findings |
-| --- | --- | --- |
-| `state` | State writes only | Deploy refused: `422 NONDETERMINISTIC_HANDLER`, each as `file:line:column` |
-| `events` | Events, prints, contract calls, `map_insert`, or any chain read | Advice in `verification.reasons`; deploys as before |
-| `none` | Trait scope, or tip-first | Advice |
-
-| Refused at `state` | Use instead |
-| --- | --- |
-| `Date`, `performance`, timers, `fetch`, `process`, `crypto`, `Intl`, `toLocaleString` | Values from `event`, `ctx.block`, `ctx.tx` |
-| `Math.random`, `Math.sin` and other approximated `Math` | `bigint` math; `Math.abs/min/max/floor/ceil/trunc/sign/round` |
-| Non-integer or unsafe numbers in a row | `bigint` |
-| `findOne` calls in parallel (`Promise.all`) | Await each read in turn |
-
-| Rule | Detail |
-| --- | --- |
-| Runtime | The same list throws at runtime, and the block retries instead of skipping the event; most event subgraphs stay advisory until event proofs ship |
-| `pin` | Hashes schema, bundle, start block, network and runtime version, so a handler-only redeploy changes it even when `schemaHash` does not |
-| Source | State writes come from the node's `state_writes` once the instance holds them from the start block, and from `vm_events` until then; nothing to configure |
-
-### Check rows
-
-| Line | Proves |
-| --- | --- |
-| `pin` | The served bundle, schema and start block are the ones the pin hashes |
-| `blocks` | Every block in the range, from the checkpoint |
-| `txs` | Each block's transactions hash to its header's tx merkle root |
-| `inputs` | Each block's writes are named in full, nothing hidden |
-| `handlers` | The bundle runs in the deterministic realm over those writes |
-| `rows` | Served rows equal the recomputed ones on declared columns and `_block_height` |
-
 | Rule | Detail |
 | --- | --- |
 | Not compared | `_tx_id`: which transaction made a write is unproven, as are writes overwritten within one block |
 | Exit `2` | Starting after the start block once a handler reads or merges earlier rows; a node that doesn't deliver `state_writes` |
 | Cost | Reads are free; witnesses run at 2 per second, so 1,000 blocks take 8 minutes or more |
 
-## Reference
-
-Every export of `@secondlayer/subgraphs`, with signatures and types.
+### Package reference
 
 <PackageReferencePage pkg="subgraphs" />
 
 export const agent = `
-- Scaffold with 'secondlayer subgraphs scaffold', deploy with 'secondlayer subgraphs deploy', then query recent rows. Import from '@secondlayer/subgraphs'; tests from '/testing', replay from '/verify'.
-- Hosted: set SECONDLAYER_API_URL, SECONDLAYER_API_KEY and a startBlock (rows read bill); sources must be hostable or the deploy fails SOURCE_NOT_HOSTABLE. A processor that stalls or exceeds 512 MB restarts, then is 'error' after 3 deaths at one height.
+- 'secondlayer subgraphs create|test|deploy'. Import '@secondlayer/subgraphs'; tests '/testing', replay '/verify'.
+- Hosted: set a startBlock (rows read bill); non-hostable sources fail SOURCE_NOT_HOSTABLE.
+- Self-host row reactions: AFTER INSERT OR UPDATE trigger calling pg_notify(channel, NEW._id::text), then LISTEN; recreate after a reindex.
 `;
 
 export const metadata = {

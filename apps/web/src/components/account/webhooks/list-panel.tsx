@@ -106,7 +106,7 @@ const WEBHOOK_GUIDES: readonly Guide[] = [
 	{
 		title: "Triggers and limits",
 		description: "Every event type and the filter fields each one takes.",
-		href: "/docs/webhooks#triggers-and-limits",
+		href: "/docs/webhooks#triggers",
 	},
 	{
 		title: "Receive and verify",
@@ -116,7 +116,7 @@ const WEBHOOK_GUIDES: readonly Guide[] = [
 	{
 		title: "Replay and recovery",
 		description: "Requeue dead letters and replay a block range.",
-		href: "/docs/webhooks#replay-and-recovery",
+		href: "/docs/webhooks#replay",
 	},
 ];
 

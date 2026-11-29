@@ -615,12 +615,13 @@ Connect an Agent (hub).
 | Kind | Shape | Prose words |
 |---|---|---|
 | CORE, DATA, RUN IT | H1, one-sentence lede, main example in the first screen, at most 4 `##`, tradeoff line | 400 |
-| PRODUCTS | same, plus Run it and Check it | 600 |
+| PRODUCTS | H1, one-sentence lede, one short paragraph (tradeoff + sibling product), `## Ask Your Agent` (one `PromptBlock`), the hero `##` (one fence, `!ref` + focus links), `## What You Can Read` (or Do: one table linking the owning pages), then at most a `## Reference` of `###` tables. At most 4 authored `##`. Model: Index | 250 visible |
 | Hubs (Get Started, Connect an Agent, Guides) | lede, prompt or command, card grids | 250 |
 | Guides | step by step, Code Hike annotations kept | 800 |
 
 Get Started runs H1, lede, Quick Start (prompt, with one line linking Keys and Billing), Pick a Product, Core Concepts, Run It Yourself, Work with Agents (card sections). Keys and Billing is its own CORE page at `/docs/authentication`. The docs
 total stays at or under 8,900 prose words (API, SDK reference and changelog not counted).
+"Visible" prose skips the prompt text, `export const agent` notes and `metadata`. Product pages have no `## Check it`; proofs live on Verify.
 
 ### Trail (docs Back bar)
 A prose link in a docs guide that scrolls its own sentence off screen leaves a **Back** at the
