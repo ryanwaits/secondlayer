@@ -94,21 +94,3 @@ export function Callout({
 		</div>
 	);
 }
-
-export function Banner({
-	label,
-	title,
-	children,
-}: {
-	label?: string;
-	title?: ReactNode;
-	children?: ReactNode;
-}) {
-	return (
-		<div className="docs-banner">
-			{label && <span className="docs-banner-label">{label}</span>}
-			{title && <p className="docs-banner-title">{title}</p>}
-			{children && <div className="docs-banner-body">{children}</div>}
-		</div>
-	);
-}

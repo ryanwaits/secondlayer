@@ -1148,28 +1148,6 @@ button.docs-nav-item {
 	border-color: var(--alarm);
 	background: var(--alarm);
 }
-.docs-banner {
-	margin-top: 24px;
-	padding: 16px 18px;
-	border: 1px solid var(--line);
-	border-radius: 8px;
-	background: var(--paper);
-}
-.docs-banner-label {
-	font: 11px var(--font-mono-stack);
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	color: var(--sub);
-}
-.docs-article .docs-banner-title {
-	margin: 4px 0 0;
-	font-size: 16px;
-	font-weight: 500;
-	color: var(--ink);
-}
-.docs-banner-body > :last-child {
-	margin-bottom: 0;
-}
 
 /* prev / next */
 .docs-pn {

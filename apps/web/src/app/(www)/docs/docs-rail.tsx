@@ -18,7 +18,7 @@ interface Head {
 function readHeadings(): Head[] {
 	const article = document.getElementById("docs-article");
 	return Array.from(article?.querySelectorAll<HTMLElement>("h2[id]") ?? [])
-		.filter((h) => !h.closest("details"))
+		.filter((h) => !h.closest("details, .sdkr"))
 		.map((h) => ({
 			id: h.id,
 			text: h.dataset.outline ?? h.textContent ?? "",

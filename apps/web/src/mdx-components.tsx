@@ -6,7 +6,7 @@ import { FocusLink, Mention, Pick, Tip } from "@/components/code/prose";
 import { Card, CardGrid } from "@/components/docs-prompt/card-grid";
 import { PromptBlock } from "@/components/docs-prompt/prompt-block";
 import { QuickstartPrompt } from "@/components/docs-prompt/quickstart-prompt";
-import { Banner, Callout } from "@/components/docs/callout";
+import { Callout } from "@/components/docs/callout";
 import { Checks } from "@/components/docs/checks";
 import { Cmd } from "@/components/docs/cmd";
 import { parseFenceOptions } from "@/lib/code/annotations";
@@ -124,7 +124,6 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
 		h3: MdxH3,
 		h4: MdxH4,
 		Callout,
-		Banner,
 		CodeTabs,
 		Pick,
 		CodeSteps,
