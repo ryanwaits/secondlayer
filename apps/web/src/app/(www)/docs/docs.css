@@ -1077,7 +1077,7 @@ button.docs-nav-item {
 	color: var(--sub);
 }
 .docs-article tbody td {
-	min-width: 14ch;
+	min-width: 10ch;
 	padding: 10px 14px;
 	border-bottom: 1px solid var(--line);
 	vertical-align: top;
@@ -2724,4 +2724,13 @@ html[data-acct-card] .docs-content {
 .docs-article a.card:focus-visible {
 	outline: 2px solid var(--pri);
 	outline-offset: 2px;
+}
+.cb-bar > .pblock-pick {
+	margin-left: -8px;
+}
+.cb-bar > .pblock-pick select {
+	font: 400 13px var(--font-mono-stack);
+}
+.docs-article .cf.key .cf-note b {
+	display: none;
 }

@@ -111,9 +111,18 @@ function setUpPickers() {
 			`[data-pick="${name}"][data-opts]`,
 		)[0];
 		if (!declaring) continue;
-		const now = declaring.textContent;
+		const now = declaring.textContent ?? "";
+		const options = (declaring.dataset.opts ?? "").split("|");
+		const block = picker.closest(".docs-article")
+			? declaring.closest<HTMLElement>(".cb")
+			: null;
+		if (block) {
+			barOf(block).prepend(pickMenu(name, options, now));
+			picker.remove();
+			continue;
+		}
 		picker.replaceChildren();
-		for (const option of (declaring.dataset.opts ?? "").split("|")) {
+		for (const option of options) {
 			const chip = document.createElement("button");
 			chip.type = "button";
 			chip.dataset.choose = name;
@@ -124,14 +133,46 @@ function setUpPickers() {
 	}
 }
 
+function barOf(block: HTMLElement): HTMLElement {
+	const bar = block.querySelector<HTMLElement>(":scope > .cb-bar");
+	if (bar) return bar;
+	const made = document.createElement("div");
+	made.className = "cb-bar";
+	const right = document.createElement("span");
+	right.className = "r";
+	const copy = block.querySelector(":scope > .copy");
+	if (copy) right.append(copy);
+	made.append(right);
+	block.classList.remove("bare");
+	block.prepend(made);
+	return made;
+}
+
+function pickMenu(name: string, options: string[], now: string) {
+	const label = document.createElement("label");
+	label.className = "pblock-pick";
+	const select = document.createElement("select");
+	select.setAttribute("aria-label", name);
+	select.dataset.chooseMenu = name;
+	for (const option of options) select.add(new Option(option, option));
+	select.value = now;
+	label.append(select);
+	return label;
+}
+
 function choose(chip: HTMLElement) {
-	const name = chip.dataset.choose ?? "";
-	const value = chip.textContent ?? "";
-	const scope = scopeOf(chip);
+	setPick(chip, chip.dataset.choose ?? "", chip.textContent ?? "");
+}
+
+function setPick(from: HTMLElement, name: string, value: string) {
+	const scope = scopeOf(from);
 	for (const el of find(scope, `[data-pick="${name}"]`)) el.textContent = value;
 	for (const other of find(scope, "[data-choose]"))
 		if (other.dataset.choose === name)
-			other.setAttribute("aria-pressed", String(other === chip));
+			other.setAttribute("aria-pressed", String(other.textContent === value));
+	for (const menu of find(scope, "select[data-choose-menu]"))
+		if (menu.dataset.chooseMenu === name && menu instanceof HTMLSelectElement)
+			menu.value = value;
 }
 
 function stepTo(container: HTMLElement, name: string) {
@@ -204,6 +245,11 @@ export function mountScope() {
 	document.addEventListener("focusin", (e) => onMention(e, true));
 	document.addEventListener("focusout", (e) => onMention(e, false));
 	document.addEventListener("click", onClick);
+	document.addEventListener("change", (event) => {
+		const menu = event.target;
+		if (menu instanceof HTMLSelectElement && menu.dataset.chooseMenu)
+			setPick(menu, menu.dataset.chooseMenu, menu.value);
+	});
 }
 
 export { find, focusRef, hasName, light, scopeOf };
