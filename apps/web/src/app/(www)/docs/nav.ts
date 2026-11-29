@@ -93,11 +93,11 @@ export const DOCS_NAV: DocsNavGroup[] = [
 		items: [
 			{ title: "Guides", href: "/docs/guides" },
 			{
-				title: "Listen for contract events",
+				title: "Listen for Contract Events",
 				href: "/docs/guides/listen-for-contract-events",
 			},
 			{
-				title: "Index a contract into Postgres",
+				title: "Index a Contract into Postgres",
 				href: "/docs/guides/index-contract-into-postgres",
 			},
 		],
