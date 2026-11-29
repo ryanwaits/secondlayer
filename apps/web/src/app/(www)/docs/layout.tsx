@@ -5,12 +5,14 @@ import { DocsTopNav } from "@/components/docs-top-nav";
 import { ogImage } from "@/lib/og";
 import { GITHUB_URL } from "@/lib/site";
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { DocsDrawerProvider } from "./docs-drawer";
 import { DocsRail } from "./docs-rail";
 import { DocsSidebar } from "./docs-sidebar";
 import { DocsView } from "./docs-view";
 import { DocsMovedAnchor } from "./moved-anchor";
+import { DOCS_FOOTER } from "./nav";
 import "./docs.css";
 import { DocsScrollTop } from "./scroll-top";
 import { DocsTrail } from "./trail";
@@ -68,6 +70,11 @@ export default async function DocsLayout({
 							</a>{" "}
 							is on GitHub.
 						</span>
+						{DOCS_FOOTER.map((item) => (
+							<Link key={item.href} href={item.href}>
+								{item.title}
+							</Link>
+						))}
 					</div>
 				</footer>
 				<QuickstartDialog />

@@ -1279,6 +1279,10 @@ button.docs-nav-item {
 	margin-inline: auto;
 	padding: 24px max(24px, env(safe-area-inset-right, 0px)) 24px
 		max(24px, env(safe-area-inset-left, 0px));
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 12px 24px;
 	font-size: 13px;
 	color: var(--sub);
 }

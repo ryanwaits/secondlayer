@@ -16,7 +16,6 @@ export const DOCS_NAV: DocsNavGroup[] = [
 		items: [
 			{ title: "Get Started", href: "/docs" },
 			{ title: "Build Your First Index", href: "/docs/first-index" },
-			{ title: "Changelog", href: "/docs/changelog" },
 		],
 	},
 	{
@@ -119,7 +118,11 @@ export interface DocsNavPage {
 	tab: DocsTab;
 }
 
-export function docsNavPages(): DocsNavPage[] {
+export const DOCS_FOOTER: DocsNavItem[] = [
+	{ title: "Changelog", href: "/docs/changelog" },
+];
+
+export function docsSidebarPages(): DocsNavPage[] {
 	return DOCS_NAV.flatMap((group) =>
 		group.items.map((item) => ({
 			href: item.href,
@@ -128,6 +131,17 @@ export function docsNavPages(): DocsNavPage[] {
 			tab: group.tab,
 		})),
 	);
+}
+
+export function docsNavPages(): DocsNavPage[] {
+	return [
+		...docsSidebarPages(),
+		...DOCS_FOOTER.map((item) => ({
+			...item,
+			group: "Overview",
+			tab: "docs" as const,
+		})),
+	];
 }
 
 const TAB_LABELS: Record<DocsTab, string> = {

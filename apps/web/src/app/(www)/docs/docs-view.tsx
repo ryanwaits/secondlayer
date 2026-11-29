@@ -5,12 +5,12 @@ import { GITHUB_URL } from "@/lib/site";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
-import { docsNavPages, docsTabOf } from "./nav";
+import { docsSidebarPages, docsTabOf } from "./nav";
 
 function lookup(pathname: string) {
 	const route = pathname.replace(/\/$/, "") || "/docs";
 	const tab = docsTabOf(route);
-	const pages = docsNavPages().filter((p) => p.tab === tab);
+	const pages = docsSidebarPages().filter((p) => p.tab === tab);
 	const at = pages.findIndex((p) => p.href === route);
 	if (at < 0) return null;
 	return { prev: pages[at - 1], next: pages[at + 1] };
