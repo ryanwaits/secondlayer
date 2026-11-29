@@ -452,7 +452,7 @@ The verifier behind `secondlayer verify block` is now its own package. `verifyBl
 
 ### Every error carries a request id you can report (SDK 14.4)
 
-Every JSON error from `api.secondlayer.tools` now includes a `request_id` (also sent as the `X-Request-Id` header), a `code`, and `feedback.url`. Send your own `X-Request-Id` and it comes back unchanged. When a call fails and the API looks wrong or incomplete, `POST /v1/feedback` with that `request_id` and one line on what you were trying to do. We attach our own record of the failed call, kept 24 hours, and `request_matched` in the reply tells you whether it was found. Hosted subgraph and webhook errors work the same way. In the SDK, `ApiError.requestId` holds the id, and MCP tool errors keep `code`, `request_id` and `feedback`. A self-hosted instance records nothing and points `feedback.url` at a GitHub issue. See the [REST API](/docs/cursors#report-a-problem) page.
+Every JSON error from `api.secondlayer.tools` now includes a `request_id` (also sent as the `X-Request-Id` header), a `code`, and `feedback.url`. Send your own `X-Request-Id` and it comes back unchanged. When a call fails and the API looks wrong or incomplete, `POST /v1/feedback` with that `request_id` and one line on what you were trying to do. We attach our own record of the failed call, kept 24 hours, and `request_matched` in the reply tells you whether it was found. Hosted subgraph and webhook errors work the same way. In the SDK, `ApiError.requestId` holds the id, and MCP tool errors keep `code`, `request_id` and `feedback`. A self-hosted instance records nothing and points `feedback.url` at a GitHub issue. See [Report a Problem](/docs/report-a-problem).
 
 ### Proofs for any block at `/v1/proofs`
 
@@ -491,11 +491,11 @@ A redeploy that changes only the handler (`handler_updated`) now takes effect on
 
 ### `_tx_id` always names the transaction that created the row
 
-When one block created a key and a later transaction in the same block upserted it again, the stored row could carry the later transaction's `_tx_id`. It now keeps the creating write's `_tx_id` and `_block_height`, as it already did across blocks, and replay computes the same. Your own columns still take the last write. This applies to new writes; existing rows keep their `_tx_id` unless you reindex. See [System columns](/docs/subgraphs#system-columns).
+When one block created a key and a later transaction in the same block upserted it again, the stored row could carry the later transaction's `_tx_id`. It now keeps the creating write's `_tx_id` and `_block_height`, as it already did across blocks, and replay computes the same. Your own columns still take the last write. This applies to new writes; existing rows keep their `_tx_id` unless you reindex. See [System columns](/docs/subgraphs#counters-and-balances-use-increment).
 
 ### Hosted subgraphs, private to your account (CLI 19.1)
 
-Deploy a subgraph to `api.secondlayer.tools` with an `sk-sl_*` key and it runs in your account's own stack, with no box to run. `secondlayer subgraphs` takes `SECONDLAYER_API_KEY` the way `webhooks` does. Your handlers run in a gVisor sandbox with 512 MB of memory and no network beyond Secondlayer's API and the public internet. Sources must be event filters or `contract_call` / `contract_deploy`; anything else is refused at deploy with `SOURCE_NOT_HOSTABLE`, naming the source. Indexing reads bill `rows.delivered` against your allowance, plus the stack's memory and storage. A subgraph whose handler keeps stalling or running the processor out of memory is restarted, then marked `error` after three restarts at the same block. Subgraphs are private to your account: there is no public catalog. Subgraph webhooks stay self-host only. A subgraph with no `startBlock` reindexes from genesis, which now works hosted and fetches only your subgraph's matching contract events; it still bills every matching event and transaction row, so set a `startBlock`. See [Deploy a hosted subgraph](/docs/subgraphs/hosted).
+Deploy a subgraph to `api.secondlayer.tools` with an `sk-sl_*` key and it runs in your account's own stack, with no box to run. `secondlayer subgraphs` takes `SECONDLAYER_API_KEY` the way `webhooks` does. Your handlers run in a gVisor sandbox with 512 MB of memory and no network beyond Secondlayer's API and the public internet. Sources must be event filters or `contract_call` / `contract_deploy`; anything else is refused at deploy with `SOURCE_NOT_HOSTABLE`, naming the source. Indexing reads bill `rows.delivered` against your allowance, plus the stack's memory and storage. A subgraph whose handler keeps stalling or running the processor out of memory is restarted, then marked `error` after three restarts at the same block. Subgraphs are private to your account: there is no public catalog. Subgraph webhooks stay self-host only. A subgraph with no `startBlock` reindexes from genesis, which now works hosted and fetches only your subgraph's matching contract events; it still bills every matching event and transaction row, so set a `startBlock`. See [Deploy a hosted subgraph](/docs/subgraphs).
 
 ## CLI — September 2026
 
@@ -904,7 +904,7 @@ Account tools (`account_whoami`, `account_create_key`) register only when the se
 
 `/api/subgraphs` and `/api/webhooks` now 404 wherever the archive used to run them. Deploying handler code and delivering webhooks was never something a shared box should have been doing on your behalf. Self-host and nothing changes: it's still your subgraph, your subscription, your infrastructure end to end.
 
-Since reversed: hosted subgraphs returned in October 2026, private to your account. See [Deploy a hosted subgraph](/docs/subgraphs/hosted).
+Since reversed: hosted subgraphs returned in October 2026, private to your account. See [Deploy a hosted subgraph](/docs/subgraphs).
 
 ## SDK — August 2026
 
@@ -1276,7 +1276,7 @@ of dialect. The contract's 13 invariants are documented on the interface and
 mechanically probed by a conformance kit at `@secondlayer/sdk/sinks/testing`,
 covering torn batches, cursor replay, inclusive `>=` rollback, and lock
 contention. It is the same kit every shipped sink passes in CI.
-[Write your own sink](/docs/sinks/custom).
+[Write your own sink](/docs/sinks#write-your-own-sink).
 
 Append-only stores (ClickHouse, parquet) declare
 `capabilities: { finalizedOnly: true }`: the consume loop refuses to follow

@@ -51,7 +51,7 @@ secondlayer subgraphs deploy ./my-subgraph.ts
 
 ### Fill it with history
 
-A new box holds only what your node sends from now on. Restore verified history from the [archive](/docs/archive); it quotes [credits](/docs/authentication#archive-fetches) before it fetches, and verify is free.
+A new box holds only what your node sends from now on. Restore history from the [archive](/docs/archive), which quotes [credits](/docs/authentication#archive-fetches) first.
 
 ```bash
 export DATABASE_URL=postgres://secondlayer:<POSTGRES_PASSWORD>@127.0.0.1:5432/secondlayer
@@ -106,7 +106,7 @@ COMPOSE_PROFILES=full-node
 | `stacks` | Your Stacks node, same as `external` | |
 | `full` | Nothing: both nodes run in the box | `BITCOIN_RPC_PASSWORD`, the `full-node` profile |
 
-There is no bundled Stacks-only mode: it needs Bitcoin data, with no public RPC default.
+No bundled Stacks-only mode: it needs Bitcoin data.
 
 ### Pin a version
 
@@ -146,11 +146,11 @@ disable_retries = true
 | `STACKS_NODE_RPC_URL` in `.env` | `http://<node-ip>:20443` | Polled for the tip when pushes stop |
 | Firewall | `3700` open to the node's IP only | The observer port takes unauthenticated posts |
 
-Beside a signer, use `signer-shared`. The tradeoff: a missed block stays a gap until `secondlayer repair` pays [credits](/docs/authentication#archive-fetches) to fetch it.
+Beside a signer, use `signer-shared`. The tradeoff: a missed block stays a gap until `secondlayer repair` pays [credits](/docs/authentication#archive-fetches).
 
 ### Config
 
-Six required non-secrets and one derived. Secrets come from `secondlayer init`; unknown keys fail before ingest.
+Secrets come from `secondlayer init`; unknown keys fail before ingest.
 
 | Key | Default | Notes |
 | --- | --- | --- |
@@ -164,7 +164,7 @@ Six required non-secrets and one derived. Secrets come from `secondlayer init`; 
 
 ### Instance token
 
-`init` writes `INSTANCE_TOKEN` to `.env.local`. It is not the account key from [Keys and Billing](/docs/authentication); never swap the two.
+`init` writes `INSTANCE_TOKEN` to `.env.local`: not the account key from [Keys and Billing](/docs/authentication).
 
 | Surface | Credential | Behavior |
 | --- | --- | --- |
@@ -234,7 +234,7 @@ One key checks every manifest. The tradeoff: rotating it means a CLI release.
 
 ### Running other teams' subgraphs
 
-Handlers run with the instance's trust. For another team's, give each its own stack.
+Handlers run with the instance's trust: give each team its own stack.
 
 | Per team | Setting |
 | --- | --- |
@@ -256,7 +256,7 @@ Handlers run with the instance's trust. For another team's, give each its own st
 
 ## Hardware
 
-Mainnet full history is about 500 GB, half of it `blocks`, `transactions` and `events`.
+Mainnet full history is about 500 GB.
 
 | Setup | RAM | Disk |
 | --- | --- | --- |
@@ -275,13 +275,17 @@ Mainnet full history is about 500 GB, half of it `blocks`, `transactions` and `e
 
 ### Floors enforced at start
 
-The runtime refuses to boot below these RAM, disk (total, not free) and `max_connections` floors, so an undersized box finds out before the sync. An unmeasurable dimension is skipped.
+The runtime refuses to boot below the RAM, disk and `max_connections` floors.
 
 ```bash
 SECONDLAYER_ALLOW_UNDERSIZED=true
 ```
 
-That downgrades the refusal to a warning, so an undersized box can still come back after an upgrade.
+| Fact | Detail |
+| --- | --- |
+| Disk | Total size, not free |
+| Unmeasurable dimension | Skipped |
+| `SECONDLAYER_ALLOW_UNDERSIZED` | Downgrades the refusal to a warning, so an undersized box can come back after an upgrade |
 
 ## Upgrades
 
@@ -289,7 +293,7 @@ Back up first, then move to a newer release.
 
 ### Backup
 
-One bundle: the index plus the keys, encrypted under your passphrase. Confirm a restore with `verify all`.
+One bundle: the index plus the keys, encrypted under your passphrase.
 
 ```bash
 secondlayer backup --out ./backups/$(date +%F)
@@ -310,11 +314,15 @@ secondlayer restore --from ./backups/2026-08-16 --apply
 | Scope check | After the load, the canonical block range is compared with the manifest; a dump that stops short exits 1 |
 | Digest | Streamed, so a multi-gigabyte bundle hashes without loading into memory |
 
-The bundle carries `INSTANCE_TOKEN`, `SECONDLAYER_SECRETS_KEY` and `STREAMS_SIGNING_PRIVATE_KEY`. The [archive](/docs/archive) rebuilds the index, not the keys: store the bundle apart from Postgres backups.
+| Bundle contents | Detail |
+| --- | --- |
+| Keys | `INSTANCE_TOKEN`, `SECONDLAYER_SECRETS_KEY`, `STREAMS_SIGNING_PRIVATE_KEY` |
+| After restore | Confirm with `verify all` |
+| Storage | Apart from Postgres backups: the [archive](/docs/archive) rebuilds the index, not the keys |
 
 ### Upgrade
 
-Move from commit X to Y, keeping the database and keys. Read the [changelog](/docs/changelog) after X first; the CLI is a separate npm version.
+Move from commit X to Y. Read the [changelog](/docs/changelog) after X first.
 
 ```bash
 curl -s "$SECONDLAYER_API_URL/health"
@@ -332,11 +340,12 @@ secondlayer --version
 | `STREAMS_SIGNING_PRIVATE_KEY`, `SECONDLAYER_WEBHOOK_SIGNING_PRIVATE_KEY` | platform signature on deliveries |
 | `POSTGRES_PASSWORD` | the volume already uses it |
 
-Losing `SECONDLAYER_SECRETS_KEY` makes every [signing secret](tip "A per-webhook secret (whsec_…) that proves a delivery came from your instance.") unreadable: rotate each webhook. A mainnet dump takes hours, so snapshot the volume if you can.
-
 | Never | Why |
 | --- | --- |
 | `docker compose down -v` | Deletes `postgres_data` |
+| Losing `SECONDLAYER_SECRETS_KEY` | Every [signing secret](tip "A per-webhook secret (whsec_…) that proves a delivery came from your instance.") becomes unreadable: rotate each webhook |
+| Mainnet dump | Takes hours: snapshot the volume if you can |
+| CLI version | A separate npm version from the images |
 | `secondlayer init --force` | Mints a new secrets key, leaving webhook secrets unreadable |
 | Bootstrap as an upgrade | It refuses a database that already has blocks |
 
@@ -347,25 +356,24 @@ docker compose pull
 docker compose up -d --remove-orphans
 ```
 
-Migrations run at boot under an advisory lock, forward-only; `--remove-orphans` stops services Y no longer lists.
+Migrations run at boot, forward-only.
 
 ```bash
 curl "$SECONDLAYER_API_URL/health"
 secondlayer verify all --against <manifest>
 ```
 
-To roll back, pin X again. A migrated schema stays migrated, so roll back the image, not the database.
+To roll back, pin X again: the schema stays migrated.
 
 export const agent = `
-- Start: 'cd secondlayer/docker/oss', 'cp .env.example .env' (set POSTGRES_PASSWORD), 'secondlayer init --network mainnet', 'cat .env.local >> .env', 'docker compose pull', 'docker compose up -d', 'curl http://127.0.0.1:3800/health'. No 'secondlayer setup' or 'uninstall' exists; 'docker compose logs secondlayer' names a refusal.
-- Genesis sync needs a Stacks node that is itself syncing from genesis: set TIP_FOLLOWER_ENABLED=false, track 'curl http://localhost:3700/health | jq .block_height' against the tip, re-enable it, then 'secondlayer verify all --against <manifest>'.
-- Leave SECONDLAYER_API_KEY alone: it is the hosted account key. Upgrade X to Y: read changelog entries after X, keep volumes and .env, pin SECONDLAYER_VERSION=<Y>, 'up -d --remove-orphans'; rollback pins X.
-- Never 'docker compose down -v' or 'secondlayer init --force' on a running instance.
+- No 'secondlayer setup' or 'uninstall' exists; 'docker compose logs secondlayer' names a refusal.
+- Genesis sync needs a Stacks node syncing from genesis: set TIP_FOLLOWER_ENABLED=false, track 'curl http://localhost:3700/health | jq .block_height' against the tip, re-enable it, then 'secondlayer verify all --against <manifest>'.
+- Leave SECONDLAYER_API_KEY alone. Never 'docker compose down -v' or 'secondlayer init --force' on a running instance.
 `;
 
 export const metadata = {
 	title: "Self-host a Stacks API and indexer (Docker Compose)",
 	description:
-		"Run a Stacks API and indexer on your own box with Docker Compose: start it, fill it with history, connect your node, size the hardware, back up and upgrade.",
+		"Run a Stacks API and indexer on your own box with Docker Compose: start, backfill, connect a node, size, back up, upgrade.",
 	alternates: { canonical: "/docs/self-host" },
 };

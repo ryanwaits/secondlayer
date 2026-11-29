@@ -62,24 +62,17 @@ Each surface documents its own calls:
 | Let a sink own the transaction | `kyselySink`, `drizzleSink`, `bunSqliteSink` | [Sinks](/docs/sinks) |
 | Describe one event for every surface | `on.ftMint(...)`, `.toIndexParams()` | [Filters](/docs/filters) |
 
-- A failed call throws `ApiError`.
-- `ApiError.requestId` is the `request_id` to quote when you [report a problem](tip "POST the request_id to /v1/feedback with one line on what you were trying to do.").
-
-<Callout type="warning" title="trigger.* is not on.*">
-
-- `trigger.*` (from `@secondlayer/sdk`) configures chain webhooks.
-- `on.*` (from `@secondlayer/stacks`) configures subgraph sources in a handler config.
-- `@secondlayer/stacks` is the typed chain client, documented at [stacks.secondlayer.tools](https://stacks.secondlayer.tools).
-
-</Callout>
+| Fact | Detail |
+| --- | --- |
+| Failed call | Throws `ApiError`; quote its `requestId` when you [report a problem](/docs/report-a-problem) |
+| `trigger.*` | From `@secondlayer/sdk`: configures chain webhooks |
+| `on.*` | From `@secondlayer/stacks`: configures subgraph sources in a handler config. That package is the typed chain client, at [stacks.secondlayer.tools](https://stacks.secondlayer.tools) |
 
 <SdkClientSurface />
 
 ## Verifying responses
 
-- `createStreamsClient({ apiKey })` verifies both REST reads (`X-Signature`) and SSE frames.
-- The key is fetched once from `/public/streams/signing-key`; a rotated `X-Signature-KeyId` triggers a single refresh.
-- Blocks, transactions, and subgraph rows: [Verify](/docs/verification).
+`createStreamsClient({ apiKey })` verifies REST reads (`X-Signature`) and SSE frames. Blocks, transactions and subgraph rows: [Verify](/docs/verification).
 
 | `verify` | Behavior |
 | --- | --- |
@@ -88,28 +81,20 @@ Each surface documents its own calls:
 | `{ publicKey }` | Pin a known PEM |
 | `false` | Disable verification |
 
-<Callout type="note" title="verify lives on createStreamsClient">
-
-`new SecondLayer()` does not accept `verify`.
-
-Use `createStreamsClient` when you need it.
-
-</Callout>
+| Fact | Detail |
+| --- | --- |
+| Signing key | Fetched once from `/public/streams/signing-key`; a rotated `X-Signature-KeyId` triggers one refresh |
+| Where | On `createStreamsClient`; `new SecondLayer()` does not accept `verify` |
 
 <SdkReference />
 
 export const agent = `
-- Client: new SecondLayer() reads SECONDLAYER_API_URL; with only SECONDLAYER_API_KEY set, or an sk-sl_ apiKey passed, it uses the hosted API. Subgraph rows: sl.subgraphs.rows(name, table, opts) returns { rows, next_cursor, tip }; typed table client: sl.subgraphs.typed(def).
-- The key follows the host: SECONDLAYER_API_KEY on the hosted API, INSTANCE_TOKEN on a self-hosted box. accountKey is only for archive operations.
-- Verify webhook signatures with verifyWebhookSignature from @secondlayer/sdk before processing the payload; reject anything that does not validate.
-- Transaction proof: fetch '/v1/index/transactions/<tx_id>/proof', run verifyTransactionProof(proof) server-side, then re-check fully trustlessly with fetchRewardSet({ nodeUrl, cycle }) from the user's own node.
-- Checkpointed consumer: consume() with rows written inside onBatch, the committed cursor returned, safe resume on restart.
-- The client is 'const sl = new SecondLayer()'; every surface hangs off it (sl.streams, sl.index, sl.subgraphs, sl.webhooks, sl.archive, sl.contracts, sl.instance), plus sl.batch and sl.context on the client itself.
-- Signatures, overloads, parameters and types below are generated from the shipped package, so a name here is a real export. Find the method by asking what the user is building, then show its signature and a snippet.
-- Most feeds come in three forms: list (one page), walk (every page) and, for some, consume (a checkpointed loop). Prefer consume; save the cursor in the same transaction as your rows.
-- A method's REST twin is linked on its entry. sl.archive: price a fetch with quote before fetch; fetch and credits need a hosted account key. sl.batch sends up to 10 public reads as one POST /v1/batch.
-- Check a delivery you receive with verifyWebhookSignature (a helper, not a method on sl.webhooks).
-- When the user is pinned to an older @secondlayer/sdk, compare their version to the one stated on each surface before suggesting a method.
+- new SecondLayer() reads SECONDLAYER_API_URL; the key follows the host (SECONDLAYER_API_KEY hosted, INSTANCE_TOKEN self-hosted). accountKey is for archive operations only.
+- Subgraph rows: sl.subgraphs.rows(name, table, opts) returns { rows, next_cursor, tip }; typed client: sl.subgraphs.typed(def). sl.batch sends up to 10 public reads as one POST /v1/batch; sl.context is on the client itself.
+- Verify webhook signatures with verifyWebhookSignature (a helper, not a sl.webhooks method) before processing. Transaction proof: fetch '/v1/index/transactions/<tx_id>/proof', run verifyTransactionProof server-side, re-check with fetchRewardSet({ nodeUrl, cycle }) from your own node.
+- Feeds come as list, walk and (some) consume: prefer consume and save the cursor in the same transaction as your rows.
+- sl.archive: quote before fetch; fetch and credits need a hosted account key.
+- Signatures below are generated from the shipped package; compare the user's @secondlayer/sdk version with the one stated on each surface.
 `;
 
 export const metadata = {

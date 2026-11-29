@@ -1,62 +1,54 @@
 # Get Started
 
-Paste one prompt into your agent and you're set up. Then pick where to go next.
-
-Secondlayer serves Stacks chain data decoded from block 1, reorg-safe and kept current. You can check any row yourself: [Verify](/docs/verification).
+Decoded Stacks chain data from block 1, reorg-safe, and every row [checkable](/docs/verification).
 
 ## Quick Start
 
-Pick a product, then copy this prompt into your agent. Hosted reads use a key: [Keys and Billing](/docs/authentication).
+Copy this prompt into your agent. Hosted reads need a [key](/docs/authentication).
 
 <QuickstartPrompt />
 
 ## Pick a Product
 
 <CardGrid>
-<Card title="Index" href="/docs/index">Every Stacks event, already decoded, from block 1. You write filters, not parsers.</Card>
-<Card title="Subgraphs" href="/docs/subgraphs">A table you define in one file, plus a REST API over it.</Card>
-<Card title="Webhooks" href="/docs/webhooks">A signed POST to your endpoint when a chain event happens.</Card>
-<Card title="Streams" href="/docs/streams">Exactly what the node emitted, in order, with reorgs rewound for you.</Card>
-<Card title="Archive" href="/docs/archive">Signed history from genesis that a fresh instance boots from.</Card>
-<Card title="Transfers" href="/docs/transfers">Every FT, NFT and STX transfer, decoded, by address or asset, from block 1.</Card>
+<Card title="Index" href="/docs/index">Every Stacks event, decoded, from block 1.</Card>
+<Card title="Subgraphs" href="/docs/subgraphs">Your own table and REST API.</Card>
+<Card title="Webhooks" href="/docs/webhooks">A signed POST when a chain event lands.</Card>
+<Card title="Streams" href="/docs/streams">What the node emitted, in order.</Card>
+<Card title="Archive" href="/docs/archive">Signed history from genesis.</Card>
+<Card title="Transfers" href="/docs/transfers">Every FT, NFT and STX transfer.</Card>
 </CardGrid>
 
 ## Core Concepts
 
 <CardGrid>
-<Card title="Cursors and Pages" href="/docs/cursors">One envelope on every list, so one loop pages through any of them.</Card>
-<Card title="Checkpoints" href="/docs/checkpoints">Commit rows and the cursor together, and a crash resumes where it stopped.</Card>
-<Card title="Reorgs" href="/docs/reorgs">What a reorg looks like in each product, and the one line that handles it.</Card>
-<Card title="Verify" href="/docs/verification">Check a transaction, a block, an archive or a subgraph row on your machine.</Card>
+<Card title="Cursors and Pages" href="/docs/cursors">One envelope, one loop for every list.</Card>
+<Card title="Checkpoints" href="/docs/checkpoints">Rows and cursor commit together.</Card>
+<Card title="Reorgs" href="/docs/reorgs">The one line that handles a reorg.</Card>
+<Card title="Verify" href="/docs/verification">Check any row on your machine.</Card>
 </CardGrid>
 
 ## Run It Yourself
 
 <CardGrid>
-<Card title="Self-host" href="/docs/self-host">Start the stack with Docker Compose. Reads need no key on your box.</Card>
-<Card title="Deploy a Consumer" href="/docs/deploy">Run your consumer on Docker, EC2 or systemd, idempotent and restart-safe.</Card>
-<Card title="Sinks" href="/docs/sinks">Write rows and rollbacks into Postgres, SQLite or your own store.</Card>
-<Card title="Local Chain" href="/docs/local-chain">A devnet on your laptop: deploy a contract, call it, read it back.</Card>
+<Card title="Self-host" href="/docs/self-host">The stack on Docker Compose.</Card>
+<Card title="Deploy a Consumer" href="/docs/deploy">Docker, EC2 or systemd.</Card>
+<Card title="Sinks" href="/docs/sinks">Rows and rollbacks to Postgres.</Card>
+<Card title="Local Chain" href="/docs/local-chain">A devnet on your laptop.</Card>
 </CardGrid>
 
 ## Work with Agents
 
 <CardGrid>
-<Card title="Agent Skill" href="/docs/skills">The rules an agent gets wrong without it: read the print schema first, prove rows before deploy.</Card>
-<Card title="MCP" href="/docs/mcp">Let an agent read live state: your subgraphs, webhooks and chain tips.</Card>
-<Card title="Docs as Markdown" href="/docs/agents#docs-as-markdown">llms.txt for the map, and any docs page as Markdown by adding .md to its URL.</Card>
-<Card title="Dashboards" href="/docs/skills#dashboards">Ask for your webhooks or a subgraph table and get a local dashboard.</Card>
+<Card title="Agent Skill" href="/docs/skills">Rules agents get wrong.</Card>
+<Card title="MCP" href="/docs/mcp">Live state for agents.</Card>
+<Card title="Docs as Markdown" href="/docs/agents#docs-as-markdown">Any docs page as Markdown.</Card>
+<Card title="Dashboards" href="/docs/skills#dashboards">A local dashboard for your data.</Card>
 </CardGrid>
 
-See what's new in the [changelog](/docs/changelog).
-
 export const agent = `
-- Quickstart: 'secondlayer subgraphs create my-balances --from-contract <contract id>', then 'secondlayer subgraphs deploy subgraphs/my-balances.ts' with a startBlock set.
-- Hosted: export SECONDLAYER_API_URL=https://api.secondlayer.tools and SECONDLAYER_API_KEY ('sk-sl_*', from /account/keys); read with 'Authorization: Bearer $SECONDLAYER_API_KEY'. Self-hosting: see /docs/self-host.
-- Own index: 'secondlayer codegen index --target kysely' for the mirror schema; write a consume() loop that commits rows and the checkpoint in one transaction; handle onReorg by deleting from fork_point_height up.
-- Before deploying, 'secondlayer status' confirms the instance is up and ingesting; 'secondlayer verify all' checks data against the signed archive.
-- After deploying, 'secondlayer verify block <height>' proves a block against Bitcoin from the checkpoint in the CLI.
-- Scaffold subgraphs with 'secondlayer subgraphs scaffold' so the module package and dependencies are prepared.
+- Hosted: SECONDLAYER_API_URL=https://api.secondlayer.tools, SECONDLAYER_API_KEY=sk-sl_* (/account/keys).
+- 'secondlayer status' confirms ingest; 'secondlayer verify all' checks the archive.
 `;
 
 export const metadata = {
