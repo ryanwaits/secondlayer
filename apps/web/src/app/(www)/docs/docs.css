@@ -275,15 +275,15 @@ html:has(.docs-search input:focus) {
 .docs-quickstart {
 	height: 32px;
 	padding: 0 12px;
-	border: 0;
-	border-radius: 4px;
-	background: var(--pri);
-	color: var(--on-pri);
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: var(--paper);
+	color: var(--ink);
 	font: 500 14px var(--font-sans-stack);
 	cursor: pointer;
 }
 .docs-quickstart:hover {
-	background: color-mix(in srgb, var(--pri) 86%, var(--paper));
+	background: var(--soft);
 }
 .docs-gh {
 	display: grid;
@@ -335,10 +335,6 @@ html:has(.docs-search input:focus) {
 	.docs-tabs {
 		display: none;
 	}
-	.docs-top-actions {
-		flex: 1;
-		min-width: 0;
-	}
 	.docs-signin,
 	.docs-top .acct-menu {
 		display: none;
@@ -347,7 +343,6 @@ html:has(.docs-search input:focus) {
 		flex: 1;
 		width: auto;
 		min-width: 0;
-		order: -1;
 	}
 }
 @media (max-width: 760px) {

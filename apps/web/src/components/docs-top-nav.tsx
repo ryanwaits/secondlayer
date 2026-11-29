@@ -56,6 +56,7 @@ export function DocsTopNav() {
 						</Link>
 					))}
 				</nav>
+				<DocsSearch />
 				<div className="docs-top-actions">
 					<button
 						type="button"
@@ -64,7 +65,6 @@ export function DocsTopNav() {
 					>
 						Quickstart
 					</button>
-					<DocsSearch />
 					<a
 						className="docs-gh"
 						href={GITHUB_URL}
