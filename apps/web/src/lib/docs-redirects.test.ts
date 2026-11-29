@@ -3,7 +3,11 @@ import { docsNavPages } from "@/app/(www)/docs/nav";
 import { DOCS_REDIRECTS } from "./docs-redirects";
 
 const livePaths = new Set(docsNavPages().map((p) => p.href.split("#")[0]));
-const bare = (path: string) => path.split("#")[0].replace(/\.md$/, "");
+const bare = (path: string) =>
+	path
+		.split("#")[0]
+		.replace(/^\/docs\/introduction\.md$/, "/docs")
+		.replace(/\.md$/, "");
 const sources = DOCS_REDIRECTS.map(([source]) => source);
 
 describe("docs redirects", () => {

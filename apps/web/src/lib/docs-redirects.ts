@@ -71,6 +71,8 @@ export const DOCS_REDIRECTS: readonly DocsRedirect[] = [
 	["/docs/custom-sinks", "/docs/sinks"],
 	["/docs/sinks/custom", "/docs/sinks#write-your-own-sink"],
 	["/docs/introduction", "/docs"],
+	["/docs/how-it-fits", "/docs#pick-a-product"],
+	["/docs/how-it-fits.md", "/docs/introduction.md"],
 	["/docs/quickstart", "/docs#quick-start"],
 	["/docs/self-host/upgrade", "/docs/self-host#upgrade"],
 	["/docs/self-host/production", "/docs/self-host"],

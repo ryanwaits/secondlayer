@@ -15,7 +15,6 @@ export const DOCS_NAV: DocsNavGroup[] = [
 		tab: "docs",
 		items: [
 			{ title: "Get Started", href: "/docs" },
-			{ title: "How It Fits", href: "/docs/how-it-fits" },
 			{ title: "Build Your First Index", href: "/docs/first-index" },
 			{ title: "Changelog", href: "/docs/changelog" },
 		],
