@@ -6,7 +6,7 @@ The backfill and the reorg rewind are done for you. 1M rows free a month hosted,
 
 ## Ask Your Agent
 
-<PromptBlock code="Mirror every sBTC transfer into our Postgres with Secondlayer Index. Read https://www.secondlayer.tools/docs/index.md first. Backfill from block 1, commit rows and the cursor in one transaction, and delete from the fork height when a reorg lands. Show me the row count when it catches up." />
+<PromptBlock code="Help me start using Secondlayer Index in this project. Read https://www.secondlayer.tools/docs/index.md first. Index serves every Stacks event already decoded, from block 1, into tables we own. Before writing code, ask me what I want to track and where the rows should live. If I'm not sure, suggest three starting points that fit this project, such as one token's transfers, every call to one contract, or sBTC deposits. Then build the smallest working version: a `consume()` loop that commits rows and the cursor in one transaction and deletes from the fork height on a reorg. Show me the first rows." />
 
 ## Build Your Index on It
 

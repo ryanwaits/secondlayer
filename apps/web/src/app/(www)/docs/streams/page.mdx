@@ -6,7 +6,7 @@ Hosted reads are keyed ([Keys and Billing](/docs/authentication)). Want it reada
 
 ## Ask Your Agent
 
-<PromptBlock code="Store every sBTC `ft_transfer` in our Postgres with Secondlayer Streams. Read https://www.secondlayer.tools/docs/streams.md first. Use `sl.streams.events.consume`, commit rows and the cursor in one transaction, and delete from the fork height when a reorg lands. Show me the latest cursor when it reaches the tip." />
+<PromptBlock code="Help me start using Secondlayer Streams in this project. Read https://www.secondlayer.tools/docs/streams.md first. Streams is the raw, signed event feed in node order, for when we decode events ourselves. Before writing code, ask me which events I need and what I'll do with them. If I'm not sure, suggest a few options that fit this project, and say so if decoded rows from Index would serve me better. Then build the smallest working version with `sl.streams.events.consume`, saving the cursor with each batch so a restart resumes. Show me the latest cursor." />
 
 ## Build an Indexer on It
 

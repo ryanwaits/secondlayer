@@ -47,7 +47,7 @@ export const PROMPT_PRODUCTS: readonly PromptProduct[] = [
 			"It reads Stacks chain data, decoded, from block 1.",
 			"`@secondlayer/sdk`",
 		),
-		ask: "Mirror every sBTC transfer into our Postgres with Secondlayer Index. Backfill from block 1, commit rows and the cursor in one transaction, and delete from the fork height when a reorg lands.",
+		ask: "Before writing code, ask me what I want to track. If I'm not sure, suggest three starting points that fit this project, such as one token's transfers or every call to one contract. Then build the smallest working Index consumer, with rows and the cursor committed together, and show me the first rows.",
 	},
 	{
 		id: "subgraphs",
@@ -57,7 +57,7 @@ export const PROMPT_PRODUCTS: readonly PromptProduct[] = [
 			"A subgraph is one .ts file that becomes a table and a REST API.",
 			"`@secondlayer/subgraphs` and `@secondlayer/cli`",
 		),
-		ask: "Write a Secondlayer subgraph that tracks sBTC balances per address. Test it against blocks 8000000 to 8000100, deploy it, and show me the first rows over REST.",
+		ask: "Before writing code, ask me which contract or events I care about and what the table should hold. If I'm not sure, suggest a few subgraphs that fit this project, such as balances per address for one token. Then scaffold it, test it on real blocks, deploy it, and show me the first rows over REST.",
 	},
 	{
 		id: "webhooks",
@@ -67,7 +67,7 @@ export const PROMPT_PRODUCTS: readonly PromptProduct[] = [
 			"A webhook POSTs a signed payload when a chain event matches.",
 			"`@secondlayer/sdk` and `@secondlayer/cli`",
 		),
-		ask: "Create a Secondlayer webhook that POSTs to our `/api/chain` route when more than 1 sBTC moves in one transfer. Verify the signature in the route, capture the signing secret, and send a test delivery.",
+		ask: "Before writing code, ask me which events should trigger a webhook and which route receives them. If I'm not sure, suggest a few triggers that fit this project, such as transfers of one token or calls to one contract. Then create it, verify the signature in the route, and send a test delivery.",
 	},
 	{
 		id: "streams",
@@ -77,7 +77,7 @@ export const PROMPT_PRODUCTS: readonly PromptProduct[] = [
 			"Streams is every event the node emitted, in order, signed.",
 			"`@secondlayer/sdk`",
 		),
-		ask: "Read every `ft_transfer` from Secondlayer Streams with a `consume()` loop, decode it ourselves, and resume from the saved cursor after a crash.",
+		ask: "Before writing code, ask me which events I need and what I'll do with them. If I'm not sure, suggest a few options that fit this project, and say so if Index would serve me better. Then build the smallest working `consume()` loop that resumes from the saved cursor after a crash.",
 	},
 ];
 

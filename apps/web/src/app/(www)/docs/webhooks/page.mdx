@@ -9,7 +9,7 @@ It starts at the tip and never backfills. To act on your own rows, [read the sub
 
 ## Ask Your Agent
 
-<PromptBlock code="Send every sBTC deposit to `https://our-app.com/webhooks/sbtc` with Secondlayer Webhooks. Read https://www.secondlayer.tools/docs/webhooks.md first. Create it with `secondlayer webhooks create` and the `sbtc_deposit` trigger, verify the ed25519 signature in our handler, and send a test with `secondlayer webhooks test --post`." />
+<PromptBlock code="Help me start using Secondlayer Webhooks in this project. Read https://www.secondlayer.tools/docs/webhooks.md first. A webhook sends a signed POST to our endpoint when a matching chain event lands; it starts at the tip and never backfills. Before writing code, ask me which events should trigger it and which route receives them. If I'm not sure, suggest a few triggers that fit this project, such as transfers of one token, calls to one contract, or sBTC deposits. Then create it, verify the signature in the handler, and send a test delivery with `secondlayer webhooks test --post`." />
 
 ## Create a Webhook
 
