@@ -619,7 +619,7 @@ Connect an Agent (hub).
 | Hubs (Get Started, Connect an Agent, Guides) | lede, prompt or command, card grids | 250 |
 | Guides | step by step, Code Hike annotations kept | 800 |
 
-Get Started runs H1, lede, Quick Start (prompt), Keys and Billing, then card sections. The docs
+Get Started runs H1, lede, Quick Start (prompt, with one line linking Keys and Billing), Pick a Product, Core Concepts, Run It Yourself, Work with Agents (card sections). Keys and Billing is its own CORE page at `/docs/authentication`. The docs
 total stays at or under 8,900 prose words (API, SDK reference and changelog not counted).
 
 ### Trail (docs Back bar)
