@@ -11,7 +11,7 @@
  */
 
 import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import { bytesToHex, concatBytes, hexToBytes } from "@noble/hashes/utils.js";
 
 export interface TxInput {
 	/** Big-endian (display order) txid of the spent output, all-zero for coinbase. */
@@ -144,17 +144,6 @@ function u64leBytes(n: bigint): Uint8Array {
 	return b;
 }
 
-function concatBytes(chunks: Uint8Array[]): Uint8Array {
-	const total = chunks.reduce((n, c) => n + c.length, 0);
-	const out = new Uint8Array(total);
-	let offset = 0;
-	for (const c of chunks) {
-		out.set(c, offset);
-		offset += c.length;
-	}
-	return out;
-}
-
 /** Reverses byte order and hex-encodes — bitcoind displays hashes in this order. */
 function displayHex(internalOrderBytes: Uint8Array): string {
 	return bytesToHex(Uint8Array.from(internalOrderBytes).reverse());
@@ -261,7 +250,7 @@ function parseTx(r: ByteReader): ParsedTx {
 	}
 	parts.push(u32leBytes(locktime));
 
-	const txidBytes = doubleSha256(concatBytes(parts));
+	const txidBytes = doubleSha256(concatBytes(...parts));
 	const txid = displayHex(txidBytes);
 
 	// Full wire serialization (including the segwit marker/flag/witness, when

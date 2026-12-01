@@ -8,7 +8,7 @@
 //     bun test src/follow.test.ts
 import { beforeEach, describe, expect, test } from "bun:test";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import { bytesToHex, concatBytes, hexToBytes } from "@noble/hashes/utils.js";
 import { Kysely, sql } from "kysely";
 import { PostgresJSDialect } from "kysely-postgres-js";
 import postgres from "postgres";
@@ -143,20 +143,9 @@ function u64le(n: bigint): Uint8Array {
 	new DataView(b.buffer).setBigUint64(0, n, true);
 	return b;
 }
-function concatBytes(chunks: Uint8Array[]): Uint8Array {
-	const total = chunks.reduce((n, c) => n + c.length, 0);
-	const out = new Uint8Array(total);
-	let offset = 0;
-	for (const c of chunks) {
-		out.set(c, offset);
-		offset += c.length;
-	}
-	return out;
-}
-
 function buildCoinbaseTx(nonce: number): Uint8Array {
 	const scriptSig = u32le(nonce); // arbitrary bytes, just makes the txid unique per block
-	return concatBytes([
+	return concatBytes(
 		u32le(1), // version
 		Uint8Array.of(1), // input count
 		new Uint8Array(32), // prevTxid = 0 (coinbase)
@@ -168,7 +157,7 @@ function buildCoinbaseTx(nonce: number): Uint8Array {
 		u64le(0n), // value
 		Uint8Array.of(0), // empty scriptPubKey
 		u32le(0), // locktime
-	]);
+	);
 }
 
 /** A coinbase-only block chained from `prevHashDisplay` — real enough to satisfy `verifyBlockIntegrity`/`checkContinuity`, with zero Runes activity. */
@@ -179,16 +168,16 @@ function buildBlock(
 ): { hex: string; hash: string } {
 	const coinbase = buildCoinbaseTx(nonce);
 	const merkleRoot = doubleSha256(coinbase); // single-tx block: root == that tx's own internal-order hash
-	const header = concatBytes([
+	const header = concatBytes(
 		u32le(1), // version
 		reversed(hexToBytes(prevHashDisplay)),
 		merkleRoot,
 		u32le(time),
 		u32le(0), // bits
 		u32le(0), // nonce
-	]);
+	);
 	const hash = bytesToHex(reversed(doubleSha256(header)));
-	const hex = bytesToHex(concatBytes([header, Uint8Array.of(1), coinbase]));
+	const hex = bytesToHex(concatBytes(header, Uint8Array.of(1), coinbase));
 	return { hex, hash };
 }
 

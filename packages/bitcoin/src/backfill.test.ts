@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import { bytesToHex, concatBytes, hexToBytes } from "@noble/hashes/utils.js";
 import { sql } from "kysely";
 import {
 	ContinuityError,
@@ -38,19 +38,9 @@ function u64le(n: bigint): Uint8Array {
 	new DataView(b.buffer).setBigUint64(0, n, true);
 	return b;
 }
-function concatBytes(chunks: Uint8Array[]): Uint8Array {
-	const total = chunks.reduce((n, c) => n + c.length, 0);
-	const out = new Uint8Array(total);
-	let offset = 0;
-	for (const c of chunks) {
-		out.set(c, offset);
-		offset += c.length;
-	}
-	return out;
-}
 function buildCoinbaseTx(nonce: number): Uint8Array {
 	const scriptSig = u32le(nonce);
-	return concatBytes([
+	return concatBytes(
 		u32le(1),
 		Uint8Array.of(1),
 		new Uint8Array(32),
@@ -62,7 +52,7 @@ function buildCoinbaseTx(nonce: number): Uint8Array {
 		u64le(0n),
 		Uint8Array.of(0),
 		u32le(0),
-	]);
+	);
 }
 function buildBlock(
 	prevHashDisplay: string,
@@ -70,16 +60,16 @@ function buildBlock(
 ): { hex: string; hash: string } {
 	const coinbase = buildCoinbaseTx(nonce);
 	const merkleRoot = doubleSha256(coinbase);
-	const header = concatBytes([
+	const header = concatBytes(
 		u32le(1),
 		reversed(hexToBytes(prevHashDisplay)),
 		merkleRoot,
 		u32le(1_700_000_000 + nonce),
 		u32le(0),
 		u32le(0),
-	]);
+	);
 	const hash = bytesToHex(reversed(doubleSha256(header)));
-	const hex = bytesToHex(concatBytes([header, Uint8Array.of(1), coinbase]));
+	const hex = bytesToHex(concatBytes(header, Uint8Array.of(1), coinbase));
 	return { hex, hash };
 }
 function sleep(ms: number): Promise<void> {

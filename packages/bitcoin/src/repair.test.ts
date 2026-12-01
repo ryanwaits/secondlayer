@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 // `resolveRepairForRow`/`repairRows` against a stub RPC returning real raw
 // tx hex (built by hand below, the same wire format `getrawtransaction
 // <txid> false` returns) — no live bitcoind, no Postgres.
-import { bytesToHex } from "@noble/hashes/utils.js";
+import { bytesToHex, concatBytes } from "@noble/hashes/utils.js";
 import { sql } from "kysely";
 import { migrateToLatest } from "./db/migrate.ts";
 import { openStore } from "./db/store.ts";
@@ -70,17 +70,6 @@ function compactSize(n: number): Uint8Array {
 		throw new Error("test helper only supports small compact sizes");
 	return Uint8Array.of(n);
 }
-function concatBytes(chunks: Uint8Array[]): Uint8Array {
-	const total = chunks.reduce((sum, c) => sum + c.length, 0);
-	const out = new Uint8Array(total);
-	let offset = 0;
-	for (const c of chunks) {
-		out.set(c, offset);
-		offset += c.length;
-	}
-	return out;
-}
-
 /**
  * A minimal legacy (non-segwit) raw tx: one dummy input, one output carrying
  * `script`. Exactly the wire format `getrawtransaction <txid> false` returns
@@ -88,7 +77,7 @@ function concatBytes(chunks: Uint8Array[]): Uint8Array {
  */
 function buildRawEtchingTxHex(script: Uint8Array): string {
 	return bytesToHex(
-		concatBytes([
+		concatBytes(
 			le32(1), // version
 			compactSize(1), // input count
 			new Uint8Array(32), // prevTxid (dummy, all-zero)
@@ -100,7 +89,7 @@ function buildRawEtchingTxHex(script: Uint8Array): string {
 			compactSize(script.length),
 			script,
 			le32(0), // locktime
-		]),
+		),
 	);
 }
 

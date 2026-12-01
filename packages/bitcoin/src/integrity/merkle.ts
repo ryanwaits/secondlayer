@@ -1,3 +1,4 @@
+import { concatBytes } from "@noble/hashes/utils.js";
 /**
  * Block integrity: Bitcoin's txid merkle root and the BIP-141 witness
  * commitment. Not a port of any ord file — ord relies on the `bitcoin` crate
@@ -33,17 +34,6 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
 	return true;
 }
 
-function concatBytes(chunks: Uint8Array[]): Uint8Array {
-	const total = chunks.reduce((n, c) => n + c.length, 0);
-	const out = new Uint8Array(total);
-	let offset = 0;
-	for (const c of chunks) {
-		out.set(c, offset);
-		offset += c.length;
-	}
-	return out;
-}
-
 /**
  * Bitcoin's merkle root algorithm over internal-byte-order hashes: pairwise
  * `doubleSha256(a‖b)`, duplicating the last hash when a level is odd, until
@@ -61,7 +51,7 @@ export function merkleRoot(hashes: Uint8Array[]): Uint8Array {
 			// biome-ignore lint/style/noNonNullAssertion: i < level.length by loop bound
 			const a = level[i]!;
 			const b = i + 1 < level.length ? (level[i + 1] as Uint8Array) : a;
-			next.push(doubleSha256(concatBytes([a, b])));
+			next.push(doubleSha256(concatBytes(a, b)));
 		}
 		level = next;
 	}
@@ -128,7 +118,7 @@ export function verifyBlockIntegrity(block: ParsedBlock): void {
 			);
 		}
 
-		const expected = doubleSha256(concatBytes([witnessRoot, reserved]));
+		const expected = doubleSha256(concatBytes(witnessRoot, reserved));
 		const commitment = commitmentScript.slice(6, 38);
 		if (!bytesEqual(expected, commitment)) {
 			throw new WitnessCommitmentError(

@@ -13,7 +13,7 @@
  */
 
 import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import { bytesToHex, concatBytes, hexToBytes } from "@noble/hashes/utils.js";
 import { runeIdCompare, runeIdFromString } from "../runes/rune_id.ts";
 import {
 	type RuneEvent,
@@ -23,17 +23,6 @@ import {
 
 /** `d_{839999}` — the chain's seed, one block before the Runes activation height (840,000). */
 export const GENESIS_DIGEST = new Uint8Array(32);
-
-function concatBytes(chunks: Uint8Array[]): Uint8Array {
-	const total = chunks.reduce((n, c) => n + c.length, 0);
-	const out = new Uint8Array(total);
-	let offset = 0;
-	for (const c of chunks) {
-		out.set(c, offset);
-		offset += c.length;
-	}
-	return out;
-}
 
 /** bitcoind's display-order block hash (hex) -> internal (natural hash) byte order, by reversing — the inverse of `block.ts`'s `displayHex`. */
 export function internalBytesFromDisplayHash(displayHash: string): Uint8Array {
@@ -171,7 +160,7 @@ export function computeBlockDigest(
 	delta: string,
 ): Uint8Array {
 	const deltaHash = sha256(new TextEncoder().encode(delta));
-	return sha256(concatBytes([previousDigest, blockHashInternal, deltaHash]));
+	return sha256(concatBytes(previousDigest, blockHashInternal, deltaHash));
 }
 
 export interface BlockDigestRow {
