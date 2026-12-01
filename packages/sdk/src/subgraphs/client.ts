@@ -25,6 +25,7 @@ import type {
 	WhereInput,
 } from "@secondlayer/subgraphs";
 import { BaseClient, buildQuery, seg } from "../base.ts";
+import { defaultSleep as sleep } from "../streams/consumer.ts";
 import { readSse } from "../streams/subscribe.ts";
 import {
 	type DeclaredColumns,
@@ -109,21 +110,6 @@ function rowBlockHeight(row: unknown): number | undefined {
 	if (typeof raw !== "number" && typeof raw !== "string") return undefined;
 	const height = Number(raw);
 	return Number.isFinite(height) ? height : undefined;
-}
-
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
-	return new Promise((resolve) => {
-		if (signal.aborted) return resolve();
-		const onAbort = () => {
-			clearTimeout(timer);
-			resolve();
-		};
-		const timer = setTimeout(() => {
-			signal.removeEventListener("abort", onAbort);
-			resolve();
-		}, ms);
-		signal.addEventListener("abort", onAbort, { once: true });
-	});
 }
 
 function buildSubgraphQueryString(

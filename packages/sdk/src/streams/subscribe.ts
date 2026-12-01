@@ -1,5 +1,6 @@
 import { ed25519 } from "@secondlayer/shared";
 import { buildQuery } from "../base.ts";
+import { defaultSleep as sleep } from "./consumer.ts";
 import {
 	StreamsServerError,
 	StreamsSignatureError,
@@ -288,21 +289,6 @@ export async function readSse(opts: {
 	)) {
 		await opts.onFrame(frame);
 	}
-}
-
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
-	return new Promise((resolve) => {
-		if (signal.aborted) return resolve();
-		const onAbort = () => {
-			clearTimeout(timer);
-			resolve();
-		};
-		const timer = setTimeout(() => {
-			signal.removeEventListener("abort", onAbort);
-			resolve();
-		}, ms);
-		signal.addEventListener("abort", onAbort, { once: true });
-	});
 }
 
 async function readWithStaleTimer<R extends { read(): Promise<unknown> }>(
