@@ -1,5 +1,14 @@
 # @secondlayer/api
 
+## 1.64.32
+
+### Patch Changes
+
+- Updated dependencies [5c8a871]
+- Updated dependencies [ce98108]
+  - @secondlayer/bitcoin@0.0.5
+  - @secondlayer/sdk@20.5.4
+
 ## 1.64.31
 
 ### Patch Changes

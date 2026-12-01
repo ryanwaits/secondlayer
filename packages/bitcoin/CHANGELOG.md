@@ -1,5 +1,11 @@
 # @secondlayer/bitcoin
 
+## 0.0.5
+
+### Patch Changes
+
+- 5c8a871: Byte concatenation for txid, merkle and integrity digests uses `@noble/hashes`.
+
 ## 0.0.4
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @secondlayer/sdk
 
+## 20.5.4
+
+### Patch Changes
+
+- ce98108: Streams subscribe and subgraph polling share one abortable sleep.
+
 ## 20.5.3
 
 ### Patch Changes
