@@ -1,11 +1,11 @@
 /** Idle time after which an HTTP MCP session is closed. */
-export const SESSION_IDLE_TTL_MS = 30 * 60 * 1000;
+export const SESSION_IDLE_TTL_MS: number = 30 * 60 * 1000;
 
 /** How often the sweep looks for idle sessions. */
-export const SESSION_SWEEP_INTERVAL_MS = 60 * 1000;
+export const SESSION_SWEEP_INTERVAL_MS: number = 60 * 1000;
 
 /** Maximum concurrent HTTP MCP sessions retained before returning 503. */
-export const MAX_SESSIONS = 256;
+export const MAX_SESSIONS: number = 256;
 
 interface Closable {
 	close(): Promise<void>;
