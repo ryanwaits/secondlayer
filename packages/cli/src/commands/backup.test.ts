@@ -3,9 +3,13 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtemp, open, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { sha256File } from "../lib/fs.ts";
-import { checkRestoredScope, pgRestoreInvocation } from "./backup.ts";
+import {
+	checkRestoredScope,
+	pgRestoreInvocation,
+	safeManifestPath,
+} from "./backup.ts";
 
 /**
  * The parts of backup/restore that decide whether a bundle is usable: the
@@ -129,5 +133,32 @@ describe("post-restore scope check", () => {
 				{ fromHeight: 100, toHeight: 5_000 },
 			),
 		).toEqual({ ok: true });
+	});
+});
+
+describe("safeManifestPath", () => {
+	test("allows plain filenames within the bundle directory", () => {
+		const root = resolve("/tmp/bundle-dir");
+		expect(safeManifestPath(root, "db.dump")).toBe(`${root}${sep}db.dump`);
+		expect(safeManifestPath(root, "secrets.enc")).toBe(
+			`${root}${sep}secrets.enc`,
+		);
+	});
+
+	test("refuses parent traversal, absolute paths, dot segments, and nested paths", () => {
+		const root = resolve("/tmp/bundle-dir");
+		for (const bad of [
+			"../../etc/passwd",
+			"/tmp/evil",
+			".",
+			"..",
+			"",
+			"nested/db.dump",
+			"a\\b",
+		]) {
+			expect(() => safeManifestPath(root, bad)).toThrow(
+				/refusing unsafe manifest path/,
+			);
+		}
 	});
 });

@@ -56,16 +56,11 @@ export function applyApiKeyFlag(apiKey: string): void {
 export async function resolveAuth(): Promise<ResolvedAuth> {
 	const apiUrl = resolveApiUrl();
 
-	const envKey = resolveEnvKey();
-	if (envKey) {
-		return { apiUrl, ephemeralKey: envKey, fromEnv: true };
+	if (!isMerchantUrl(apiUrl)) {
+		const envKey = resolveApiKey(undefined, apiUrl);
+		return { apiUrl, ephemeralKey: envKey ?? "", fromEnv: true };
 	}
 
-	if (isOssMode()) {
-		return { apiUrl, ephemeralKey: "", fromEnv: true };
-	}
-
-	// The login is for your hosted account: never send it to another server.
 	const session =
 		sessionKey(apiUrl) === sessionKey(resolveArchiveOpsUrl())
 			? await readSession()

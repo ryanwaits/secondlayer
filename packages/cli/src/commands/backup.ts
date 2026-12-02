@@ -12,7 +12,7 @@ import {
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve, sep } from "node:path";
 import { closeDb, getDb, sql } from "@secondlayer/shared/db";
 import {
 	type BackupManifest,
@@ -340,6 +340,26 @@ export function attachRestoreCommand(cmd: Command): Command {
 		});
 }
 
+export function safeManifestPath(dir: string, rel: string): string {
+	const root = resolve(dir);
+	if (
+		typeof rel !== "string" ||
+		rel.length === 0 ||
+		rel === "." ||
+		rel === ".." ||
+		basename(rel) !== rel ||
+		rel.includes("\\")
+	) {
+		throw new Error(`refusing unsafe manifest path: ${String(rel)}`);
+	}
+	const target = resolve(root, rel);
+	const prefix = root.endsWith(sep) ? root : `${root}${sep}`;
+	if (!target.startsWith(prefix)) {
+		throw new Error(`refusing unsafe manifest path: ${rel}`);
+	}
+	return target;
+}
+
 async function runRestore(opts: {
 	from: string;
 	passphrase?: string;
@@ -358,7 +378,13 @@ async function runRestore(opts: {
 		readFileSync(manifestPath, "utf8"),
 	) as BackupManifest;
 
-	const dumpPath = join(dir, manifest.db?.file ?? DB_FILE);
+	let dumpPath: string;
+	try {
+		dumpPath = safeManifestPath(dir, manifest.db?.file ?? DB_FILE);
+	} catch (err) {
+		printError(err instanceof Error ? err.message : String(err));
+		process.exit(BACKUP_EXIT.REFUSED);
+	}
 	if (manifest.db && (await sha256File(dumpPath)) !== manifest.db.sha256) {
 		printError(
 			"the database dump does not match the digest in the manifest; this bundle is corrupt or truncated",
@@ -366,12 +392,16 @@ async function runRestore(opts: {
 		process.exit(BACKUP_EXIT.REFUSED);
 	}
 
-	// The key that matters is the one THIS instance will run with, not the one
-	// inside the bundle — checking the bundle against its own key would always
-	// pass and prove nothing.
 	const envKey = readSecretsKey();
 	let bundleKey: string | undefined;
 	if (manifest.secrets) {
+		let secretsPath: string;
+		try {
+			secretsPath = safeManifestPath(dir, manifest.secrets.file);
+		} catch (err) {
+			printError(err instanceof Error ? err.message : String(err));
+			process.exit(BACKUP_EXIT.REFUSED);
+		}
 		const passphrase =
 			opts.passphrase ?? process.env.SECONDLAYER_BACKUP_PASSPHRASE ?? "";
 		if (!passphrase) {
@@ -381,10 +411,7 @@ async function runRestore(opts: {
 			process.exit(BACKUP_EXIT.REFUSED);
 		}
 		try {
-			const env = decryptBundle(
-				readFileSync(join(dir, manifest.secrets.file)),
-				passphrase,
-			);
+			const env = decryptBundle(readFileSync(secretsPath), passphrase);
 			bundleKey = env
 				.split("\n")
 				.find((l) => l.startsWith("SECONDLAYER_SECRETS_KEY="))
