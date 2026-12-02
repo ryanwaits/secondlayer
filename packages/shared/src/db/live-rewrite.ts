@@ -605,9 +605,13 @@ async function tableExists(db: LiveRewriteDb, name: string): Promise<boolean> {
 export async function inTransaction<T>(
 	db: LiveRewriteDb,
 	fn: (trx: LiveRewriteDb) => Promise<T>,
+	isolationLevel?: "repeatable read",
 ): Promise<T> {
 	if (db.isTransaction) return fn(db);
-	return db.transaction().execute(fn);
+	const builder = db.transaction();
+	return (
+		isolationLevel ? builder.setIsolationLevel(isolationLevel) : builder
+	).execute(fn);
 }
 
 async function lockRewrite(db: LiveRewriteDb, table: string): Promise<void> {
@@ -727,46 +731,51 @@ export async function applyDirtyHeights(
 ): Promise<number> {
 	const limit = opts.maxHeights ?? DEFAULT_DIRTY_BATCH_HEIGHTS;
 	const next = sql.table(nextTableName(spec.table));
-	return inTransaction(db, async (trx) => {
-		await lockRewrite(trx, spec.table);
-		const progress = await sql<{ copied_below: number }>`
-			SELECT copied_below::int AS copied_below
-			  FROM live_rewrite_progress WHERE table_name = ${spec.table}
-		`.execute(trx);
-		const copiedBelow = progress.rows[0]?.copied_below ?? 0;
-		const high = await sql<{ max: number | null }>`
-			SELECT max(id)::float8 AS max FROM live_rewrite_dirty
-			 WHERE table_name = ${spec.table}
-		`.execute(trx);
-		const ceiling = high.rows[0]?.max;
-		if (ceiling === null || ceiling === undefined) return 0;
-
-		const distinct = await sql<{ block_height: number }>`
-			SELECT DISTINCT block_height::int AS block_height
-			  FROM live_rewrite_dirty
-			 WHERE table_name = ${spec.table} AND id <= ${ceiling}
-			 ORDER BY 1
-			 LIMIT ${limit}
-		`.execute(trx);
-		const heights = distinct.rows.map((r) => r.block_height);
-		if (heights.length === 0) return 0;
-
-		const applicable = heights.filter((h) => h < copiedBelow);
-		if (applicable.length > 0) {
-			await sql`
-				DELETE FROM ${next} WHERE block_height = ANY(ARRAY[${sql.join(applicable)}]::bigint[])
+	return inTransaction(
+		db,
+		async (trx) => {
+			await lockRewrite(trx, spec.table);
+			const progress = await sql<{ copied_below: number }>`
+				SELECT copied_below::int AS copied_below
+				  FROM live_rewrite_progress WHERE table_name = ${spec.table}
 			`.execute(trx);
-			for (const run of contiguousRuns(applicable)) {
-				await copyWindow(trx, spec, run.from, run.to);
+			const copiedBelow = progress.rows[0]?.copied_below ?? 0;
+
+			const distinct = await sql<{ block_height: number }>`
+				SELECT DISTINCT block_height::int AS block_height
+				  FROM live_rewrite_dirty
+				 WHERE table_name = ${spec.table}
+				 ORDER BY 1
+				 LIMIT ${limit}
+			`.execute(trx);
+			const heights = distinct.rows.map((r) => r.block_height);
+			if (heights.length === 0) return 0;
+
+			const markers = await sql<{ id: string }>`
+				SELECT id::text AS id FROM live_rewrite_dirty
+				 WHERE table_name = ${spec.table}
+				   AND block_height = ANY(ARRAY[${sql.join(heights)}]::bigint[])
+			`.execute(trx);
+			const ids = markers.rows.map((r) => r.id);
+
+			const applicable = heights.filter((h) => h < copiedBelow);
+			if (applicable.length > 0) {
+				await sql`
+					DELETE FROM ${next} WHERE block_height = ANY(ARRAY[${sql.join(applicable)}]::bigint[])
+				`.execute(trx);
+				for (const run of contiguousRuns(applicable)) {
+					await copyWindow(trx, spec, run.from, run.to);
+				}
 			}
-		}
-		await sql`
-			DELETE FROM live_rewrite_dirty
-			 WHERE table_name = ${spec.table} AND id <= ${ceiling}
-			   AND block_height = ANY(ARRAY[${sql.join(heights)}]::bigint[])
-		`.execute(trx);
-		return heights.length;
-	});
+			await sql`
+				DELETE FROM live_rewrite_dirty
+				 WHERE table_name = ${spec.table}
+				   AND id = ANY(ARRAY[${sql.join(ids)}]::bigint[])
+			`.execute(trx);
+			return heights.length;
+		},
+		"repeatable read",
+	);
 }
 
 export async function drainDirtyHeights(

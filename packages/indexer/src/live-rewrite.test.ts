@@ -361,6 +361,56 @@ describe.skipIf(!HAS_DB)("live table rewrite", () => {
 		await run(spec, "abort");
 	});
 
+	test("a dirty marker committed mid-batch survives and is copied on the next pass", async () => {
+		const table = "toy_midbatch";
+		const base = toySpec(table);
+		await createToy(table);
+		await insertRows(table, [[1, 0, "x"]]);
+		await run(base, "prepare");
+		await run(base, "copy", { maxWindows: 1 });
+		await sql`DELETE FROM live_rewrite_dirty WHERE table_name = ${table}`.execute(
+			db,
+		);
+
+		const writer = await client.reserve();
+		await writer.unsafe("BEGIN");
+		await writer.unsafe(`INSERT INTO ${table} VALUES (1, 5, 'late')`);
+		await insertRows(table, [[1, 6, "committed"]]);
+
+		let commitWriter: Promise<unknown> = Promise.resolve();
+		const spec: LiveRewriteSpec = {
+			...base,
+			copyRange: (lo, hi) => {
+				commitWriter = (async () => {
+					await new Promise((resolve) => setTimeout(resolve, 50));
+					await writer.unsafe("COMMIT");
+					writer.release();
+				})();
+				return sql`
+					INSERT INTO ${sql.table(`${table}_next`)} (block_height, ordinal, payload_len, payload)
+					SELECT block_height, ordinal, length(payload), payload
+					  FROM ${sql.table(table)}, (SELECT pg_sleep(0.3)) s
+					 WHERE block_height >= ${lo} AND block_height < ${hi}
+				`;
+			},
+		};
+
+		expect(await applyDirtyHeights(db, spec)).toBe(1);
+		await commitWriter;
+
+		const remaining = await sql<{ n: number }>`
+			SELECT count(*)::int AS n FROM live_rewrite_dirty WHERE table_name = ${table}
+		`.execute(db);
+		expect(remaining.rows[0]?.n).toBe(1);
+		expect(await applyDirtyHeights(db, base)).toBe(1);
+		const copied = await sql<{ n: number }>`
+			SELECT count(*)::int AS n FROM ${sql.table(`${table}_next`)}
+			 WHERE block_height = 1
+		`.execute(db);
+		expect(copied.rows[0]?.n).toBe(3);
+		await run(base, "abort");
+	});
+
 	test("a copy whose source rows are not all carried fails loudly", async () => {
 		const table = "toy_lossy";
 		const base = toySpec(table);
