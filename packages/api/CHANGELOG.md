@@ -1,5 +1,11 @@
 # @secondlayer/api
 
+## 1.64.33
+
+### Patch Changes
+
+- 01858a1: Streams, Index and Webhooks resolve rune names through one lookup.
+
 ## 1.64.32
 
 ### Patch Changes

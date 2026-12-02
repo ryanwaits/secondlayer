@@ -1,6 +1,6 @@
 {
 	"name": "@secondlayer/api",
-	"version": "1.64.32",
+	"version": "1.64.33",
 	"private": true,
 	"type": "module",
 	"main": "./src/index.ts",
