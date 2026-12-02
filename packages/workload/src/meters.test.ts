@@ -211,8 +211,8 @@ describe("sampleMemoryGbHour / sampleStorageGbDay", () => {
 
 	test("storage: bytes converted to GB", async () => {
 		const item = await sampleStorageGbDay("acct_1", async () => 5 * 1024 ** 3);
-		expect(item.unit).toBe("storage.gb_day");
-		expect(item.quantity).toBeCloseTo(5, 6);
+		expect(item?.unit).toBe("storage.gb_day");
+		expect(item?.quantity).toBeCloseTo(5, 6);
 	});
 
 	test("a webhook-only stack idling at 100 MB bills the $5/mo floor", async () => {
@@ -265,12 +265,16 @@ describe("sampleMemoryGbHour / sampleStorageGbDay", () => {
 		expect(item.observedQuantity).toBeCloseTo(2, 6);
 	});
 
+	test("storage: an unreachable database yields no sample", async () => {
+		expect(await sampleStorageGbDay("acct_1", async () => null)).toBeNull();
+	});
+
 	test("storage: occurredAt is pinned to the sample time", async () => {
 		const before = Date.now();
 		const item = await sampleStorageGbDay("acct_1", async () => 5 * 1024 ** 3);
 		const after = Date.now();
-		expect(item.occurredAt).toBeDefined();
-		const occurredAtMs = Date.parse(item.occurredAt as string);
+		expect(item?.occurredAt).toBeDefined();
+		const occurredAtMs = Date.parse(item?.occurredAt as string);
 		expect(occurredAtMs).toBeGreaterThanOrEqual(before);
 		expect(occurredAtMs).toBeLessThanOrEqual(after);
 	});
@@ -1222,13 +1226,13 @@ describe("sampleTenantDatabaseBytes (review fix 4)", () => {
 		expect(seenArgs).toContain("psql");
 	});
 
-	test("a non-zero exit → 0 bytes, not a thrown error", async () => {
+	test("a non-zero exit → null, not a thrown error", async () => {
 		const runDocker = async () => ({
 			code: 1,
 			stdout: "",
 			stderr: "no such container",
 		});
-		expect(await sampleTenantDatabaseBytes("acct1234", runDocker)).toBe(0);
+		expect(await sampleTenantDatabaseBytes("acct1234", runDocker)).toBeNull();
 	});
 });
 

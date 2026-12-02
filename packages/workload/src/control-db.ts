@@ -480,7 +480,7 @@ export async function listTenantsDueStorageSample(
 ): Promise<TenantRow[]> {
 	return db<TenantRow[]>`
 		SELECT * FROM tenants
-		WHERE state = 'running'
+		WHERE state IN ('running', 'stopped')
 			AND (last_storage_sample_day IS NULL OR last_storage_sample_day < ${utcDay(now)}::date)
 		ORDER BY created_at ASC
 	`;

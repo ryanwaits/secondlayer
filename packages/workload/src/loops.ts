@@ -124,13 +124,13 @@ export interface StorageSampleTick {
 	drain: (timeoutMs: number) => Promise<boolean>;
 }
 
-/** Samples every running tenant that has no sample for today's UTC day, flushes
+/** Samples every running or stopped tenant that has no sample for today's UTC day, flushes
  *  it, and records the day only once the platform accepted the row. A failed
  *  flush leaves the tenant due, so the next tick samples and sends it again
  *  under the same idempotency key. */
 export function createStorageSampleTick(deps: {
 	db: postgres.Sql;
-	sampleBytes: (accountId: string) => Promise<number>;
+	sampleBytes: (accountId: string) => Promise<number | null>;
 	flush: (items: MeterBatchItem[]) => Promise<MeterBatchItem[]>;
 	now?: () => Date;
 	onSkip?: () => void;
@@ -151,9 +151,17 @@ export function createStorageSampleTick(deps: {
 		const fresh: MeterBatchItem[] = [];
 		for (const tenant of due) {
 			try {
-				fresh.push(
-					await sampleStorageGbDay(tenant.account_id, deps.sampleBytes),
+				const item = await sampleStorageGbDay(
+					tenant.account_id,
+					deps.sampleBytes,
 				);
+				if (item) fresh.push(item);
+				else {
+					logger.debug("workload.meters.storage_sample_unreachable", {
+						accountId: tenant.account_id,
+						state: tenant.state,
+					});
+				}
 			} catch (err) {
 				logger.error("workload.meters.storage_sample_failed", {
 					accountId: tenant.account_id,

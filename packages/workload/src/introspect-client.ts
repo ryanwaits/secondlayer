@@ -17,9 +17,6 @@ export type IntrospectResult =
 			 *  (or an api that predates the field, so reads stay free during a
 			 *  rolling deploy). */
 			apiKeyId: string | null;
-			/** Whether hosted subgraph reads made with this credential bill:
-			 *  account keys and CLI sessions yes, dashboard sessions no. Falls
-			 *  back to `apiKeyId !== null` against an api that predates it. */
 			meterReads: boolean;
 			creditsStopReason: "credits" | "cap" | null;
 	  }

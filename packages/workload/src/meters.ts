@@ -411,9 +411,10 @@ export async function sampleMemoryGbHour(
  *  update, so this can run more than once a day without over-billing). */
 export async function sampleStorageGbDay(
 	accountId: string,
-	sampleDatabaseBytes: (accountId: string) => Promise<number>,
-): Promise<MeterBatchItem> {
+	sampleDatabaseBytes: (accountId: string) => Promise<number | null>,
+): Promise<MeterBatchItem | null> {
 	const bytes = await sampleDatabaseBytes(accountId);
+	if (bytes === null) return null;
 	const gb = bytes / 1024 ** 3;
 	// Same fix as `sampleMemoryGbHour`: pin `occurredAt` to the sample time,
 	// not whenever a retried flush happens to land.
@@ -650,7 +651,7 @@ export function parsePgDatabaseSizeOutput(output: string): number {
 export async function sampleTenantDatabaseBytes(
 	acct8: string,
 	runDocker: RunDocker = spawnDocker,
-): Promise<number> {
+): Promise<number | null> {
 	const result = await runDocker([
 		"exec",
 		`tenant-${acct8}-postgres-1`,
@@ -662,7 +663,7 @@ export async function sampleTenantDatabaseBytes(
 		"-tAc",
 		"SELECT pg_database_size('secondlayer')",
 	]);
-	if (result.code !== 0) return 0;
+	if (result.code !== 0) return null;
 	return parsePgDatabaseSizeOutput(result.stdout);
 }
 
