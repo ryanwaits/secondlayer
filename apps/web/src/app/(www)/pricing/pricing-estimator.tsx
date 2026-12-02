@@ -145,7 +145,6 @@ export function PricingEstimator() {
 					value={storage}
 					max={STORAGE_GB.length - 1}
 					display={`${storageGb} GB`}
-					disabled={!running}
 					onChange={setStorage}
 				/>
 				<Slider

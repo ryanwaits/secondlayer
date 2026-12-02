@@ -151,7 +151,7 @@ export function stackCell(
 				perDay: "$0.00",
 				gb,
 				points,
-				caption: "Every webhook is paused, so it isn't billed.",
+				caption: "Every webhook is paused, so memory isn't billed.",
 			};
 		// Credits are there and webhooks aren't paused: the 5-minute credits
 		// poll (or the next request) restarts it, and this state can also lag a

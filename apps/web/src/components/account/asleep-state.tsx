@@ -38,8 +38,8 @@ export function AsleepState({
 			<div className="wh-asleep-c">
 				<p className="wh-asleep-t">Your hosted stack is asleep</p>
 				<p className="wh-asleep-l">
-					Every webhook is paused, so the stack stopped and isn't billed. Wake
-					it to see your {noun}
+					Every webhook is paused, so the stack stopped. Memory isn't billed,
+					storage still is. Wake it to see your {noun}
 					{noun === "webhooks" ? " and resume one" : ""}.
 				</p>
 				<button

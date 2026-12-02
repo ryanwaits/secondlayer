@@ -88,7 +88,7 @@ export function estimateMonth(input: MonthInput): MonthEstimate {
 				STACK_FLOOR_USD_PER_MONTH[hasSubgraphs ? "subgraphs" : "webhooks"],
 			)
 		: 0;
-	const storageUsd = running ? storageGb * STORAGE_USD_PER_GB_MONTH : 0;
+	const storageUsd = storageGb * STORAGE_USD_PER_GB_MONTH;
 	const webhooksUsd = running ? (webhookEvents / 1e6) * WEBHOOK_USD_PER_M : 0;
 	const readsUsd =
 		running && hasSubgraphs

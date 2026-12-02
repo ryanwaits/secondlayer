@@ -476,7 +476,7 @@ export function OverviewBody({
 					Your hosted stack stopped.
 				</StatusSentence>
 			) : rows === null && asleep ? (
-				<StatusSentence sub="Every webhook is paused, so it isn't billed. Wake it from Webhooks.">
+				<StatusSentence sub="Every webhook is paused, so memory isn't billed. Wake it from Webhooks.">
 					Your hosted stack is asleep.
 				</StatusSentence>
 			) : rows === null ? (

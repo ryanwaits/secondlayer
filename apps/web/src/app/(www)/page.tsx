@@ -91,7 +91,7 @@ const TILES: readonly { icon: ReactNode; title: string; body: ReactNode }[] = [
 			</TileIcon>
 		),
 		title: "Idle is free",
-		body: "A stopped stack costs nothing. The first 100,000 reads of your subgraph tables each month are free.",
+		body: "A stopped stack bills only the storage it keeps. The first 100,000 reads of your subgraph tables each month are free.",
 	},
 	{
 		icon: (

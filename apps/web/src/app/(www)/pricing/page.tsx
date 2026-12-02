@@ -32,7 +32,7 @@ import type { ReactNode } from "react";
 import { PricingEstimator } from "./pricing-estimator";
 
 const LEDE =
-	"One meter for chain data, live or history, from Index or Streams. Your hosted stack bills only while it runs. Everything you run yourself costs nothing.";
+	"One meter for chain data, live or history, from Index or Streams. Your hosted stack bills memory only while it runs, and storage for the tables it keeps. Everything you run yourself costs nothing.";
 
 export const metadata: Metadata = socialMeta({
 	title: "Pricing: 1M Stacks rows free every month",
@@ -126,7 +126,7 @@ const FREE_GRID: readonly {
 	{
 		key: "stopped",
 		title: "A stopped stack",
-		body: "Pause or delete every webhook and subgraph and the stack stops within minutes, and so does the memory charge.",
+		body: "Pause or delete every webhook and subgraph and the stack stops within minutes, and so does the memory charge. Storage still bills for the tables it keeps.",
 	},
 	{
 		key: "etag",
@@ -314,7 +314,7 @@ export default function PricingPage() {
 									<td className="note">
 										Webhooks only: {FLOOR_WEBHOOKS}/mo minimum while your stack
 										runs. With subgraphs: {FLOOR_SUBGRAPHS}/mo minimum. A
-										stopped stack bills nothing.
+										stopped stack bills storage only.
 									</td>
 								</tr>
 								<tr>
@@ -460,7 +460,7 @@ export default function PricingPage() {
 							},
 							{
 								q: "Why does the stack have a minimum?",
-								a: `A running stack holds memory whether it's busy or not. Webhooks only: ${FLOOR_WEBHOOKS}/mo minimum while your stack runs. With subgraphs: ${FLOOR_SUBGRAPHS}/mo minimum, since subgraphs add a process that runs your handlers. Pause or delete every webhook and subgraph and the stack stops within minutes, and so does the memory charge. Hitting your spend cap stops it too. There's no charge per webhook.`,
+								a: `A running stack holds memory whether it's busy or not. Webhooks only: ${FLOOR_WEBHOOKS}/mo minimum while your stack runs. With subgraphs: ${FLOOR_SUBGRAPHS}/mo minimum, since subgraphs add a process that runs your handlers. Pause or delete every webhook and subgraph and the stack stops within minutes, and so does the memory charge. Storage still bills for the tables it keeps. Hitting your spend cap stops it too. There's no charge per webhook.`,
 							},
 							{
 								q: "Do subgraph reads cost?",
