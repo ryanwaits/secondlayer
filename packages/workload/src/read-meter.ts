@@ -141,20 +141,24 @@ export function createSseBatchCounter(opts: { now: () => number }): {
 export class ReadCounter {
 	private counts = new Map<
 		string,
-		{ accountId: string; apiKeyId: string; count: number }
+		{ accountId: string; apiKeyId: string | null; count: number }
 	>();
 
-	add(accountId: string, apiKeyId: string, n: number): void {
+	add(accountId: string, apiKeyId: string | null, n: number): void {
 		if (!Number.isFinite(n) || n <= 0) return;
 		const whole = Math.floor(n);
 		if (whole <= 0) return;
-		const key = `${accountId}\0${apiKeyId}`;
+		const key = `${accountId}\0${apiKeyId ?? ""}`;
 		const entry = this.counts.get(key);
 		if (entry) entry.count += whole;
 		else this.counts.set(key, { accountId, apiKeyId, count: whole });
 	}
 
-	drain(): Array<{ accountId: string; apiKeyId: string; count: number }> {
+	drain(): Array<{
+		accountId: string;
+		apiKeyId: string | null;
+		count: number;
+	}> {
 		const out = [...this.counts.values()];
 		this.counts = new Map();
 		return out;

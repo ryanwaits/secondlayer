@@ -447,7 +447,7 @@ export function eventsMeterItem(
  *  window, so usage is attributable per key. */
 export function readsMeterItem(
 	accountId: string,
-	apiKeyId: string,
+	apiKeyId: string | null,
 	count: number,
 	window: MeterWindow,
 ): MeterBatchItem | undefined {
@@ -456,8 +456,12 @@ export function readsMeterItem(
 		accountId,
 		unit: "subgraph.read",
 		quantity: count,
-		apiKeyId,
-		idempotencyKey: windowKey("read", `${accountId}:${apiKeyId}`, window),
+		...(apiKeyId === null ? {} : { apiKeyId }),
+		idempotencyKey: windowKey(
+			"read",
+			`${accountId}:${apiKeyId ?? "session"}`,
+			window,
+		),
 		occurredAt: window.end.toISOString(),
 	};
 }

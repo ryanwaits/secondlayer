@@ -180,6 +180,7 @@ app.post("/token", async (c) => {
 				token_prefix: prefix,
 				account_id: accountId,
 				ip_address: getClientIp(c),
+				kind: "cli",
 			})
 			.execute();
 		const account = await trx

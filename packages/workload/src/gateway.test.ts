@@ -196,6 +196,44 @@ describe("handleGatewayRequest", () => {
 		expect(upstreamCalled).toBe(false);
 	});
 
+	test("credits_ok:false with a spend cap stop → 402 spend_cap_reached", async () => {
+		let upstreamCalled = false;
+		const deps = baseDeps({
+			introspect: new IntrospectClient({
+				appServerUrl: "https://api.secondlayer.tools",
+				workloadHostKey: "wh-key",
+				fetchImpl: async () =>
+					new Response(
+						JSON.stringify({
+							account_id: "acct_1",
+							credits_ok: false,
+							credits_stop_reason: "cap",
+						}),
+						{
+							status: 200,
+							headers: { "content-type": "application/json" },
+						},
+					),
+			}),
+			resolveTenant: async () => "running",
+			fetchImpl: async () => {
+				upstreamCalled = true;
+				return new Response("ok");
+			},
+		});
+		const res = await handleGatewayRequest(
+			deps,
+			req({ auth: "Bearer sk-sl_good" }),
+		);
+		expect(res.status).toBe(402);
+		const body = (await res.json()) as { error: string; top_up_url: string };
+		expect(body.error).toBe("spend_cap_reached");
+		expect(body.top_up_url).toBe(
+			"https://www.secondlayer.tools/account/credits#cap",
+		);
+		expect(upstreamCalled).toBe(false);
+	});
+
 	test("credits_ok:false, no tenant yet, list read → 200 empty, not 402", async () => {
 		const deps = baseDeps({
 			introspect: noCredits(),
@@ -1169,9 +1207,9 @@ describe("subgraph read counting", () => {
 	const ACCOUNT = crypto.randomUUID();
 	const KEY_ID = crypto.randomUUID();
 
-	type Counted = { accountId: string; apiKeyId: string; n: number };
+	type Counted = { accountId: string; apiKeyId: string | null; n: number };
 
-	function introspectWith(apiKeyId: string | null) {
+	function introspectWith(apiKeyId: string | null, meterReads?: boolean) {
 		return new IntrospectClient({
 			appServerUrl: "https://api.secondlayer.tools",
 			workloadHostKey: "wh-key",
@@ -1181,6 +1219,7 @@ describe("subgraph read counting", () => {
 						account_id: ACCOUNT,
 						credits_ok: true,
 						api_key_id: apiKeyId,
+						...(meterReads === undefined ? {} : { meter_reads: meterReads }),
 					}),
 					{ status: 200, headers: { "content-type": "application/json" } },
 				),
@@ -1216,6 +1255,23 @@ describe("subgraph read counting", () => {
 		const { deps, counted } = setup({ introspect: introspectWith(null) });
 		const res = await get(deps, "/v1/subgraphs/swaps/trades");
 		expect(res.status).toBe(200);
+		expect(counted).toEqual([]);
+	});
+
+	test("a CLI session read counts without a key id", async () => {
+		const { deps, counted } = setup({
+			introspect: introspectWith(null, true),
+		});
+		const res = await get(deps, "/v1/subgraphs/swaps/trades");
+		expect(res.status).toBe(200);
+		expect(counted).toEqual([{ accountId: ACCOUNT, apiKeyId: null, n: 1 }]);
+	});
+
+	test("an explicit non-metered dashboard session never counts", async () => {
+		const { deps, counted } = setup({
+			introspect: introspectWith(null, false),
+		});
+		await get(deps, "/v1/subgraphs/swaps/trades");
 		expect(counted).toEqual([]);
 	});
 

@@ -66,7 +66,7 @@ export interface GatewayDeps {
 	testnetAccountId?: string;
 	/** Count `n` billable hosted subgraph reads for an account key
 	 *  (`read-meter.ts`). Fire-and-forget; never throws. */
-	countRead?: (accountId: string, apiKeyId: string, n: number) => void;
+	countRead?: (accountId: string, apiKeyId: string | null, n: number) => void;
 	now?: () => number;
 }
 
@@ -277,10 +277,18 @@ async function route(
 	}
 	if (!testnetPath && !introspected.creditsOk) {
 		return Response.json(
-			{
-				error: "insufficient_credits",
-				top_up_url: "https://www.secondlayer.tools/account/credits",
-			},
+			introspected.creditsStopReason === "cap"
+				? {
+						error: "spend_cap_reached",
+						message:
+							"You reached your monthly spend cap. Raise it at https://www.secondlayer.tools/account/credits#cap.",
+						top_up_url: "https://www.secondlayer.tools/account/credits#cap",
+					}
+				: {
+						error: "insufficient_credits",
+						hint: "Add usage credits to resume your hosted stack.",
+						top_up_url: "https://www.secondlayer.tools/account/credits",
+					},
 			{ status: 402 },
 		);
 	}
@@ -442,13 +450,17 @@ async function route(
 function countedBody(
 	upstreamRes: Response,
 	deps: GatewayDeps,
-	introspected: { accountId: string; apiKeyId: string | null },
+	introspected: {
+		accountId: string;
+		apiKeyId: string | null;
+		meterReads: boolean;
+	},
 	method: string,
 	pathname: string,
 ): ReadableStream<Uint8Array> | null {
 	const { countRead } = deps;
-	const { accountId, apiKeyId } = introspected;
-	if (!upstreamRes.ok || apiKeyId === null || !countRead) {
+	const { accountId, apiKeyId, meterReads } = introspected;
+	if (!upstreamRes.ok || !meterReads || !countRead) {
 		return upstreamRes.body;
 	}
 	const kind = classifyBillableRead(method, pathname);

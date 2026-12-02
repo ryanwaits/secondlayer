@@ -54,9 +54,8 @@ app.post("/", async (c) => {
 
 	const db = getDb();
 	let accountId: string;
-	// Set for an account key, null for a dashboard session. The gateway counts
-	// hosted subgraph reads only for requests made with a key.
 	let apiKeyId: string | null = null;
+	let meterReads: boolean;
 
 	if (presented.startsWith("ss-sl_")) {
 		const lookup = await lookupSession(db, hashToken(presented));
@@ -64,6 +63,7 @@ app.post("/", async (c) => {
 			return c.json({ error: "invalid_key" }, 401);
 		}
 		accountId = lookup.session.account_id;
+		meterReads = lookup.session.kind === "cli";
 	} else {
 		const keyRecord = await db
 			.selectFrom("api_keys")
@@ -83,6 +83,7 @@ app.post("/", async (c) => {
 		}
 		accountId = keyRecord.account_id;
 		apiKeyId = keyRecord.id;
+		meterReads = true;
 	}
 
 	// No anonymous path: an unclaimed ghost account never gets a tenant
@@ -101,6 +102,8 @@ app.post("/", async (c) => {
 		account_id: accountId,
 		credits_ok: status.ok,
 		api_key_id: apiKeyId,
+		meter_reads: meterReads,
+		credits_stop_reason: status.ok ? null : status.reason,
 	});
 });
 

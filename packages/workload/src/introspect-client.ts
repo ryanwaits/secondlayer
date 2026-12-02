@@ -17,6 +17,11 @@ export type IntrospectResult =
 			 *  (or an api that predates the field, so reads stay free during a
 			 *  rolling deploy). */
 			apiKeyId: string | null;
+			/** Whether hosted subgraph reads made with this credential bill:
+			 *  account keys and CLI sessions yes, dashboard sessions no. Falls
+			 *  back to `apiKeyId !== null` against an api that predates it. */
+			meterReads: boolean;
+			creditsStopReason: "credits" | "cap" | null;
 	  }
 	| { ok: false; docsKey?: true };
 
@@ -153,15 +158,28 @@ export class IntrospectClient {
 			account_id?: string;
 			credits_ok?: boolean;
 			api_key_id?: string | null;
+			meter_reads?: boolean;
+			credits_stop_reason?: string | null;
 		} | null;
 		if (!body?.account_id || typeof body.credits_ok !== "boolean") {
 			return { ok: false };
 		}
+		const apiKeyId =
+			typeof body.api_key_id === "string" ? body.api_key_id : null;
 		return {
 			ok: true,
 			accountId: body.account_id,
 			creditsOk: body.credits_ok,
-			apiKeyId: typeof body.api_key_id === "string" ? body.api_key_id : null,
+			apiKeyId,
+			meterReads:
+				typeof body.meter_reads === "boolean"
+					? body.meter_reads
+					: apiKeyId !== null,
+			creditsStopReason:
+				body.credits_stop_reason === "credits" ||
+				body.credits_stop_reason === "cap"
+					? body.credits_stop_reason
+					: null,
 		};
 	}
 }

@@ -391,12 +391,17 @@ export interface AccountsTable {
 	created_at: Generated<Date>;
 }
 
+/** Mirrored by the CHECK on `sessions.kind`. */
+export const SESSION_KINDS = ["web", "cli"] as const;
+export type SessionKind = (typeof SESSION_KINDS)[number];
+
 export interface SessionsTable {
 	id: Generated<string>;
 	token_hash: string;
 	token_prefix: string;
 	account_id: string;
 	ip_address: string;
+	kind: Generated<SessionKind>;
 	expires_at: Generated<Date>;
 	revoked_at: Date | null;
 	last_used_at: Date | null;
