@@ -37,12 +37,20 @@ import {
 	registryContractId,
 	tokenContractId,
 } from "./decoders/sbtc.ts";
-import { type Pox5EventRow, writePox5Events } from "./pox5-storage.ts";
+import {
+	type Pox5EventRow,
+	handlePox5Reorg,
+	writePox5Events,
+} from "./pox5-storage.ts";
 import {
 	type ProtocolDecoderName,
 	runProtocolDecodeCycle,
 } from "./protocol-decoders.ts";
-import { type SbtcEventRow, writeSbtcEvents } from "./sbtc-storage.ts";
+import {
+	type SbtcEventRow,
+	handleSbtcReorg,
+	writeSbtcEvents,
+} from "./sbtc-storage.ts";
 import {
 	DecoderCheckpointRewoundError,
 	readDecoderCheckpoint,
@@ -415,6 +423,45 @@ describe.skipIf(!HAS_DB)("protocol decoders in-process loop", () => {
 		).toBe(SENTINEL(3));
 	});
 
+	test("a never-checkpointed BNS decoder seeds below a hole instead of past it", async () => {
+		if (!db) throw new Error("missing db");
+		await seedMixedChain();
+		await seedBlock(5, [unrelatedPrint("tx-above-hole")]);
+		const network = process.env.STACKS_NETWORK || "mainnet";
+		const previous = await db
+			.selectFrom("index_progress")
+			.selectAll()
+			.where("network", "=", network)
+			.executeTakeFirst();
+		await db
+			.deleteFrom("index_progress")
+			.where("network", "=", network)
+			.execute();
+		await db
+			.insertInto("index_progress")
+			.values({
+				network,
+				last_indexed_block: 5,
+				last_contiguous_block: 3,
+				highest_seen_block: 5,
+			})
+			.execute();
+		try {
+			await cycle([BNS_DECODER_NAME]);
+
+			expect(
+				await readDecoderCheckpoint({ db, decoderName: BNS_DECODER_NAME }),
+			).toBe(SENTINEL(3));
+		} finally {
+			await db
+				.deleteFrom("index_progress")
+				.where("network", "=", network)
+				.execute();
+			if (previous)
+				await db.insertInto("index_progress").values(previous).execute();
+		}
+	});
+
 	test("a page committed against a moved checkpoint is rejected as a rewind", async () => {
 		await seedMixedChain();
 		const read = async (contractId: string): Promise<StreamsEvent[]> =>
@@ -594,6 +641,56 @@ describe.skipIf(!HAS_DB)("protocol decoders in-process loop", () => {
 		const snap = await snapshot();
 		expect(snap.names.map((row) => row.fqn)).toEqual(["newname.btc"]);
 		expect(snap.projection.map((row) => row.fqn)).toEqual(["newname.btc"]);
+	});
+
+	test("handleBnsReorg leaves a BNS checkpoint that is behind the fork where it is", async () => {
+		if (!db) throw new Error("missing db");
+		await seedBlock(1, [unrelatedPrint("tx-1")]);
+		await seedBlock(2, [unrelatedPrint("tx-2")]);
+		await seedBlock(3, [unrelatedPrint("tx-3")]);
+		await writeDecoderCheckpoint({
+			db,
+			decoderName: BNS_DECODER_NAME,
+			cursor: "1:0",
+		});
+
+		const reorg = await handleBnsReorg(3, { db });
+
+		expect(reorg.checkpoint).toBe("1:0");
+		expect(
+			await readDecoderCheckpoint({ db, decoderName: BNS_DECODER_NAME }),
+		).toBe("1:0");
+	});
+
+	test("handleSbtcReorg and handlePox5Reorg rewind a sparse decoder past the fork to the block below it, not to genesis", async () => {
+		if (!db) throw new Error("missing db");
+		await seedBlock(1, [unrelatedPrint("tx-1")]);
+		await seedBlock(2, [unrelatedPrint("tx-2")]);
+		await seedBlock(3, [unrelatedPrint("tx-3")]);
+		for (const decoderName of [SBTC_DECODER_NAME, POX5_DECODER_NAME]) {
+			await writeDecoderCheckpoint({ db, decoderName, cursor: "3:1" });
+		}
+
+		await handleSbtcReorg(3, { db });
+		await handlePox5Reorg(3, { db });
+
+		expect(
+			await readDecoderCheckpoint({ db, decoderName: SBTC_DECODER_NAME }),
+		).toBe(SENTINEL(2));
+		expect(
+			await readDecoderCheckpoint({ db, decoderName: POX5_DECODER_NAME }),
+		).toBe(SENTINEL(2));
+	});
+
+	test("a never-checkpointed decoder stays unseeded through a reorg", async () => {
+		if (!db) throw new Error("missing db");
+		await seedBlock(1, [unrelatedPrint("tx-1")]);
+
+		await handleSbtcReorg(1, { db });
+
+		expect(
+			await readDecoderCheckpoint({ db, decoderName: SBTC_DECODER_NAME }),
+		).toBeNull();
 	});
 
 	describe("parity with the paged Streams consumer", () => {

@@ -1,4 +1,5 @@
-import { getSourceDb, sql } from "@secondlayer/shared/db";
+import { blockEndCursor, encodeStreamsCursor } from "@secondlayer/shared";
+import { getSourceDb } from "@secondlayer/shared/db";
 import type {
 	BnsMarketplaceAction,
 	BnsNameEventTopic,
@@ -8,6 +9,7 @@ import type { Database } from "@secondlayer/shared/db/schema";
 import { logger } from "@secondlayer/shared/logger";
 import type { StreamsEvent } from "@secondlayer/shared/streams-rows";
 import type { Kysely } from "kysely";
+import { getCurrentCanonicalTip } from "../../streams-tip.ts";
 import {
 	BNS_DECODER_NAME,
 	type BnsMarketplaceEventRow,
@@ -130,20 +132,9 @@ export async function decodeBnsPage(opts: {
 export async function seedBnsCheckpointToTip(
 	db?: Kysely<Database>,
 ): Promise<string | null> {
-	const sourceDb = db ?? getSourceDb();
-	const { rows } = await sql<{ height: number; max_event: number | null }>`
-		SELECT b.height, max(e.event_index) AS max_event
-		FROM blocks b
-		LEFT JOIN events e ON e.block_height = b.height
-		WHERE b.canonical = true
-		GROUP BY b.height
-		ORDER BY b.height DESC
-		LIMIT 1
-	`.execute(sourceDb);
-	const row = rows[0];
-	if (!row) return null;
-	const eventIndex = row.max_event ?? 0;
-	return `${row.height}:${eventIndex}`;
+	const tip = await getCurrentCanonicalTip(db ?? getSourceDb());
+	if (!tip) return null;
+	return encodeStreamsCursor(blockEndCursor(tip.block_height));
 }
 
 export type BnsDecodedEvent =

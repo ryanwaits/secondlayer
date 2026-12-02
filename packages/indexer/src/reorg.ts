@@ -131,6 +131,8 @@ async function runReorgCascade(
 		await sql`
 			UPDATE index_progress
 			   SET highest_seen_block = LEAST(highest_seen_block, ${blockHeight - 1}),
+			       last_contiguous_block = LEAST(last_contiguous_block, ${blockHeight - 1}),
+			       last_indexed_block = LEAST(last_indexed_block, ${blockHeight - 1}),
 			       updated_at = now()
 			 WHERE network = ${stacksNetwork()}
 		`.execute(tx);

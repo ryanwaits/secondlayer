@@ -99,6 +99,11 @@ describe.skipIf(!HAS_DB)("L2 decoded event storage", () => {
 				row("11:3", 11, true),
 			])
 			.execute();
+		await writeDecoderCheckpoint({
+			db,
+			decoderName: FT_TRANSFER_DECODER_NAME,
+			cursor: "12:3",
+		});
 
 		const result = await handleDecodedEventsReorg(10, { db });
 		const rows = await db
@@ -119,9 +124,9 @@ describe.skipIf(!HAS_DB)("L2 decoded event storage", () => {
 
 		expect(result).toEqual({
 			deleted: 3,
-			checkpoint: "9:0",
+			checkpoint: "9:2147483647",
 			checkpoints: {
-				"decode.ft_transfer.v1": "9:0",
+				"decode.ft_transfer.v1": "9:2147483647",
 				"decode.nft_transfer.v1": null,
 				"decode.stx_transfer.v1": null,
 				"decode.stx_mint.v1": null,
@@ -135,8 +140,8 @@ describe.skipIf(!HAS_DB)("L2 decoded event storage", () => {
 			},
 		});
 		expect(rows).toEqual([{ cursor: "9:0", canonical: true }]);
-		expect(checkpoint?.last_cursor).toBe("9:0");
-		expect(nftCheckpoint?.last_cursor).toBeNull();
+		expect(checkpoint?.last_cursor).toBe("9:2147483647");
+		expect(nftCheckpoint).toBeUndefined();
 	});
 
 	test("writeDecodedEvents reactivates canonical row after re-decode", async () => {

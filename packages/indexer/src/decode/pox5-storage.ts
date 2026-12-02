@@ -3,7 +3,7 @@ import type { Pox5EventTopic } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db/schema";
 import type { Kysely } from "kysely";
 import { maintainPox5Cycles } from "./pox5-cycles-storage.ts";
-import { writeDecoderCheckpoint } from "./storage.ts";
+import { rewindDecoderCheckpointIfAhead } from "./storage.ts";
 
 export const POX5_DECODER_NAME = "decode.pox5.v1";
 
@@ -91,21 +91,10 @@ export async function handlePox5Reorg(
 ): Promise<{ deleted: number; checkpoint: string | null }> {
 	const client = db(opts?.db);
 
-	const checkpoint =
-		(
-			await client
-				.selectFrom("pox5_events")
-				.select("source_cursor")
-				.where("block_height", "<", blockHeight)
-				.orderBy("block_height", "desc")
-				.orderBy("event_index", "desc")
-				.limit(1)
-				.executeTakeFirst()
-		)?.source_cursor ?? null;
-	await writeDecoderCheckpoint({
-		cursor: checkpoint,
+	const checkpoint = await rewindDecoderCheckpointIfAhead({
 		db: opts?.db,
 		decoderName: POX5_DECODER_NAME,
+		blockHeight,
 	});
 
 	const result = await client

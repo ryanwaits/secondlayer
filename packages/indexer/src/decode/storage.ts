@@ -1,7 +1,10 @@
 import {
+	blockEndCursor,
+	encodeStreamsCursor,
 	isBnsDecoderEnabled,
 	isPox5DecoderEnabled,
 	isSbtcDecoderEnabled,
+	sql,
 } from "@secondlayer/shared";
 import { rewindDecoderCheckpoint } from "@secondlayer/shared/coverage";
 import { getSourceDb } from "@secondlayer/shared/db";
@@ -114,6 +117,36 @@ export async function writeDecoderCheckpoint(opts: {
 		opts.decoderName ?? FT_TRANSFER_DECODER_NAME,
 		opts.cursor,
 	);
+}
+
+const STORED_CHECKPOINT = /^(\d+):(\d+)$/;
+
+export async function rewindDecoderCheckpointIfAhead(opts: {
+	db?: Kysely<Database>;
+	decoderName: string;
+	blockHeight: number;
+}): Promise<string | null> {
+	const db = decodeDb(opts.db);
+	const target =
+		opts.blockHeight > 0 ? blockEndCursor(opts.blockHeight - 1) : null;
+	const locked = await sql<{ last_cursor: string | null }>`
+		SELECT last_cursor FROM decoder_checkpoints
+		 WHERE decoder_name = ${opts.decoderName}
+		 FOR UPDATE
+	`.execute(db);
+	const current = locked.rows[0]?.last_cursor ?? null;
+	if (current === null) return null;
+	const parsed = STORED_CHECKPOINT.exec(current);
+	const ahead =
+		target === null ||
+		!parsed ||
+		Number(parsed[1]) > target.block_height ||
+		(Number(parsed[1]) === target.block_height &&
+			Number(parsed[2]) > target.event_index);
+	if (!ahead) return current;
+	const next = target ? encodeStreamsCursor(target) : null;
+	await rewindDecoderCheckpoint(db, opts.decoderName, next);
+	return next;
 }
 
 export class DecoderCheckpointRewoundError extends Error {
@@ -298,18 +331,12 @@ export async function handleDecodedEventsReorg(
 	// in-flight onBatch (checkpoint, then decoded_events).
 	const checkpoints = {} as Record<DecoderName, string | null>;
 	for (const decoderName of decoderNames) {
-		const checkpoint = await readCanonicalCheckpointBeforeBlock(
-			blockHeight,
-			DECODER_EVENT_TYPES[decoderName],
-			opts?.db,
-		);
-		checkpoints[decoderName] = checkpoint;
-
-		await writeDecoderCheckpoint({
-			cursor: checkpoint,
+		const checkpoint = await rewindDecoderCheckpointIfAhead({
 			db: opts?.db,
 			decoderName,
+			blockHeight,
 		});
+		checkpoints[decoderName] = checkpoint;
 	}
 
 	const result = await db
@@ -322,22 +349,4 @@ export async function handleDecodedEventsReorg(
 		checkpoints,
 		checkpoint: checkpoints[FT_TRANSFER_DECODER_NAME] ?? null,
 	};
-}
-
-async function readCanonicalCheckpointBeforeBlock(
-	blockHeight: number,
-	eventType: string,
-	db?: Kysely<Database>,
-): Promise<string | null> {
-	const row = await decodeDb(db)
-		.selectFrom("decoded_events")
-		.select("cursor")
-		.where("block_height", "<", blockHeight)
-		.where("event_type", "=", eventType)
-		.where("canonical", "=", true)
-		.orderBy("block_height", "desc")
-		.orderBy("event_index", "desc")
-		.limit(1)
-		.executeTakeFirst();
-	return row?.cursor ?? null;
 }

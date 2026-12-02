@@ -7,7 +7,7 @@ import {
 } from "@secondlayer/stacks/sbtc";
 import type { Kysely } from "kysely";
 import { deleteOrphanedSettlements } from "./settlement.ts";
-import { writeDecoderCheckpoint } from "./storage.ts";
+import { rewindDecoderCheckpointIfAhead } from "./storage.ts";
 
 export const SBTC_DECODER_NAME = "decode.sbtc.v1";
 
@@ -167,21 +167,10 @@ export async function handleSbtcReorg(
 
 	// Rewind the checkpoint before deleting so consume-side FOR UPDATE
 	// serializes on the checkpoint row.
-	const registryCheckpoint =
-		(
-			await client
-				.selectFrom("sbtc_events")
-				.select("source_cursor")
-				.where("block_height", "<", blockHeight)
-				.orderBy("block_height", "desc")
-				.orderBy("event_index", "desc")
-				.limit(1)
-				.executeTakeFirst()
-		)?.source_cursor ?? null;
-	await writeDecoderCheckpoint({
-		cursor: registryCheckpoint,
+	const registryCheckpoint = await rewindDecoderCheckpointIfAhead({
 		db: opts?.db,
 		decoderName: SBTC_DECODER_NAME,
+		blockHeight,
 	});
 
 	const eventsResult = await client

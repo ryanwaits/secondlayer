@@ -196,4 +196,44 @@ describe.skipIf(!HAS_DB)("handleReorg orphaned_to cursor", () => {
 				await db.insertInto("index_progress").values(previous).execute();
 		}
 	});
+	test("a reorg lowers last_contiguous_block and last_indexed_block to the block below the fork point", async () => {
+		if (!db) throw new Error("missing db");
+		const network = process.env.STACKS_NETWORK || "mainnet";
+		await seedOrphanedBlock(db);
+		const previous = await db
+			.selectFrom("index_progress")
+			.selectAll()
+			.where("network", "=", network)
+			.executeTakeFirst();
+		await db
+			.deleteFrom("index_progress")
+			.where("network", "=", network)
+			.execute();
+		await db
+			.insertInto("index_progress")
+			.values({
+				network,
+				last_indexed_block: H + 5,
+				last_contiguous_block: H + 5,
+				highest_seen_block: H + 5,
+			})
+			.execute();
+		try {
+			await handleReorg(H, "0xreorgA", "0xreorgB");
+			const row = await db
+				.selectFrom("index_progress")
+				.selectAll()
+				.where("network", "=", network)
+				.executeTakeFirstOrThrow();
+			expect(Number(row.last_contiguous_block)).toBe(H - 1);
+			expect(Number(row.last_indexed_block)).toBe(H - 1);
+		} finally {
+			await db
+				.deleteFrom("index_progress")
+				.where("network", "=", network)
+				.execute();
+			if (previous)
+				await db.insertInto("index_progress").values(previous).execute();
+		}
+	});
 });

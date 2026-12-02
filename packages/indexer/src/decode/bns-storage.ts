@@ -1,4 +1,3 @@
-import { blockEndCursor, encodeStreamsCursor } from "@secondlayer/shared";
 import { getSourceDb } from "@secondlayer/shared/db";
 import type {
 	BnsMarketplaceAction,
@@ -7,7 +6,7 @@ import type {
 } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db/schema";
 import type { Kysely } from "kysely";
-import { writeDecoderCheckpoint } from "./storage.ts";
+import { rewindDecoderCheckpointIfAhead } from "./storage.ts";
 
 export const BNS_DECODER_NAME = "decode.bns.v1";
 
@@ -408,24 +407,10 @@ export async function handleBnsReorg(
 	// (rewinding slightly early only re-upserts surviving < H rows idempotently,
 	// never skips a >= H event). Checkpoint first so consume-side FOR UPDATE
 	// serializes on the same row.
-	const checkpoint =
-		(
-			await client
-				.selectFrom("bns_name_events")
-				.select("source_cursor")
-				.where("block_height", "<", blockHeight)
-				.orderBy("block_height", "desc")
-				.orderBy("event_index", "desc")
-				.limit(1)
-				.executeTakeFirst()
-		)?.source_cursor ??
-		(blockHeight > 0
-			? encodeStreamsCursor(blockEndCursor(blockHeight - 1))
-			: null);
-	await writeDecoderCheckpoint({
-		cursor: checkpoint,
+	const checkpoint = await rewindDecoderCheckpointIfAhead({
 		db: opts?.db,
 		decoderName: BNS_DECODER_NAME,
+		blockHeight,
 	});
 
 	const nameResult = await client
