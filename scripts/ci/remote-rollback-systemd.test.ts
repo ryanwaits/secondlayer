@@ -1,9 +1,19 @@
 import { describe, expect, it, setDefaultTimeout } from "bun:test";
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const WRAPPER = resolve(import.meta.dir, "remote-rollback-systemd.sh");
+const ROLLBACK_SH = resolve(
+	import.meta.dir,
+	"../../docker/scripts/rollback.sh",
+);
 
 const FAKE_SYSTEMCTL = `#!/bin/bash
 prop=""
@@ -97,5 +107,97 @@ describe("remote rollback watcher", () => {
 			unit: "bad name;rm",
 		});
 		expect(code).toBe(2);
+	});
+});
+
+describe("rollback.sh .env pin", () => {
+	function runRollback(opts: {
+		envContent: string;
+		previousTag: string;
+		decoderHealth?: string;
+	}) {
+		const dir = mkdtempSync(join(tmpdir(), "rollback-pin-"));
+		const binDir = join(dir, "bin");
+		const prodDir = join(dir, "prod");
+		const stateDir = join(dir, "state");
+		const dataDir = join(dir, "data");
+		mkdirSync(binDir, { recursive: true });
+		mkdirSync(prodDir, { recursive: true });
+		mkdirSync(stateDir, { recursive: true });
+		mkdirSync(dataDir, { recursive: true });
+
+		writeFileSync(join(prodDir, ".env"), opts.envContent);
+		writeFileSync(join(stateDir, "previous"), `${opts.previousTag}\n`);
+		writeFileSync(join(stateDir, "current"), "broken-sha\n");
+
+		const fakeDocker = `#!/bin/bash
+if [[ "$1" == "compose" ]]; then
+	case "$*" in
+		*"ps -q api"*) echo "cid-api-1" ;;
+		*) exit 0 ;;
+	esac
+	exit 0
+fi
+if [[ "$1" == "inspect" ]]; then
+	echo "${opts.decoderHealth ?? "healthy"}"
+	exit 0
+fi
+exit 0
+`;
+		for (const [name, body] of [
+			["docker", fakeDocker],
+			["curl", "#!/bin/bash\nexit 0\n"],
+			["flock", "#!/bin/bash\nexit 0\n"],
+			["sleep", "#!/bin/bash\nexit 0\n"],
+		] as const) {
+			writeFileSync(join(binDir, name), body);
+			chmodSync(join(binDir, name), 0o755);
+		}
+
+		const result = Bun.spawnSync(["bash", ROLLBACK_SH], {
+			env: {
+				PATH: `${binDir}:${process.env.PATH ?? ""}`,
+				HOME: dir,
+				DEPLOY_PROD_DIR: prodDir,
+				DEPLOY_STATE_DIR: stateDir,
+				DATA_DIR: dataDir,
+			},
+		});
+		return {
+			code: result.exitCode,
+			out: result.stdout.toString() + result.stderr.toString(),
+			envText: readFileSync(join(prodDir, ".env"), "utf8"),
+		};
+	}
+
+	it("pins DEPLOY_IMAGE_TAG and monotonically bumps DEPLOY_SEQUENCE in .env", () => {
+		const prevSeq = 9_999_999_999;
+		const { code, envText } = runRollback({
+			envContent: [
+				"POSTGRES_PASSWORD=keep-me",
+				"DEPLOY_IMAGE_OWNER=secondlayer-labs",
+				"DEPLOY_IMAGE_TAG=broken-sha",
+				`DEPLOY_SEQUENCE=${prevSeq}`,
+				"",
+			].join("\n"),
+			previousTag: "good-sha",
+		});
+		expect(code).toBe(0);
+		expect(envText).toContain("POSTGRES_PASSWORD=keep-me\n");
+		expect(envText).toContain("DEPLOY_IMAGE_TAG=good-sha\n");
+		const seqMatch = envText.match(/^DEPLOY_SEQUENCE=(\d+)$/m);
+		expect(seqMatch).not.toBeNull();
+		expect(Number(seqMatch?.[1])).toBeGreaterThan(prevSeq);
+	});
+
+	it("still pins .env when post-recreate health check fails", () => {
+		const { code, envText } = runRollback({
+			envContent: "DEPLOY_IMAGE_TAG=broken-sha\n",
+			previousTag: "good-sha",
+			decoderHealth: "unhealthy",
+		});
+		expect(code).toBe(1);
+		expect(envText).toContain("DEPLOY_IMAGE_TAG=good-sha\n");
+		expect(envText).toMatch(/^DEPLOY_SEQUENCE=\d+$/m);
 	});
 });

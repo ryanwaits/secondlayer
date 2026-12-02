@@ -448,12 +448,15 @@ check_health indexer http://localhost:3700/health &
 _pid_indexer=$!
 check_container_health decoder &
 _pid_decoder=$!
+check_container_health worker &
+_pid_worker=$!
 
 _health_failed=0
 wait "$_pid_api" || _health_failed=1
 wait "$_pid_indexer" || _health_failed=1
 wait "$_pid_decoder" || _health_failed=1
-unset _pid_api _pid_indexer _pid_decoder
+wait "$_pid_worker" || _health_failed=1
+unset _pid_api _pid_indexer _pid_decoder _pid_worker
 if [ "$_health_failed" != "0" ]; then
   echo "ERROR: one or more services failed health check"
   exit 1

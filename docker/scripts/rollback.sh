@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${HOME:-/root}/.bun/bin:${PATH:-}"
+export PATH="${PATH:-}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${HOME:-/root}/.bun/bin"
 
 for cmd in docker curl; do
 	if ! command -v "$cmd" &> /dev/null; then
@@ -10,7 +10,8 @@ for cmd in docker curl; do
 	fi
 done
 
-cd /opt/secondlayer/docker/prod
+DEPLOY_PROD_DIR="${DEPLOY_PROD_DIR:-/opt/secondlayer/docker/prod}"
+cd "$DEPLOY_PROD_DIR"
 COMPOSE="docker compose -f docker-compose.yml -f docker-compose.hetzner.yml"
 
 if [ -f .env ]; then
@@ -56,7 +57,12 @@ fi
 DEPLOY_IMAGE_TAG="$ROLLBACK_IMAGE_TAG"
 # A rollback is a newer deploy of an older image: its sequence must be higher
 # than the deploy it replaces, or the workload host would ignore it.
+_prev_seq="${DEPLOY_SEQUENCE:-0}"
 DEPLOY_SEQUENCE="$(date +%s)"
+if [[ "$_prev_seq" =~ ^[0-9]+$ ]] && [ "$DEPLOY_SEQUENCE" -le "$_prev_seq" ]; then
+	DEPLOY_SEQUENCE=$((_prev_seq + 1))
+fi
+unset _prev_seq
 export DEPLOY_IMAGE_OWNER DEPLOY_IMAGE_TAG DEPLOY_SEQUENCE
 
 echo "Rollback image owner: ${DEPLOY_IMAGE_OWNER}"
@@ -111,6 +117,33 @@ else
 	$COMPOSE up -d --no-build --no-deps api
 	wait_api_healthy 1 || { echo "ERROR: api unhealthy after start"; exit 1; }
 fi
+
+_upsert_env_var() {
+	local file="$1"
+	local key="$2"
+	local value="$3"
+	local tmp="${file}.tmp.$$"
+	if grep -qE "^${key}=" "$file"; then
+		awk -v k="$key" -v v="$value" '
+			$0 ~ ("^" k "=") { print k "=" v; next }
+			{ print }
+		' "$file" > "$tmp" && mv "$tmp" "$file"
+	else
+		printf '%s=%s\n' "$key" "$value" >> "$file"
+	fi
+}
+
+pin_deploy_env() {
+	local env_file="${DEPLOY_ENV_FILE:-${DEPLOY_PROD_DIR}/.env}"
+	if [ -f "$env_file" ]; then
+		_upsert_env_var "$env_file" DEPLOY_IMAGE_OWNER "$DEPLOY_IMAGE_OWNER" || true
+		_upsert_env_var "$env_file" DEPLOY_IMAGE_TAG "$DEPLOY_IMAGE_TAG" || true
+		_upsert_env_var "$env_file" DEPLOY_SEQUENCE "$DEPLOY_SEQUENCE" || true
+		echo "📌 Pinned .env to rollback tag ${DEPLOY_IMAGE_TAG} (sequence ${DEPLOY_SEQUENCE})"
+	fi
+}
+
+pin_deploy_env
 
 check_health() {
 	local name=$1 url=$2 retries=5 delay=5

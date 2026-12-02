@@ -99,6 +99,7 @@ services:
       PORT: 3800
       LOG_LEVEL: ${LOG_LEVEL:-info}
       NODE_ENV: production
+      STACKS_NETWORK: ${STACKS_NETWORK:-mainnet}
       DATA_DIR: /data
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
@@ -138,7 +139,7 @@ services:
       DASHBOARD_ORIGINS: ${DASHBOARD_ORIGINS:-https://secondlayer.tools,https://www.secondlayer.tools,https://app.secondlayer.tools,http://localhost:3000}
       # Accounts allowed genesis backfill regardless of plan (curated Explore seeds).
       SUBGRAPH_GENESIS_EXEMPT_ACCOUNT_IDS: ${SUBGRAPH_GENESIS_EXEMPT_ACCOUNT_IDS:-}
-      SECONDLAYER_SECRETS_KEY: ${SECONDLAYER_SECRETS_KEY}
+      SECONDLAYER_SECRETS_KEY: ${SECONDLAYER_SECRETS_KEY:?set SECONDLAYER_SECRETS_KEY}
       INDEXER_URL: ${INDEXER_URL:-http://indexer:3700}
       STREAMS_INTERNAL_API_KEY: ${STREAMS_INTERNAL_API_KEY:-}
       # First-party Index reads. Unset → consumers read /v1/index anonymously,
@@ -222,6 +223,7 @@ services:
       PORT: 3700
       LOG_LEVEL: ${LOG_LEVEL:-info}
       NODE_ENV: production
+      STACKS_NETWORK: ${STACKS_NETWORK:-mainnet}
       # Store exact observer request bodies before JSON parsing. This is the
       # first layer of the replayable archive and lives in the source DB/WAL.
       OBSERVER_JOURNAL_ENABLED: ${OBSERVER_JOURNAL_ENABLED:-true}
@@ -359,9 +361,10 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       NODE_ENV: production
+      STACKS_NETWORK: ${STACKS_NETWORK:-mainnet}
       NETWORKS: ${NETWORKS:-mainnet}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
-      SECONDLAYER_SECRETS_KEY: ${SECONDLAYER_SECRETS_KEY}
+      SECONDLAYER_SECRETS_KEY: ${SECONDLAYER_SECRETS_KEY:?set SECONDLAYER_SECRETS_KEY}
       # The spend-cap and balance-alert crons send email — same passthrough
       # the api service uses. Unset RESEND_API_KEY → every alert job skips
       # sending and logs a warning, never throws.
