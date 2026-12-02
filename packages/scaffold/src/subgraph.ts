@@ -1,4 +1,5 @@
 import { normalizeAbi } from "@secondlayer/stacks/clarity";
+import { escapeJs, key, propAccess, str } from "./escape.ts";
 
 type AbiType = string | Record<string, unknown>;
 
@@ -119,12 +120,12 @@ function toCamel(name: string): string {
 function buildColumns(
 	args: ReadonlyArray<{ name: string; type: AbiType }>,
 ): string {
-	if (args.length === 0) return "        _placeholder: { type: 'text' }";
+	if (args.length === 0) return "        sender: { type: 'principal' }";
 	return args
 		.map((arg) => {
 			const mapped = clarityTypeToSubgraphColumn(arg.type);
 			const nullable = mapped.nullable ? ", nullable: true" : "";
-			return `        ${toSnake(arg.name)}: { type: '${mapped.type}'${nullable} }`;
+			return `        ${key(toSnake(arg.name))}: { type: '${mapped.type}'${nullable} }`;
 		})
 		.join(",\n");
 }
@@ -151,7 +152,7 @@ function buildInsertCall(
 	if (args.length === 0) {
 		const sender =
 			payload === "contract_call" ? "event.sender" : "event.tx.sender";
-		return `      ctx.insert('${tableName}', {\n        sender: ${sender},\n      });`;
+		return `      ctx.insert(${str(tableName)}, {\n        sender: ${sender},\n      });`;
 	}
 
 	// Real payload paths: contract_call sources carry the `as const` abi, so
@@ -161,12 +162,12 @@ function buildInsertCall(
 	const mappings = args.map((arg) => {
 		const access =
 			payload === "contract_call"
-				? `event.input.${toCamel(arg.name)}`
-				: `event.data.${toCamel(arg.name)} as ${tsCastFor(clarityTypeToSubgraphColumn(arg.type).type)}`;
-		return `        ${toSnake(arg.name)}: ${access}`;
+				? `event.input${propAccess(toCamel(arg.name))}`
+				: `event.data${propAccess(toCamel(arg.name))} as ${tsCastFor(clarityTypeToSubgraphColumn(arg.type).type)}`;
+		return `        ${key(toSnake(arg.name))}: ${access}`;
 	});
 
-	return `      ctx.insert('${tableName}', {\n${mappings.join(",\n")},\n      });`;
+	return `      ctx.insert(${str(tableName)}, {\n${mappings.join(",\n")},\n      });`;
 }
 
 /**
@@ -181,11 +182,13 @@ function abiConstant(functions: readonly AbiFunction[]): string {
 	// that silently fails the `AbiContract` constraint, and `event.input`
 	// typing degrades without a word.
 	const normalized = normalizeAbi({ functions });
-	const json = JSON.stringify({ functions: normalized.functions }, null, 2)
-		.replace(/"([a-zA-Z_$][a-zA-Z0-9_$-]*)":/g, (match, key: string) =>
-			/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) ? `${key}:` : match,
-		)
-		.replace(/"/g, "'");
+	const json = JSON.stringify(
+		{ functions: normalized.functions },
+		null,
+		2,
+	).replace(/"([a-zA-Z_$][a-zA-Z0-9_$-]*)":/g, (match, key: string) =>
+		/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) ? `${key}:` : match,
+	);
 	return `\n/** Trimmed contract ABI — \`as const\` is what types \`event.input\`. */\nconst abi = ${json} as const\n`;
 }
 
@@ -203,7 +206,7 @@ export function generateSubgraphCode(
 	const hasEvents = events && events.length > 0;
 
 	if (publicFunctions.length === 0 && !hasEvents) {
-		return `// No public functions or events selected for ${contractId}`;
+		return `// No public functions or events selected for ${escapeJs(contractId)}`;
 	}
 
 	const tableDefs: string[] = [];
@@ -218,7 +221,7 @@ export function generateSubgraphCode(
 				columns = "        topic: { type: 'text' }";
 			}
 			tableDefs.push(
-				`    ${tableName}: {\n      columns: {\n${columns}\n      }\n    }`,
+				`    ${key(tableName)}: {\n      columns: {\n${columns}\n      }\n    }`,
 			);
 		}
 	}
@@ -227,7 +230,7 @@ export function generateSubgraphCode(
 		const tableName = toSnake(fn.name);
 		const columns = buildColumns(fn.args);
 		tableDefs.push(
-			`    ${tableName}: {\n      columns: {\n${columns}\n      }\n    }`,
+			`    ${key(tableName)}: {\n      columns: {\n${columns}\n      }\n    }`,
 		);
 	}
 
@@ -249,11 +252,11 @@ export function generateSubgraphCode(
 								const decl = mapped.nullable
 									? `{ type: '${mapped.type}', optional: true }`
 									: `'${mapped.type}'`;
-								return `          ${toCamel(arg.name)}: ${decl}`;
+								return `          ${key(toCamel(arg.name))}: ${decl}`;
 							})
 							.join(",\n");
 			sourceEntries.push(
-				`    ${tableName}: {\n      type: 'print_event',\n      contractId: '${contractId}',\n      topic: '${ev.name}',\n      prints: {\n        '${ev.name}': {${printsFields ? `\n${printsFields}\n        ` : ""}}\n      }\n    }`,
+				`    ${key(tableName)}: {\n      type: 'print_event',\n      contractId: ${str(contractId)},\n      topic: ${str(ev.name)},\n      prints: {\n        ${str(ev.name)}: {${printsFields ? `\n${printsFields}\n        ` : ""}}\n      }\n    }`,
 			);
 			let insertCall: string;
 			if (isAbiTuple(ev.value)) {
@@ -261,10 +264,10 @@ export function generateSubgraphCode(
 			} else {
 				// Non-tuple print values carry no decoded fields on the payload
 				// (`event.data` is empty for scalars) — record the occurrence.
-				insertCall = `      ctx.insert('${tableName}', {\n        topic: event.topic,\n      });`;
+				insertCall = `      ctx.insert(${str(tableName)}, {\n        topic: event.topic,\n      });`;
 			}
 			handlerEntries.push(
-				`    ${tableName}: async (event, ctx) => {\n${insertCall}\n    }`,
+				`    ${key(tableName)}: async (event, ctx) => {\n${insertCall}\n    }`,
 			);
 		}
 	}
@@ -272,11 +275,11 @@ export function generateSubgraphCode(
 	for (const fn of publicFunctions) {
 		const tableName = toSnake(fn.name);
 		sourceEntries.push(
-			`    ${tableName}: { type: 'contract_call', contractId: '${contractId}', functionName: '${fn.name}', abi }`,
+			`    ${key(tableName)}: { type: 'contract_call', contractId: ${str(contractId)}, functionName: ${str(fn.name)}, abi }`,
 		);
 		const insertCall = buildInsertCall(tableName, fn.args, "contract_call");
 		handlerEntries.push(
-			`    ${tableName}: async (event, ctx) => {\n${insertCall}\n    }`,
+			`    ${key(tableName)}: async (event, ctx) => {\n${insertCall}\n    }`,
 		);
 	}
 
@@ -286,7 +289,7 @@ export function generateSubgraphCode(
 	return `import { defineSubgraph } from '@secondlayer/subgraphs';
 ${publicFunctions.length > 0 ? abiConstant(publicFunctions) : ""}
 export default defineSubgraph({
-  name: '${name}',
+  name: ${str(name)},
   sources: {
 ${sourcesBlock}
   },

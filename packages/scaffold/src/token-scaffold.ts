@@ -1,5 +1,6 @@
 import type { AbiContract } from "@secondlayer/stacks/clarity";
 import { classifyContract } from "@secondlayer/stacks/clarity";
+import { str } from "./escape.ts";
 
 export interface TokenScaffoldInput {
 	name: string;
@@ -17,7 +18,7 @@ function wrap(
 import { defineSubgraph } from '@secondlayer/subgraphs';
 
 export default defineSubgraph({
-  name: '${name}',
+  name: ${str(name)},
   sources: {
 ${sources}
   },
@@ -34,7 +35,7 @@ ${handlers}
 /** ft/nft transfer source + transfers table + working handler. */
 export function generateTokenSubgraph(input: TokenScaffoldInput): string {
 	const isFt = input.type === "ft_transfer";
-	const scope = `assetIdentifier: '${input.assetIdentifier}'`;
+	const scope = `assetIdentifier: ${str(input.assetIdentifier)}`;
 	const cols = isFt
 		? `        sender: { type: 'principal' },
         recipient: { type: 'principal' },
@@ -49,7 +50,7 @@ export function generateTokenSubgraph(input: TokenScaffoldInput): string {
 		: "{ sender: event.sender, recipient: event.recipient, token_id: String(event.tokenId), asset_identifier: event.assetIdentifier }";
 	return wrap(
 		input.name,
-		`    transfers: { type: '${input.type}', ${scope} }`,
+		`    transfers: { type: ${str(input.type)}, ${scope} }`,
 		`    transfers: {\n      columns: {\n${cols}\n      }\n    }`,
 		`    transfers: (event, ctx) => {\n      ctx.insert('transfers', ${insert});\n    }`,
 	);

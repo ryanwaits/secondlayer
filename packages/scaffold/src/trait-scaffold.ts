@@ -9,6 +9,8 @@
  * this generator only maps it to the right event source.
  */
 
+import { str } from "./escape.ts";
+
 export interface TraitScaffoldInput {
 	/** SIP standard id, e.g. "sip-010". */
 	trait: string;
@@ -28,7 +30,7 @@ function wrap(
 import { defineSubgraph } from '@secondlayer/subgraphs';
 
 export default defineSubgraph({
-  name: '${name}',
+  name: ${str(name)},
   sources: {
 ${sources}
   },
@@ -60,7 +62,7 @@ function transfersOnly(input: TraitScaffoldInput): string {
 		: "{ sender: event.sender, recipient: event.recipient, token_id: String(event.tokenId), asset_identifier: event.assetIdentifier }";
 	return wrap(
 		name,
-		`    transfers: { type: '${type}', trait: '${input.trait}' }`,
+		`    transfers: { type: '${type}', trait: ${str(input.trait)} }`,
 		`    transfers: {\n      columns: {\n${cols}\n      }\n    }`,
 		`    transfers: (event, ctx) => {\n      ctx.insert('transfers', ${insert});\n    }`,
 	);
@@ -76,9 +78,9 @@ function balancesScaffold(input: TraitScaffoldInput): string {
 	const trait = input.trait;
 	return wrap(
 		name,
-		`    transfer: { type: 'ft_transfer', trait: '${trait}' },
-    mint: { type: 'ft_mint', trait: '${trait}' },
-    burn: { type: 'ft_burn', trait: '${trait}' }`,
+		`    transfer: { type: 'ft_transfer', trait: ${str(trait)} },
+    mint: { type: 'ft_mint', trait: ${str(trait)} },
+    burn: { type: 'ft_burn', trait: ${str(trait)} }`,
 		`    balances: {
       columns: {
         asset_identifier: { type: 'text', indexed: true },
