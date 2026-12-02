@@ -1,3 +1,4 @@
+import { toJsonSafe } from "@secondlayer/shared/streams-rows";
 import { camelizeKeys } from "../print-schema.ts";
 import { printFieldEquals } from "../runtime/source-matcher.ts";
 import type { SubgraphSchema } from "../types.ts";
@@ -218,20 +219,6 @@ export function toContractCallPayload(
 	};
 }
 
-function jsonSafe(value: unknown): unknown {
-	if (typeof value === "bigint") return value.toString();
-	if (value === null || value === undefined) return value;
-	if (Array.isArray(value)) return value.map(jsonSafe);
-	if (typeof value === "object") {
-		const out: Record<string, unknown> = {};
-		for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-			out[k] = jsonSafe(v);
-		}
-		return out;
-	}
-	return value;
-}
-
 function dataKeysOf(data: unknown): string[] {
 	if (data && typeof data === "object" && !Array.isArray(data)) {
 		return Object.keys(data as Record<string, unknown>);
@@ -380,7 +367,7 @@ export async function runSubgraphTest(
 			name: table,
 			rows: tableRows.length,
 			...(sample
-				? { sampleRow: jsonSafe(sample) as Record<string, unknown> }
+				? { sampleRow: toJsonSafe(sample) as Record<string, unknown> }
 				: {}),
 		});
 	}
@@ -419,7 +406,7 @@ export async function runSubgraphTest(
 			written: 0,
 			tables,
 			firstEvent: firstEvent
-				? { ...firstEvent, data: jsonSafe(firstEvent.data) }
+				? { ...firstEvent, data: toJsonSafe(firstEvent.data) }
 				: undefined,
 			hint: `${matched} event${matched === 1 ? "" : "s"} matched, but NO rows were written — the shape of the field-mapping bug that ships a 0-row subgraph.${keyPart} Map only observed keys; do not invent fields.`,
 			...traceFields,
@@ -441,7 +428,7 @@ export async function runSubgraphTest(
 			written,
 			tables,
 			firstEvent: firstEvent
-				? { ...firstEvent, data: jsonSafe(firstEvent.data) }
+				? { ...firstEvent, data: toJsonSafe(firstEvent.data) }
 				: undefined,
 			hint: `At least one matched event wrote 0 rows.${keyPart}`,
 			...traceFields,
@@ -454,7 +441,7 @@ export async function runSubgraphTest(
 		written,
 		tables,
 		firstEvent: firstEvent
-			? { ...firstEvent, data: jsonSafe(firstEvent.data) }
+			? { ...firstEvent, data: toJsonSafe(firstEvent.data) }
 			: undefined,
 		...traceFields,
 	};

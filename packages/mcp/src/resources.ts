@@ -9,6 +9,7 @@ import {
 } from "@secondlayer/sdk";
 import { CHAIN_TRIGGER_FIELDS } from "@secondlayer/shared";
 import { BOOTSTRAP_STEP } from "@secondlayer/shared/archive/instance-diagnosis";
+import { toJsonSafe } from "@secondlayer/shared/streams-rows";
 import { TRAIT_STANDARDS } from "@secondlayer/stacks/clarity";
 import {
 	type ColumnType,
@@ -329,20 +330,6 @@ export function registerResources(
 	);
 }
 
-function jsonSafe(value: unknown): unknown {
-	if (typeof value === "bigint") return value.toString();
-	if (value === null || value === undefined) return value;
-	if (Array.isArray(value)) return value.map(jsonSafe);
-	if (typeof value === "object") {
-		const out: Record<string, unknown> = {};
-		for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-			out[k] = jsonSafe(v);
-		}
-		return out;
-	}
-	return value;
-}
-
 /** Build the samples resource body (exported for tests). */
 export async function buildSamplesResource(
 	contractId: string,
@@ -371,7 +358,7 @@ export async function buildSamplesResource(
 		const payload = ev.payload as
 			| { topic?: string | null; value?: unknown }
 			| undefined;
-		const data = jsonSafe(camelizeKeys(payload?.value)) as Record<
+		const data = toJsonSafe(camelizeKeys(payload?.value)) as Record<
 			string,
 			unknown
 		>;

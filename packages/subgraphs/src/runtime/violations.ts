@@ -1,5 +1,6 @@
 import { getTargetDb } from "@secondlayer/shared/db";
 import { logger } from "@secondlayer/shared/logger";
+import { toJsonSafe } from "@secondlayer/shared/streams-rows";
 import { sql } from "kysely";
 
 /** Keep at most this many print-validate skips per subgraph. */
@@ -18,20 +19,6 @@ export interface PrintViolationInput {
 	samplePayload: Record<string, unknown>;
 }
 
-function jsonSafe(value: unknown): unknown {
-	if (typeof value === "bigint") return value.toString();
-	if (value === null || value === undefined) return value;
-	if (Array.isArray(value)) return value.map(jsonSafe);
-	if (typeof value === "object") {
-		const out: Record<string, unknown> = {};
-		for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-			out[k] = jsonSafe(v);
-		}
-		return out;
-	}
-	return value;
-}
-
 type ViolationRecorder = (input: PrintViolationInput) => Promise<void>;
 
 async function defaultRecordPrintViolation(
@@ -40,7 +27,7 @@ async function defaultRecordPrintViolation(
 	if (!input.subgraphId) return;
 	try {
 		const db = getTargetDb();
-		const sample = jsonSafe(input.samplePayload) as Record<string, unknown>;
+		const sample = toJsonSafe(input.samplePayload) as Record<string, unknown>;
 		await db
 			.insertInto("subgraph_violations")
 			.values({
