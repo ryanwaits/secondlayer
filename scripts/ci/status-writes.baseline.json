@@ -1,5 +1,4 @@
 {
-	"packages/api/src/routes/public-updates.ts": 1,
 	"packages/api/src/routes/webhooks.ts": 1,
 	"packages/indexer/src/persist.ts": 1,
 	"packages/shared/src/db/queries/subgraph-operations.ts": 5,

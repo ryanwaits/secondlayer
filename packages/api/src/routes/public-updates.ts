@@ -30,7 +30,7 @@ import {
 } from "@secondlayer/shared/email";
 import { RateLimitError } from "@secondlayer/shared/errors";
 import { Hono } from "hono";
-import type { Kysely } from "kysely";
+import { type Kysely, type RawBuilder, sql } from "kysely";
 import { getClientIp, ipBucket } from "../auth/http.ts";
 import {
 	type RateLimitStore,
@@ -65,6 +65,7 @@ function transitionSubscriber(
 	from: readonly UpdateSubscriberStatus[],
 	to: UpdateSubscriberStatus,
 	set: Record<string, unknown>,
+	where?: RawBuilder<unknown>,
 ): Promise<{ id: string } | null> {
 	for (const state of from) UPDATE_SUBSCRIBER_MACHINE.assert(state, to);
 	return casTransition<UpdateSubscriberStatus, { id: string }>(db, {
@@ -75,6 +76,7 @@ function transitionSubscriber(
 		set,
 		stampUpdatedAt: false,
 		returning: ["id"],
+		where,
 	});
 }
 
@@ -257,14 +259,14 @@ export function createUpdatesRouter(opts?: {
 
 		// Only a pending row still inside the window confirms: an unsubscribe
 		// that raced this request must not be undone by it.
-		const confirmed = await db
-			.updateTable("update_subscribers")
-			.set({ status: "confirmed", confirmed_at: new Date() })
-			.where("id", "=", row.id)
-			.where("status", "=", "pending")
-			.where("confirm_sent_at", ">", new Date(Date.now() - CONFIRM_TTL_MS))
-			.returning("id")
-			.executeTakeFirst();
+		const confirmed = await transitionSubscriber(
+			db,
+			row.id,
+			["pending"],
+			"confirmed",
+			{ confirmed_at: new Date() },
+			sql`confirm_sent_at > ${new Date(Date.now() - CONFIRM_TTL_MS)}`,
+		);
 		if (!confirmed) return c.json({ status: "expired" }, 410);
 		return c.json({ status: "confirmed", email: row.email });
 	});
