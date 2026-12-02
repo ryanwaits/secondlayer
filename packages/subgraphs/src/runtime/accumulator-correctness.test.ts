@@ -302,7 +302,7 @@ afterAll(async () => {
 
 describe("same-block events on one row all apply (no lost updates)", () => {
 	it("receive-then-forward in one block nets to zero", async () => {
-		const pgSchema = `sg_acc_b1a_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_b1a_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeDef(`acc-b1a-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema);
@@ -327,7 +327,7 @@ describe("same-block events on one row all apply (no lost updates)", () => {
 	});
 
 	it("reproduces the prod keeper sequence exactly: two flash cycles → 0, not -1489763", async () => {
-		const pgSchema = `sg_acc_b1b_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_b1b_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeDef(`acc-b1b-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema);
@@ -353,7 +353,7 @@ describe("same-block events on one row all apply (no lost updates)", () => {
 	});
 
 	it("mint + transfer touching one address in one block both apply", async () => {
-		const pgSchema = `sg_acc_b1c_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_b1c_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeDef(`acc-b1c-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema);
@@ -374,7 +374,7 @@ describe("same-block events on one row all apply (no lost updates)", () => {
 	});
 
 	it("context-level: findOne reads must observe pending same-block writes", async () => {
-		const pgSchema = `sg_acc_b1d_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_b1d_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 
 		const ctx = new SubgraphContext(
@@ -425,7 +425,7 @@ describe("reprocessing a block never double-applies deltas", () => {
 	};
 
 	it("reprocessing an already-processed block leaves accumulator state unchanged", async () => {
-		const pgSchema = `sg_acc_b3_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_b3_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeDef(`acc-b3-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema, "reindexing");
@@ -453,7 +453,7 @@ describe("reprocessing a block never double-applies deltas", () => {
 	});
 
 	it("a block that writes rows must atomically advance the checkpoint", async () => {
-		const pgSchema = `sg_acc_b3b_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_b3b_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeDef(`acc-b3b-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema, "reindexing");
@@ -476,7 +476,7 @@ describe("reprocessing a block never double-applies deltas", () => {
 	});
 
 	it("a no-write block does not advance the atomic checkpoint (batched progress covers it)", async () => {
-		const pgSchema = `sg_acc_b3c_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_b3c_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeDef(`acc-b3c-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema, "reindexing");
@@ -502,7 +502,7 @@ describe("reprocessing a block never double-applies deltas", () => {
 
 describe("reorg reverts orphaned deltas without destroying balances", () => {
 	it("preserves pre-fork accumulated balance when a post-fork block is reorged", async () => {
-		const pgSchema = `sg_acc_b2_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_b2_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeDef(`acc-b2-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema);
@@ -530,7 +530,7 @@ describe("reorg reverts orphaned deltas without destroying balances", () => {
 	});
 
 	it("reverts increment-based balances the same way (prod seed-def path)", async () => {
-		const pgSchema = `sg_acc_b2c_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_b2c_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeIncrementDef(`acc-b2c-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema);
@@ -560,7 +560,7 @@ describe("reorg reverts orphaned deltas without destroying balances", () => {
 	});
 
 	it("end-to-end: reindex + live blocks + replay + reorg conserves supply", async () => {
-		const pgSchema = `sg_acc_e2e_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_e2e_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeIncrementDef(`acc-e2e-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema, "reindexing");
@@ -639,7 +639,7 @@ describe("reorg reverts orphaned deltas without destroying balances", () => {
 	});
 
 	it("a reorg straddling multiple fork-era touches restores the earliest pre-image", async () => {
-		const pgSchema = `sg_acc_b2d_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_b2d_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeIncrementDef(`acc-b2d-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema);
@@ -667,7 +667,7 @@ describe("reorg reverts orphaned deltas without destroying balances", () => {
 	});
 
 	it("deletes nothing it shouldn't: row first created post-fork loses only post-fork deltas", async () => {
-		const pgSchema = `sg_acc_b2b_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_b2b_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeDef(`acc-b2b-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema);
@@ -706,7 +706,7 @@ describe("uint columns fail loudly instead of storing negatives", () => {
 	}
 
 	it("a debit exceeding the balance aborts the block (no silent negative)", async () => {
-		const pgSchema = `sg_acc_b4_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_b4_${randomUUID().slice(0, 8)}`;
 		const def = makeIncrementDef(`acc-b4-${randomUUID().slice(0, 8)}`);
 		await createViaGenerator(def, pgSchema);
 		await registerSubgraph(def, pgSchema);
@@ -735,7 +735,7 @@ describe("uint columns fail loudly instead of storing negatives", () => {
 	});
 
 	it("legitimate same-block receive-then-forward passes the CHECK (chain order)", async () => {
-		const pgSchema = `sg_acc_b4b_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_b4b_${randomUUID().slice(0, 8)}`;
 		const def = makeIncrementDef(`acc-b4b-${randomUUID().slice(0, 8)}`);
 		await createViaGenerator(def, pgSchema);
 		await registerSubgraph(def, pgSchema);
@@ -780,7 +780,7 @@ describe("a subgraph's lifecycle survives its own walks", () => {
 	}
 
 	it("a halt that lands during a reindex stays error and the walk writes nothing more", async () => {
-		const pgSchema = `sg_acc_halt_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_halt_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeDef(`acc-halt-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema, "reindexing");
@@ -813,7 +813,7 @@ describe("a subgraph's lifecycle survives its own walks", () => {
 	});
 
 	it("a reorg that lands during a reindex past the fork removes the orphaned rows and rewinds the walk", async () => {
-		const pgSchema = `sg_acc_rx_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_rx_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeDef(`acc-rx-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema, "reindexing");
@@ -839,7 +839,7 @@ describe("a subgraph's lifecycle survives its own walks", () => {
 	});
 
 	it("a reorg above a reindex's cursor leaves the walk and its rows alone", async () => {
-		const pgSchema = `sg_acc_rxa_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_acc_rxa_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeDef(`acc-rxa-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema, "reindexing");

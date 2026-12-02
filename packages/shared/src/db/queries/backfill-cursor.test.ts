@@ -24,7 +24,7 @@ describe.skipIf(SKIP)("backfill op cursor", () => {
 			name: SG,
 			version: "1",
 			accountId: ACCOUNT,
-			schemaName: "sg_opcursor_test",
+			schemaName: "subgraph_opcursor_test",
 			definition: { name: SG, sources: {}, schema: {}, handlers: {} },
 			schemaHash: `${SG}-hash`,
 			handlerPath: `/tmp/${SG}.ts`,

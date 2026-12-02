@@ -591,6 +591,7 @@ function normalizeBitcoinReorg(reorg: {
 		detected_at: reorg.detected_at,
 		fork_point_height: reorg.fork_point_height,
 		old_index_block_hash: reorg.old_hash,
+		old_block_hash: reorg.old_hash,
 		new_index_block_hash: reorg.new_hash,
 		orphaned_range: {
 			from: encodeStreamsCursor({

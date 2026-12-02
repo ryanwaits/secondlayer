@@ -291,7 +291,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
 	"processBlock (Postgres) and applyBlock (memory) write the same rows",
 	() => {
 		let db: Kysely<Database>;
-		const pgSchema = `sg_apply_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_apply_${randomUUID().slice(0, 8)}`;
 
 		beforeAll(async () => {
 			db = getDb();

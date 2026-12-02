@@ -73,15 +73,36 @@ export type ChainReorgScope = {
 	orphanedBlockHash: string | null;
 };
 
-/** Scope for one Streams reorg row. `orphaned_range.to` is `<height>:<index>`. */
+function rangeHeight(cursor: string | undefined): number {
+	return Number(cursor?.split(":")[0]);
+}
+
+/** Height the evaluator rolls back from. Bitcoin's `fork_point_height` is the
+ *  last common block, so its first orphaned block is `orphaned_range.from`. */
+export function reorgForkHeight(
+	reorg: StreamsReorgRow,
+	chain: ChainReorgChain = "stacks",
+): number {
+	if (chain !== "bitcoin") return reorg.fork_point_height;
+	const from = rangeHeight(reorg.orphaned_range?.from);
+	return Number.isFinite(from) ? from : reorg.fork_point_height + 1;
+}
+
+/** Scope for one Streams reorg row. `orphaned_range.to` is `<height>:<index>`.
+ *  The orphaned hash is the header hash, the domain `webhook_outbox.block_hash`
+ *  holds; rows written before `old_block_hash` existed carry none. Bitcoin names
+ *  its old tip, which is the block at the fork height only for a one-block reorg. */
 export function reorgScope(
 	reorg: StreamsReorgRow,
+	chain: ChainReorgChain = "stacks",
 ): ChainReorgScope | undefined {
-	const to = Number(reorg.orphaned_range?.to?.split(":")[0]);
-	if (!Number.isFinite(to) || to < reorg.fork_point_height) return undefined;
+	const to = rangeHeight(reorg.orphaned_range?.to);
+	const forkHeight = reorgForkHeight(reorg, chain);
+	if (!Number.isFinite(to) || to < forkHeight) return undefined;
+	const namesForkBlock = chain !== "bitcoin" || to === forkHeight;
 	return {
 		orphanedToHeight: to,
-		orphanedBlockHash: reorg.old_index_block_hash ?? null,
+		orphanedBlockHash: namesForkBlock ? (reorg.old_block_hash ?? null) : null,
 	};
 }
 

@@ -252,7 +252,7 @@ async function setup(
 	tag: string,
 ): Promise<{ def: SubgraphDefinition; pgSchema: string }> {
 	const suffix = randomUUID().slice(0, 8);
-	const pgSchema = `sg_ah_${tag}_${suffix}`;
+	const pgSchema = `subgraph_ah_${tag}_${suffix}`;
 	const def = makeDef(`ah-${tag}-${suffix}`);
 	createdSchemas.push(pgSchema);
 	const { statements } = generateSubgraphSQL(def, pgSchema);

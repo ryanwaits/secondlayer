@@ -33,7 +33,7 @@ async function claimedOperation(runner: string) {
 			definition: { name, sources: {}, schema: {} },
 			schema_hash: "test",
 			handler_path: "test",
-			schema_name: `sg_${name.replace(/-/g, "_")}`,
+			schema_name: `subgraph_${name.replace(/-/g, "_")}`,
 			account_id: randomUUID(),
 		})
 		.returning("id")

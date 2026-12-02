@@ -129,6 +129,21 @@ describe.skipIf(!HAS_DB)("handleReorg orphaned_to cursor", () => {
 		expect(Number(reorg.orphaned_to_event_index)).toBe(SEED_EVENTS.length - 1);
 	});
 
+	test("chain_reorgs stores the orphaned header hash apart from the index block hash", async () => {
+		if (!db) throw new Error("missing db");
+		await seedOrphanedBlock(db);
+
+		await handleReorg(H, "0xreorgA", "0xreorgB");
+
+		const reorg = await db
+			.selectFrom("chain_reorgs")
+			.select(["old_block_hash", "old_index_block_hash"])
+			.where("fork_point_height", "=", H)
+			.executeTakeFirstOrThrow();
+		expect(reorg.old_block_hash).toBe("0xreorgA");
+		expect(reorg.old_index_block_hash).not.toBe("0xreorgA");
+	});
+
 	test("flips contracts deployed at/above the fork point to non-canonical", async () => {
 		if (!db) throw new Error("missing db");
 		await seedOrphanedBlock(db);

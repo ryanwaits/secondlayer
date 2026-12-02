@@ -56,7 +56,7 @@ const priorEnv = new Map<string, string | undefined>();
 
 let db: Kysely<Database>;
 let stopLeader: () => Promise<void>;
-const pgSchema = `sg_billing_${randomUUID().slice(0, 8).replace(/-/g, "")}`;
+const pgSchema = `subgraph_billing_${randomUUID().slice(0, 8).replace(/-/g, "")}`;
 const name = `billing-pause-${randomUUID().slice(0, 8)}`;
 let id = "";
 const fake = startFakeIndex(chain);

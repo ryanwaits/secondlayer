@@ -39,6 +39,7 @@ export type IndexReorg = {
 	detected_at: string;
 	fork_point_height: number;
 	old_index_block_hash: string | null;
+	old_block_hash?: string | null;
 	new_index_block_hash: string | null;
 	/** Orphaned cursor span `<block_height>:<tx_index>`, inclusive. */
 	orphaned_range: { from: string; to: string };

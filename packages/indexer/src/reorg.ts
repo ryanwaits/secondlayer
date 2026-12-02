@@ -161,6 +161,7 @@ async function runReorgCascade(
 		db: tx,
 		forkPointHeight: blockHeight,
 		oldIndexBlockHash,
+		oldBlockHash: oldHash,
 		newIndexBlockHash,
 		orphanedFrom: { block_height: blockHeight, event_index: 0 },
 		orphanedTo: {

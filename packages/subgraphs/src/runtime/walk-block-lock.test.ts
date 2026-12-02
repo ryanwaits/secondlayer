@@ -267,7 +267,7 @@ function unique(prefix: string): { name: string; pgSchema: string } {
 	const id = randomUUID().slice(0, 8).replace(/-/g, "");
 	return {
 		name: `walklock-${prefix}-${id}`,
-		pgSchema: `sg_walklock_${prefix}_${id}`,
+		pgSchema: `subgraph_walklock_${prefix}_${id}`,
 	};
 }
 

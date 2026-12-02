@@ -419,6 +419,10 @@ export const OPENAPI_SPEC = {
 						type: ["string", "null"],
 						description: "Index block hash of the abandoned tip.",
 					},
+					old_block_hash: {
+						type: ["string", "null"],
+						description: "Header block hash of the abandoned tip.",
+					},
 					new_index_block_hash: {
 						type: ["string", "null"],
 						description: "Index block hash of the winning tip.",

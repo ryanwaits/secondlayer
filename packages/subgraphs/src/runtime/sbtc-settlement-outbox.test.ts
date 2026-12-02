@@ -127,12 +127,16 @@ async function deleteSeededChain(): Promise<void> {
 		.execute();
 }
 
-async function makeSub() {
+async function makeSub(
+	triggers: Parameters<typeof createWebhook>[1]["triggers"] = [
+		{ type: "sbtc_withdrawal_swept_confirmed" },
+	],
+) {
 	const { webhook } = await createWebhook(db, {
 		accountId,
 		name: `swept-${randomUUID().slice(0, 8)}`,
 		url: "https://webhook.site/xxx",
-		triggers: [{ type: "sbtc_withdrawal_swept_confirmed" }],
+		triggers,
 	});
 	webhookIds.push(webhook.id);
 	return webhook;
@@ -184,6 +188,28 @@ describe("emitSbtcSettlementOutbox", () => {
 		);
 		expect(rows[0]?.block_time?.toISOString()).toBe(anchorTime);
 		expect(rows[0]?.dedup_key).toBe(`settlement:${sub.id}:${SWEEP}`);
+	});
+
+	it("matches a later settlement trigger when the first one filters the sweep out", async () => {
+		await setCursor(new Date(Date.now() - 86_400_000));
+		const sub = await makeSub([
+			{ type: "sbtc_withdrawal_swept_confirmed", requestId: 1 },
+			{ type: "sbtc_withdrawal_swept_confirmed", requestId: 555 },
+		]);
+		await seedConfirmedSweep(new Date(Date.now() + 60_000));
+
+		expect(await emitSbtcSettlementOutbox(db, [sub])).toBe(1);
+	});
+
+	it("emits one row per sweep when several settlement triggers match", async () => {
+		await setCursor(new Date(Date.now() - 86_400_000));
+		const sub = await makeSub([
+			{ type: "sbtc_withdrawal_swept_confirmed", requestId: 555 },
+			{ type: "sbtc_withdrawal_swept_confirmed", sweepTxid: SWEEP },
+		]);
+		await seedConfirmedSweep(new Date(Date.now() + 60_000));
+
+		expect(await emitSbtcSettlementOutbox(db, [sub])).toBe(1);
 	});
 
 	it("resumes from the scanned row's seq instead of the confirmed_at floor", async () => {

@@ -25,6 +25,7 @@ export type ChainReorgRecord = {
 	detected_at: string;
 	fork_point_height: number;
 	old_index_block_hash: string | null;
+	old_block_hash?: string | null;
 	new_index_block_hash: string | null;
 	orphaned_range: { from: string; to: string };
 	new_canonical_tip: string;
@@ -33,6 +34,7 @@ export type ChainReorgRecord = {
 export type InsertChainReorgParams = {
 	forkPointHeight: number;
 	oldIndexBlockHash?: string | null;
+	oldBlockHash?: string | null;
 	newIndexBlockHash?: string | null;
 	orphanedFrom: ChainReorgCursor;
 	orphanedTo: ChainReorgCursor;
@@ -66,6 +68,7 @@ type ChainReorgRow = {
 	detected_at_us?: string;
 	fork_point_height: string | number;
 	old_index_block_hash: string | null;
+	old_block_hash?: string | null;
 	new_index_block_hash: string | null;
 	orphaned_from_height: string | number;
 	orphaned_from_event_index: string | number;
@@ -91,6 +94,7 @@ function normalizeRow(row: ChainReorgRow): ChainReorgRecord {
 		detected_at: detectedAt,
 		fork_point_height: Number(row.fork_point_height),
 		old_index_block_hash: row.old_index_block_hash,
+		old_block_hash: row.old_block_hash ?? null,
 		new_index_block_hash: row.new_index_block_hash,
 		orphaned_range: {
 			from: encodeChainReorgCursor({
@@ -118,6 +122,7 @@ export async function insertChainReorg(
 		.values({
 			fork_point_height: params.forkPointHeight,
 			old_index_block_hash: params.oldIndexBlockHash ?? null,
+			old_block_hash: params.oldBlockHash ?? null,
 			new_index_block_hash: params.newIndexBlockHash ?? null,
 			orphaned_from_height: params.orphanedFrom.block_height,
 			orphaned_from_event_index: params.orphanedFrom.event_index,

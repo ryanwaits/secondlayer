@@ -186,7 +186,7 @@ afterEach(async () => {
 
 describe("managed subgraphs are unaffected by the processor holding no master key", () => {
 	it("processes a block and writes rows normally with SECONDLAYER_SECRETS_KEY unset", async () => {
-		const pgSchema = `sg_nokey_managed_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_nokey_managed_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeMintDef(`nokey-managed-${randomUUID().slice(0, 8)}`);
 		createdSubgraphNames.push(def.name);

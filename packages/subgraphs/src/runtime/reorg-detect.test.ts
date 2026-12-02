@@ -167,7 +167,7 @@ async function newSubgraph(): Promise<{
 	pgSchema: string;
 }> {
 	const id = randomUUID().slice(0, 8);
-	const pgSchema = `sg_rd_${id}`;
+	const pgSchema = `subgraph_rd_${id}`;
 	createdSchemas.push(pgSchema);
 	await sql.raw(`CREATE SCHEMA "${pgSchema}"`).execute(db);
 	await sql

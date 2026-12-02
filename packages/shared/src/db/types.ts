@@ -540,6 +540,7 @@ export interface ChainReorgsTable {
 	detected_at: Generated<Date>;
 	fork_point_height: number;
 	old_index_block_hash: string | null;
+	old_block_hash: string | null;
 	new_index_block_hash: string | null;
 	orphaned_from_height: number;
 	orphaned_from_event_index: number;

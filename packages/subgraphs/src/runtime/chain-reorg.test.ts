@@ -3,7 +3,11 @@ import { randomUUID } from "node:crypto";
 import { getDb } from "@secondlayer/shared/db";
 import type { InsertWebhookOutbox, OutboxStatus } from "@secondlayer/shared/db";
 import { createWebhook } from "@secondlayer/shared/db/queries/webhooks";
-import { handleChainReorg, reorgScope } from "./chain-reorg.ts";
+import {
+	handleChainReorg,
+	reorgForkHeight,
+	reorgScope,
+} from "./chain-reorg.ts";
 
 process.env.INSTANCE_MODE = process.env.INSTANCE_MODE ?? "oss";
 process.env.DATABASE_URL =
@@ -421,7 +425,8 @@ describe("handleChainReorg scoped to the orphaned blocks", () => {
 					fork_point_height: h,
 					orphaned_range: { from: `${h}:0`, to: `${h}:0` },
 					new_canonical_tip: `${h}:0`,
-					old_index_block_hash: `0xold${h}`,
+					old_index_block_hash: `0xibh${h}`,
+					old_block_hash: `0xold${h}`,
 				}),
 			);
 		}
@@ -530,15 +535,55 @@ describe("reorgScope", () => {
 		new_canonical_tip: "100:0",
 	};
 
-	it("reads the orphaned height and hash off a Streams reorg row", () => {
+	it("reads the orphaned height and header hash off a Streams reorg row, never the index block hash", () => {
 		expect(
 			reorgScope({
 				...base,
 				fork_point_height: 100,
 				orphaned_range: { from: "100:0", to: "104:7" },
-				old_index_block_hash: "0xabc",
+				old_index_block_hash: "0xindexhash",
+				old_block_hash: "0xheaderhash",
 			}),
-		).toEqual({ orphanedToHeight: 104, orphanedBlockHash: "0xabc" });
+		).toEqual({ orphanedToHeight: 104, orphanedBlockHash: "0xheaderhash" });
+	});
+
+	it("names no orphaned hash for a row written before the header hash was stored", () => {
+		expect(
+			reorgScope({
+				...base,
+				fork_point_height: 100,
+				orphaned_range: { from: "100:0", to: "104:7" },
+				old_index_block_hash: "0xindexhash",
+			}),
+		).toEqual({ orphanedToHeight: 104, orphanedBlockHash: null });
+	});
+
+	it("starts a Bitcoin rollback at the first orphaned block, not the last common block", () => {
+		const reorg = {
+			...base,
+			fork_point_height: 967_999,
+			orphaned_range: { from: "968000:0", to: "968000:2147483647" },
+			old_block_hash: "btcold",
+		};
+		expect(reorgForkHeight(reorg, "bitcoin")).toBe(968_000);
+		expect(reorgScope(reorg, "bitcoin")).toEqual({
+			orphanedToHeight: 968_000,
+			orphanedBlockHash: "btcold",
+		});
+	});
+
+	it("drops the Bitcoin tip hash when the reorg spans several blocks", () => {
+		expect(
+			reorgScope(
+				{
+					...base,
+					fork_point_height: 967_999,
+					orphaned_range: { from: "968000:0", to: "968002:2147483647" },
+					old_block_hash: "btcoldtip",
+				},
+				"bitcoin",
+			),
+		).toEqual({ orphanedToHeight: 968_002, orphanedBlockHash: null });
 	});
 
 	it("returns no scope for a malformed range so the handler falls back to the height rule", () => {
@@ -549,5 +594,69 @@ describe("reorgScope", () => {
 				orphaned_range: { from: "100:0", to: "nope" },
 			}),
 		).toBeUndefined();
+	});
+});
+
+describe("handleChainReorg hash domains", () => {
+	it("rolls back the orphaned block of a one-block Stacks reorg and spares its replacement when header and index hashes differ", async () => {
+		const sub = await makeSub();
+		await insertApply(sub, 100, "0xorphaned", "delivered", {
+			blockHash: "0xheader-old",
+		});
+		await insertApply(sub, 100, "0xreplacement", "delivered", {
+			blockHash: "0xheader-new",
+		});
+		await setCursor(100);
+
+		await handleChainReorg(
+			100,
+			db,
+			"stacks",
+			reorgScope({
+				id: "r",
+				detected_at: new Date().toISOString(),
+				fork_point_height: 100,
+				orphaned_range: { from: "100:0", to: "100:5" },
+				new_canonical_tip: "100:0",
+				old_index_block_hash: "0xindex-old",
+				old_block_hash: "0xheader-old",
+			}),
+		);
+
+		const all = await rows(sub);
+		expect(rollbackEntries(all).map((o) => o.tx_id)).toEqual(["0xorphaned"]);
+		expect(
+			all.find((r) => r.tx_id === "0xreplacement")?.rolled_back_at,
+		).toBeNull();
+		expect(await cursor()).toBe(99);
+	});
+
+	it("keeps the canonical fork_point_height row and cursor when a Bitcoin reorg arrives", async () => {
+		const sub = await makeSub();
+		await insertRuneApply(sub, 967_999, "0xcanonical", "delivered");
+		await insertRuneApply(sub, 968_000, "0xorphaned", "delivered");
+		await setBitcoinCursor("968000:0");
+		const reorg = {
+			id: "r",
+			detected_at: new Date().toISOString(),
+			fork_point_height: 967_999,
+			orphaned_range: { from: "968000:0", to: "968000:2147483647" },
+			new_canonical_tip: "967999:0",
+			old_block_hash: "0xbtc968000",
+		};
+
+		await handleChainReorg(
+			reorgForkHeight(reorg, "bitcoin"),
+			db,
+			"bitcoin",
+			reorgScope(reorg, "bitcoin"),
+		);
+
+		const all = await rows(sub);
+		expect(rollbackEntries(all).map((o) => o.tx_id)).toEqual(["0xorphaned"]);
+		expect(
+			all.find((r) => r.tx_id === "0xcanonical")?.rolled_back_at,
+		).toBeNull();
+		expect(await bitcoinCursor()).toBe("967999:2147483647");
 	});
 });

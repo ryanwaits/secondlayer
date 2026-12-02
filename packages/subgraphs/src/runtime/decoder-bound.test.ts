@@ -79,10 +79,66 @@ describe("decoder name mapping", () => {
 		expect(names).not.toContain("decode.pox5.v1");
 	});
 
-	test("sBTC-only chain sub references no event decoders", () => {
+	test("block-scoped sBTC triggers reference only the sbtc decoder", () => {
+		for (const type of [
+			"sbtc_deposit",
+			"sbtc_withdrawal_create",
+			"sbtc_withdrawal_accept",
+			"sbtc_withdrawal_reject",
+		]) {
+			expect(referencedDecoderNames([chainSub([{ type }])])).toEqual([
+				"decode.sbtc.v1",
+			]);
+		}
+	});
+
+	test("the settlement trigger scans on Bitcoin confirmations and references no decoder", () => {
 		expect(
-			referencedDecoderNames([chainSub([{ type: "sbtc_deposit" }])]),
+			referencedDecoderNames([
+				chainSub([{ type: "sbtc_withdrawal_swept_confirmed" }]),
+			]),
 		).toEqual([]);
+	});
+
+	test("sbtc decoder joins the event decoders without duplicating", () => {
+		expect(
+			referencedDecoderNames([
+				chainSub([
+					{ type: "print_event", contractId: "*" },
+					{ type: "sbtc_deposit" },
+					{ type: "sbtc_withdrawal_accept" },
+				]),
+			]),
+		).toEqual(["decode.print.v1", "decode.sbtc.v1"]);
+	});
+
+	test("a lagging sbtc decoder holds the evaluator tip back until it catches up", async () => {
+		const names = referencedDecoderNames([
+			chainSub([{ type: "sbtc_deposit" }]),
+		]);
+		const lagging = fakeSourceDb({
+			"decode.sbtc.v1": `900:${EMPTY_RANGE_EVENT_INDEX_SENTINEL}`,
+		});
+		await expect(
+			boundSourceTip(1_000, names, { sourceDb: lagging.db }),
+		).resolves.toEqual({ ok: true, tip: 900, floor: 900 });
+
+		const caughtUp = fakeSourceDb({
+			"decode.sbtc.v1": `1000:${EMPTY_RANGE_EVENT_INDEX_SENTINEL}`,
+		});
+		await expect(
+			boundSourceTip(1_000, names, { sourceDb: caughtUp.db }),
+		).resolves.toEqual({ ok: true, tip: 1_000, floor: 1_000 });
+	});
+
+	test("a missing sbtc checkpoint stalls the evaluator", async () => {
+		const names = referencedDecoderNames([
+			chainSub([{ type: "sbtc_deposit" }]),
+		]);
+		const fake = fakeSourceDb({});
+		await expect(
+			boundSourceTip(1_000, names, { sourceDb: fake.db }),
+		).resolves.toEqual({ ok: false, missing: ["decode.sbtc.v1"] });
 	});
 
 	test("map_set chain sub references no event decoders", () => {
@@ -257,6 +313,25 @@ describe("decoderBoundTip (remote index status)", () => {
 					remoteDecodedHeights: { stx_transfer: 200, print: 100 },
 				}),
 			).resolves.toEqual({ kind: "height", height: 200 });
+		} finally {
+			delete process.env.SUBGRAPH_SOURCE;
+			delete process.env.SUBGRAPH_INDEX_API_URL;
+		}
+	});
+
+	test("the sbtc decoder bounds by its protocol height in remote mode", async () => {
+		setRemoteEnv();
+		try {
+			await expect(
+				decoderBoundTip(["decode.sbtc.v1"], {
+					remoteDecodedHeights: { print: 500, sbtc: 400 },
+				}),
+			).resolves.toEqual({ kind: "height", height: 400 });
+			await expect(
+				decoderBoundTip(["decode.sbtc.v1"], {
+					remoteDecodedHeights: { print: 500, sbtc: null },
+				}),
+			).resolves.toEqual({ kind: "stall", missing: ["decode.sbtc.v1"] });
 		} finally {
 			delete process.env.SUBGRAPH_SOURCE;
 			delete process.env.SUBGRAPH_INDEX_API_URL;

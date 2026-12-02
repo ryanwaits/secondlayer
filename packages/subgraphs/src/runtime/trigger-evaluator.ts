@@ -163,9 +163,15 @@ export function referencedEventTypes(chainSubs: Webhook[]): string[] {
 	return indexEventTypesForFilterTypes([...filterTypes]);
 }
 
+const SBTC_DECODER_NAME = "decode.sbtc.v1";
+
 /** Decoder checkpoint names feeding the event types these chain subs read. */
 export function referencedDecoderNames(chainSubs: Webhook[]): string[] {
-	return decoderNamesForIndexEventTypes(referencedEventTypes(chainSubs));
+	const names = decoderNamesForIndexEventTypes(referencedEventTypes(chainSubs));
+	const readsSbtcEvents = chainSubs.some((sub) =>
+		triggersOf(sub).some((t) => t.type in SBTC_TRIGGER_TO_TOPIC),
+	);
+	return readsSbtcEvents ? [...names, SBTC_DECODER_NAME] : names;
 }
 
 /**
@@ -710,23 +716,15 @@ export async function emitSbtcSettlementOutbox(
 		for (const sub of settlementSubs) {
 			// Forward-only: a sub only receives settlements confirmed after it existed.
 			if (confirmedAt <= sub.created_at) continue;
-			const trigger = triggersOf(sub).find(
-				(t) => t.type === SETTLEMENT_TRIGGER_TYPE,
+			const matched = triggersOf(sub).some(
+				(trigger) =>
+					trigger.type === SETTLEMENT_TRIGGER_TYPE &&
+					(trigger.requestId === undefined ||
+						trigger.requestId === Number(row.request_id)) &&
+					(trigger.sweepTxid === undefined ||
+						txidMatches(trigger.sweepTxid, row.sweep_txid)),
 			);
-			if (!trigger || trigger.type !== SETTLEMENT_TRIGGER_TYPE) continue;
-			if (
-				trigger.requestId !== undefined &&
-				trigger.requestId !== Number(row.request_id)
-			) {
-				continue;
-			}
-			if (
-				trigger.sweepTxid !== undefined &&
-				!txidMatches(trigger.sweepTxid, row.sweep_txid)
-			) {
-				continue;
-			}
-			outboxRows.push(settlementApplyRow(sub.id, row));
+			if (matched) outboxRows.push(settlementApplyRow(sub.id, row));
 		}
 	}
 

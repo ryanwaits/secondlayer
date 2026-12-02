@@ -67,7 +67,7 @@ async function registerSubgraph(name: string): Promise<string> {
 			definition: makeDef(name) as unknown as Record<string, unknown>,
 			schema_hash: "test",
 			handler_path: "test",
-			schema_name: `sg_f057_${name.replace(/-/g, "_")}`,
+			schema_name: `subgraph_f057_${name.replace(/-/g, "_")}`,
 			account_id: accountId,
 			start_block: FIRST_HEIGHT,
 		})

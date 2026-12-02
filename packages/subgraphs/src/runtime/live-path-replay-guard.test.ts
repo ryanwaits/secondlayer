@@ -246,7 +246,7 @@ afterAll(async () => {
 
 describe("concurrent double-apply is impossible (the money test)", () => {
 	it("two concurrent processBlock calls for the same height apply exactly once", async () => {
-		const pgSchema = `sg_f069_money_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_f069_money_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeMintDef(`f069-money-${randomUUID().slice(0, 8)}`);
 		// Cursor starts two below the contested height, same as a real walk.
@@ -287,7 +287,7 @@ describe("concurrent double-apply is impossible (the money test)", () => {
 
 describe("a laggard cannot regress the cursor", () => {
 	it("processBlock at a height at/below the cursor is skipped and writes nothing", async () => {
-		const pgSchema = `sg_f069_lag_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_f069_lag_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeMintDef(`f069-lag-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema, 5000);
@@ -320,7 +320,7 @@ describe("a matched=0 laggard cannot regress the cursor", () => {
 				definition: def as unknown as Record<string, unknown>,
 				schema_hash: "test",
 				handler_path: "test",
-				schema_name: `sg_f069_lag0_${randomUUID().slice(0, 8)}`,
+				schema_name: `subgraph_f069_lag0_${randomUUID().slice(0, 8)}`,
 				account_id: accountId,
 				last_processed_block: 5000,
 			})
@@ -337,7 +337,7 @@ describe("a matched=0 laggard cannot regress the cursor", () => {
 
 describe("reorg rewind still works", () => {
 	it("moves the cursor backward, applies the fork block once, and live processing above it resumes", async () => {
-		const pgSchema = `sg_f069_rewind_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_f069_rewind_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeMintDef(`f069-rewind-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema, 0);
@@ -378,7 +378,7 @@ describe("reorg rewind still works", () => {
 
 describe("race-loss is success-shaped", () => {
 	it("the losing call reports skipped with no thrown error and no error status", async () => {
-		const pgSchema = `sg_f069_shape_${randomUUID().slice(0, 8)}`;
+		const pgSchema = `subgraph_f069_shape_${randomUUID().slice(0, 8)}`;
 		await createBalancesTable(pgSchema);
 		const def = makeMintDef(`f069-shape-${randomUUID().slice(0, 8)}`);
 		await registerSubgraph(def, pgSchema, 998);

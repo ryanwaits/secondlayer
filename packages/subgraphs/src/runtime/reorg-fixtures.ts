@@ -142,7 +142,7 @@ export class ReorgFixture {
 		pgSchema: string;
 	}> {
 		const id = randomUUID().slice(0, 8);
-		const pgSchema = `sg_rw_${id}`;
+		const pgSchema = `subgraph_rw_${id}`;
 		this.schemas.push(pgSchema);
 		await sql.raw(`CREATE SCHEMA "${pgSchema}"`).execute(this.db);
 		await sql

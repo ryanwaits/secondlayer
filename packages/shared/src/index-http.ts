@@ -288,8 +288,10 @@ export type StreamsReorgRow = {
 	fork_point_height: number;
 	orphaned_range: { from: string; to: string };
 	new_canonical_tip: string;
-	/** Hash of the block orphaned at `fork_point_height`. */
+	/** Index block hash of the block orphaned at `fork_point_height`. */
 	old_index_block_hash?: string | null;
+	/** Header block hash of the block orphaned at `fork_point_height`. */
+	old_block_hash?: string | null;
 };
 
 export type IndexHttpOptions = {
@@ -317,6 +319,11 @@ export type IndexTipEnvelope = {
 		 * before this field was added.
 		 */
 		decoded_heights?: Record<string, number | null>;
+		/**
+		 * Committed height per protocol decoder (`sbtc`, `pox5`), same null and
+		 * absent semantics as `decoded_heights`.
+		 */
+		protocol_decoded_heights?: Record<string, number | null>;
 		/**
 		 * Highest height at which the contract registry has classified every
 		 * deploy. `null` means the server cannot tell; absent means an older
@@ -717,10 +724,15 @@ export class IndexHttpClient {
 	 * extra request. `undefined` before either has been called, or against an
 	 * older server that doesn't send the field. A caller (the chain evaluator)
 	 * uses this to bound itself by the decoders it actually reads instead of
-	 * the conservative cross-decoder floor `block_height` itself carries.
+	 * the conservative cross-decoder floor `block_height` itself carries. Keys
+	 * are classic event types plus the protocol decoders (`sbtc`, `pox5`).
 	 */
 	getDecodedHeights(): Record<string, number | null> | undefined {
-		return this.lastTipEnvelope?.tip.decoded_heights;
+		const tip = this.lastTipEnvelope?.tip;
+		if (!tip?.decoded_heights && !tip?.protocol_decoded_heights) {
+			return undefined;
+		}
+		return { ...tip.decoded_heights, ...tip.protocol_decoded_heights };
 	}
 
 	/**
