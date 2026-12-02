@@ -622,44 +622,107 @@ export type StreamsBitcoinReorgsSinceParams = {
 	limit: number;
 };
 
+const BITCOIN_REORG_ISO_RE =
+	/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|([+-])(\d{2}):?(\d{2}))$/i;
+
+export type ParsedBitcoinReorgsSince =
+	| { kind: "cursor"; block_height: number }
+	| { kind: "time"; detectedAt: string; id: string | null };
+
+export function parseBitcoinReorgsSince(raw: string): ParsedBitcoinReorgsSince {
+	if (!raw) {
+		throw new ValidationError("since is required");
+	}
+	if (/^(?:btc:)?(0|[1-9]\d*):(0|[1-9]\d*)$/.test(raw)) {
+		const cursor = parseFeedCursor(raw, "btc");
+		return { kind: "cursor", block_height: cursor.block_height };
+	}
+
+	const tilde = raw.indexOf("~");
+	const detectedAt = tilde === -1 ? raw : raw.slice(0, tilde);
+	const id = tilde === -1 ? null : raw.slice(tilde + 1);
+
+	const match = BITCOIN_REORG_ISO_RE.exec(detectedAt);
+	if (!match) {
+		throw new ValidationError(
+			"since must be an ISO-8601 timestamp or btc cursor",
+		);
+	}
+	const year = Number(match[1]);
+	const month = Number(match[2]);
+	const day = Number(match[3]);
+	const hour = Number(match[4]);
+	const minute = Number(match[5]);
+	const second = Number(match[6]);
+	const tzHour = match[8] ? Number(match[8]) : 0;
+	const tzMinute = match[9] ? Number(match[9]) : 0;
+	const calendar = new Date(Date.UTC(year, month - 1, day));
+	if (
+		calendar.getUTCFullYear() !== year ||
+		calendar.getUTCMonth() !== month - 1 ||
+		calendar.getUTCDate() !== day ||
+		hour > 23 ||
+		minute > 59 ||
+		second > 59 ||
+		tzHour > 14 ||
+		tzMinute > 59
+	) {
+		throw new ValidationError(
+			"since must be an ISO-8601 timestamp or btc cursor",
+		);
+	}
+
+	if (id !== null) {
+		if (!/^(0|[1-9]\d*)$/.test(id) || !Number.isSafeInteger(Number(id))) {
+			throw new ValidationError(
+				"since cursor id must be a non-negative integer",
+			);
+		}
+	}
+
+	return { kind: "time", detectedAt, id };
+}
+
+type BitcoinReorgRow = {
+	id: string;
+	detected_at_text: string;
+	fork_point_height: number;
+	old_hash: string;
+	new_hash: string;
+	orphaned_from: number;
+	orphaned_to: number;
+	new_tip_height: number;
+};
+
 export async function readStreamsBitcoinReorgsSince(
 	params: StreamsBitcoinReorgsSinceParams,
 	db: Kysely<BitcoinDatabase> | undefined = getBitcoinDb(),
 ): Promise<StreamsReorg[]> {
+	const parsed = parseBitcoinReorgsSince(params.since);
 	if (!db) return [];
 	const limit = Math.min(1000, Math.max(1, params.limit));
-	const tilde = params.since.indexOf("~");
-	const detectedAt = tilde === -1 ? params.since : params.since.slice(0, tilde);
-	const id = tilde === -1 ? null : params.since.slice(tilde + 1);
 
-	const rows = id
-		? await sql<{
-				id: string;
-				detected_at: Date;
-				fork_point_height: number;
-				old_hash: string;
-				new_hash: string;
-				orphaned_from: number;
-				orphaned_to: number;
-				new_tip_height: number;
-			}>`
-				SELECT * FROM btc_reorgs
-				WHERE (detected_at, id) > ((${detectedAt}::text)::timestamptz, ${id}::bigint)
+	const rows =
+		parsed.kind === "cursor"
+			? await sql<BitcoinReorgRow>`
+				SELECT *, to_char(detected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS detected_at_text
+				FROM btc_reorgs
+				WHERE orphaned_to >= ${parsed.block_height}
 				ORDER BY detected_at ASC, id ASC
 				LIMIT ${limit}
 			`.execute(db)
-		: await sql<{
-				id: string;
-				detected_at: Date;
-				fork_point_height: number;
-				old_hash: string;
-				new_hash: string;
-				orphaned_from: number;
-				orphaned_to: number;
-				new_tip_height: number;
-			}>`
-				SELECT * FROM btc_reorgs
-				WHERE detected_at > (${detectedAt}::text)::timestamptz
+			: parsed.id !== null
+				? await sql<BitcoinReorgRow>`
+				SELECT *, to_char(detected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS detected_at_text
+				FROM btc_reorgs
+				WHERE (detected_at, id) > ((${parsed.detectedAt}::text)::timestamptz, ${parsed.id}::bigint)
+				ORDER BY detected_at ASC, id ASC
+				LIMIT ${limit}
+			`.execute(db)
+				: await sql<BitcoinReorgRow>`
+				SELECT *, to_char(detected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS detected_at_text
+				FROM btc_reorgs
+				WHERE detected_at > (${parsed.detectedAt}::text)::timestamptz
 				ORDER BY detected_at ASC, id ASC
 				LIMIT ${limit}
 			`.execute(db);
@@ -667,7 +730,7 @@ export async function readStreamsBitcoinReorgsSince(
 	return rows.rows.map((row) =>
 		normalizeBitcoinReorg({
 			...row,
-			detected_at: row.detected_at.toISOString(),
+			detected_at: row.detected_at_text,
 		}),
 	);
 }

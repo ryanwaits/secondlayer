@@ -637,3 +637,13 @@ describe("streamsEventsCachePlan finality guards", () => {
 		).not.toContain("immutable");
 	});
 });
+
+describe("parseStreamsEventsQuery — rejects Bitcoin-only filters on chain=stacks", () => {
+	test("rejects rune and address with ValidationError", () => {
+		for (const q of ["?rune=840000:3", "?address=bc1qtest"]) {
+			expect(() => parseStreamsEventsQuery(params(q), TIP)).toThrow(
+				/Bitcoin-only/,
+			);
+		}
+	});
+});

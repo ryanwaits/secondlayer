@@ -1220,4 +1220,51 @@ describe.skipIf(!HAS_DB)("credits gate: allowance pre-check (DB)", () => {
 			process.env.INSTANCE_MODE = "platform";
 		}
 	});
+
+	test("unmetered /reorgs and /canonical/:height pass even when allowance is exhausted and balance is $0", async () => {
+		const accountId = await makeAccount();
+		await meter(db, {
+			accountId,
+			unit: "rows.delivered",
+			quantity: ROWS_DELIVERED_MONTHLY_ALLOWANCE,
+			source: "test-seed",
+			idempotencyKey: `seed-unmetered-${accountId}`,
+			occurredAt: new Date(),
+		});
+
+		const app = new Hono();
+		app.onError(errorHandler);
+		app.route(
+			"/v1/streams",
+			createStreamsRouter({
+				tokens: tokensFor(accountId),
+				getTip: () => TEST_TIP,
+				readEvents: async () => ({ events: [], next_cursor: null }),
+				readReorgs: async () => [],
+				readReorgsSince: async () => [],
+				readCanonicalBlock: async (height) => ({
+					block_height: height,
+					block_hash: "0xabc",
+					parent_hash: "0xdef",
+					burn_block_height: 100,
+					burn_block_hash: "0x123",
+				}),
+			}),
+		);
+
+		const headers = { Authorization: `Bearer sk-sl_test_${accountId}` };
+		const eventsRes = await app.request("/v1/streams/events", { headers });
+		expect(eventsRes.status).toBe(402);
+
+		const reorgsRes = await app.request(
+			"/v1/streams/reorgs?since=2026-01-01T00:00:00Z",
+			{ headers },
+		);
+		expect(reorgsRes.status).toBe(200);
+
+		const canonicalRes = await app.request("/v1/streams/canonical/199990", {
+			headers,
+		});
+		expect(canonicalRes.status).toBe(200);
+	});
 });

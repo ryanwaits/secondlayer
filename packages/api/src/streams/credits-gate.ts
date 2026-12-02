@@ -11,6 +11,15 @@ import type { StreamsEnv } from "./auth.ts";
 
 export { MIN_CREDITED_USD_MICROS } from "../lib/read-credits.ts";
 
+export const UNMETERED_ROUTES: readonly RegExp[] = [
+	/\/reorgs\/?$/,
+	/\/canonical\/[^/]+\/?$/,
+];
+
+export function isUnmeteredStreamsRead(path: string): boolean {
+	return UNMETERED_ROUTES.some((route) => route.test(path));
+}
+
 /**
  * Credits gate (Streams): pre-check, then debit. A keyed account whose
  * monthly `rows.delivered` allowance is used up AND whose balance is short
@@ -25,9 +34,12 @@ export function streamsCreditsGate(): MiddlewareHandler<StreamsEnv> {
 	return async (c, next) => {
 		const tenant = c.get("streamsTenant");
 		assertMeterableTenant(tenant);
+		const metered = !isUnmeteredStreamsRead(c.req.path);
 		// A ghost's slot is held until the read is metered, so the row cap
 		// below is checked against every read already served.
-		const slot = await beginGhostRead(tenant?.account_id, tenant?.tier);
+		const slot = metered
+			? await beginGhostRead(tenant?.account_id, tenant?.tier)
+			: { release: async () => {} };
 		if (slot === "busy") {
 			c.header("Retry-After", "1");
 			throw new RateLimitError(GHOST_READS_BUSY_MESSAGE);
@@ -36,6 +48,7 @@ export function streamsCreditsGate(): MiddlewareHandler<StreamsEnv> {
 			const { refusal, credited } = await prepareMeteredRead(
 				tenant?.account_id,
 				tenant?.tier,
+				{ metered },
 			);
 			if (refusal) return c.json(refusal, 402);
 			if (credited) c.set("credited", credited);
@@ -59,6 +72,7 @@ export async function debitStreamsCreditedRead(
 ): Promise<void> {
 	const tenant = c.get("streamsTenant");
 	if (!tenant?.account_id || tenant.tier === "internal") return;
+	if (isUnmeteredStreamsRead(c.req.path)) return;
 	const accountId = tenant.account_id;
 	await meterRowsDelivered(
 		accountId,

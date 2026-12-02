@@ -343,6 +343,14 @@ export function parseStreamsEventsQuery(
 				)
 			: undefined;
 
+	for (const key of ["rune", "address"]) {
+		if (query.get(key) !== null) {
+			throw new ValidationError(
+				`${key} is Bitcoin-only; drop it for chain=stacks`,
+			);
+		}
+	}
+
 	if (clock === "vm") {
 		// The vm reader has no payload predicates for these; accepting them would
 		// return an unfiltered page under a filter the caller believes applied.

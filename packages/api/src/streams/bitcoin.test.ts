@@ -6,9 +6,12 @@ import postgres from "postgres";
 import {
 	type StreamsBitcoinEventsReader,
 	type StreamsBitcoinTip,
+	encodeBitcoinReorgsNextSince,
 	getStreamsBitcoinEventsResponse,
+	parseBitcoinReorgsSince,
 	parseStreamsBitcoinEventsQuery,
 	readStreamsBitcoinEvents,
+	readStreamsBitcoinReorgsSince,
 } from "./bitcoin.ts";
 
 const TIP: StreamsBitcoinTip = {
@@ -279,5 +282,84 @@ describe.skipIf(!testUrl)("readStreamsBitcoinEvents block time", () => {
 		expect(events).toHaveLength(2);
 		expect(events[0]?.ts).toBe("2024-04-20T00:09:27.000Z");
 		expect(events[1]).not.toHaveProperty("ts");
+	});
+});
+
+describe("parseBitcoinReorgsSince and readStreamsBitcoinReorgsSince", () => {
+	test("accepts ISO-8601 timestamps with optional ~id and btc cursors", () => {
+		expect(parseBitcoinReorgsSince("2026-01-01T00:00:00Z")).toEqual({
+			kind: "time",
+			detectedAt: "2026-01-01T00:00:00Z",
+			id: null,
+		});
+		expect(parseBitcoinReorgsSince("2026-01-01T00:00:00.123456Z~42")).toEqual({
+			kind: "time",
+			detectedAt: "2026-01-01T00:00:00.123456Z",
+			id: "42",
+		});
+		expect(parseBitcoinReorgsSince("btc:840000:2")).toEqual({
+			kind: "cursor",
+			block_height: 840000,
+		});
+	});
+
+	test("rejects malformed since with ValidationError before SQL", async () => {
+		for (const bad of [
+			"",
+			"invalid",
+			"2026-02-31T00:00:00Z",
+			"2026-01-01T00:00:00Z~abc",
+			"2026-01-01T00:00:00Z~-1",
+			"2026-01-01T00:00:00Z~999999999999999999999",
+			"vm:840000:0",
+		]) {
+			expect(() => parseBitcoinReorgsSince(bad)).toThrow();
+			await expect(
+				readStreamsBitcoinReorgsSince({ since: bad, limit: 10 }, undefined),
+			).rejects.toThrow();
+		}
+	});
+
+	test("preserves microsecond precision from detected_at_text into detected_at and next_since", async () => {
+		let seenSql = "";
+		const fakeDb = {
+			getExecutor: () => ({
+				transformQuery: (node: unknown) => node,
+				compileQuery: (node: { sqlFragments?: string[] }) => ({
+					sql: (node.sqlFragments ?? []).join(""),
+					parameters: [],
+				}),
+				executeQuery: async (compiled: { sql: string }) => {
+					seenSql = compiled.sql;
+					return {
+						rows: [
+							{
+								id: "7",
+								detected_at_text: "2026-06-01T12:34:56.789123Z",
+								fork_point_height: 840_000,
+								old_hash: "old",
+								new_hash: "new",
+								orphaned_from: 840_001,
+								orphaned_to: 840_001,
+								new_tip_height: 840_002,
+							},
+						],
+					};
+				},
+			}),
+		} as unknown as Kysely<BitcoinDatabase>;
+
+		const reorgs = await readStreamsBitcoinReorgsSince(
+			{ since: "2026-06-01T00:00:00.000000Z", limit: 10 },
+			fakeDb,
+		);
+		expect(seenSql).toContain("to_char(detected_at AT TIME ZONE 'UTC'");
+		expect(reorgs).toHaveLength(1);
+		const first = reorgs[0];
+		if (!first) throw new Error("expected reorg");
+		expect(first.detected_at).toBe("2026-06-01T12:34:56.789123Z");
+		expect(encodeBitcoinReorgsNextSince(first)).toBe(
+			"2026-06-01T12:34:56.789123Z~7",
+		);
 	});
 });

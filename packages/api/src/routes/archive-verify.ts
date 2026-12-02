@@ -29,14 +29,21 @@ import {
 	parseVerifyTarget,
 } from "@secondlayer/shared/coverage";
 import { getSourceDb as defaultGetSourceDb } from "@secondlayer/shared/db";
-import { RateLimitError, ValidationError } from "@secondlayer/shared/errors";
+import {
+	AuthorizationError,
+	RateLimitError,
+	ValidationError,
+} from "@secondlayer/shared/errors";
 import { logger } from "@secondlayer/shared/logger";
 import { isPlatformMode } from "@secondlayer/shared/mode";
 import { Hono, type MiddlewareHandler } from "hono";
+import { createApiKeyTokenStore } from "../auth/api-key-store.ts";
 import { getClientIp, ipBucket } from "../auth/http.ts";
+import { isKeyLive } from "../auth/key-state.ts";
 import { getRateLimitStore } from "../auth/rate-limit-store.ts";
 import {
-	DEFAULT_INDEX_TOKEN_STORE,
+	DEFAULT_INDEX_TOKENS,
+	INDEX_READ_SCOPE,
 	type IndexEnv,
 	type IndexTokenStore,
 	indexBearerAuth,
@@ -59,6 +66,36 @@ export const ARCHIVE_VERIFY_RATE_LIMITS = {
 	anonymous: { limit: 0, windowMs: 60_000 },
 } as const;
 
+const DEFAULT_ARCHIVE_VERIFY_TOKEN_STORE: IndexTokenStore =
+	createApiKeyTokenStore({
+		staticTokens: DEFAULT_INDEX_TOKENS,
+		requiredScope: INDEX_READ_SCOPE,
+		product: "sentinel",
+		lookupApiKey: async (tokenHash, _product, getDb) => {
+			if (!isPlatformMode()) return null;
+			const row = await getDb()
+				.selectFrom("api_keys")
+				.select(["id", "account_id", "status", "expires_at", "tier", "product"])
+				.where("key_hash", "=", tokenHash)
+				.where("product", "in", ["account", "docs", "tenant"])
+				.executeTakeFirst();
+			if (!row) return null;
+			if (!isKeyLive(row)) return null;
+			if (row.product === "docs") {
+				throw new AuthorizationError(
+					"Docs keys can only read Streams and Index.",
+				);
+			}
+			return {
+				id: row.id,
+				account_id: row.account_id,
+				status: row.status,
+				expires_at: row.expires_at,
+				tier: row.tier === "internal" ? "internal" : "free",
+			};
+		},
+	});
+
 function archiveVerifyRateLimit(): MiddlewareHandler<IndexEnv> {
 	return async (c, next) => {
 		if (!isPlatformMode()) return next();
@@ -70,7 +107,9 @@ function archiveVerifyRateLimit(): MiddlewareHandler<IndexEnv> {
 		const key = tenant
 			? `archive-verify:${tenant.tenant_id}`
 			: `archive-verify:anon:${ipBucket(getClientIp(c))}`;
-		const result = await getRateLimitStore().check(key, limit, windowMs);
+		const result = await getRateLimitStore().check(key, limit, windowMs, {
+			failClosed: true,
+		});
 		c.header("X-RateLimit-Limit", String(limit));
 		c.header(
 			"X-RateLimit-Remaining",
@@ -237,7 +276,9 @@ export function createArchiveVerifyRouter(
 	const app = new Hono<IndexEnv>();
 	app.use(
 		"*",
-		indexBearerAuth({ tokens: opts.tokens ?? DEFAULT_INDEX_TOKEN_STORE }),
+		indexBearerAuth({
+			tokens: opts.tokens ?? DEFAULT_ARCHIVE_VERIFY_TOKEN_STORE,
+		}),
 	);
 
 	app.post("/verify", archiveVerifyRateLimit(), async (c) => {

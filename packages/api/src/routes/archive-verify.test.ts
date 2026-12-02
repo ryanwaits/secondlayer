@@ -4,8 +4,11 @@ import {
 	RANGE_DIGEST_SPEC,
 	type RangeDigest,
 } from "@secondlayer/shared/archive/range-digest";
+import { getDb } from "@secondlayer/shared/db";
 import { signStreamsBulkManifest } from "@secondlayer/shared/streams-bulk-manifest";
 import { Hono } from "hono";
+import { hashToken } from "../auth/keys.ts";
+import { getRateLimitStore } from "../auth/rate-limit-store.ts";
 import { createApiApp } from "../create-app.ts";
 import {
 	INDEX_READ_SCOPE,
@@ -383,6 +386,98 @@ describe("POST /v1/archive/verify hosted", () => {
 		expect(res.status).toBe(429);
 		expect(res.headers.get("retry-after")).not.toBeNull();
 	});
+
+	test("rate-limit check passes failClosed: true", async () => {
+		const store = getRateLimitStore();
+		const origCheck = store.check.bind(store);
+		let seenFailClosed: boolean | undefined;
+		store.check = async (key, limit, windowMs, opts) => {
+			seenFailClosed = opts?.failClosed;
+			return origCheck(key, limit, windowMs, opts);
+		};
+		try {
+			const app = buildApp({
+				tokens: tokensFor("account:archive-verify-failclosed"),
+				getSourceDb: noDb,
+				resolvePublicKey: async () => signingKeys().publicPem,
+				fetchImpl: async () => {
+					throw new Error("down");
+				},
+			});
+			const res = await post(app, { against: HOSTED_AGAINST }, undefined, AUTH);
+			expect(res.status).toBe(200);
+			expect(seenFailClosed).toBe(true);
+		} finally {
+			store.check = origCheck;
+		}
+	});
+
+	test.skipIf(!process.env.DATABASE_URL)(
+		"docs key is rejected (403) while account key is accepted",
+		async () => {
+			const db = getDb();
+			const email = `archive-verify-${Date.now()}-${Math.random().toString(36).slice(2)}@test.local`;
+			const account = await db
+				.insertInto("accounts")
+				.values({ email })
+				.returning("id")
+				.executeTakeFirstOrThrow();
+			const docsKey = `sk-sl_docs_${Math.random().toString(36).slice(2)}`;
+			const accountKey = `sk-sl_acct_${Math.random().toString(36).slice(2)}`;
+			await db
+				.insertInto("api_keys")
+				.values([
+					{
+						account_id: account.id,
+						key_hash: hashToken(docsKey),
+						key_prefix: docsKey.slice(0, 12),
+						name: "docs",
+						status: "active",
+						ip_address: "127.0.0.1",
+						product: "docs",
+						tier: "free",
+						expires_at: new Date(Date.now() + 60_000),
+					},
+					{
+						account_id: account.id,
+						key_hash: hashToken(accountKey),
+						key_prefix: accountKey.slice(0, 12),
+						name: "acct",
+						status: "active",
+						ip_address: "127.0.0.1",
+						product: "account",
+						tier: "free",
+					},
+				])
+				.execute();
+			try {
+				const app = buildApp({
+					getSourceDb: noDb,
+					resolvePublicKey: async () => signingKeys().publicPem,
+					fetchImpl: async () => {
+						throw new Error("down");
+					},
+				});
+				const docsRes = await post(
+					app,
+					{ against: HOSTED_AGAINST },
+					undefined,
+					{ authorization: `Bearer ${docsKey}` },
+				);
+				expect(docsRes.status).toBe(403);
+
+				const acctRes = await post(
+					app,
+					{ against: HOSTED_AGAINST },
+					undefined,
+					{ authorization: `Bearer ${accountKey}` },
+				);
+				expect(acctRes.status).toBe(200);
+			} finally {
+				await db.deleteFrom("accounts").where("id", "=", account.id).execute();
+			}
+		},
+	);
 });
 
 describe("POST /v1/archive/verify self-host fetch errors", () => {
