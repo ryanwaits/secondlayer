@@ -22,9 +22,13 @@ export function UnsubscribeView({ token }: { token?: string }) {
 	const sent = useRef(false);
 
 	useEffect(() => {
-		// Strict mode runs effects twice; the request goes out once.
 		if (!token || sent.current) return;
 		sent.current = true;
+		window.history.replaceState(
+			window.history.state,
+			"",
+			"/updates/unsubscribe",
+		);
 		post("unsubscribe", token)
 			.then((email) => {
 				if (email) forgetUpdates();

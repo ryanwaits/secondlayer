@@ -1,4 +1,6 @@
+import { getSessionFromRequest } from "@/lib/api";
 import { type CodeBlockInput, MAX_CODE_BLOCKS } from "@/lib/code/blocks";
+import { crossSiteRefusal } from "@/lib/same-origin";
 import { renderBlocks } from "@/lib/server/render-blocks";
 import { NextResponse } from "next/server";
 
@@ -37,10 +39,15 @@ function parse(body: unknown): CodeBlockInput[] | null {
 	return out;
 }
 
-/** Renders TypeScript or shell blocks with the docs code renderer, for client screens
- *  that can't run Shiki. Renders only the text it's given, escaped by
- *  renderCode, and reads no account data, so it needs no session. */
 export async function POST(req: Request) {
+	const refused = crossSiteRefusal(req);
+	if (refused) return refused;
+	if (process.env.NODE_ENV !== "development" && !getSessionFromRequest(req)) {
+		return NextResponse.json(
+			{ error: "Sign in first" },
+			{ status: 401, headers: { "Cache-Control": "no-store" } },
+		);
+	}
 	const blocks = parse(await req.json().catch(() => null));
 	if (!blocks)
 		return NextResponse.json(
@@ -49,5 +56,10 @@ export async function POST(req: Request) {
 			},
 			{ status: 400 },
 		);
-	return NextResponse.json({ blocks: await renderBlocks(blocks) });
+	try {
+		return NextResponse.json({ blocks: await renderBlocks(blocks) });
+	} catch (err) {
+		const message = err instanceof Error ? err.message : "Invalid code block";
+		return NextResponse.json({ error: message }, { status: 400 });
+	}
 }

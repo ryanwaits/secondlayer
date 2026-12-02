@@ -20,9 +20,9 @@ export function ConfirmView({ token }: { token?: string }) {
 	const sent = useRef(false);
 
 	useEffect(() => {
-		// Strict mode runs effects twice; the token must be spent once.
 		if (!token || sent.current) return;
 		sent.current = true;
+		window.history.replaceState(window.history.state, "", "/updates/confirm");
 		fetch(`${PUBLIC_API_URL}/api/public/updates/confirm`, {
 			method: "POST",
 			credentials: "omit",

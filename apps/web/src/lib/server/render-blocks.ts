@@ -1,7 +1,6 @@
 import { renderCode } from "@/components/code/code";
 import type { CodeBlockInput, RenderedBlock } from "@/lib/code/blocks";
 
-/** Renders only the text it's given, escaped by `renderCode`; reads no account data. */
 export async function renderBlocks(
 	blocks: readonly CodeBlockInput[],
 ): Promise<RenderedBlock[]> {
@@ -13,6 +12,7 @@ export async function renderBlocks(
 				meta: lines > 0 ? `lines=${lines}` : "nocopy",
 				title,
 				tabbed: title === "",
+				allowRegex: false,
 			}),
 		),
 	);

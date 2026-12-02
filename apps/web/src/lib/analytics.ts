@@ -10,6 +10,14 @@ import { redactKeys } from "./posthog-redact";
  * on the critical path.
  */
 
+const SENSITIVE_REPLAY_PATHS = [
+	"/api/keys",
+	"/api/public/docs-key",
+	"/api/auth/",
+	"/api/updates",
+	"/api/public/updates",
+];
+
 type Job = (client: PostHog) => void;
 type Importer = () => Promise<{ default: PostHog }>;
 
@@ -73,7 +81,11 @@ export function loadAnalytics(
 					before_send: (event) => (event ? redactKeys(event) : event),
 					session_recording: {
 						maskCapturedNetworkRequestFn: (request) =>
-							request.name?.includes("/api/keys/docs") ? null : request,
+							SENSITIVE_REPLAY_PATHS.some((path) =>
+								request.name?.includes(path),
+							)
+								? null
+								: request,
 					},
 					debug: process.env.NODE_ENV === "development",
 				});

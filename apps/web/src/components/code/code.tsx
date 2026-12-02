@@ -36,6 +36,7 @@ export type CodeProps = {
 	variant?: Variant;
 	tips?: readonly string[];
 	tabbed?: boolean;
+	allowRegex?: boolean;
 };
 
 const statusTone = (status: number) =>
@@ -66,12 +67,13 @@ export async function renderCode({
 	variant = "docs",
 	tips,
 	tabbed = false,
+	allowRegex = true,
 }: CodeProps): Promise<RenderedCode> {
 	const options = parseFenceOptions(`${lang} ${meta ?? ""}`);
 	const figure = variant === "figure";
 	if (figure && options.lang !== "text" && !options.lines) options.lines = 1;
 	const source = code.replace(/^\n+/, "").trimEnd();
-	const parsed = parseAnnotations(source, options.lang);
+	const parsed = parseAnnotations(source, options.lang, { allowRegex });
 	const isText = options.lang === "text";
 	const isShell = options.lang === "bash";
 

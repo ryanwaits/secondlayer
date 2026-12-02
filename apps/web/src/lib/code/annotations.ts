@@ -85,13 +85,16 @@ function lineMatcher(lang: string): RegExp | null {
 	return new RegExp(`^\\s*${escapeRegex(token)}\\s*!(\\w+)(.*)$`);
 }
 
-/**
- * Code Hike's grammar: a whole comment line `<c> !name(range)[/regex/flags] value`
- * applies to the next output line, then leaves the output. `(a:b)` picks lines
- * relative to the comment, `(a)` one line, `[/re/]` the first match per line,
- * `[/re/g]` every match.
- */
-export function parseAnnotations(source: string, lang: string): ParsedCode {
+export type ParseAnnotationsOptions = {
+	allowRegex?: boolean;
+};
+
+export function parseAnnotations(
+	source: string,
+	lang: string,
+	opts?: ParseAnnotationsOptions,
+): ParsedCode {
+	const allowRegex = opts?.allowRegex ?? true;
 	const normalized = normalizeLang(lang);
 	const matcher = lineMatcher(normalized);
 	const lines: string[] = [];
@@ -107,14 +110,18 @@ export function parseAnnotations(source: string, lang: string): ParsedCode {
 		let from = at;
 		let to = at;
 		let regex: RegExp | null = null;
+		let skippedRegex = false;
 		for (let group = GROUP.exec(rest); group; group = GROUP.exec(rest)) {
 			rest = rest.slice(group[0].length).trimStart();
-			if (group[3] !== undefined) regex = new RegExp(group[3], group[4]);
-			else {
+			if (group[3] !== undefined) {
+				if (allowRegex) regex = new RegExp(group[3], group[4]);
+				else skippedRegex = true;
+			} else {
 				from = at + Number(group[1]) - 1;
 				to = group[2] ? at + Number(group[2]) - 1 : from;
 			}
 		}
+		if (skippedRegex) continue;
 		annotations.push({
 			name: match[1] ?? "",
 			from,
