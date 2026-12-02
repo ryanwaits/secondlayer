@@ -287,6 +287,149 @@ describe.skipIf(!HAS_DB)("processStripeEvent", () => {
 		await cleanupEvents(refund1000EventId);
 		await cleanupAccount(accountId);
 	});
+
+	test("refill payment_intent.succeeded and payment_intent.payment_failed clear refill_pending_intent_id", async () => {
+		const accountId = await makeAccount(
+			`webhook-test-pending-${Date.now()}@test.invalid`,
+		);
+		const piSuccess = `pi_pending_ok_${crypto.randomUUID()}`;
+		const piFail = `pi_pending_fail_${crypto.randomUUID()}`;
+		const evtSuccess = `evt_pending_ok_${crypto.randomUUID()}`;
+		const evtFail = `evt_pending_fail_${crypto.randomUUID()}`;
+
+		await db
+			.insertInto("account_credits")
+			.values({
+				account_id: accountId,
+				balance_usd_micros: "0",
+				refill_pending_intent_id: piSuccess,
+			})
+			.execute();
+
+		await processStripeEvent(db, {
+			id: evtSuccess,
+			type: "payment_intent.succeeded",
+			data: {
+				object: {
+					id: piSuccess,
+					amount: 2500,
+					amount_received: 2500,
+					metadata: {
+						kind: "credits_refill",
+						secondlayer_account_id: accountId,
+					},
+				} as unknown as Stripe.PaymentIntent,
+			},
+		} as Stripe.Event);
+
+		const afterSuccess = await db
+			.selectFrom("account_credits")
+			.select(["balance_usd_micros", "refill_pending_intent_id"])
+			.where("account_id", "=", accountId)
+			.executeTakeFirstOrThrow();
+		expect(BigInt(afterSuccess.balance_usd_micros)).toBe(25_000_000n);
+		expect(afterSuccess.refill_pending_intent_id).toBeNull();
+
+		await db
+			.updateTable("account_credits")
+			.set({ refill_pending_intent_id: piFail })
+			.where("account_id", "=", accountId)
+			.execute();
+
+		await processStripeEvent(db, {
+			id: evtFail,
+			type: "payment_intent.payment_failed",
+			data: {
+				object: {
+					id: piFail,
+					metadata: {
+						kind: "credits_refill",
+						secondlayer_account_id: accountId,
+					},
+				} as unknown as Stripe.PaymentIntent,
+			},
+		} as Stripe.Event);
+
+		const afterFail = await db
+			.selectFrom("account_credits")
+			.select("refill_pending_intent_id")
+			.where("account_id", "=", accountId)
+			.executeTakeFirstOrThrow();
+		expect(afterFail.refill_pending_intent_id).toBeNull();
+
+		await cleanupEvents(evtSuccess);
+		await cleanupEvents(evtFail);
+		await cleanupAccount(accountId);
+	});
+
+	test("guest_credits_topup creates account on payment, attaches empty customer id, and credits idempotently", async () => {
+		const email = `webhook-guest-new-${crypto.randomUUID()}@test.invalid`;
+		const pi = `pi_guest_${crypto.randomUUID()}`;
+		const evt1 = `evt_guest_1_${crypto.randomUUID()}`;
+		const evt2 = `evt_guest_2_${crypto.randomUUID()}`;
+
+		const makeGuestEvent = (eventId: string, customer: string): Stripe.Event =>
+			({
+				id: eventId,
+				type: "checkout.session.completed",
+				data: {
+					object: {
+						mode: "payment",
+						payment_status: "paid",
+						payment_intent: pi,
+						customer,
+						customer_email: email,
+						metadata: {
+							kind: "guest_credits_topup",
+							email,
+							pack_usd: "25",
+						},
+						amount_total: 2500,
+					} as unknown as Stripe.Checkout.Session,
+				},
+			}) as Stripe.Event;
+
+		expect(
+			await processStripeEvent(db, makeGuestEvent(evt1, "cus_guest_1")),
+		).toBe("processed");
+
+		const account = await db
+			.selectFrom("accounts")
+			.select(["id", "email", "stripe_customer_id"])
+			.where("email", "=", email)
+			.executeTakeFirstOrThrow();
+		seededAccountIds.push(account.id);
+		expect(account.stripe_customer_id).toBe("cus_guest_1");
+
+		const credits = await db
+			.selectFrom("account_credits")
+			.select("balance_usd_micros")
+			.where("account_id", "=", account.id)
+			.executeTakeFirstOrThrow();
+		expect(BigInt(credits.balance_usd_micros)).toBe(25_000_000n);
+
+		expect(
+			await processStripeEvent(db, makeGuestEvent(evt2, "cus_guest_other")),
+		).toBe("processed");
+
+		const accountAfter = await db
+			.selectFrom("accounts")
+			.select("stripe_customer_id")
+			.where("id", "=", account.id)
+			.executeTakeFirstOrThrow();
+		expect(accountAfter.stripe_customer_id).toBe("cus_guest_1");
+
+		const creditsAfter = await db
+			.selectFrom("account_credits")
+			.select("balance_usd_micros")
+			.where("account_id", "=", account.id)
+			.executeTakeFirstOrThrow();
+		expect(BigInt(creditsAfter.balance_usd_micros)).toBe(25_000_000n);
+
+		await cleanupEvents(evt1);
+		await cleanupEvents(evt2);
+		await cleanupAccount(account.id);
+	});
 });
 
 // Sentinel shares this Stripe account and tags its objects

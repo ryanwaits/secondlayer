@@ -24,7 +24,14 @@
  */
 
 import { recordRefund, recordTopup } from "@secondlayer/platform/billing/meter";
-import { lockAccountCredits } from "@secondlayer/platform/db/queries/account-credits";
+import {
+	clearRefillPendingIntent,
+	lockAccountCredits,
+} from "@secondlayer/platform/db/queries/account-credits";
+import {
+	findOrCreateAccountByEmail,
+	setStripeCustomerId,
+} from "@secondlayer/platform/db/queries/accounts";
 import {
 	accountForLedgerKey,
 	lastCumulativeCents,
@@ -35,6 +42,7 @@ import { getDb } from "@secondlayer/shared/db";
 import { Hono } from "hono";
 import type { Kysely } from "kysely";
 import type Stripe from "stripe";
+import { trackProductEvent } from "../lib/product-events.ts";
 import {
 	getStripeOrNull,
 	getStripeWebhookSecretOrNull,
@@ -165,6 +173,12 @@ export async function processStripeEvent(
 				event.data.object as Stripe.PaymentIntent,
 				event.id,
 			);
+		} else if (event.type === "payment_intent.payment_failed") {
+			await onPaymentIntentFailed(
+				trx,
+				event.data.object as Stripe.PaymentIntent,
+				event.id,
+			);
 		} else if (event.type === "charge.refunded") {
 			await onChargeRefunded(trx, event.data.object as Stripe.Charge, event.id);
 		} else if (event.type === "charge.dispute.created") {
@@ -194,22 +208,50 @@ async function onCheckoutCompleted(
 	session: Stripe.Checkout.Session,
 	eventId: string,
 ): Promise<void> {
+	const kind = session.metadata?.kind;
 	if (
 		session.mode !== "payment" ||
-		session.metadata?.kind !== "credits_topup"
+		(kind !== "credits_topup" && kind !== "guest_credits_topup")
 	) {
 		return;
 	}
 	if (session.payment_status !== "paid") return;
-	const accountId = session.metadata?.secondlayer_account_id;
-	if (!accountId) {
-		logger.warn("credits topup: no account_id in session metadata", {
-			eventId,
-		});
-		return;
-	}
 	const cents = session.amount_total ?? 0;
 	if (cents <= 0) return;
+
+	let accountId: string | undefined;
+	if (kind === "guest_credits_topup") {
+		const rawEmail =
+			session.metadata?.email ??
+			session.customer_details?.email ??
+			session.customer_email ??
+			null;
+		if (!rawEmail) {
+			logger.warn("guest credits topup: no email on session", { eventId });
+			return;
+		}
+		const { account, created } = await findOrCreateAccountByEmail(db, rawEmail);
+		if (created) {
+			trackProductEvent(
+				{ distinctId: account.id },
+				{ event: "account_created", properties: { via: "checkout" } },
+			);
+		}
+		const customerId = stripeId(session.customer);
+		if (customerId && !account.stripe_customer_id) {
+			await setStripeCustomerId(db, account.id, customerId, null);
+		}
+		accountId = account.id;
+	} else {
+		accountId = session.metadata?.secondlayer_account_id;
+		if (!accountId) {
+			logger.warn("credits topup: no account_id in session metadata", {
+				eventId,
+			});
+			return;
+		}
+	}
+
 	const usdMicros = BigInt(cents) * 10_000n;
 	const paymentIntentId = stripeId(session.payment_intent);
 	const { balance } = await recordTopup(db, {
@@ -246,11 +288,28 @@ async function onPaymentIntentSucceeded(
 		source: "stripe:refill",
 		idempotencyKey: topupKey(intent.id, eventId),
 	});
+	await clearRefillPendingIntent(db, accountId, intent.id || undefined);
 	logger.info("Credited account from refill", {
 		eventId,
 		accountId,
 		cents,
 		balanceUsdMicros: balance.toString(),
+	});
+}
+
+async function onPaymentIntentFailed(
+	db: Kysely<Database>,
+	intent: Stripe.PaymentIntent,
+	eventId: string,
+): Promise<void> {
+	if (intent.metadata?.kind !== "credits_refill") return;
+	const accountId = intent.metadata.secondlayer_account_id;
+	if (!accountId) return;
+	await clearRefillPendingIntent(db, accountId, intent.id || undefined);
+	logger.info("Cleared pending refill intent after payment failure", {
+		eventId,
+		accountId,
+		paymentIntentId: intent.id,
 	});
 }
 
