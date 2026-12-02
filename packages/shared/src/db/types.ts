@@ -1131,6 +1131,7 @@ export interface AccountCreditsTable {
 	refill_below_usd_micros: string | number | bigint | null;
 	refill_pack_usd: number | null;
 	refill_last_at: Date | null;
+	refill_pending_intent_id: string | null;
 	updated_at: Generated<Date>;
 }
 
