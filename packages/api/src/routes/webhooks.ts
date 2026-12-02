@@ -49,9 +49,11 @@ import {
 import { Hono } from "hono";
 import { type RawBuilder, type SqlBool, sql } from "kysely";
 import {
+	type RuneEntryLookupDb,
 	getBitcoinDb,
 	isBitcoinConfigured,
 	parseRuneRef,
+	resolveRuneId,
 } from "../bitcoin/db.ts";
 import { getTenantScopedAccountId } from "../lib/request-scope.ts";
 import { InvalidJSONError, isUniqueViolation } from "../middleware/error.ts";
@@ -250,31 +252,6 @@ function testnetShapeError(input: {
 
 const RUNE_TRIGGER_TYPE_SET = new Set<string>(RUNE_EVENT_TYPES);
 
-export type RuneEntryLookupDb = {
-	selectFrom(table: "rune_entries"): {
-		select(column: "rune_id"): {
-			where(
-				column: "rune",
-				op: "=",
-				value: string,
-			): { executeTakeFirst(): Promise<{ rune_id: string } | undefined> };
-		};
-	};
-};
-
-export async function resolveRuneId(
-	ref: ReturnType<typeof parseRuneRef>,
-	db: RuneEntryLookupDb,
-): Promise<string | undefined> {
-	if ("id" in ref) return ref.id;
-	const row = await db
-		.selectFrom("rune_entries")
-		.select("rune_id")
-		.where("rune", "=", ref.rune.toString())
-		.executeTakeFirst();
-	return row?.rune_id;
-}
-
 /**
  * With no live Bitcoin data to resolve against (Bitcoin not configured on
  * this instance, or configured but the lazy singleton has no connection) an
@@ -312,11 +289,7 @@ export async function normalizeRuneTriggers(
 				'rune names need Runes data on this instance; use the rune id instead (e.g. "840000:3")',
 			);
 		}
-		// A real `getBitcoinDb()` handle structurally satisfies `RuneEntryLookupDb`
-		// at runtime (a strict subset of Kysely's full query-builder surface); its
-		// generic-overloaded `select`/`where` signatures just don't collapse to
-		// this literal-argument shape for the type checker.
-		const runeId = await resolveRuneId(ref, db as RuneEntryLookupDb);
+		const runeId = await resolveRuneId(ref, db);
 		if (!runeId) {
 			throw new ValidationError(
 				`unknown rune on a "${trigger.type}" trigger: ${rune}`,

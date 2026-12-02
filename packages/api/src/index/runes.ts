@@ -18,6 +18,7 @@ import {
 	getBitcoinDb,
 	isBitcoinConfigured,
 	parseRuneRef,
+	resolveRuneId,
 } from "../bitcoin/db.ts";
 import {
 	type IndexCursorInput,
@@ -55,21 +56,6 @@ export type RuneRefSummary = {
 	symbol: string | null;
 	divisibility: number;
 };
-
-type RuneEntryIdRow = { rune_id: string };
-
-async function resolveRuneId(
-	ref: RuneRef,
-	db: Kysely<BitcoinDatabase>,
-): Promise<string | undefined> {
-	if ("id" in ref) return ref.id;
-	const row = await db
-		.selectFrom("rune_entries")
-		.select("rune_id")
-		.where("rune", "=", ref.rune.toString())
-		.executeTakeFirst();
-	return (row as RuneEntryIdRow | undefined)?.rune_id;
-}
 
 export const RUNES_LIST_FILTERS = [
 	"search",

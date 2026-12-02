@@ -21,6 +21,7 @@ import {
 	getBitcoinDb,
 	parseRuneRef,
 	readBtcReorgs,
+	resolveRuneId,
 } from "../bitcoin/db.ts";
 import {
 	parseFeedCursor,
@@ -376,19 +377,6 @@ export type ReadStreamsBitcoinEventsResult = {
 export type StreamsBitcoinEventsReader = (
 	params: ReadStreamsBitcoinEventsParams,
 ) => Promise<ReadStreamsBitcoinEventsResult>;
-
-async function resolveRuneId(
-	ref: RuneRef,
-	db: Kysely<BitcoinDatabase>,
-): Promise<string | undefined> {
-	if ("id" in ref) return ref.id;
-	const row = await db
-		.selectFrom("rune_entries")
-		.select("rune_id")
-		.where("rune", "=", ref.rune.toString())
-		.executeTakeFirst();
-	return row?.rune_id;
-}
 
 export async function readStreamsBitcoinEvents(
 	params: ReadStreamsBitcoinEventsParams,

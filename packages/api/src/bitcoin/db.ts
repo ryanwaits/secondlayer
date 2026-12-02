@@ -315,6 +315,31 @@ export async function readBtcReorgs(
 
 export type RuneRef = { id: string } | { rune: bigint };
 
+export type RuneEntryLookupDb = {
+	selectFrom(table: "rune_entries"): {
+		select(column: "rune_id"): {
+			where(
+				column: "rune",
+				op: "=",
+				value: string,
+			): { executeTakeFirst(): Promise<{ rune_id: string } | undefined> };
+		};
+	};
+};
+
+export async function resolveRuneId(
+	ref: RuneRef,
+	db: Kysely<BitcoinDatabase> | RuneEntryLookupDb,
+): Promise<string | undefined> {
+	if ("id" in ref) return ref.id;
+	const row = await (db as RuneEntryLookupDb)
+		.selectFrom("rune_entries")
+		.select("rune_id")
+		.where("rune", "=", ref.rune.toString())
+		.executeTakeFirst();
+	return row?.rune_id;
+}
+
 const RUNE_ID_RE = /^(\d+):(\d+)$/;
 
 /**
