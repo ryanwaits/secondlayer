@@ -8,6 +8,7 @@ import type { AbiFunction } from "@secondlayer/scaffold";
 import type { AbiContract } from "@secondlayer/stacks/clarity";
 import { z } from "zod";
 import { getClient } from "../lib/client.ts";
+import { contractIdSchema } from "../lib/ids.ts";
 import { defineTool } from "../lib/tool.ts";
 
 type ClientProvider = typeof getClient;
@@ -40,11 +41,9 @@ export function registerScaffoldTools(
 		"subgraphs_scaffold",
 		"Generate a subgraph from observed print events when available; ABI token transfers or public functions only when the contract has never printed. Review the TypeScript, run subgraphs_test until ok: true with written >= 1, read skipped, then subgraphs_deploy. dryRun is DDL only.",
 		{
-			contractId: z
-				.string()
-				.describe(
-					"Fully qualified contract ID (e.g. SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-pool-v2-01)",
-				),
+			contractId: contractIdSchema.describe(
+				"Fully qualified contract ID (e.g. SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-pool-v2-01)",
+			),
 			subgraphName: z
 				.string()
 				.optional()

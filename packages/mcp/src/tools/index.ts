@@ -7,6 +7,7 @@ import { DECODED_EVENT_TYPES, VM_EVENT_TYPES } from "@secondlayer/shared";
 import { z } from "zod";
 import { getClient } from "../lib/client.ts";
 import { jsonResponse } from "../lib/format.ts";
+import { contractIdSchema, runeIdSchema } from "../lib/ids.ts";
 import { defineTool } from "../lib/tool.ts";
 
 type ClientProvider = typeof getClient;
@@ -293,9 +294,9 @@ export function registerIndexTools(
 		"index_print_schema",
 		"Empirical per-topic print payload schemas for a contract, inferred from sampled on-chain events: each topic's fields with observed Clarity types, decoded TS types, subgraph column types, and presence rates. Use before writing print_event subgraph handlers to learn what's on e.data. Keyless on OSS loopback; otherwise needs INSTANCE_TOKEN (OSS) or SECONDLAYER_API_KEY (hosted).",
 		{
-			contractId: z
-				.string()
-				.describe("Contract id (SP….name) whose print events to profile"),
+			contractId: contractIdSchema.describe(
+				"Contract id (SP….name) whose print events to profile",
+			),
 		},
 		async (params) =>
 			jsonResponse(await clientProvider().index.printSchema(params.contractId)),
@@ -341,11 +342,9 @@ export function registerIndexTools(
 		"index_rune",
 		`Get one Bitcoin Rune by id or name. Returns null when not found or Runes is not configured. ${RUNES_AUTH}`,
 		{
-			rune: z
-				.string()
-				.describe(
-					"Rune id (840000:3) or name, any case, with or without spacers",
-				),
+			rune: runeIdSchema.describe(
+				"Rune id (840000:3) or name, any case, with or without spacers",
+			),
 		},
 		async (params) =>
 			jsonResponse(await clientProvider().index.runes.get(params.rune)),

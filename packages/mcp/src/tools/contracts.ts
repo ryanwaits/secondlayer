@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getClient } from "../lib/client.ts";
 import { jsonResponse } from "../lib/format.ts";
+import { contractIdSchema } from "../lib/ids.ts";
 import { defineTool } from "../lib/tool.ts";
 
 type ClientProvider = typeof getClient;
@@ -47,9 +48,9 @@ export function registerContractTools(
 		"contracts_get_abi",
 		"Fetch a single deployed contract's ABI from the registry (prod-safe). Returns the contract's metadata + full ABI (functions, maps, variables, fungible/non-fungible tokens). Returns not_found if the contract isn't in the registry. Use it to inspect a contract before subgraphs_scaffold.",
 		{
-			contractId: z
-				.string()
-				.describe("Fully qualified contract id (e.g. SP….amm-pool-v2-01)"),
+			contractId: contractIdSchema.describe(
+				"Fully qualified contract id (e.g. SP….amm-pool-v2-01)",
+			),
 		},
 		async ({ contractId }) => {
 			const contract = await clientProvider().contracts.get(contractId, {
