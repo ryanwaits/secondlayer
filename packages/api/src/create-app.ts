@@ -253,7 +253,9 @@ export function createApiApp(mode: InstanceMode): Hono {
 	}
 	app.route("/", statusRouter);
 	app.route("/", publicDataRouter);
-	app.route("/v1/instance", createInstanceCatalogRouter());
+	if (mode !== "platform") {
+		app.route("/v1/instance", createInstanceCatalogRouter());
+	}
 	if (mode === "oss") {
 		app.get("/console", (c) => {
 			c.header("X-Frame-Options", "DENY");
@@ -288,6 +290,7 @@ export function createApiApp(mode: InstanceMode): Hono {
 	);
 	if (mode === "platform") {
 		app.use("/mcp", oauthCors);
+		app.use("/mcp", ipRateLimit(60, "mcp"));
 		app.route(
 			"/mcp",
 			createMcpRouter((req) => Promise.resolve(app.fetch(req))),

@@ -355,13 +355,6 @@ async function executeSubgraphDeploy(
 	}
 
 	const subgraphsDir = join(DATA_DIR, "subgraphs");
-	if (!existsSync(subgraphsDir)) {
-		mkdirSync(subgraphsDir, { recursive: true });
-	}
-
-	pruneSubgraphHandlerFiles(subgraphsDir, name);
-	const handlerPath = subgraphHandlerPath(subgraphsDir, name);
-	await Bun.write(handlerPath, handlerCode);
 
 	// Derive the definition WITHOUT executing user code — parse the metadata
 	// out of the AST.
@@ -466,11 +459,23 @@ async function executeSubgraphDeploy(
 	// that write 0 rows are EMPTY_MAPPING — same fail-closed shape as
 	// subgraphs_test. Runs before dryRun/DDL so a dead mapping never looks
 	// like a successful plan. Skips when there are no pinned print sources.
-	const emptyProbe = await probeEmptyMapping({
-		def,
-		handlerPath,
-		schemaLookup: printSchemaLookup,
-	});
+	if (!existsSync(subgraphsDir)) {
+		mkdirSync(subgraphsDir, { recursive: true });
+	}
+	const probePath = join(subgraphsDir, `.probe-${crypto.randomUUID()}.js`);
+	let emptyProbe: Awaited<ReturnType<typeof probeEmptyMapping>>;
+	try {
+		await Bun.write(probePath, handlerCode);
+		emptyProbe = await probeEmptyMapping({
+			def,
+			handlerPath: probePath,
+			schemaLookup: printSchemaLookup,
+		});
+	} finally {
+		try {
+			unlinkSync(probePath);
+		} catch {}
+	}
 	if (!emptyProbe.ok && emptyProbe.code === "EMPTY_MAPPING") {
 		return c.json(
 			{
@@ -606,6 +611,13 @@ async function executeSubgraphDeploy(
 			);
 		}
 	}
+	if (!existsSync(subgraphsDir)) {
+		mkdirSync(subgraphsDir, { recursive: true });
+	}
+	pruneSubgraphHandlerFiles(subgraphsDir, name);
+	const handlerPath = subgraphHandlerPath(subgraphsDir, name);
+	await Bun.write(handlerPath, handlerCode);
+
 	const result = await deploySchema(db, def, handlerPath, {
 		apiKeyId,
 		schemaName,

@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	readdirSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -217,6 +224,7 @@ describe.skipIf(!HAS_DB)("deploy print-field lint (route)", () => {
 			"print-lint-trait-sg",
 			"empty-mapping-dryrun-sg",
 			"empty-mapping-ok-sg",
+			"dryrun-preserves-handler-sg",
 			LIVE_SUBGRAPH,
 		]) {
 			pruneSubgraphHandlerFiles(
@@ -392,6 +400,45 @@ describe.skipIf(!HAS_DB)("deploy print-field lint (route)", () => {
 		const body = (await res.json()) as { code?: string; dryRun?: boolean };
 		expect(body.code).toBeUndefined();
 		expect(body.dryRun).toBe(true);
+	});
+
+	test("dryRun and invalid deploy leave existing handler file intact and write no stray bundle", async () => {
+		const sgName = "dryrun-preserves-handler-sg";
+		const subgraphsDir = join(process.env.DATA_DIR ?? "./data", "subgraphs");
+		mkdirSync(subgraphsDir, { recursive: true });
+		pruneSubgraphHandlerFiles(subgraphsDir, sgName);
+		const existingFile = subgraphHandlerPath(subgraphsDir, sgName, 111);
+		const sentinel = "export default { sentinel: true };";
+		writeFileSync(existingFile, sentinel);
+
+		const matchingFiles = () =>
+			readdirSync(subgraphsDir)
+				.filter((f) => f.startsWith(`${sgName}.`) || f.startsWith(".probe-"))
+				.sort();
+
+		const dryRes = await deploy(
+			deployBody({
+				name: sgName,
+				source: pinnedSource,
+				handlerBody: "ctx.insert('rows', { amount: event.data.amount });",
+				dryRun: true,
+			}),
+		);
+		expect(dryRes.status).toBe(200);
+		expect(existsSync(existingFile)).toBe(true);
+		expect(readFileSync(existingFile, "utf8")).toBe(sentinel);
+		expect(matchingFiles()).toEqual([`${sgName}.111.js`]);
+
+		const invalidRes = await deploy({
+			name: sgName,
+			sources: { prints: pinnedSource },
+			schema: { rows: { columns: { amount: { type: "uint" } } } },
+			handlerCode: "this is not valid javascript {{{",
+		});
+		expect(invalidRes.status).toBe(400);
+		expect(existsSync(existingFile)).toBe(true);
+		expect(readFileSync(existingFile, "utf8")).toBe(sentinel);
+		expect(matchingFiles()).toEqual([`${sgName}.111.js`]);
 	});
 });
 
