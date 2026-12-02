@@ -16,7 +16,8 @@ import { useState } from "react";
 const STACK_OPTIONS = [
 	{ value: "webhooks", label: "Webhooks only" },
 	{ value: "subgraphs", label: "With subgraphs" },
-	{ value: "stopped", label: "None or stopped" },
+	{ value: "stopped", label: "Stopped" },
+	{ value: "none", label: "No stack" },
 ] as const;
 type StackChoice = (typeof STACK_OPTIONS)[number]["value"];
 const ROWS = [
@@ -82,10 +83,11 @@ export function PricingEstimator() {
 
 	const rowCount = ROWS[rows];
 	const memoryGb = MEMORY_GB[memory];
-	const storageGb = STORAGE_GB[storage];
+	const hasStack = stack !== "none";
+	const storageGb = hasStack ? STORAGE_GB[storage] : 0;
 	const webhookEvents = WEBHOOK_EVENTS[hooks];
 	const subgraphReads = SUBGRAPH_READS[reads];
-	const running = stack !== "stopped";
+	const running = stack === "webhooks" || stack === "subgraphs";
 	const hasSubgraphs = stack === "subgraphs";
 	const floorUsd =
 		STACK_FLOOR_USD_PER_MONTH[hasSubgraphs ? "subgraphs" : "webhooks"];
@@ -145,6 +147,7 @@ export function PricingEstimator() {
 					value={storage}
 					max={STORAGE_GB.length - 1}
 					display={`${storageGb} GB`}
+					disabled={!hasStack}
 					onChange={setStorage}
 				/>
 				<Slider
@@ -193,11 +196,13 @@ export function PricingEstimator() {
 					</div>
 					<div className="line">
 						<span>
-							{!running
-								? "Stack memory · stopped"
-								: atFloor
-									? `Stack memory · ${usd(floorUsd)}/mo minimum`
-									: `Stack memory · ${memoryGb} GB`}
+							{stack === "none"
+								? "Stack memory · no stack"
+								: stack === "stopped"
+									? "Stack memory · stopped"
+									: atFloor
+										? `Stack memory · ${usd(floorUsd)}/mo minimum`
+										: `Stack memory · ${memoryGb} GB`}
 						</span>
 						<span>{usdExact(e.memoryUsd)}</span>
 					</div>
