@@ -126,6 +126,7 @@ import {
 	type IndexTipProvider,
 	getIndexTip,
 	indexSourceWindowTip,
+	protocolReadTip,
 } from "../index/tip.ts";
 import {
 	IncompleteBlockTxSetError,
@@ -229,8 +230,9 @@ function applyIndexCache(
 	query: URLSearchParams,
 	tip: IndexTip,
 	stableSlice: unknown,
+	opts?: { tipOnly?: boolean },
 ): Response | null {
-	const plan = indexCachePlan(query, tip);
+	const plan = indexCachePlan(query, tip, opts);
 	c.header("Cache-Control", plan.cacheControl);
 	if (!plan.fullyFinalized) return null;
 	const tag = etag(JSON.stringify(stableSlice));
@@ -622,6 +624,7 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 				blocks: response.blocks,
 				next_cursor: response.next_cursor,
 			},
+			{ tipOnly },
 		);
 		if (notModified) return notModified;
 		// Block headers are reference data — served but not metered (and exempt
@@ -729,7 +732,12 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 				404,
 			);
 		}
-		c.header("Cache-Control", cacheControl(true));
+		const tip = await getTip();
+		c.set("indexTip", tip);
+		c.header(
+			"Cache-Control",
+			cacheControl(proof.block_height <= tip.finalized_height),
+		);
 		return c.json(proof);
 	});
 
@@ -790,7 +798,7 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 	router.get("/pox5/events", async (c) => {
 		const query = new URL(c.req.url).searchParams;
 		validateQueryParams(query, POX5_EVENTS_FILTERS);
-		const tip = await getTip();
+		const tip = protocolReadTip(await getTip(), "pox5");
 		c.set("indexTip", tip);
 		const response = await getPox5EventsResponse({
 			query,
@@ -867,7 +875,7 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 	router.get("/sbtc/events", async (c) => {
 		const query = new URL(c.req.url).searchParams;
 		validateQueryParams(query, SBTC_EVENTS_FILTERS);
-		const tip = await getTip();
+		const tip = protocolReadTip(await getTip(), "sbtc");
 		c.set("indexTip", tip);
 		const response = await getSbtcEventsResponse({
 			query,
@@ -888,7 +896,7 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 	router.get("/sbtc/deposits", async (c) => {
 		const query = new URL(c.req.url).searchParams;
 		validateQueryParams(query, SBTC_DEPOSIT_FILTERS);
-		const tip = await getTip();
+		const tip = protocolReadTip(await getTip(), "sbtc");
 		c.set("indexTip", tip);
 		const response = await getSbtcDepositsResponse({
 			query,
@@ -909,7 +917,7 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 	router.get("/sbtc/withdrawals", async (c) => {
 		const query = new URL(c.req.url).searchParams;
 		validateQueryParams(query, SBTC_WITHDRAWAL_FILTERS);
-		const tip = await getTip();
+		const tip = protocolReadTip(await getTip(), "sbtc");
 		c.set("indexTip", tip);
 		const response = await getSbtcWithdrawalsResponse({
 			query,

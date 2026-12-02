@@ -49,6 +49,7 @@ export type StreamsEventsQuery = {
 	 */
 	fromHeight?: number;
 	toHeight: number;
+	requestedToHeight?: number;
 	types?: readonly (StreamsEventType | VmEventType)[];
 	notTypes?: readonly (StreamsEventType | VmEventType)[];
 	contractId?: string | string[];
@@ -360,6 +361,7 @@ export function parseStreamsEventsQuery(
 		cursorRaw,
 		fromHeight: fromHeight ?? defaultFromHeight,
 		toHeight,
+		requestedToHeight,
 		types: parseTypes(resolveTypesParam(query), clock),
 		notTypes: parseTypes(query.get("not_types") ?? undefined, clock),
 		contractId: parseListFilter(

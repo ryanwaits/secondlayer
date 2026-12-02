@@ -23,9 +23,15 @@ export type IndexCachePlan = {
 export function indexCachePlan(
 	query: URLSearchParams,
 	tip: IndexTip,
+	opts?: { tipOnly?: boolean },
 ): IndexCachePlan {
 	const base = parseIndexBaseQuery(query, tip);
 	const fullyFinalized =
-		!base.cursorPastTip && base.toHeight <= tip.finalized_height;
+		!opts?.tipOnly &&
+		!base.cursorPastTip &&
+		base.requestedToHeight !== undefined &&
+		tip.block_height > 0 &&
+		base.requestedToHeight <= tip.finalized_height &&
+		base.requestedToHeight <= tip.block_height;
 	return { cacheControl: cacheControl(fullyFinalized), fullyFinalized };
 }

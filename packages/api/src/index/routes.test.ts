@@ -1530,6 +1530,17 @@ describe("Index /transactions/:tx_id/proof route (fake reader)", () => {
 		expect(res.headers.get("Cache-Control")).toContain("immutable");
 	});
 
+	test("unfinalized proof is NOT cached immutable", async () => {
+		const res = await proofApp({
+			readTransactionProof: async () => ({
+				...FAKE_PROOF,
+				block_height: TIP.finalized_height + 1,
+			}),
+		}).request("/v1/index/transactions/0xabc/proof");
+		expect(res.status).toBe(200);
+		expect(res.headers.get("Cache-Control")).not.toContain("immutable");
+	});
+
 	test("404s when the reader finds no tx/block", async () => {
 		const res = await proofApp().request(
 			"/v1/index/transactions/0xnotfound/proof",
@@ -2131,5 +2142,177 @@ describe.skipIf(!HAS_DB)("credits gate: allowance pre-check (DB)", () => {
 		} finally {
 			process.env.INSTANCE_MODE = "platform";
 		}
+	});
+});
+
+describe("Index finality caching and protocol decoder tips", () => {
+	function makeApp(opts: Partial<IndexRouterOptions>) {
+		const app = new Hono();
+		app.onError(errorHandler);
+		app.route(
+			"/v1/index",
+			createFixtureIndexRouter({
+				tokens: TEST_INDEX_TOKENS,
+				getTip: () => TIP,
+				readReorgs: async () => [],
+				readEvents: async () => ({ events: [], next_cursor: null }),
+				readBlocks: async () => ({ blocks: [], next_cursor: null }),
+				readSbtcEvents: async () => ({ events: [], next_cursor: null }),
+				readSbtcDeposits: async () => ({ deposits: [], next_cursor: null }),
+				readSbtcWithdrawals: async () => ({
+					withdrawals: [],
+					next_cursor: null,
+				}),
+				readPox5Events: async () => ({ events: [], next_cursor: null }),
+				readPoxTipBurnHeight: async () => 100_000,
+				...opts,
+			}),
+		);
+		return app;
+	}
+
+	test("lagging decoder (block_height < finalized_height) + unbounded or truncated query is NOT immutable", async () => {
+		const laggingTip: IndexTip = {
+			block_height: 5_000,
+			finalized_height: 9_994,
+			lag_seconds: 100,
+		};
+		const app = makeApp({ getTip: () => laggingTip });
+
+		const unbounded = await app.request(
+			"/v1/index/events?event_type=ft_transfer",
+			{ headers: { Authorization: `Bearer ${INTERNAL_KEY}` } },
+		);
+		expect(unbounded.status).toBe(200);
+		expect(unbounded.headers.get("Cache-Control")).not.toContain("immutable");
+
+		const truncated = await app.request(
+			"/v1/index/events?event_type=ft_transfer&from_height=1&to_height=6000",
+			{ headers: { Authorization: `Bearer ${INTERNAL_KEY}` } },
+		);
+		expect(truncated.status).toBe(200);
+		expect(truncated.headers.get("Cache-Control")).not.toContain("immutable");
+
+		const covered = await app.request(
+			"/v1/index/events?event_type=ft_transfer&from_height=1&to_height=5000",
+			{ headers: { Authorization: `Bearer ${INTERNAL_KEY}` } },
+		);
+		expect(covered.status).toBe(200);
+		expect(covered.headers.get("Cache-Control")).toContain("immutable");
+	});
+
+	test("empty tip (block_height=0) is NOT immutable even with to_height=0", async () => {
+		const emptyTip: IndexTip = {
+			block_height: 0,
+			finalized_height: 0,
+			lag_seconds: 0,
+		};
+		const app = makeApp({ getTip: () => emptyTip });
+
+		const res = await app.request(
+			"/v1/index/events?event_type=ft_transfer&from_height=0&to_height=0",
+			{ headers: { Authorization: `Bearer ${INTERNAL_KEY}` } },
+		);
+		expect(res.status).toBe(200);
+		expect(res.headers.get("Cache-Control")).not.toContain("immutable");
+	});
+
+	test("/blocks?tip_only=true&to_height=1 is NOT immutable", async () => {
+		const app = makeApp({});
+		const res = await app.request(
+			"/v1/index/blocks?tip_only=true&to_height=1",
+			{ headers: { Authorization: `Bearer ${INTERNAL_KEY}` } },
+		);
+		expect(res.status).toBe(200);
+		expect(res.headers.get("Cache-Control")).not.toContain("immutable");
+	});
+
+	test("lagging decode.sbtc.v1 and decode.pox5.v1 clamp /sbtc/* and /pox5/events and prevent immutable caching past their height", async () => {
+		const tipWithLaggingProtocol: IndexTip = {
+			block_height: 10_000,
+			finalized_height: 9_994,
+			lag_seconds: 1,
+			protocol_decoded_heights: { sbtc: 4_000, pox5: 3_000 },
+		};
+		let seenSbtcEventsTo: number | undefined;
+		let seenSbtcDepositsTo: number | undefined;
+		let seenSbtcWithdrawalsTo: number | undefined;
+		let seenPox5To: number | undefined;
+
+		const app = makeApp({
+			getTip: () => tipWithLaggingProtocol,
+			readSbtcEvents: async (p) => {
+				seenSbtcEventsTo = p.toHeight;
+				return { events: [], next_cursor: null };
+			},
+			readSbtcDeposits: async (p) => {
+				seenSbtcDepositsTo = p.toHeight;
+				return { deposits: [], next_cursor: null };
+			},
+			readSbtcWithdrawals: async (p) => {
+				seenSbtcWithdrawalsTo = p.toHeight;
+				return { withdrawals: [], next_cursor: null };
+			},
+			readPox5Events: async (p) => {
+				seenPox5To = p.toHeight;
+				return { events: [], next_cursor: null };
+			},
+		});
+
+		const sbtcEv = await app.request(
+			"/v1/index/sbtc/events?from_height=1&to_height=5000",
+			{ headers: { Authorization: `Bearer ${INTERNAL_KEY}` } },
+		);
+		expect(sbtcEv.status).toBe(200);
+		expect(seenSbtcEventsTo).toBe(4_000);
+		expect(sbtcEv.headers.get("Cache-Control")).not.toContain("immutable");
+
+		const sbtcDep = await app.request(
+			"/v1/index/sbtc/deposits?from_height=1&to_height=5000",
+			{ headers: { Authorization: `Bearer ${INTERNAL_KEY}` } },
+		);
+		expect(sbtcDep.status).toBe(200);
+		expect(seenSbtcDepositsTo).toBe(4_000);
+		expect(sbtcDep.headers.get("Cache-Control")).not.toContain("immutable");
+
+		const sbtcW = await app.request(
+			"/v1/index/sbtc/withdrawals?from_height=1&to_height=5000",
+			{ headers: { Authorization: `Bearer ${INTERNAL_KEY}` } },
+		);
+		expect(sbtcW.status).toBe(200);
+		expect(seenSbtcWithdrawalsTo).toBe(4_000);
+
+		const pox5Ev = await app.request(
+			"/v1/index/pox5/events?from_height=1&to_height=5000",
+			{ headers: { Authorization: `Bearer ${INTERNAL_KEY}` } },
+		);
+		expect(pox5Ev.status).toBe(200);
+		expect(seenPox5To).toBe(3_000);
+		expect(pox5Ev.headers.get("Cache-Control")).not.toContain("immutable");
+
+		const pox5Covered = await app.request(
+			"/v1/index/pox5/events?from_height=1&to_height=3000",
+			{ headers: { Authorization: `Bearer ${INTERNAL_KEY}` } },
+		);
+		expect(pox5Covered.status).toBe(200);
+		expect(pox5Covered.headers.get("Cache-Control")).toContain("immutable");
+
+		const nullProtoApp = makeApp({
+			getTip: () => ({
+				...TIP,
+				protocol_decoded_heights: { sbtc: null, pox5: null },
+			}),
+			readSbtcEvents: async (p) => {
+				seenSbtcEventsTo = p.toHeight;
+				return { events: [], next_cursor: null };
+			},
+		});
+		const nullSbtc = await nullProtoApp.request(
+			"/v1/index/sbtc/events?from_height=0&to_height=0",
+			{ headers: { Authorization: `Bearer ${INTERNAL_KEY}` } },
+		);
+		expect(nullSbtc.status).toBe(200);
+		expect(seenSbtcEventsTo).toBe(0);
+		expect(nullSbtc.headers.get("Cache-Control")).not.toContain("immutable");
 	});
 });

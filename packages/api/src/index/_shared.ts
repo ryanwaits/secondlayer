@@ -222,6 +222,7 @@ export type IndexBaseQuery<C = IndexCursorInput> = {
 	cursorRaw?: string;
 	fromHeight: number;
 	toHeight: number;
+	requestedToHeight?: number;
 	limit: number;
 	order: IndexOrder;
 	cursorPastTip: boolean;
@@ -276,6 +277,7 @@ export function parseIndexBaseQuery<
 			requestedToHeight === undefined
 				? tip.block_height
 				: Math.min(requestedToHeight, tip.block_height),
+		requestedToHeight,
 		limit: parseLimit(query.get("limit") ?? undefined),
 		order,
 		// Only a forward read can run ahead of the tip; a desc cursor pages down

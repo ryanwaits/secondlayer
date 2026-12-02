@@ -37,7 +37,12 @@ export function streamsEventsCachePlan(
 ): { cacheControl: string; cacheKey: string | null } {
 	const parsed = parseStreamsEventsQuery(query, tip, tier);
 	const fullyFinalized =
-		!parsed.cursorPastTip && parsed.toHeight <= tip.finalized_height;
+		!parsed.cursorPastTip &&
+		parsed.requestedToHeight !== undefined &&
+		tip.block_height > 0 &&
+		parsed.requestedToHeight <= tip.finalized_height &&
+		parsed.requestedToHeight <= tip.block_height &&
+		parsed.requestedToHeight <= parsed.toHeight;
 	const cacheKey = fullyFinalized ? streamsCacheKey(parsed) : null;
 	return { cacheControl: streamsCacheControl(fullyFinalized), cacheKey };
 }
@@ -51,7 +56,11 @@ export function streamsEventsCachePlan(
  * - `cursorPastTip`: derived from fields that are keyed, and always false for
  *   a finalized page.
  */
-export const STREAMS_CACHE_KEY_EXCLUDED = ["cursor", "cursorPastTip"] as const;
+export const STREAMS_CACHE_KEY_EXCLUDED = [
+	"cursor",
+	"cursorPastTip",
+	"requestedToHeight",
+] as const;
 
 /**
  * Origin-cache key for a finalized page: every parsed field except the

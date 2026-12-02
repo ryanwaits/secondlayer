@@ -43,6 +43,7 @@ export type IndexTip = {
 	 * without a `readDecodedHeights` reader (e.g. a hand-built test fixture).
 	 */
 	decoded_heights?: DecodedTypeHeights;
+	protocol_decoded_heights?: Record<string, number | null>;
 	/**
 	 * Highest height at which every contract deploy has been classified by the
 	 * contract registry (`registryClassifiedThrough`). A hosted trait-scoped
@@ -98,6 +99,50 @@ export type DecodedTipReader = () => Promise<DecodedTipBlock | null>;
 export type DecodedTypeHeights = Record<string, number | null>;
 export type DecodedHeightsReader = () => Promise<DecodedTypeHeights>;
 export type RegistryHeightReader = () => Promise<number | null>;
+
+const PROTOCOL_DECODER_KEYS = {
+	"decode.sbtc.v1": "sbtc",
+	"decode.pox5.v1": "pox5",
+} as const;
+
+export type ProtocolDecoderKey =
+	(typeof PROTOCOL_DECODER_KEYS)[keyof typeof PROTOCOL_DECODER_KEYS];
+
+export type ProtocolDecodedHeightsReader = () => Promise<
+	Record<string, number | null>
+>;
+
+export async function getProtocolDecoderCommittedHeights(
+	db: Kysely<Database> = getSourceDb(),
+): Promise<Record<string, number | null>> {
+	const decoderNames = Object.keys(PROTOCOL_DECODER_KEYS);
+	const rows = await db
+		.selectFrom("decoder_checkpoints")
+		.select(["decoder_name", "last_cursor"])
+		.where("decoder_name", "in", decoderNames)
+		.execute();
+	const cursorByName = new Map(
+		rows.map((r) => [r.decoder_name, r.last_cursor]),
+	);
+	const heights: Record<string, number | null> = {};
+	for (const decoderName of decoderNames) {
+		const key =
+			PROTOCOL_DECODER_KEYS[decoderName as keyof typeof PROTOCOL_DECODER_KEYS];
+		heights[key] = committedHeight(cursorByName.get(decoderName) ?? null);
+	}
+	return heights;
+}
+
+export function protocolReadTip(
+	tip: IndexTip,
+	protocol: ProtocolDecoderKey,
+): IndexTip {
+	const heights = tip.protocol_decoded_heights;
+	if (!heights || !(protocol in heights)) return tip;
+	const clamped = Math.min(tip.block_height, heights[protocol] ?? 0);
+	if (clamped === tip.block_height) return tip;
+	return { ...tip, block_height: clamped };
+}
 
 export async function getDecoderCommittedHeights(
 	db: Kysely<Database> = getSourceDb(),
@@ -213,6 +258,7 @@ export function createIndexTipProvider(opts?: {
 	readSourceTip?: IndexSourceTipReader;
 	readDecodedTip?: DecodedTipReader;
 	readDecodedHeights?: DecodedHeightsReader;
+	readProtocolDecodedHeights?: ProtocolDecodedHeightsReader;
 	readRegistryHeight?: RegistryHeightReader;
 	readFinalizedHeight?: IndexFinalizedHeightReader;
 	btcConfirmations?: number;
@@ -236,6 +282,7 @@ export function createIndexTipProvider(opts?: {
 		});
 	const readDecodedHeights =
 		opts?.readDecodedHeights ?? (async () => ({}) as DecodedTypeHeights);
+	const readProtocolDecodedHeights = opts?.readProtocolDecodedHeights;
 	const readRegistryHeight =
 		opts?.readRegistryHeight ?? (async () => null as number | null);
 	const readFinalizedHeight =
@@ -274,11 +321,15 @@ export function createIndexTipProvider(opts?: {
 			finalized_height,
 			decodedTip,
 			decoded_heights,
+			protocol_decoded_heights,
 			registry_classified_through,
 		] = await Promise.all([
 			readFinalizedHeight(finalizedBurn),
 			readDecodedTip(),
 			readDecodedHeights(),
+			readProtocolDecodedHeights
+				? readProtocolDecodedHeights()
+				: Promise.resolve(undefined),
 			// Advisory bound for hosted catch-up: a failed read must not take the
 			// tip (and every Index read behind it) down.
 			readRegistryHeight().catch((error: unknown) => {
@@ -298,6 +349,9 @@ export function createIndexTipProvider(opts?: {
 			lag_seconds: getIndexLagSeconds(tipBlock.ts, nowMs),
 			source_block_height: sourceTip.block_height,
 			decoded_heights,
+			...(protocol_decoded_heights !== undefined
+				? { protocol_decoded_heights }
+				: {}),
 			registry_classified_through,
 		};
 
@@ -310,6 +364,7 @@ const indexTipInvalidators = new Set<() => void>();
 
 export const getIndexTip = createIndexTipProvider({
 	readDecodedHeights: getDecoderCommittedHeights,
+	readProtocolDecodedHeights: getProtocolDecoderCommittedHeights,
 	readRegistryHeight: () => cachedRegistryClassifiedThrough(getSourceDb()),
 	onInvalidate: (invalidate) => {
 		indexTipInvalidators.add(invalidate);

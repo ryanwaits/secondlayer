@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { streamsEventsCachePlan } from "./cache.ts";
 import {
 	type StreamsEventsReader,
 	getClampedStreamsTipHeight,
@@ -601,5 +602,38 @@ describe("Streams cursor feed tags", () => {
 			tip: TIP,
 		});
 		expect(response.next_cursor).toBe("500:1");
+	});
+});
+
+describe("streamsEventsCachePlan finality guards", () => {
+	test("unbounded or truncated queries when block_height <= finalized_height are NOT immutable", () => {
+		const laggingTip: StreamsTip = {
+			...TIP,
+			block_height: 50,
+			finalized_height: 90,
+		};
+		expect(
+			streamsEventsCachePlan(params(""), laggingTip, "internal").cacheControl,
+		).not.toContain("immutable");
+		expect(
+			streamsEventsCachePlan(params("?to_height=60"), laggingTip, "internal")
+				.cacheControl,
+		).not.toContain("immutable");
+		expect(
+			streamsEventsCachePlan(params("?to_height=50"), laggingTip, "internal")
+				.cacheControl,
+		).toContain("immutable");
+	});
+
+	test("empty tip (block_height=0) is NOT immutable even with to_height=0", () => {
+		const emptyTip: StreamsTip = {
+			...TIP,
+			block_height: 0,
+			finalized_height: 0,
+		};
+		expect(
+			streamsEventsCachePlan(params("?to_height=0"), emptyTip, "internal")
+				.cacheControl,
+		).not.toContain("immutable");
 	});
 });
