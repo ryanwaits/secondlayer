@@ -4,6 +4,7 @@ import {
 	readLPString,
 } from "../../clarity/deserialize.ts";
 import type { ClarityValue } from "../../clarity/types.ts";
+import { SerializationError } from "../../errors/transaction.ts";
 import { BytesReader } from "../../utils/bytes-reader.ts";
 import {
 	bytesToAscii,
@@ -133,9 +134,9 @@ function readPostConditionPrincipal(
 				contractName: readLPString(r),
 			};
 		default:
-			// Some legacy transactions may have unexpected principal types.
-			// Treat as origin to allow deserialization to continue.
-			return { type: "origin" };
+			throw new SerializationError(
+				`Unknown post-condition principal type: ${type}`,
+			);
 	}
 }
 

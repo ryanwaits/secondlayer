@@ -48,6 +48,13 @@ export type NonceStore = {
 	 * simply opt out of reconciliation.
 	 */
 	peek?(key: string): Promise<bigint | undefined> | bigint | undefined;
+	/**
+	 * Compare-and-set reset: forget `key` ONLY if its next nonce is still
+	 * `expectedNext`. Resolves `true` when it reset, `false` when the counter
+	 * moved (a reservation landed) and was left alone. Optional — without it
+	 * {@link reconcileNonce} falls back to a re-peek followed by a reset.
+	 */
+	resetIf?(key: string, expectedNext: bigint): Promise<boolean> | boolean;
 };
 
 /** Allocates mempool-safe sequential nonces across rapid broadcasts from one account. */
@@ -68,6 +75,15 @@ export type NonceManager = {
 		client: Client;
 		address: string;
 	}): Promise<bigint | undefined>;
+	/**
+	 * Reset only if the tracked next nonce still equals `expectedNext`.
+	 * Resolves `false` when it did not (the counter moved, nothing was reset).
+	 */
+	resetIf?(params: {
+		client: Client;
+		address: string;
+		expectedNext: bigint;
+	}): Promise<boolean>;
 };
 
 export type CreateNonceManagerParams = {
@@ -127,6 +143,13 @@ export function memoryStore(): NonceStore {
 		peek(key) {
 			return next.get(key);
 		},
+		resetIf(key, expectedNext) {
+			return withLock(key, async () => {
+				if (next.get(key) !== expectedNext) return false;
+				next.delete(key);
+				return true;
+			});
+		},
 	};
 }
 
@@ -161,6 +184,13 @@ export function createNonceManager(
 		},
 		async peek({ client, address }) {
 			return store.peek?.(nonceKey(client, address));
+		},
+		async resetIf({ client, address, expectedNext }) {
+			const key = nonceKey(client, address);
+			if (store.resetIf) return store.resetIf(key, expectedNext);
+			if ((await store.peek?.(key)) !== expectedNext) return false;
+			await store.reset(key);
+			return true;
 		},
 	};
 }
@@ -226,8 +256,10 @@ export type ReconcileNonceResult = {
  * counter overshot, or the chain advancing past the local view).
  *
  * When the source's next nonce differs from the tracked value, the manager is
- * {@link NonceManager.reset}; the next `consume` re-seeds from `source`. A no-op
- * if the store is untracked or does not implement `peek`.
+ * reset; the next `consume` re-seeds from `source`. The reset is a
+ * compare-and-set against the value tracked BEFORE the source was read, so a
+ * nonce allocated while the source call was in flight is never discarded. A
+ * no-op if the store is untracked or does not implement `peek`.
  */
 export async function reconcileNonce(
 	manager: NonceManager,
@@ -236,8 +268,8 @@ export async function reconcileNonce(
 	const { client, address, source } = params;
 	const downward = params.downward ?? true;
 
-	const authoritative = await source.get({ client, address });
 	const tracked = await manager.peek({ client, address });
+	const authoritative = await source.get({ client, address });
 
 	if (tracked === undefined || authoritative === tracked) {
 		return { reset: false, authoritative, tracked };
@@ -246,6 +278,17 @@ export async function reconcileNonce(
 		return { reset: false, authoritative, tracked };
 	}
 
+	if (manager.resetIf) {
+		const applied = await manager.resetIf({
+			client,
+			address,
+			expectedNext: tracked,
+		});
+		return { reset: applied, authoritative, tracked };
+	}
+	if ((await manager.peek({ client, address })) !== tracked) {
+		return { reset: false, authoritative, tracked };
+	}
 	await manager.reset({ client, address });
 	return { reset: true, authoritative, tracked };
 }
@@ -285,10 +328,25 @@ export function startNonceReconciler(
 	const { client, addresses, source, clock } = params;
 	const intervalMs = params.intervalMs ?? 60_000;
 	let running = true;
+	let inFlight = false;
 
 	const tick = async () => {
-		if (!running) return;
+		if (!running || inFlight) return;
+		inFlight = true;
+		try {
+			await reconcileAll();
+		} finally {
+			inFlight = false;
+		}
+		if (running && clock) {
+			await clock.advance(intervalMs);
+			tick();
+		}
+	};
+
+	const reconcileAll = async () => {
 		for (const address of addresses) {
+			if (!running) break;
 			try {
 				const result = await reconcileNonce(manager, {
 					client,
@@ -306,10 +364,6 @@ export function startNonceReconciler(
 				}
 			}
 		}
-		if (running && clock) {
-			await clock.advance(intervalMs);
-			tick();
-		}
 	};
 
 	if (clock) {
@@ -325,7 +379,10 @@ export function startNonceReconciler(
 	(timer as { unref?: () => void }).unref?.();
 
 	return {
-		stop: () => clearInterval(timer),
+		stop: () => {
+			running = false;
+			clearInterval(timer);
+		},
 	};
 }
 

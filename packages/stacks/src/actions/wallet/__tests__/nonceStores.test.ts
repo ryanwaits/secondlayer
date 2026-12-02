@@ -20,12 +20,21 @@ function createFakeRedis(backing = new Map<string, string>()): {
 	const redis: RedisLike = {
 		async send(command, args) {
 			switch (command) {
+				case "GET":
+					return backing.get(args[0]) ?? null;
 				case "DEL":
 					backing.delete(args[0]);
 					return 1;
 				case "EVAL": {
 					const [script, , key, arg, arg2] = args;
 					let v = backing.get(key);
+					if (script.includes("'DEL'")) {
+						if (v !== undefined && v === arg) {
+							backing.delete(key);
+							return 1;
+						}
+						return 0;
+					}
 					if (script.includes("ARGV[2]")) {
 						// RELEASE_IF_LATEST: roll back only when v == nonce + 1.
 						if (v !== undefined && v === arg) backing.set(key, arg2);
@@ -60,6 +69,10 @@ function createFakeSql(backing = new Map<string, bigint>()): {
 	const sql: SqlLike = async (strings, ...values) => {
 		const q = strings.join("?");
 		if (q.includes("CREATE TABLE")) return [];
+		if (q.includes("SELECT next FROM stacks_nonce_state")) {
+			const cur = backing.get(values[0] as string);
+			return cur === undefined ? [] : [{ next: cur.toString() }];
+		}
 		if (q.includes("SET next = ?")) {
 			// Conditional release: UPDATE ... SET next = nonce WHERE key AND next = nonce + 1
 			const [nonce, key, expected] = values as [string, string, string];
@@ -86,6 +99,12 @@ function createFakeSql(backing = new Map<string, bigint>()): {
 			}
 			backing.set(key, cur + 1n);
 			return [{ nonce: cur.toString() }];
+		}
+		if (q.includes("DELETE FROM stacks_nonce_state WHERE key = ? AND next")) {
+			const [key, expected] = values as [string, string];
+			if (backing.get(key) !== BigInt(expected)) return [];
+			backing.delete(key);
+			return [{ key }];
 		}
 		if (q.includes("DELETE FROM stacks_nonce_state")) {
 			backing.delete(values[0] as string);
@@ -172,6 +191,18 @@ function runStoreContract(
 			const { store } = makeStore();
 			await store.release?.(KEY, 5n);
 			expect(await store.reserve(KEY, floor)).toBe(5n);
+		});
+
+		it("resetIf forgets the key only while its next nonce is unchanged", async () => {
+			const { store } = makeStore();
+			expect(await store.reserve(KEY, floor)).toBe(5n);
+			expect(await store.reserve(KEY, floor)).toBe(6n);
+
+			expect(await store.resetIf?.(KEY, 6n)).toBe(false);
+			expect(await store.peek?.(KEY)).toBe(7n);
+
+			expect(await store.resetIf?.(KEY, 7n)).toBe(true);
+			expect(await store.peek?.(KEY)).toBeUndefined();
 		});
 
 		it("reset re-syncs to the confirmed floor (dropped-tx / reorg recovery)", async () => {
@@ -262,5 +293,59 @@ describe("live persisted stores", () => {
 		expect(new Set(results).size).toBe(20);
 		await store.reset(key);
 		await sql.end();
+	});
+});
+
+describe("postgresStore ensureTable", () => {
+	it("creates the table once for concurrent first reservers", async () => {
+		let creates = 0;
+		const backing = new Map<string, bigint>();
+		const inner = createFakeSql(backing).sql;
+		const sql: SqlLike = async (strings, ...values) => {
+			if (strings.join("?").includes("CREATE TABLE")) {
+				creates++;
+				await new Promise((r) => setTimeout(r, 5));
+				return [];
+			}
+			return inner(strings, ...values);
+		};
+		const store = postgresStore({ sql });
+		await Promise.all([
+			store.reserve(KEY, () => Promise.resolve(5n)),
+			store.reserve(KEY, () => Promise.resolve(5n)),
+			store.reserve(KEY, () => Promise.resolve(5n)),
+		]);
+		expect(creates).toBe(1);
+	});
+
+	it("treats duplicate_table and catalog unique violations as success", async () => {
+		for (const code of ["42P07", "23505"]) {
+			const inner = createFakeSql().sql;
+			const sql: SqlLike = async (strings, ...values) => {
+				if (strings.join("?").includes("CREATE TABLE")) {
+					throw Object.assign(new Error("race"), { code });
+				}
+				return inner(strings, ...values);
+			};
+			const store = postgresStore({ sql });
+			expect(await store.reserve(KEY, () => Promise.resolve(5n))).toBe(5n);
+		}
+	});
+
+	it("rethrows other errors and retries on the next call", async () => {
+		const inner = createFakeSql().sql;
+		let fail = true;
+		const sql: SqlLike = async (strings, ...values) => {
+			if (strings.join("?").includes("CREATE TABLE") && fail) {
+				fail = false;
+				throw Object.assign(new Error("down"), { code: "08006" });
+			}
+			return inner(strings, ...values);
+		};
+		const store = postgresStore({ sql });
+		await expect(store.reserve(KEY, () => Promise.resolve(5n))).rejects.toThrow(
+			"down",
+		);
+		expect(await store.reserve(KEY, () => Promise.resolve(5n))).toBe(5n);
 	});
 });

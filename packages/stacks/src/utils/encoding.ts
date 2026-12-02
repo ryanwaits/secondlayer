@@ -59,8 +59,14 @@ export function isAscii(str: string): boolean {
 	return true;
 }
 
+const ASCII_CHUNK_SIZE = 8192;
+
 export function bytesToAscii(bytes: Uint8Array): string {
-	return String.fromCharCode(...bytes);
+	let result = "";
+	for (let i = 0; i < bytes.length; i += ASCII_CHUNK_SIZE) {
+		result += String.fromCharCode(...bytes.subarray(i, i + ASCII_CHUNK_SIZE));
+	}
+	return result;
 }
 
 export function concatBytes(...arrays: Uint8Array[]): Uint8Array {
@@ -89,9 +95,9 @@ export function intToBigInt(value: IntegerType): bigint {
 	if (typeof value === "number") {
 		if (!Number.isInteger(value))
 			throw new RangeError("Values of type 'number' must be an integer.");
-		if (value > Number.MAX_SAFE_INTEGER)
+		if (Math.abs(value) > Number.MAX_SAFE_INTEGER)
 			throw new RangeError(
-				`Values of type 'number' must be <= ${Number.MAX_SAFE_INTEGER}. Use BigInt instead.`,
+				`Values of type 'number' must be within +/-${Number.MAX_SAFE_INTEGER}. Use BigInt instead.`,
 			);
 		return BigInt(value);
 	}
@@ -103,13 +109,23 @@ export function intToBytes(value: IntegerType, byteLength: number): Uint8Array {
 	return bigIntToBytes(intToBigInt(value), byteLength);
 }
 
+function assertFitsBytes(value: bigint, byteLength: number): void {
+	if (value < 0n || value >= 1n << BigInt(byteLength * 8)) {
+		throw new RangeError(
+			`Value ${value} does not fit in ${byteLength} unsigned byte(s)`,
+		);
+	}
+}
+
 export function bigIntToBytes(value: bigint, length = 16): Uint8Array {
+	assertFitsBytes(value, length);
 	const hex = value.toString(16).padStart(length * 2, "0");
 	return hexToBytes(hex);
 }
 
 export function intToHex(integer: IntegerType, byteLength = 8): string {
 	const value = typeof integer === "bigint" ? integer : intToBigInt(integer);
+	assertFitsBytes(value, byteLength);
 	return value.toString(16).padStart(byteLength * 2, "0");
 }
 

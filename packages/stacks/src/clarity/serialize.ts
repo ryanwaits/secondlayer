@@ -91,8 +91,9 @@ export function serializeCVBytes(value: ClarityValue): Uint8Array {
 			return withTypeId(value.type, serializeAddress(value.value));
 
 		case "contract": {
-			const [addr, name] = value.value.split(".");
-			if (!addr || !name)
+			const parts = value.value.split(".");
+			const [addr, name] = parts;
+			if (parts.length !== 2 || !addr || !name)
 				throw new Error(`Invalid contract principal: ${value.value}`);
 			return withTypeId(
 				value.type,

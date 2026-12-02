@@ -136,5 +136,8 @@ export function c32addressDecode(c32addr: string): [number, string] {
 		throw new Error("Invalid c32 address: invalid length");
 	if (c32addr[0] !== "S")
 		throw new Error('Invalid c32 address: must start with "S"');
-	return c32checkDecode(c32addr.slice(1));
+	const decoded = c32checkDecode(c32addr.slice(1));
+	if (decoded[1].length !== 40)
+		throw new Error("Invalid c32 address: hash160 must be 20 bytes");
+	return decoded;
 }

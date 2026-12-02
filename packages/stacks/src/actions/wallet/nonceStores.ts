@@ -44,6 +44,10 @@ const RELEASE_IF_LATEST = `local v = redis.call('GET', KEYS[1])
 if v ~= false and v == ARGV[1] then redis.call('SET', KEYS[1], ARGV[2]) end
 return v`;
 
+const RESET_IF_EQUAL = `local v = redis.call('GET', KEYS[1])
+if v ~= false and v == ARGV[1] then redis.call('DEL', KEYS[1]) return 1 end
+return 0`;
+
 /**
  * Redis-backed nonce store. The atomic reserve lives in a Lua `EVAL`, so it is
  * safe across processes sharing one Redis. The confirmed floor (`getFloor`) is
@@ -84,6 +88,15 @@ export function redisStore(params: RedisStoreParams): NonceStore {
 			const v = await redis.send("GET", [prefix + key]);
 			return v == null ? undefined : BigInt(v as string | number);
 		},
+		async resetIf(key, expectedNext) {
+			const reset = await redis.send("EVAL", [
+				RESET_IF_EQUAL,
+				"1",
+				prefix + key,
+				expectedNext.toString(),
+			]);
+			return Number(reset) === 1;
+		},
 	};
 }
 
@@ -112,12 +125,24 @@ export type PostgresStoreParams = {
 export function postgresStore(params: PostgresStoreParams): NonceStore {
 	const { sql } = params;
 	const shouldEnsure = params.ensureTable ?? true;
-	let ensured = false;
+	let ensuring: Promise<void> | undefined;
 
-	async function ensureTable() {
-		if (!shouldEnsure || ensured) return;
-		await sql`CREATE TABLE IF NOT EXISTS stacks_nonce_state (key text PRIMARY KEY, next numeric NOT NULL)`;
-		ensured = true;
+	async function createTable() {
+		try {
+			await sql`CREATE TABLE IF NOT EXISTS stacks_nonce_state (key text PRIMARY KEY, next numeric NOT NULL)`;
+		} catch (err) {
+			const code = (err as { code?: string } | null)?.code;
+			if (code !== "42P07" && code !== "23505") throw err;
+		}
+	}
+
+	function ensureTable(): Promise<void> {
+		if (!shouldEnsure) return Promise.resolve();
+		ensuring ??= createTable().catch((err) => {
+			ensuring = undefined;
+			throw err;
+		});
+		return ensuring;
 	}
 
 	return {
@@ -154,6 +179,12 @@ export function postgresStore(params: PostgresStoreParams): NonceStore {
 				await sql`SELECT next FROM stacks_nonce_state WHERE key = ${key}`;
 			const row = rows[0];
 			return row ? BigInt(String(row.next)) : undefined;
+		},
+		async resetIf(key, expectedNext) {
+			await ensureTable();
+			const rows =
+				await sql`DELETE FROM stacks_nonce_state WHERE key = ${key} AND next = ${expectedNext.toString()} RETURNING key`;
+			return rows.length > 0;
 		},
 	};
 }

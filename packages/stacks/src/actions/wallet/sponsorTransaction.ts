@@ -40,31 +40,26 @@ export async function sponsorTransaction(
 			? intToBigInt(params.nonce)
 			: await resolveNonce(client, account.address);
 
-	// Resolve sponsor fee. `NoEstimateAvailable` falls back to the minimum
-	// relay fee instead of 0 (a 0-fee tx would be rejected at broadcast);
-	// any other estimator failure surfaces and hands the nonce back.
-	let fee: bigint;
 	try {
-		({ fee } = await resolveFee(client, transaction, params.fee));
+		const { fee } = await resolveFee(client, transaction, params.fee);
+		const sponsorCondition = createSingleSigSpendingCondition(
+			account.publicKey,
+			nonce,
+			fee,
+		);
+
+		const auth = transaction.auth as SponsoredAuthorization;
+		const sponsored: StacksTransaction = {
+			...transaction,
+			auth: {
+				...auth,
+				sponsorSpendingCondition: sponsorCondition,
+			},
+		};
+
+		return await signSponsorWithAccount(sponsored, account);
 	} catch (error) {
 		if (managed) await releaseNonce(client, account.address, nonce);
 		throw error;
 	}
-
-	const sponsorCondition = createSingleSigSpendingCondition(
-		account.publicKey,
-		nonce,
-		fee,
-	);
-
-	const auth = transaction.auth as SponsoredAuthorization;
-	const sponsored: StacksTransaction = {
-		...transaction,
-		auth: {
-			...auth,
-			sponsorSpendingCondition: sponsorCondition,
-		},
-	};
-
-	return signSponsorWithAccount(sponsored, account);
 }

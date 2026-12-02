@@ -1,3 +1,11 @@
+function assertDecimals(decimals: number): void {
+	if (!Number.isInteger(decimals) || decimals < 0) {
+		throw new RangeError(
+			`decimals must be a non-negative integer, got ${decimals}`,
+		);
+	}
+}
+
 /**
  * Format a bigint value with decimal places.
  * @example formatUnits(1000000n, 6) → "1.0"
@@ -7,6 +15,7 @@ export function formatUnits(
 	value: bigint | number | string,
 	decimals: number,
 ): string {
+	assertDecimals(decimals);
 	let v = BigInt(value);
 
 	const negative = v < 0n;
@@ -30,6 +39,7 @@ const DECIMAL_STRING = /^-?\d+(\.\d+)?$/;
  * @example parseUnits("1", 6) → 1000000n
  */
 export function parseUnits(value: string | number, decimals: number): bigint {
+	assertDecimals(decimals);
 	if (typeof value === "number" && !Number.isFinite(value)) {
 		throw new RangeError(`Cannot parse ${value} as a decimal amount`);
 	}

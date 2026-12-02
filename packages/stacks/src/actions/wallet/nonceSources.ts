@@ -196,7 +196,7 @@ export function hiroNonceSource(
 	return {
 		async get({ address }) {
 			const res = await fetchImpl(
-				`${baseUrl}/extended/v1/address/${address}/nonces`,
+				`${baseUrl}/extended/v1/address/${encodeURIComponent(address)}/nonces`,
 				{
 					headers: params.apiKey ? { "x-api-key": params.apiKey } : undefined,
 				},
@@ -206,14 +206,24 @@ export function hiroNonceSource(
 			}
 			const data = (await res.json()) as HiroNoncesResponse;
 
+			const possible = data.possible_next_nonce ?? 0;
+			if (!Number.isSafeInteger(possible) || possible < 0) {
+				throw new Error(
+					`hiroNonceSource: possible_next_nonce ${String(possible)} is not a non-negative integer`,
+				);
+			}
+
 			// Fill the lowest gap first — possible_next_nonce ignores gaps and would
-			// strand the missing slots.
+			// strand the missing slots. Gaps at or below the last executed nonce
+			// are already confirmed and are never reused.
+			const floor = BigInt((data.last_executed_tx_nonce ?? -1) + 1);
 			const missing = (data.detected_missing_nonces ?? [])
 				.map((n) => BigInt(n))
+				.filter((n) => n >= floor)
 				.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 			if (missing[0] !== undefined) return missing[0];
 
-			return BigInt(data.possible_next_nonce ?? 0);
+			return BigInt(possible);
 		},
 	};
 }
