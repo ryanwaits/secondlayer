@@ -75,7 +75,7 @@
 		{
 			"name": "subgraphs_test",
 			"group": "subgraphs",
-			"description": "Prove a subgraph mapping writes rows against Index data before deploy. Pass full defineSubgraph() source plus a height range. Returns ok/written/tables; EMPTY_MAPPING means events matched but 0 rows were written — read hint for observed event.data keys and do not invent fields. subgraphs_deploy dryRun is DDL only; do not deploy until ok: true with written >= 1.",
+			"description": "Prove a subgraph mapping writes rows against Index data before deploy. Pass full defineSubgraph() source plus a height range, or recent to test the newest rows. Returns ok/written/tables/errors/determinism; EMPTY_MAPPING means events matched but 0 rows were written — read hint for observed event.data keys and do not invent fields; HANDLER_ERROR means a handler threw — read errors. subgraphs_deploy dryRun is DDL only; do not deploy until ok: true with written >= 1.",
 			"remote": false
 		},
 		{

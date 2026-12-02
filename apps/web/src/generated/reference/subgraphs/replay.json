@@ -239,7 +239,7 @@
 					"name": "abi",
 					"type": "AbiContract",
 					"required": false,
-					"description": "Contract ABI (pass it `as const`) used to type `event.input` — the named,\ndecoded function arguments. Dev-provided; serialized into the deployed\ndefinition and used at runtime to decode args by name. Omit to keep\n`event.args` as a positional `unknown[]`.\n\nRequired whenever `functionName` is set. `secondlayer subgraphs deploy`\nfills it in from the deployed contract for a single concrete\n`contractId`; pass it yourself for wildcard, multi-contract or trait\nsources, or a local deploy (`normalizeAbi()` from\n`@secondlayer/stacks/clarity`)."
+					"description": "Contract ABI (pass it `as const`) used to type `event.input` — the named,\ndecoded function arguments. Dev-provided; serialized into the deployed\ndefinition and used at runtime to decode args by name. Omit to keep\n`event.args` as a positional `unknown[]`.\n\nRequired whenever `functionName` is set. `secondlayer subgraphs deploy`\nfills it in from the deployed contract for a single concrete\n`contractId`; pass it yourself for wildcard, multi-contract or trait\nsources, or a local deploy, as a literal object (a single-file subgraph\ncannot import `@secondlayer/stacks`)."
 				},
 				{
 					"name": "trait",
@@ -431,7 +431,7 @@
 					"name": "abi",
 					"type": "AbiContract",
 					"required": false,
-					"description": "Contract ABI. With a `map` the abi defines, `event.key` and\n`event.value` are typed and decoded from the map's types. Pass it\nyourself (`normalizeAbi()` from `@secondlayer/stacks/clarity`)."
+					"description": "Contract ABI. With a `map` the abi defines, `event.key` and\n`event.value` are typed and decoded from the map's types.\n`secondlayer subgraphs deploy` and `test` fill it in for a single\nconcrete `contractId`; otherwise paste a literal ABI object."
 				},
 				{
 					"name": "trait",
@@ -1371,7 +1371,7 @@
 					"name": "abi",
 					"type": "AbiContract",
 					"required": false,
-					"description": "Contract ABI. With a `varName` the abi defines, `event.value` is typed\nand decoded from the variable's type. Pass it yourself\n(`normalizeAbi()` from `@secondlayer/stacks/clarity`)."
+					"description": "Contract ABI. With a `varName` the abi defines, `event.value` is typed\nand decoded from the variable's type. `secondlayer subgraphs deploy`\nand `test` fill it in for a single concrete `contractId`; otherwise\npaste a literal ABI object."
 				},
 				{
 					"name": "trait",
