@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import {
 	chmod,
 	mkdir,
@@ -144,7 +145,10 @@ async function writeSessionFile(
 ): Promise<void> {
 	const dir = dirname(path);
 	await mkdir(dir, { recursive: true });
-	const tmp = join(dir, `.session.${process.pid}.tmp`);
+	const tmp = join(
+		dir,
+		`.session.${process.pid}.${randomBytes(6).toString("hex")}.tmp`,
+	);
 	await writeFile(tmp, `${JSON.stringify(file, null, 2)}\n`, {
 		mode: 0o600,
 		encoding: "utf8",

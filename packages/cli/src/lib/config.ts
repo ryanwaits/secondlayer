@@ -1,12 +1,8 @@
+import { randomBytes } from "node:crypto";
+import { rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import {
-	ensureDir,
-	fileExists,
-	readJsonFile,
-	removeFile,
-	writeTextFile,
-} from "./fs.ts";
+import { ensureDir, fileExists, readJsonFile, removeFile } from "./fs.ts";
 import { secondlayerDir } from "./home.ts";
 
 export const NetworkSchema = z.enum(["local", "testnet", "mainnet"]);
@@ -31,23 +27,17 @@ async function ensureConfigDir(): Promise<void> {
  * Also applies the STACKS_NETWORK override.
  */
 export async function loadConfig(): Promise<Config> {
-	let config: Config;
+	return applyEnvOverrides(await readStoredConfig());
+}
 
-	if (!(await fileExists(configPath()))) {
-		config = { ...DEFAULT_CONFIG };
-	} else {
-		try {
-			const raw = await readJsonFile<unknown>(configPath());
-			config = ConfigSchema.parse(raw);
-		} catch (error) {
-			console.error("Warning: Invalid config file, using defaults");
-			config = { ...DEFAULT_CONFIG };
-		}
+async function readStoredConfig(): Promise<Config> {
+	if (!(await fileExists(configPath()))) return { ...DEFAULT_CONFIG };
+	try {
+		return ConfigSchema.parse(await readJsonFile<unknown>(configPath()));
+	} catch {
+		console.error("Warning: Invalid config file, using defaults");
+		return { ...DEFAULT_CONFIG };
 	}
-
-	config = applyEnvOverrides(config);
-
-	return config;
 }
 
 function applyEnvOverrides(config: Config): Config {
@@ -79,7 +69,10 @@ function applyEnvOverrides(config: Config): Config {
 export async function saveConfig(config: Config): Promise<void> {
 	const validated = ConfigSchema.parse(config);
 	await ensureConfigDir();
-	await writeTextFile(configPath(), `${JSON.stringify(validated, null, 2)}\n`);
+	const path = configPath();
+	const tmp = `${path}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+	await writeFile(tmp, `${JSON.stringify(validated, null, 2)}\n`, "utf-8");
+	await rename(tmp, path);
 }
 
 /**
@@ -93,7 +86,7 @@ export async function setConfigValue(
 	if (!(key in ConfigSchema.shape)) {
 		throw new Error(`Invalid config key: ${key}`);
 	}
-	const config = await loadConfig();
+	const config = await readStoredConfig();
 	await saveConfig({ ...config, [key]: value } as Config);
 }
 
