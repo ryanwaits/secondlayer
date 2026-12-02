@@ -1,5 +1,11 @@
 # @secondlayer/web
 
+## 0.14.43
+
+### Patch Changes
+
+- 6d1c203: Restore code tips for filters, subgraphs and verify symbols, and point package reference links at `/docs/sdk` where those references now render.
+
 ## 0.14.42
 
 ### Patch Changes

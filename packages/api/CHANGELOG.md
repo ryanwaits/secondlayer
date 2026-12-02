@@ -1,5 +1,13 @@
 # @secondlayer/api
 
+## 1.64.37
+
+### Patch Changes
+
+- Updated dependencies [abf0b82]
+  - @secondlayer/shared@21.0.3
+  - @secondlayer/platform@0.10.43
+
 ## 1.64.36
 
 ### Patch Changes
