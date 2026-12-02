@@ -64,6 +64,25 @@ describe("verifyTransactionProof (anchored)", () => {
 		expect(r.headerSelfConsistent).toBe(false);
 	});
 
+	test("a tampered block_height fails header self-consistency", () => {
+		for (const height of [fx.expect.chainLength + 1, -1, 1.5, Number.NaN]) {
+			const p = { ...proofFor(0), block_height: height };
+			const r = verifyTransactionProof(p);
+			expect(r.ok).toBe(false);
+			expect(r.headerSelfConsistent).toBe(false);
+			expect(r.errors).toContain(
+				"header chainLength does not match proof.block_height",
+			);
+		}
+	});
+
+	test("hex fields are compared case-insensitively", () => {
+		const p = proofFor(0);
+		p.txid = p.txid.toUpperCase();
+		p.index_block_hash = `0x${p.index_block_hash.toUpperCase()}`;
+		expect(verifyTransactionProof(p).ok).toBe(true);
+	});
+
 	test("consensus level verifies when ≥70% signer weight signed", () => {
 		const p: TransactionProof = {
 			...proofFor(0),

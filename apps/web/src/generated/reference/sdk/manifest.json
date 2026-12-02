@@ -149,7 +149,7 @@
 			"signature": "fetchRewardSet(opts: { nodeUrl: string; cycle: number; fetchImpl?: typeof fetch }): Promise<RewardSet | null>",
 			"source": {
 				"file": "packages/sdk/src/proofs.ts",
-				"line": 84
+				"line": 85
 			}
 		},
 		{
@@ -275,7 +275,7 @@
 			"signature": "verifyTransactionProof(proof: TransactionProof, opts?: { rewardSet?: RewardSet }): TransactionProofVerifyResult",
 			"source": {
 				"file": "packages/sdk/src/proofs.ts",
-				"line": 117
+				"line": 118
 			}
 		},
 		{

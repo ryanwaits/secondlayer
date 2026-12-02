@@ -70,7 +70,8 @@ export interface TransactionProofVerifyResult {
 	errors: string[];
 }
 
-const strip = (h: string): string => (h.startsWith("0x") ? h.slice(2) : h);
+const strip = (h: string): string =>
+	(h.startsWith("0x") ? h.slice(2) : h).toLowerCase();
 // hexToBytes instead of Buffer.from(h, "hex") — proofs must verify on edge
 // runtimes where Buffer doesn't exist, and it validates byte sequences.
 const bytes = (h: string): Uint8Array => hexToBytes(h);
@@ -137,10 +138,18 @@ export function verifyTransactionProof(
 
 	const blockHash = nakamotoBlockHash(header);
 	const indexBlockHash = nakamotoBlockId(blockHash, header.consensusHash);
-	const headerSelfConsistent = indexBlockHash === strip(proof.index_block_hash);
-	if (!headerSelfConsistent) {
+	const idMatches = indexBlockHash === strip(proof.index_block_hash);
+	if (!idMatches) {
 		errors.push("recomputed index_block_hash does not match proof");
 	}
+	const heightMatches =
+		Number.isInteger(proof.block_height) &&
+		proof.block_height >= 0 &&
+		header.chainLength === BigInt(proof.block_height);
+	if (!heightMatches) {
+		errors.push("header chainLength does not match proof.block_height");
+	}
+	const headerSelfConsistent = idMatches && heightMatches;
 
 	const anchoredOk = txidMatches && includedInHeader && headerSelfConsistent;
 
