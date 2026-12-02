@@ -1,5 +1,15 @@
 # @secondlayer/scaffold
 
+## 1.6.5
+
+### Patch Changes
+
+- 74ab90f: Subgraph, token, and trait scaffolds escape chain-derived strings and quote non-identifier keys, so Clarity names such as `is-ready?` produce valid code. Zero-argument functions get a `sender` column that matches their handler.
+- Updated dependencies [4116846]
+- Updated dependencies [0087bec]
+  - @secondlayer/subgraphs@8.1.25
+  - @secondlayer/stacks@7.2.3
+
 ## 1.6.4
 
 ### Patch Changes

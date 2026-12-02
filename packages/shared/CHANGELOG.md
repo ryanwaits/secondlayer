@@ -1,5 +1,16 @@
 # @secondlayer/shared
 
+## 21.0.2
+
+### Patch Changes
+
+- e00d6fb: Add validated billing CHECK constraints and `refill_pending_intent_id` column on `account_credits`.
+- 0d98700: Snapshot live-rewrite dirty markers in a repeatable-read transaction so mid-batch writes survive, and exclude orphaned deploys and exhausted-retry ABIs from the registry classified height, which now resets across reorgs.
+- 4116846: Chain webhook reorg rollbacks match on the header block hash, and `StreamsReorgRow` gains `old_block_hash`. Subgraph reorgs restore each row once from its earliest pre-image, rewind a reindexing cursor with the revert, and `ctx.upsert` without a matching `uniqueKeys` throws. The sBTC evaluator bounds on `decode.sbtc.v1`, every settlement trigger on a webhook is evaluated, generated index and constraint names stay within 63 bytes, and local `registerSubgraph` is atomic.
+- c58c7b7: Release leader advisory locks on startup failure or stop races, make `assertDbSplit` throw in production on misconfigured splits, export `SourceDatabase`/`TargetDatabase` types, harden archive key-registry trust and webhook-replay finalization, and add migration `0229_ops_and_replay_constraints`.
+- Updated dependencies [0087bec]
+  - @secondlayer/stacks@7.2.3
+
 ## 21.0.1
 
 ### Patch Changes

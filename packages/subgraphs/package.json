@@ -1,6 +1,6 @@
 {
 	"name": "@secondlayer/subgraphs",
-	"version": "8.1.24",
+	"version": "8.1.25",
 	"description": "Describe the Stacks data you want as one TypeScript file; it fills itself and survives reorgs.",
 	"license": "MIT",
 	"repository": {
@@ -56,9 +56,9 @@
 		"prepublishOnly": "bun run build"
 	},
 	"dependencies": {
-		"@secondlayer/shared": "^21.0.1",
-		"@secondlayer/stacks": "^7.2.2",
-		"@secondlayer/verify": "^0.6.6",
+		"@secondlayer/shared": "^21.0.2",
+		"@secondlayer/stacks": "^7.2.3",
+		"@secondlayer/verify": "^0.6.7",
 		"esbuild": "^0.28.2",
 		"kysely": "0.28.17",
 		"zod": "^4.6.7"

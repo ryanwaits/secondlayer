@@ -1,5 +1,13 @@
 # @secondlayer/verify
 
+## 0.6.7
+
+### Patch Changes
+
+- 1e6c0f7: `verifyBitcoinTx` rejects a proof for a different txid than requested, and `verifyBlock({ rows: true })` checks rows only against the block's named writes and reports `missing-row` for any var or map write with no row.
+- Updated dependencies [0087bec]
+  - @secondlayer/stacks@7.2.3
+
 ## 0.6.6
 
 ### Patch Changes

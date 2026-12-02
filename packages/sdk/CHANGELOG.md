@@ -1,5 +1,22 @@
 # @secondlayer/sdk
 
+## 20.5.5
+
+### Patch Changes
+
+- 827e948: `IndexReorg` gains optional `old_block_hash`, the header hash of the abandoned tip.
+- 4beff0a: Bitcoin consumers poll `chain=bitcoin` reorgs and keep the `btc:` cursor tag on rewind. `events.replay` returns the last completed dump file when aborted and polls reorgs on idle pages. `decode` throws on unknown event types, etag caches are scoped per credential, and `desc:` cursors are checked for backward movement.
+- b765402: `verifyTransactionProof` checks `block_height` against the header's chain length and compares hex fields case-insensitively.
+- 80fbab4: Route all remaining read path segments through `seg()` and validate integer path parameters.
+- Updated dependencies [e00d6fb]
+- Updated dependencies [0d98700]
+- Updated dependencies [4116846]
+- Updated dependencies [c58c7b7]
+- Updated dependencies [0087bec]
+  - @secondlayer/shared@21.0.2
+  - @secondlayer/subgraphs@8.1.25
+  - @secondlayer/stacks@7.2.3
+
 ## 20.5.4
 
 ### Patch Changes

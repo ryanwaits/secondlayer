@@ -1,5 +1,16 @@
 # @secondlayer/worker
 
+## 1.4.72
+
+### Patch Changes
+
+- Updated dependencies [e00d6fb]
+- Updated dependencies [0d98700]
+- Updated dependencies [4116846]
+- Updated dependencies [c58c7b7]
+  - @secondlayer/shared@21.0.2
+  - @secondlayer/platform@0.10.42
+
 ## 1.4.71
 
 ### Patch Changes

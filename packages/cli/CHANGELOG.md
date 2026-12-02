@@ -1,5 +1,29 @@
 # @secondlayer/cli
 
+## 24.2.5
+
+### Patch Changes
+
+- 2e6e8fd: `config set` reads the stored config without environment overrides and writes it atomically through a temp file and rename. Session writes use a unique temp file so concurrent writers in one process cannot collide.
+- cd31c83: Prevent `INSTANCE_TOKEN` from being sent to hosted `api.secondlayer.tools` and enforce directory containment on restore manifest file paths.
+- Updated dependencies [e00d6fb]
+- Updated dependencies [827e948]
+- Updated dependencies [0d98700]
+- Updated dependencies [4116846]
+- Updated dependencies [74ab90f]
+- Updated dependencies [4beff0a]
+- Updated dependencies [b765402]
+- Updated dependencies [80fbab4]
+- Updated dependencies [c58c7b7]
+- Updated dependencies [0087bec]
+- Updated dependencies [1e6c0f7]
+  - @secondlayer/shared@21.0.2
+  - @secondlayer/sdk@20.5.5
+  - @secondlayer/subgraphs@8.1.25
+  - @secondlayer/scaffold@1.6.5
+  - @secondlayer/stacks@7.2.3
+  - @secondlayer/verify@0.6.7
+
 ## 24.2.4
 
 ### Patch Changes
