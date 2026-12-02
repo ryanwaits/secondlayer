@@ -308,6 +308,8 @@ export async function checkRowsAllowance(
 	return refusal;
 }
 
+export const CREDITED_RATE_LIMIT_PER_SECOND = 100;
+
 export async function prepareMeteredRead(
 	accountId: string | undefined,
 	tier: string | undefined,
@@ -316,17 +318,12 @@ export async function prepareMeteredRead(
 	if (!isPlatformMode() || !accountId || tier === "internal") {
 		return { refusal: null, credited: null };
 	}
+	if (opts?.metered === false) return { refusal: null, credited: null };
 	const now = opts?.now ?? new Date();
-	let spendState: AccountSpendState | undefined;
-	if (opts?.metered !== false) {
-		const allowance = await evaluateRowsAllowance(accountId, now);
-		if (allowance.refusal) {
-			return { refusal: allowance.refusal, credited: null };
-		}
-		spendState = allowance.spendState;
-	}
+	const allowance = await evaluateRowsAllowance(accountId, now);
+	if (allowance.refusal) return { refusal: allowance.refusal, credited: null };
 	const state =
-		spendState ?? (await accountSpendState(getDb(), accountId, now));
+		allowance.spendState ?? (await accountSpendState(getDb(), accountId, now));
 	return {
 		refusal: null,
 		credited: state.canRead ? { accountId, balance: state.balance } : null,

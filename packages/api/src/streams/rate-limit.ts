@@ -3,6 +3,7 @@ import { isPlatformMode } from "@secondlayer/shared/mode";
 import type { MiddlewareHandler } from "hono";
 import { getClientIp, ipBucket } from "../auth/http.ts";
 import { getRateLimitStore } from "../auth/rate-limit-store.ts";
+import { CREDITED_RATE_LIMIT_PER_SECOND } from "../lib/read-credits.ts";
 import type { StreamsEnv } from "./auth.ts";
 import {
 	STREAMS_ANON_RATE_LIMIT_PER_SECOND,
@@ -14,10 +15,6 @@ const WINDOW_MS = 1_000;
 export function streamsRateLimit(): MiddlewareHandler<StreamsEnv> {
 	return async (c, next) => {
 		if (!isPlatformMode()) {
-			await next();
-			return;
-		}
-		if (c.get("credited")) {
 			await next();
 			return;
 		}
@@ -44,7 +41,9 @@ export function streamsRateLimit(): MiddlewareHandler<StreamsEnv> {
 			await next();
 			return;
 		}
-		const limit = STREAMS_TIER_CONFIG[tenant.tier].rateLimitPerSecond;
+		const limit = c.get("credited")
+			? CREDITED_RATE_LIMIT_PER_SECOND
+			: STREAMS_TIER_CONFIG[tenant.tier].rateLimitPerSecond;
 
 		if (limit === null) {
 			await next();

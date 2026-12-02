@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { meter } from "@secondlayer/platform/billing/meter";
 import { ROWS_DELIVERED_MONTHLY_ALLOWANCE } from "@secondlayer/platform/billing/prices";
+import { creditCredits } from "@secondlayer/platform/db/queries/account-credits";
 import { getDb } from "@secondlayer/shared/db";
 import { Hono } from "hono";
 import { errorHandler } from "../middleware/error.ts";
@@ -143,6 +144,63 @@ describe.skipIf(!HAS_DB)("index credits gate past the allowance (DB)", () => {
 		for (const path of METERED_PATHS) {
 			const res = await a.request(path);
 			expect(res.status, path).toBe(402);
+		}
+	});
+});
+
+describe.skipIf(!HAS_DB)("credited flag with a funded balance (DB)", () => {
+	const db = HAS_DB ? getDb() : (null as never);
+	let prevMode: string | undefined;
+	let accountId: string;
+
+	beforeAll(async () => {
+		prevMode = process.env.INSTANCE_MODE;
+		process.env.INSTANCE_MODE = "platform";
+		const row = await db
+			.insertInto("accounts")
+			.values({ email: `index-credited-${crypto.randomUUID()}@example.com` })
+			.returning("id")
+			.executeTakeFirstOrThrow();
+		accountId = row.id;
+		await creditCredits(db, accountId, 10_000n);
+	});
+	afterAll(async () => {
+		if (prevMode === undefined)
+			Reflect.deleteProperty(process.env, "INSTANCE_MODE");
+		else process.env.INSTANCE_MODE = prevMode;
+		await db.deleteFrom("accounts").where("id", "=", accountId).execute();
+	});
+
+	function app() {
+		const a = new Hono<IndexEnv>();
+		a.onError(errorHandler);
+		a.use("*", async (c, next) => {
+			c.set("indexTenant", {
+				tenant_id: `account:${accountId}`,
+				account_id: accountId,
+				tier: "free",
+				scopes: [],
+			});
+			await next();
+		});
+		a.use("*", indexCreditsGate());
+		a.get("*", (c) => c.json({ credited: c.get("credited") !== undefined }));
+		return a;
+	}
+
+	test("unmetered reference reads are never credited", async () => {
+		const a = app();
+		for (const path of UNMETERED_PATHS) {
+			const res = await a.request(path);
+			expect(await res.json(), path).toEqual({ credited: false });
+		}
+	});
+
+	test("metered reads with a funded balance are credited", async () => {
+		const a = app();
+		for (const path of METERED_PATHS) {
+			const res = await a.request(path);
+			expect(await res.json(), path).toEqual({ credited: true });
 		}
 	});
 });

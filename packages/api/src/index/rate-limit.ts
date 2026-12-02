@@ -3,6 +3,7 @@ import { isPlatformMode } from "@secondlayer/shared/mode";
 import type { MiddlewareHandler } from "hono";
 import { getClientIp, ipBucket } from "../auth/http.ts";
 import { getRateLimitStore } from "../auth/rate-limit-store.ts";
+import { CREDITED_RATE_LIMIT_PER_SECOND } from "../lib/read-credits.ts";
 import type { IndexEnv } from "./auth.ts";
 import {
 	INDEX_ANON_RATE_LIMIT_PER_SECOND,
@@ -15,10 +16,6 @@ export function indexRateLimit(): MiddlewareHandler<IndexEnv> {
 	// biome-ignore lint/suspicious/noConfusingVoidType: hono middleware returns Response | void (pre-existing)
 	return async (c, next): Promise<Response | void> => {
 		if (!isPlatformMode()) {
-			await next();
-			return;
-		}
-		if (c.get("credited")) {
 			await next();
 			return;
 		}
@@ -45,7 +42,9 @@ export function indexRateLimit(): MiddlewareHandler<IndexEnv> {
 			await next();
 			return;
 		}
-		const limit = INDEX_TIER_CONFIG[tenant.tier].rateLimitPerSecond;
+		const limit = c.get("credited")
+			? CREDITED_RATE_LIMIT_PER_SECOND
+			: INDEX_TIER_CONFIG[tenant.tier].rateLimitPerSecond;
 
 		if (limit === null) {
 			await next();
