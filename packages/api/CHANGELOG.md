@@ -1,5 +1,13 @@
 # @secondlayer/api
 
+## 1.64.34
+
+### Patch Changes
+
+- Updated dependencies [e23f676]
+  - @secondlayer/subgraphs@8.1.24
+  - @secondlayer/mcp@11.8.3
+
 ## 1.64.33
 
 ### Patch Changes

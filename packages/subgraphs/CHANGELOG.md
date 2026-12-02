@@ -1,5 +1,11 @@
 # @secondlayer/subgraphs
 
+## 8.1.24
+
+### Patch Changes
+
+- e23f676: Print-violation samples, `sl subgraphs test` output and MCP resources serialize bigints through shared `toJsonSafe`.
+
 ## 8.1.23
 
 ### Patch Changes
