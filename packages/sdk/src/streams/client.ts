@@ -1,5 +1,5 @@
 import { ed25519 } from "@secondlayer/shared";
-import { buildQuery, resolveApiKey, resolveBaseUrl } from "../base.ts";
+import { buildQuery, resolveApiKey, resolveBaseUrl, seg } from "../base.ts";
 import type { IndexEvent } from "../index-api/client.ts";
 import type { ConsumerSink } from "../sinks/types.ts";
 import {
@@ -331,9 +331,16 @@ export function createStreamsClient(
 	const fetchEvents: StreamsEventsFetcher = (params) =>
 		listEvents(params as StreamsEventsListParams);
 
-	function byTxId(txId: string, opts?: { chain?: "stacks" | "bitcoin" }) {
+	function assertSafeIntegerSegment(value: number, name: string): number {
+		if (!Number.isSafeInteger(value)) {
+			throw new ValidationError(`${name} must be a safe integer`, 400);
+		}
+		return value;
+	}
+
+	async function byTxId(txId: string, opts?: { chain?: "stacks" | "bitcoin" }) {
 		return request<StreamsEventsListEnvelope>(
-			`/v1/streams/events/${encodeURIComponent(txId)}${buildQuery({
+			`/v1/streams/events/${seg(txId)}${buildQuery({
 				chain: opts?.chain === "bitcoin" ? "bitcoin" : undefined,
 			})}`,
 		);
@@ -656,24 +663,33 @@ export function createStreamsClient(
 			},
 		},
 		blocks: {
-			events: ((
+			events: (async (
 				heightOrHash: number | string,
 				opts?: { chain?: "stacks" | "bitcoin" },
-			) =>
-				request<StreamsEventsListEnvelope>(
-					`/v1/streams/blocks/${encodeURIComponent(String(heightOrHash))}/events${buildQuery(
-						{ chain: opts?.chain === "bitcoin" ? "bitcoin" : undefined },
-					)}`,
-				)) as StreamsClient["blocks"]["events"],
+			) => {
+				if (typeof heightOrHash === "number") {
+					assertSafeIntegerSegment(heightOrHash, "heightOrHash");
+				}
+				return request<StreamsEventsListEnvelope>(
+					`/v1/streams/blocks/${seg(heightOrHash)}/events${buildQuery({
+						chain: opts?.chain === "bitcoin" ? "bitcoin" : undefined,
+					})}`,
+				);
+			}) as StreamsClient["blocks"]["events"],
 		},
 		reorgs: { list: listReorgs as StreamsClient["reorgs"]["list"] },
 		dumps,
-		canonical: ((height: number, opts?: { chain?: "stacks" | "bitcoin" }) =>
-			request<StreamsCanonicalBlock>(
-				`/v1/streams/canonical/${height}${buildQuery({
+		canonical: (async (
+			height: number,
+			opts?: { chain?: "stacks" | "bitcoin" },
+		) => {
+			assertSafeIntegerSegment(height, "height");
+			return request<StreamsCanonicalBlock>(
+				`/v1/streams/canonical/${seg(height)}${buildQuery({
 					chain: opts?.chain === "bitcoin" ? "bitcoin" : undefined,
 				})}`,
-			)) as StreamsClient["canonical"],
+			);
+		}) as StreamsClient["canonical"],
 		tip: ((opts?: { chain?: "stacks" | "bitcoin" }) =>
 			request<StreamsTip>(
 				`/v1/streams/tip${buildQuery({

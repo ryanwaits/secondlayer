@@ -1,4 +1,9 @@
-import { BaseClient, type SecondLayerOptions, buildQuery } from "../base.ts";
+import {
+	BaseClient,
+	type SecondLayerOptions,
+	buildQuery,
+	seg,
+} from "../base.ts";
 
 /**
  * Typed client for the contract-discovery API (`GET /v1/contracts`).
@@ -86,7 +91,7 @@ export class Contracts extends BaseClient {
 		];
 		const result = await this.requestOrNull<{ contract: ContractSummary }>(
 			"GET",
-			`/v1/contracts/${encodeURIComponent(contractId)}${buildQuery({ include })}`,
+			`/v1/contracts/${seg(contractId)}${buildQuery({ include })}`,
 		);
 		return result?.contract ?? null;
 	}

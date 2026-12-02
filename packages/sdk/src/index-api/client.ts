@@ -1,7 +1,7 @@
 import type { Pox5EventTopic } from "@secondlayer/stacks/pox5";
 import type { SbtcEventTopic } from "@secondlayer/stacks/sbtc";
 import type { InferredTopicSchema } from "@secondlayer/subgraphs";
-import { BaseClient, abortError, buildQuery } from "../base.ts";
+import { BaseClient, abortError, buildQuery, seg } from "../base.ts";
 import type { SecondLayerOptions } from "../base.ts";
 import { ValidationError } from "../errors.ts";
 import type { TransactionProof } from "../proofs.ts";
@@ -1950,7 +1950,7 @@ export class Index extends BaseClient {
 	async printSchema(contractId: string): Promise<PrintSchemaResponse | null> {
 		return this.requestOrNull<PrintSchemaResponse>(
 			"GET",
-			`/v1/index/contracts/${encodeURIComponent(contractId)}/print-schema`,
+			`/v1/index/contracts/${seg(contractId)}/print-schema`,
 		);
 	}
 
@@ -2609,10 +2609,20 @@ export class Index extends BaseClient {
 		);
 	}
 
+	private assertSafeIntegerSegment(value: number, name: string): number {
+		if (!Number.isSafeInteger(value)) {
+			throw new ValidationError(`${name} must be a safe integer`, 400);
+		}
+		return value;
+	}
+
 	private async getBlock(ref: string | number): Promise<BlockEnvelope | null> {
+		if (typeof ref === "number") {
+			this.assertSafeIntegerSegment(ref, "ref");
+		}
 		return this.requestOrNull<BlockEnvelope>(
 			"GET",
-			`/v1/index/blocks/${encodeURIComponent(String(ref))}`,
+			`/v1/index/blocks/${seg(ref)}`,
 		);
 	}
 
@@ -2647,7 +2657,7 @@ export class Index extends BaseClient {
 	): Promise<TransactionEnvelope | null> {
 		return this.requestOrNull<TransactionEnvelope>(
 			"GET",
-			`/v1/index/transactions/${encodeURIComponent(txId)}`,
+			`/v1/index/transactions/${seg(txId)}`,
 		);
 	}
 
@@ -2660,7 +2670,7 @@ export class Index extends BaseClient {
 	): Promise<TransactionProof | null> {
 		return this.requestOrNull<TransactionProof>(
 			"GET",
-			`/v1/index/transactions/${encodeURIComponent(txId)}/proof`,
+			`/v1/index/transactions/${seg(txId)}/proof`,
 		);
 	}
 
@@ -2696,7 +2706,7 @@ export class Index extends BaseClient {
 	): Promise<MempoolTransactionEnvelope | null> {
 		return this.requestOrNull<MempoolTransactionEnvelope>(
 			"GET",
-			`/v1/index/mempool/${encodeURIComponent(txId)}`,
+			`/v1/index/mempool/${seg(txId)}`,
 		);
 	}
 
@@ -2741,7 +2751,7 @@ export class Index extends BaseClient {
 	): Promise<SbtcDepositEnvelope | null> {
 		return this.requestOrNull<SbtcDepositEnvelope>(
 			"GET",
-			`/v1/index/sbtc/deposits/${encodeURIComponent(bitcoinTxid)}`,
+			`/v1/index/sbtc/deposits/${seg(bitcoinTxid)}`,
 		);
 	}
 
@@ -2776,9 +2786,10 @@ export class Index extends BaseClient {
 	private async getSbtcWithdrawal(
 		requestId: number,
 	): Promise<SbtcWithdrawalEnvelope | null> {
+		this.assertSafeIntegerSegment(requestId, "requestId");
 		return this.requestOrNull<SbtcWithdrawalEnvelope>(
 			"GET",
-			`/v1/index/sbtc/withdrawals/${requestId}`,
+			`/v1/index/sbtc/withdrawals/${seg(requestId)}`,
 		);
 	}
 
@@ -2879,9 +2890,10 @@ export class Index extends BaseClient {
 	private async getPoxCycle(
 		rewardCycle: number,
 	): Promise<PoxCycleEnvelope | null> {
+		this.assertSafeIntegerSegment(rewardCycle, "rewardCycle");
 		return this.requestOrNull<PoxCycleEnvelope>(
 			"GET",
-			`/v1/index/pox/cycles/${rewardCycle}`,
+			`/v1/index/pox/cycles/${seg(rewardCycle)}`,
 		);
 	}
 
@@ -2905,16 +2917,17 @@ export class Index extends BaseClient {
 		txid: string,
 		vout: number,
 	): Promise<BitcoinOutspend | null> {
+		this.assertSafeIntegerSegment(vout, "vout");
 		return this.requestOrNull<BitcoinOutspend>(
 			"GET",
-			`/v1/bitcoin/outspend/${encodeURIComponent(txid)}/${vout}`,
+			`/v1/bitcoin/outspend/${seg(txid)}/${seg(vout)}`,
 		);
 	}
 
 	private async getRune(rune: RuneRef): Promise<RuneEnvelope | null> {
 		return this.requestOrNull<RuneEnvelope>(
 			"GET",
-			`/v1/index/runes/${encodeURIComponent(rune)}`,
+			`/v1/index/runes/${seg(rune)}`,
 		);
 	}
 
