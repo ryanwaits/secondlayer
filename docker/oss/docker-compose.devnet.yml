@@ -1,8 +1,8 @@
 # Override for local Clarinet devnet development (contributors running from this
-# repo). Layer it onto the base OSS stack:
+# repo). Layer it onto the base OSS stack and build this checkout:
 #
-#   docker compose -f docker-compose.yml -f docker-compose.devnet.yml up -d \
-#     postgres migrate api indexer subgraph-processor
+#   POSTGRES_PASSWORD=secondlayer INSTANCE_TOKEN=dev-instance-token \
+#     docker compose -f docker-compose.yml -f docker-compose.devnet.yml up -d --build
 #
 # Then run `clarinet devnet start` in your clarinet project, whose
 # settings/Devnet.toml must forward events to the indexer:
@@ -10,14 +10,17 @@
 # (`sl devnet connect` writes that line for you.)
 #
 # End users without a repo checkout should use `sl devnet connect`, which writes
-# an equivalent compose pinned to the published OSS images instead of building.
+# an equivalent compose pinned to the published OSS images instead of building
+# (packages/cli/src/lib/devnet-compose.ts; keep the two in step).
 #
 # On Linux, the devnet node can't reach an indexer bound to 127.0.0.1 via
 # host.docker.internal — export INDEXER_PORT=0.0.0.0:3700 before `up`. On
 # macOS (Docker Desktop / OrbStack) the default 127.0.0.1 binding works.
+#
+# scripts/devnet/reorg-smoke.ts drives this override end to end.
 
 services:
-  indexer:
+  secondlayer:
     environment:
       # Keep every network key aligned: the indexer writes index_progress under
       # STACKS_NETWORK, the subgraph processor reads it under NETWORK. If they
@@ -25,26 +28,23 @@ services:
       NETWORKS: testnet
       STACKS_NETWORK: testnet
       NETWORK: testnet
+      # A devnet index is tiny; the runtime's RAM/disk floors target real networks.
+      SECONDLAYER_ALLOW_UNDERSIZED: "true"
+      # No archive on a devnet: ingest observer blocks live instead of spooling.
+      INGEST_MODE: live
       # Fed by the devnet node's event observer — never reach out to Hiro mainnet.
       AUTO_BACKFILL_ENABLED: "false"
       TIP_FOLLOWER_ENABLED: "false"
-
-  # Shared secrets key so the emitter can decrypt secrets the api encrypted
-  # (e.g. webhook signing secrets). OSS auto-generates a per-process key
-  # when unset — that splits api and processor. Local-dev fixed value.
-  api:
-    environment:
+      # Fixed local-dev key so webhook signing secrets the api encrypts stay
+      # decryptable across restarts. Not a production secret.
       SECONDLAYER_SECRETS_KEY: "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
-
-  subgraph-processor:
-    environment:
-      NETWORK: testnet
-      STACKS_NETWORK: testnet
-      # Allow webhooks to reach a localhost receiver during local
-      # dev (the emitter blocks private/loopback egress by default).
+      # Webhooks deliver to a localhost receiver during local dev (the emitter
+      # blocks private/loopback egress by default).
       SECONDLAYER_ALLOW_PRIVATE_EGRESS: "true"
-      # f072: deliberately NOT granted here (was a stale carry-over from
-      # before the delivery plane split into webhook-processor —
-      # service.ts/processor.ts never decrypts webhook secrets). This
-      # process runs untrusted handler code every block; see the same-named
-      # comment in the base docker-compose.yml for the full rationale.
+      # Signed deliveries, so receivers can test verification. Publicly known
+      # local-dev key (same as `sl devnet connect`); never for production.
+      SECONDLAYER_WEBHOOK_SIGNING_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIIczaKV9CBblFKXjqGwrA3A1FOJxY2HiST7++XGea/jX\n-----END PRIVATE KEY-----"
+      # clarinet publishes the devnet node RPC on the host's 20443.
+      STACKS_NODE_RPC_URL: ${STACKS_NODE_RPC_URL:-http://host.docker.internal:20443}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

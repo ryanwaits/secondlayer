@@ -85,6 +85,35 @@ as `API_PUBLISH_ADDR`, so with the default `127.0.0.1:3800` the `/v1` reads
 $INSTANCE_TOKEN`. Writes — `/api/subgraphs`, `/api/webhooks`,
 `/api/node`, `/status` — take the token either way, loopback included.
 
+## Clarinet devnet
+
+`docker-compose.devnet.yml` layers devnet settings onto this compose and builds
+the checkout. Its header has the commands.
+
+### Reorg smoke
+
+```bash
+bun scripts/devnet/reorg-smoke.ts          # --keep leaves it all running
+```
+
+Forces a real Stacks reorg on a scratch clarinet devnet and checks the whole
+path: indexer, `chain_reorgs`, webhook delivery.
+
+| Step | What happens |
+| --- | --- |
+| Setup | Builds this checkout as compose project `sl-reorg-smoke`, starts a scratch `clarinet devnet`, subscribes a `stx_transfer` webhook to a receiver on `:18999` |
+| Fork | Sends a transfer, then `invalidateblock`s the burn block that elected its tenure and mines a longer burn branch |
+| Assert | The `chain_reorgs` row at the transfer's height orphans just that block and names its header hash as `old_block_hash`; the receiver gets `chain.reorg.rollback` naming that height, hash and tx; the canonical block at the height is a new block on the node's chain |
+
+The orphaned tenure is at least two blocks: Nakamoto keeps mempool txs out of
+a tenure's first block. The indexer settles it one height at a time, one
+`chain_reorgs` row per height.
+
+Needs docker, clarinet 3.x, and free host ports 13700, 13800, 15432, 18999,
+18443-18444, 20443-20445, 28332-28333. Takes about 3 minutes after the image
+build. Prints PASS or FAIL, then removes the devnet, the compose project and
+its volumes.
+
 ## Verifying what you pulled
 
 Every published image is signed with [cosign](https://docs.sigstore.dev/) using
