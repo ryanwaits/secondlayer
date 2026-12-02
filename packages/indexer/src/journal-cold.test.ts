@@ -35,6 +35,7 @@ import {
 	readColdJournalHeight,
 	requireHotWindowHeights,
 	verifyJournalRange,
+	withColdKindLock,
 } from "./journal-cold.ts";
 import { sha256Hex } from "./observer-journal.ts";
 import { persistBlock } from "./persist.ts";
@@ -89,6 +90,7 @@ type SeedRow = {
 	status?: "processed" | "failed" | "skipped";
 	body?: Buffer;
 	path?: string;
+	nullHeight?: boolean;
 };
 
 function bodyFor(row: SeedRow): Buffer {
@@ -113,7 +115,8 @@ async function seed(db: Kysely<Database>, rows: SeedRow[]): Promise<void> {
 				raw_body_sha256: sha256Hex(body),
 				status: row.status ?? "processed",
 				semantic_sha256: null,
-				block_height: row.path === "/new_burn_block" ? null : row.height,
+				block_height:
+					row.path === "/new_burn_block" || row.nullHeight ? null : row.height,
 				block_hash: row.path === "/new_burn_block" ? null : row.hash,
 				burn_block_height: row.path === "/new_burn_block" ? row.height : 1,
 				burn_block_hash: null,
@@ -497,6 +500,7 @@ describe.skipIf(!HAS_DB)("journal cold tier", () => {
 			kind: "new_block",
 			height: 11,
 			blockHash: "0xa11",
+			publicKeyPem: keys.publicKeyPem,
 		});
 		expect(found?.body.equals(NEWLINE_BODY)).toBe(true);
 		const missing = await readColdJournalHeight({
@@ -505,6 +509,7 @@ describe.skipIf(!HAS_DB)("journal cold tier", () => {
 			kind: "new_block",
 			height: 11,
 			blockHash: "0xnope",
+			publicKeyPem: keys.publicKeyPem,
 		});
 		expect(missing).toBeNull();
 	});
@@ -523,6 +528,7 @@ describe.skipIf(!HAS_DB)("journal cold tier", () => {
 			kind: "new_block",
 			height: 10,
 			blockHash: "0xdup",
+			publicKeyPem: keys.publicKeyPem,
 		});
 		expect(found?.body.equals(second)).toBe(true);
 	});
@@ -540,6 +546,7 @@ describe.skipIf(!HAS_DB)("journal cold tier", () => {
 				blockHash: "0xa11",
 				coldDir: emptyDir,
 				s3: () => s3,
+				publicKeyPem: keys.publicKeyPem,
 			});
 			expect(body?.equals(NEWLINE_BODY)).toBe(true);
 		} finally {
@@ -553,8 +560,142 @@ describe.skipIf(!HAS_DB)("journal cold tier", () => {
 			network: NETWORK,
 			height: 11,
 			blockHash: "0xa11",
+			publicKeyPem: keys.publicKeyPem,
 		});
 		expect(body).toBeNull();
+	});
+
+	test("a flipped byte in a local cold file is rejected on read", async () => {
+		await seed(db, SEEDED);
+		const result = await exportRange();
+		const filePath = result.filePath as string;
+		const file = Buffer.from(await readFile(filePath));
+		file[Math.floor(file.length / 2)] ^= 0xff;
+		await Bun.write(filePath, file);
+
+		await expect(
+			readColdJournalHeight({
+				dir: outDir,
+				network: NETWORK,
+				kind: "new_block",
+				height: 11,
+				blockHash: "0xa11",
+				publicKeyPem: keys.publicKeyPem,
+			}),
+		).rejects.toThrow(/file_sha256/);
+	});
+
+	test("an edited local manifest is rejected on read", async () => {
+		await seed(db, SEEDED);
+		const result = await exportRange();
+		const manifestPath = coldLocalManifestPath(result.filePath as string);
+		const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+		manifest.rows += 1;
+		await Bun.write(manifestPath, JSON.stringify(manifest));
+
+		await expect(
+			readColdJournalHeight({
+				dir: outDir,
+				network: NETWORK,
+				kind: "new_block",
+				height: 11,
+				blockHash: "0xa11",
+				publicKeyPem: keys.publicKeyPem,
+			}),
+		).rejects.toThrow(/signature/);
+	});
+
+	test("a cold file signed by another key is rejected on read", async () => {
+		await seed(db, SEEDED);
+		await exportRange();
+
+		await expect(
+			readColdJournalHeight({
+				dir: outDir,
+				network: NETWORK,
+				kind: "new_block",
+				height: 11,
+				blockHash: "0xa11",
+				publicKeyPem: generateEd25519KeyPair().publicKeyPem,
+			}),
+		).rejects.toThrow(/signature/);
+	});
+
+	test("the repair loader rejects a cold file whose hash differs from the ledger", async () => {
+		await seed(db, SEEDED);
+		const { s3 } = fakeBucket();
+		await exportRange({ s3, apply: true });
+		await db
+			.updateTable("observer_journal_cold_ranges")
+			.set({ file_sha256: "0".repeat(64) })
+			.where("network", "=", NETWORK)
+			.execute();
+		const emptyDir = await mkdtemp(join(tmpdir(), "journal-cold-empty-"));
+		try {
+			await expect(
+				loadColdJournalBody({
+					db,
+					network: NETWORK,
+					height: 11,
+					blockHash: "0xa11",
+					coldDir: emptyDir,
+					s3: () => s3,
+					publicKeyPem: keys.publicKeyPem,
+				}),
+			).rejects.toThrow(/ledger/);
+		} finally {
+			await rm(emptyDir, { recursive: true, force: true });
+		}
+	});
+
+	test("a NULL-height failed row at the head of the journal does not stall the export plan", async () => {
+		await seed(db, [
+			{ height: 0, hash: "0xnull", status: "failed", nullHeight: true },
+			{ height: 10, hash: "0xa10" },
+		]);
+
+		expect(await nextColdStep(db, NETWORK, "new_block", HOT_WINDOW)).toEqual({
+			action: "export",
+			kind: "new_block",
+			from: 0,
+		});
+	});
+
+	test("an empty 50k range between exported ranges is skipped by the plan", async () => {
+		await seed(db, [
+			{ height: 10, hash: "0xa10" },
+			{ height: 120_000, hash: "0xc120000" },
+		]);
+		const { s3 } = fakeBucket();
+		const deps = loopDeps(s3);
+		for (let i = 0; i < 3; i++) await runJournalColdStep(deps, "new_block");
+
+		expect(await nextColdStep(db, NETWORK, "new_block", HOT_WINDOW)).toEqual({
+			action: "export",
+			kind: "new_block",
+			from: 100_000,
+		});
+	});
+
+	test("a loop step yields while another holder has the kind lock", async () => {
+		await seed(db, [{ height: 10, hash: "0xa10" }]);
+		const { s3 } = fakeBucket();
+		const deps = loopDeps(s3);
+
+		const held = await withColdKindLock(db, NETWORK, "new_block", () =>
+			runJournalColdStep(deps, "new_block"),
+		);
+
+		expect(held).toEqual({ acquired: true, value: null });
+		expect(
+			await db
+				.selectFrom("observer_journal_cold_ranges")
+				.select("from_height")
+				.where("network", "=", NETWORK)
+				.execute(),
+		).toEqual([]);
+		const step = await runJournalColdStep(deps, "new_block");
+		expect(step?.action).toBe("export");
 	});
 
 	test("burn block ranges export by burn height", async () => {
@@ -657,7 +798,7 @@ describe.skipIf(!HAS_DB)("journal cold tier", () => {
 		for (let i = 0; i < 3; i++) await runJournalColdStep(deps, "new_block");
 		await seed(db, [{ height: 10, hash: "0xa10" }]);
 		const step = await nextColdStep(db, NETWORK, "new_block", HOT_WINDOW);
-		expect(step).toEqual({ action: "export", kind: "new_block", from: 50_000 });
+		expect(step).toBeNull();
 		expect(await journalHeights()).toEqual(["10:processed"]);
 	});
 

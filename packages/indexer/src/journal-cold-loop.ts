@@ -19,6 +19,7 @@ import {
 	nextColdStep,
 	resolvePublicKeyPem,
 	verifyJournalRange,
+	withColdKindLock,
 } from "./journal-cold.ts";
 
 const TICK_MS = 3_600_000;
@@ -49,6 +50,20 @@ export type JournalColdDeps = {
 };
 
 export async function runJournalColdStep(
+	deps: JournalColdDeps,
+	kind: JournalColdKind,
+): Promise<ColdStep | null> {
+	const locked = await withColdKindLock(deps.db, deps.network, kind, () =>
+		runLockedJournalColdStep(deps, kind),
+	);
+	if (!locked.acquired) {
+		logger.info("journal-cold.lock_busy", { kind });
+		return null;
+	}
+	return locked.value;
+}
+
+async function runLockedJournalColdStep(
 	deps: JournalColdDeps,
 	kind: JournalColdKind,
 ): Promise<ColdStep | null> {

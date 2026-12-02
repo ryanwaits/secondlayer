@@ -426,9 +426,12 @@ describe.skipIf(!HAS_DB)("repair-from-journal", () => {
 	});
 
 	describe("--journal-dir", () => {
+		const coldKeys = generateEd25519KeyPair();
+		const previousPublicKey = process.env.STREAMS_SIGNING_PUBLIC_KEY;
 		let dir = "";
 		beforeEach(async () => {
 			dir = await mkdtemp(join(tmpdir(), "repair-journal-dir-"));
+			process.env.STREAMS_SIGNING_PUBLIC_KEY = coldKeys.publicKeyPem;
 			if (!db) return;
 			await db
 				.deleteFrom("vm_events")
@@ -464,6 +467,11 @@ describe.skipIf(!HAS_DB)("repair-from-journal", () => {
 		});
 
 		afterEach(async () => {
+			if (previousPublicKey === undefined) {
+				Reflect.deleteProperty(process.env, "STREAMS_SIGNING_PUBLIC_KEY");
+			} else {
+				process.env.STREAMS_SIGNING_PUBLIC_KEY = previousPublicKey;
+			}
 			await rm(dir, { recursive: true, force: true });
 		});
 
@@ -691,7 +699,7 @@ describe.skipIf(!HAS_DB)("repair-from-journal", () => {
 					to: 49_999,
 					outDir: dir,
 					hotWindowHeights: 100,
-					signingPrivateKeyPem: generateEd25519KeyPair().privateKeyPem,
+					signingPrivateKeyPem: coldKeys.privateKeyPem,
 				});
 				await db
 					.deleteFrom("observer_journal")

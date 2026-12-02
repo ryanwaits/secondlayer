@@ -12,7 +12,11 @@ import { join } from "node:path";
 import { generateEd25519KeyPair } from "@secondlayer/shared/crypto/ed25519";
 import { getDb } from "@secondlayer/shared/db";
 import postgres from "postgres";
-import { exportJournalRange } from "./journal-cold.ts";
+import {
+	coldLocalManifestPath,
+	coldLocalPath,
+	exportJournalRange,
+} from "./journal-cold.ts";
 import { sha256Hex } from "./observer-journal.ts";
 import { persistBlock } from "./persist.ts";
 import { applyForkRepair, planForkRepair } from "./repair-fork-block.ts";
@@ -339,12 +343,20 @@ describe.skipIf(!HAS_DB)("repair-fork-block", () => {
 	});
 	describe("heights moved to cold files", () => {
 		const coldNetwork = process.env.STACKS_NETWORK ?? "mainnet";
+		const coldKeys = generateEd25519KeyPair();
+		const previousPublicKey = process.env.STREAMS_SIGNING_PUBLIC_KEY;
 		let dir = "";
 
 		beforeEach(async () => {
 			dir = await mkdtemp(join(tmpdir(), "fork-block-cold-"));
+			process.env.STREAMS_SIGNING_PUBLIC_KEY = coldKeys.publicKeyPem;
 		});
 		afterEach(async () => {
+			if (previousPublicKey === undefined) {
+				Reflect.deleteProperty(process.env, "STREAMS_SIGNING_PUBLIC_KEY");
+			} else {
+				process.env.STREAMS_SIGNING_PUBLIC_KEY = previousPublicKey;
+			}
 			await rm(dir, { recursive: true, force: true });
 			if (!db) return;
 			await db
@@ -431,7 +443,7 @@ describe.skipIf(!HAS_DB)("repair-fork-block", () => {
 				to: 49_999,
 				outDir: dir,
 				hotWindowHeights: 100,
-				signingPrivateKeyPem: generateEd25519KeyPair().privateKeyPem,
+				signingPrivateKeyPem: coldKeys.privateKeyPem,
 			});
 			await db
 				.deleteFrom("observer_journal")
@@ -455,7 +467,15 @@ describe.skipIf(!HAS_DB)("repair-fork-block", () => {
 					min_sequence: 1,
 					max_sequence: 1,
 					object_key: "unused",
-					file_sha256: "unused",
+					file_sha256: (
+						JSON.parse(
+							await Bun.file(
+								coldLocalManifestPath(
+									coldLocalPath(dir, coldNetwork, "new_block", 0),
+								),
+							).text(),
+						) as { file_sha256: string }
+					).file_sha256,
 					manifest_key: "unused",
 					verified_at: null,
 				})

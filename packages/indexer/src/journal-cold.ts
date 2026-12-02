@@ -28,7 +28,15 @@
  * `--out`; `--apply` (which needs `--upload`) records the ledger row.
  */
 import { createHash } from "node:crypto";
-import { type FileHandle, mkdir, mkdtemp, open, rm } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import {
+	type FileHandle,
+	mkdir,
+	mkdtemp,
+	open,
+	rm,
+	stat,
+} from "node:fs/promises";
 import { join } from "node:path";
 import type { S3Client } from "@aws-sdk/client-s3";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
@@ -701,12 +709,77 @@ async function* readChunks(
 	}
 }
 
+const verifiedFileSha256 = new Map<string, string>();
+
+async function localFileSha256(filePath: string): Promise<string> {
+	const info = await stat(filePath);
+	const cacheKey = `${filePath}:${info.size}:${info.mtimeMs}`;
+	const cached = verifiedFileSha256.get(cacheKey);
+	if (cached) return cached;
+	const hash = createHash("sha256");
+	for await (const chunk of createReadStream(filePath)) {
+		hash.update(chunk as Buffer);
+	}
+	const digest = hash.digest("hex");
+	verifiedFileSha256.set(cacheKey, digest);
+	return digest;
+}
+
+async function assertColdFileAuthentic(params: {
+	filePath: string;
+	manifest: ColdManifest;
+	publicKeyPem: string;
+	network: string;
+	kind: JournalColdKind;
+	height: number;
+	expectedFileSha256?: string;
+}): Promise<void> {
+	const { filePath, manifest } = params;
+	if (
+		!manifest.signature ||
+		!verifyStreamsBulkManifestSignature(
+			manifest as unknown as Record<string, unknown>,
+			params.publicKeyPem,
+		)
+	) {
+		throw new Error(
+			`journal-cold: manifest signature does not verify for ${filePath}`,
+		);
+	}
+	if (
+		manifest.format !== JOURNAL_COLD_FORMAT ||
+		manifest.network !== params.network ||
+		manifest.kind !== params.kind ||
+		manifest.from_height !== coldRangeStart(params.height) ||
+		manifest.to_height !== manifest.from_height + JOURNAL_RANGE_SIZE - 1
+	) {
+		throw new Error(
+			`journal-cold: manifest does not describe ${params.kind} height ${params.height} for ${filePath}`,
+		);
+	}
+	if (
+		params.expectedFileSha256 !== undefined &&
+		manifest.file_sha256 !== params.expectedFileSha256
+	) {
+		throw new Error(
+			`journal-cold: manifest file_sha256 differs from the ledger for ${filePath}`,
+		);
+	}
+	if ((await localFileSha256(filePath)) !== manifest.file_sha256) {
+		throw new Error(
+			`journal-cold: ${filePath} does not match its manifest file_sha256`,
+		);
+	}
+}
+
 export async function readColdJournalHeight(params: {
 	dir: string;
 	network: string;
 	kind: JournalColdKind;
 	height: number;
 	blockHash: string;
+	publicKeyPem?: string;
+	expectedFileSha256?: string;
 }): Promise<{ body: Buffer; sequence: string } | null> {
 	const filePath = coldLocalPath(
 		params.dir,
@@ -719,6 +792,15 @@ export async function readColdJournalHeight(params: {
 		return null;
 	}
 	const manifest = (await manifestFile.json()) as ColdManifest;
+	await assertColdFileAuthentic({
+		filePath,
+		manifest,
+		publicKeyPem: params.publicKeyPem ?? resolvePublicKeyPem(),
+		network: params.network,
+		kind: params.kind,
+		height: params.height,
+		expectedFileSha256: params.expectedFileSha256,
+	});
 	let found: { body: Buffer; sequence: string } | null = null;
 	const chunks = readChunks(
 		filePath,
@@ -1025,6 +1107,30 @@ export async function deleteColdRange(params: {
 	});
 }
 
+export type ColdLockResult<T> =
+	| { acquired: true; value: T }
+	| { acquired: false };
+
+export async function withColdKindLock<T>(
+	db: Kysely<Database>,
+	network: string,
+	kind: JournalColdKind,
+	fn: () => Promise<T>,
+): Promise<ColdLockResult<T>> {
+	const key = `journal-cold:${network}:${kind}`;
+	return db.connection().execute(async (conn) => {
+		const { rows } = await sql<{ locked: boolean }>`
+			SELECT pg_try_advisory_lock(hashtext(${key})) AS locked
+		`.execute(conn);
+		if (!rows[0]?.locked) return { acquired: false };
+		try {
+			return { acquired: true, value: await fn() };
+		} finally {
+			await sql`SELECT pg_advisory_unlock(hashtext(${key}))`.execute(conn);
+		}
+	});
+}
+
 export type ColdStep = {
 	action: "export" | "verify" | "delete";
 	kind: JournalColdKind;
@@ -1088,24 +1194,26 @@ async function nextExportStart(
 	network: string,
 	kind: JournalColdKind,
 ): Promise<number | null> {
+	const heightColumn = KIND_HEIGHT_COLUMN[kind];
 	const last = await db
 		.selectFrom("observer_journal_cold_ranges")
 		.select((eb) => eb.fn.max("to_height").as("to_height"))
 		.where("network", "=", network)
 		.where("kind", "=", kind)
 		.executeTakeFirst();
-	if (last?.to_height !== null && last?.to_height !== undefined) {
-		return Number(last.to_height) + 1;
-	}
-	const first = await db
+	const floor =
+		last?.to_height !== null && last?.to_height !== undefined
+			? Number(last.to_height) + 1
+			: 0;
+	const next = await db
 		.selectFrom("observer_journal")
-		.select(KIND_HEIGHT_COLUMN[kind])
+		.select((eb) => eb.fn.min(heightColumn).as("height"))
 		.where("network", "=", network)
 		.where("path", "=", KIND_PATH[kind])
-		.orderBy("sequence", "asc")
-		.limit(1)
+		.where(heightColumn, "is not", null)
+		.where(heightColumn, ">=", floor)
 		.executeTakeFirst();
-	const height = first?.[KIND_HEIGHT_COLUMN[kind]];
+	const height = next?.height;
 	return height === null || height === undefined
 		? null
 		: coldRangeStart(Number(height));
@@ -1118,11 +1226,12 @@ export async function loadColdJournalBody(params: {
 	blockHash: string;
 	coldDir?: string;
 	s3?: () => ColdS3;
+	publicKeyPem?: string;
 }): Promise<Buffer | null> {
 	const { db, network, height } = params;
 	const range = await db
 		.selectFrom("observer_journal_cold_ranges")
-		.select(["from_height", "object_key"])
+		.select(["from_height", "object_key", "file_sha256"])
 		.where("network", "=", network)
 		.where("kind", "=", "new_block")
 		.where("from_height", "<=", String(height))
@@ -1137,6 +1246,8 @@ export async function loadColdJournalBody(params: {
 			kind: "new_block",
 			height,
 			blockHash: params.blockHash,
+			publicKeyPem: params.publicKeyPem,
+			expectedFileSha256: range.file_sha256,
 		});
 	if (params.coldDir) {
 		const local = await read(params.coldDir);
@@ -1232,18 +1343,26 @@ async function main(): Promise<void> {
 		const hotWindowHeights = requireHotWindowHeights();
 		const s3 = args.upload ? coldS3FromEnv() : undefined;
 		for (const range of ranges) {
-			const result = await exportJournalRange({
-				db,
-				network: args.network,
-				kind: args.kind,
-				from: range.from,
-				to: range.to,
-				outDir: args.out as string,
-				hotWindowHeights,
-				signingPrivateKeyPem,
-				s3,
-				apply: args.apply,
-			});
+			const locked = await withColdKindLock(db, args.network, args.kind, () =>
+				exportJournalRange({
+					db,
+					network: args.network,
+					kind: args.kind,
+					from: range.from,
+					to: range.to,
+					outDir: args.out as string,
+					hotWindowHeights,
+					signingPrivateKeyPem,
+					s3,
+					apply: args.apply,
+				}),
+			);
+			if (!locked.acquired) {
+				throw new Error(
+					`journal-cold: another export or loop holds the ${args.network} ${args.kind} lock`,
+				);
+			}
+			const result = locked.value;
 			console.log(
 				`${args.kind} ${range.from}-${range.to} ${result.status} rows=${result.rows} raw_bytes=${result.rawBytes} compressed_bytes=${result.compressedBytes} seconds=${result.seconds.toFixed(1)} uploaded=${result.uploaded} applied=${result.applied}`,
 			);
