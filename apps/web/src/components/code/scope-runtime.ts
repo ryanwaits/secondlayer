@@ -118,7 +118,7 @@ function setUpPickers() {
 			: null;
 		if (block) {
 			barOf(block).prepend(pickMenu(name, options, now));
-			picker.remove();
+			picker.hidden = true;
 			continue;
 		}
 		picker.replaceChildren();
