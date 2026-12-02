@@ -65,7 +65,7 @@ export class SourceReadError extends Error {
 	}
 }
 
-/** Index event type for a subgraph source, or null when Index cannot list it. */
+/** Index event type for a source, or null when unlistable. */
 export function indexEventTypeFor(filter: {
 	type: string;
 }): DecodedEventType | VmEventType | null {
@@ -126,8 +126,9 @@ async function recentContractCalls(
 }
 
 /**
- * Read the Index rows each subgraph source would match, for a test or preview
- * run. Covers decoded and VM event types, forwards each source's narrow
+ * Read the Index rows each subgraph source would match.
+ *
+ * Covers decoded and VM event types, forwards each source's narrow
  * filters, and joins the submitting transaction. With `recent`, reads the
  * newest rows without a height range; contract calls have no newest-first
  * order, so they read the last {@link RECENT_CALL_WINDOW_BLOCKS} blocks and

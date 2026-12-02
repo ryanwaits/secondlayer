@@ -172,11 +172,11 @@
 		{
 			"id": "fetchSubgraphTestEvents",
 			"path": "fetchSubgraphTestEvents",
-			"summary": "Read the Index rows each subgraph source would match, for a test or preview run.",
-			"description": "Read the Index rows each subgraph source would match, for a test or preview\nrun. Covers decoded and VM event types, forwards each source's narrow\nfilters, and joins the submitting transaction. With `recent`, reads the\nnewest rows without a height range; contract calls have no newest-first\norder, so they read the last `RECENT_CALL_WINDOW_BLOCKS` blocks and\nkeep the tail.",
+			"summary": "Read the Index rows each subgraph source would match.",
+			"description": "Read the Index rows each subgraph source would match.\n\nCovers decoded and VM event types, forwards each source's narrow\nfilters, and joins the submitting transaction. With `recent`, reads the\nnewest rows without a height range; contract calls have no newest-first\norder, so they read the last `RECENT_CALL_WINDOW_BLOCKS` blocks and\nkeep the tail.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/fetch-events.ts",
-				"line": 136
+				"line": 137
 			},
 			"overloads": [
 				{
@@ -201,8 +201,8 @@
 		{
 			"id": "indexEventTypeFor",
 			"path": "indexEventTypeFor",
-			"summary": "Index event type for a subgraph source, or null when Index cannot list it.",
-			"description": "Index event type for a subgraph source, or null when Index cannot list it.",
+			"summary": "Index event type for a source, or null when unlistable.",
+			"description": "Index event type for a source, or null when unlistable.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/fetch-events.ts",
 				"line": 69
