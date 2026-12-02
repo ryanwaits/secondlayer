@@ -101,6 +101,10 @@ function encodeRunesListCursor(cursor: RunesListCursor): string {
 	return Buffer.from(payload).toString("base64url");
 }
 
+const INT4_MAX = 2_147_483_647;
+const MAX_RUNE_NUMBER_DIGITS = 20;
+const MAX_RUNE_MINTS_DIGITS = 39;
+
 function parseRunesListCursor(
 	raw: string,
 	sort: RunesListSort,
@@ -119,7 +123,11 @@ function parseRunesListCursor(
 	}
 	if (sort === "number") {
 		const n = parts[1];
-		if (n === undefined || !/^\d+$/.test(n)) {
+		if (
+			n === undefined ||
+			!/^\d+$/.test(n) ||
+			n.length > MAX_RUNE_NUMBER_DIGITS
+		) {
 			throw new ValidationError("cursor is not a valid runes cursor");
 		}
 		return { sort: "number", number: BigInt(n) };
@@ -130,7 +138,9 @@ function parseRunesListCursor(
 		mints === undefined ||
 		number === undefined ||
 		!/^\d+$/.test(mints) ||
-		!/^\d+$/.test(number)
+		!/^\d+$/.test(number) ||
+		mints.length > MAX_RUNE_MINTS_DIGITS ||
+		number.length > MAX_RUNE_NUMBER_DIGITS
 	) {
 		throw new ValidationError("cursor is not a valid runes cursor");
 	}
@@ -630,14 +640,26 @@ function parseRuneActivityBaseQuery(
 		throw new ValidationError("cursor and from_height are mutually exclusive");
 	}
 	const cursor = cursorRaw ? parseCursor(cursorRaw) : undefined;
+	if (
+		cursor &&
+		(cursor.block_height > INT4_MAX || cursor.event_index > INT4_MAX)
+	) {
+		throw new ValidationError("cursor height and event_index must fit in int4");
+	}
 	const requestedFromHeight =
 		fromHeightRaw !== undefined
 			? parseNonNegativeInteger(fromHeightRaw, "from_height")
 			: undefined;
+	if (requestedFromHeight !== undefined && requestedFromHeight > INT4_MAX) {
+		throw new ValidationError("from_height exceeds maximum Bitcoin height");
+	}
 	const requestedToHeight =
 		query.get("to_height") !== null
 			? parseNonNegativeInteger(query.get("to_height") as string, "to_height")
 			: undefined;
+	if (requestedToHeight !== undefined && requestedToHeight > INT4_MAX) {
+		throw new ValidationError("to_height exceeds maximum Bitcoin height");
+	}
 	const defaultFromHeight =
 		cursorRaw === undefined && fromHeightRaw === undefined
 			? Math.max(0, tip.block_height - BITCOIN_BLOCKS_PER_DAY)
@@ -795,10 +817,18 @@ function parseRuneBalanceCursor(raw: string): RuneBalanceCursor {
 	const runeId = parts[0];
 	const txid = parts[1];
 	const voutRaw = parts[2];
-	if (!runeId || !txid || voutRaw === undefined || !/^\d+$/.test(voutRaw)) {
+	const vout = voutRaw !== undefined ? Number(voutRaw) : Number.NaN;
+	if (
+		!runeId ||
+		!txid ||
+		voutRaw === undefined ||
+		!/^(0|[1-9]\d*)$/.test(voutRaw) ||
+		!Number.isSafeInteger(vout) ||
+		vout > INT4_MAX
+	) {
 		throw new ValidationError("cursor is not a valid balances cursor");
 	}
-	return { rune_id: runeId, txid, vout: Number(voutRaw) };
+	return { rune_id: runeId, txid, vout };
 }
 
 function parseOutpoint(raw: string): { txid: string; vout: number } {
@@ -806,10 +836,16 @@ function parseOutpoint(raw: string): { txid: string; vout: number } {
 	if (idx === -1) throw new ValidationError("outpoint must be <txid>:<vout>");
 	const txid = raw.slice(0, idx);
 	const voutRaw = raw.slice(idx + 1);
-	if (!txid || !/^\d+$/.test(voutRaw)) {
+	const vout = Number(voutRaw);
+	if (
+		!txid ||
+		!/^(0|[1-9]\d*)$/.test(voutRaw) ||
+		!Number.isSafeInteger(vout) ||
+		vout > INT4_MAX
+	) {
 		throw new ValidationError("outpoint must be <txid>:<vout>");
 	}
-	return { txid, vout: Number(voutRaw) };
+	return { txid, vout };
 }
 
 export type ReadRuneBalancesParams = {

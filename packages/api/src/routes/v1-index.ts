@@ -52,7 +52,7 @@ const HOSTED_SURFACES = [
 		path: "/v1/index",
 		description:
 			"Decoded chain events via /v1/index/events?event_type=… (stx/ft/nft transfers, mints, burns, stacking locks, and contract prints), with typed ft-transfers/nft-transfers aliases.",
-		auth: "optional bearer for higher tier; anon allowed",
+		auth: "bearer required (account key sk-sl_*), metered per row",
 	},
 	{
 		name: "streams",
@@ -74,13 +74,6 @@ const HOSTED_SURFACES = [
 		description:
 			"Live reads from the Bitcoin node: GET /v1/bitcoin/outspend/{txid}/{vout} says whether an output is spent, and by which transaction.",
 		auth: "bearer required, metered per answer",
-	},
-	{
-		name: "api-keys",
-		path: "/v1/api-keys",
-		description:
-			"POST to mint a scoped streams/index read key so an agent can self-provision access. Returns the key once.",
-		auth: "bearer required (account-level owner key)",
 	},
 	{
 		name: "feedback",

@@ -2068,3 +2068,20 @@ describe("usual band maths", () => {
 		expect(usualBand(counts, now)).toBeNull();
 	});
 });
+
+describe.skipIf(SKIP)("webhook dead requeue UUID validation", () => {
+	test("POST /:id/dead/:outboxId/requeue returns 404 on malformed outboxId instead of PG 500", async () => {
+		const app = new Hono<TestEnv>();
+		app.use("*", async (c, next) => {
+			c.set("accountId", ACCOUNT_ID);
+			await next();
+		});
+		app.route("/webhooks", webhooksRouter);
+
+		const res = await app.request(
+			`/webhooks/${ACCOUNT_ID}/dead/not-a-uuid/requeue`,
+			{ method: "POST" },
+		);
+		expect(res.status).toBe(404);
+	});
+});

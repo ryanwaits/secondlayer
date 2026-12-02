@@ -2316,3 +2316,146 @@ describe("Index finality caching and protocol decoder tips", () => {
 		expect(nullSbtc.headers.get("Cache-Control")).not.toContain("immutable");
 	});
 });
+
+describe("Index long-poll abort, window bounds, concurrency cap, and integer bounds", () => {
+	test("waitForIndexTipAdvance and longPollIndex abort immediately when signal fires", async () => {
+		const { longPollIndex } = await import("./wait.ts");
+		const controller = new AbortController();
+		let builds = 0;
+		const startedAt = Date.now();
+		setTimeout(() => controller.abort(), 25);
+		const result = await longPollIndex({
+			waitSeconds: 25,
+			signal: controller.signal,
+			isEmpty: () => true,
+			build: async () => {
+				builds++;
+				return [];
+			},
+		});
+		expect(result).toEqual([]);
+		expect(builds).toBe(1);
+		expect(Date.now() - startedAt).toBeLessThan(1000);
+	});
+
+	test("long-poll skips waiting when to_height < tip or order=desc", async () => {
+		const app = new Hono();
+		app.onError(errorHandler);
+		app.route(
+			"/v1/index",
+			createFixtureIndexRouter({
+				tokens: TEST_INDEX_TOKENS,
+				getTip: () => TIP,
+				readReorgs: async () => [],
+				readEvents: async () => ({ events: [], next_cursor: null }),
+			}),
+		);
+		const headers = { Authorization: `Bearer ${INTERNAL_KEY}` };
+
+		const t0 = Date.now();
+		const bounded = await app.request(
+			"/v1/index/events?event_type=ft_transfer&from_height=1&to_height=5000&wait=5",
+			{ headers },
+		);
+		expect(bounded.status).toBe(200);
+		expect(Date.now() - t0).toBeLessThan(500);
+
+		const t1 = Date.now();
+		const desc = await app.request(
+			"/v1/index/events?event_type=ft_transfer&order=desc&wait=5",
+			{ headers },
+		);
+		expect(desc.status).toBe(200);
+		expect(Date.now() - t1).toBeLessThan(500);
+	});
+
+	test("long-poll caps concurrent waiters per account at 8 and returns 429 on overflow", async () => {
+		const { INDEX_LONG_POLL_MAX_CONCURRENT } = await import("./wait.ts");
+		const { _resetSlotCounterForTests } = await import(
+			"../lib/slot-counter.ts"
+		);
+		await _resetSlotCounterForTests();
+		const prevMode = process.env.INSTANCE_MODE;
+		process.env.INSTANCE_MODE = "oss";
+		try {
+			const app = new Hono();
+			app.onError(errorHandler);
+			app.route(
+				"/v1/index",
+				createFixtureIndexRouter({
+					getTip: () => TIP,
+					readReorgs: async () => [],
+					readEvents: async () => ({ events: [], next_cursor: null }),
+				}),
+			);
+
+			const controllers = Array.from(
+				{ length: INDEX_LONG_POLL_MAX_CONCURRENT },
+				() => new AbortController(),
+			);
+			const inflight = controllers.map((ctrl) =>
+				app.request("/v1/index/events?event_type=ft_transfer&wait=5", {
+					headers: { "cf-connecting-ip": "198.51.100.42" },
+					signal: ctrl.signal,
+				}),
+			);
+			await new Promise((r) => setTimeout(r, 30));
+
+			const overflow = await app.request(
+				"/v1/index/events?event_type=ft_transfer&wait=5",
+				{ headers: { "cf-connecting-ip": "198.51.100.42" } },
+			);
+			expect(overflow.status).toBe(429);
+			expect(overflow.headers.get("retry-after")).toBe("1");
+
+			for (const ctrl of controllers) ctrl.abort();
+			await Promise.all(inflight);
+
+			const afterRelease = await app.request(
+				"/v1/index/events?event_type=ft_transfer&wait=1&order=desc",
+				{ headers: { "cf-connecting-ip": "198.51.100.42" } },
+			);
+			expect(afterRelease.status).toBe(200);
+		} finally {
+			if (prevMode === undefined) delete process.env.INSTANCE_MODE;
+			else process.env.INSTANCE_MODE = prevMode;
+			await _resetSlotCounterForTests();
+		}
+	});
+
+	test("rejects overflowing integer params with 400 instead of PG 500", async () => {
+		const app = new Hono();
+		app.onError(errorHandler);
+		app.route(
+			"/v1/index",
+			createFixtureIndexRouter({
+				tokens: TEST_INDEX_TOKENS,
+				getTip: () => TIP,
+				getBitcoinTip: async () => ({
+					block_height: 840_000,
+					finalized_height: 839_994,
+					lag_seconds: 0,
+				}),
+				readReorgs: async () => [],
+				readBlockByRef: async () => null,
+				readPoxCycles: async () => ({ cycles: [], next_cursor: null }),
+				readPoxCycle: async () => null,
+				readPoxTipBurnHeight: async () => 100_000,
+				readSbtcWithdrawalById: async () => null,
+				readRuneBalances: async () => ({ balances: [], next_cursor: null }),
+			}),
+		);
+		const headers = { Authorization: `Bearer ${INTERNAL_KEY}` };
+
+		for (const path of [
+			"/v1/index/blocks/9999999999999999999999",
+			"/v1/index/pox/cycles/99999999999",
+			"/v1/index/pox/cycles?cursor=99999999999",
+			"/v1/index/sbtc/withdrawals/9999999999999999999999",
+			`/v1/index/runes/balances?outpoint=${"aa".repeat(32)}:99999999999`,
+		]) {
+			const res = await app.request(path, { headers });
+			expect(res.status, path).toBe(400);
+		}
+	});
+});

@@ -94,6 +94,8 @@ function stringifySortValue(value: unknown): string {
  *     non-NULL row unconditionally (they always sort after the NULLs).
  *     Once the cursor's sort value is non-NULL, only page the non-NULL rows.
  */
+const INT8_MAX = 9_223_372_036_854_775_807n;
+
 function buildSortedKeysetPredicate(
 	sortColumn: string,
 	sqlType: string,
@@ -101,6 +103,9 @@ function buildSortedKeysetPredicate(
 	position: { value: string | null; id: string },
 	params: unknown[],
 ): string {
+	if (!/^\d+$/.test(position.id) || BigInt(position.id) > INT8_MAX) {
+		throw new ValidationError(`invalid cursor id: ${position.id}`);
+	}
 	const col = ident(sortColumn);
 	const pushIdParam = () => {
 		params.push(position.id);
@@ -481,7 +486,11 @@ app.get("/:subgraphName/:tableName", async (c) => {
 			// Unchanged legacy path: a bare `_id` cursor, exactly as before —
 			// every pre-`_sort` client keeps working byte-for-byte.
 			const cursor =
-				cursorRaw != null && /^\d+$/.test(cursorRaw) ? Number(cursorRaw) : null;
+				cursorRaw != null &&
+				/^(0|[1-9]\d*)$/.test(cursorRaw) &&
+				Number.isSafeInteger(Number(cursorRaw))
+					? Number(cursorRaw)
+					: null;
 			if (cursorRaw != null && cursor == null) {
 				throw new ValidationError(`invalid cursor: ${cursorRaw}`);
 			}

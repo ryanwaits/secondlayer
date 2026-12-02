@@ -52,6 +52,18 @@ export function resolveMintProduct(
 	return "account";
 }
 
+export async function lockAccountForKeyMint(
+	db: ReturnType<typeof getDb>,
+	accountId: string,
+): Promise<void> {
+	await db
+		.selectFrom("accounts")
+		.select("id")
+		.where("id", "=", accountId)
+		.forUpdate()
+		.executeTakeFirst();
+}
+
 export async function assertUnderKeyCeiling(
 	db: ReturnType<typeof getDb>,
 	accountId: string,
@@ -158,6 +170,7 @@ export async function mintDocsKey(
 		run: (trx: ReturnType<typeof getDb>) => Promise<T>,
 	): Promise<T> => (db.isTransaction ? run(db) : db.transaction().execute(run));
 	const minted = await inTransaction(async (trx) => {
+		await lockAccountForKeyMint(trx, input.accountId);
 		const previous = await trx
 			.selectFrom("api_keys")
 			.select("id")

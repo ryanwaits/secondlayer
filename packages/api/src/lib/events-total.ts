@@ -34,10 +34,13 @@ export type EventsTotalBounds = {
 
 export type SavedBaseline = { through: number; count: number; takenAt: number };
 
+export type EventsTotalLease = string;
+
 export type EventsTotalStore = {
 	load(): Promise<SavedBaseline | null>;
-	claimRebaseline(): Promise<boolean>;
-	save(baseline: SavedBaseline): Promise<void>;
+	claimRebaseline(): Promise<EventsTotalLease | null>;
+	save(baseline: SavedBaseline, lease: EventsTotalLease): Promise<boolean>;
+	release?(lease: EventsTotalLease): Promise<void>;
 	/** Publish an extension; ignored unless it moves `through` forward. */
 	extend(through: number, count: number): Promise<void>;
 };
@@ -109,23 +112,32 @@ export function postgresEventsTotalStore(
 			};
 		},
 		async claimRebaseline() {
-			const { rows } = await sql<{ id: boolean }>`
+			const { rows } = await sql<{ lease: string }>`
 				INSERT INTO events_total_baseline (id, claimed_at) VALUES (TRUE, now())
 				ON CONFLICT (id) DO UPDATE SET claimed_at = now()
 				WHERE events_total_baseline.claimed_at IS NULL
 					OR events_total_baseline.claimed_at < now() - make_interval(secs => ${claimTtlMs / 1000})
-				RETURNING id
+				RETURNING to_char(claimed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS lease
 			`.execute(db());
-			return rows.length > 0;
+			return rows[0]?.lease ?? null;
 		},
-		async save(baseline) {
-			await sql`
+		async save(baseline, lease) {
+			const { rows } = await sql<{ id: boolean }>`
 				UPDATE events_total_baseline
 				SET through = ${baseline.through},
 					count = ${baseline.count},
 					taken_at = to_timestamp(${baseline.takenAt} / 1000.0),
 					claimed_at = NULL
-				WHERE id
+				WHERE id AND claimed_at = (${lease}::text)::timestamptz
+				RETURNING id
+			`.execute(db());
+			return rows.length > 0;
+		},
+		async release(lease) {
+			await sql`
+				UPDATE events_total_baseline
+				SET claimed_at = NULL
+				WHERE id AND claimed_at = (${lease}::text)::timestamptz
 			`.execute(db());
 		},
 		async extend(through, count) {
@@ -186,19 +198,32 @@ export function createEventsTotalCounter(
 					count: await countChunked(0, frozen),
 					takenAt: startedAt,
 				};
-			} else if (await store.claimRebaseline()) {
-				// If the count throws the claim stays set and expires after
-				// `claimTtlMs`, so a crashed recount blocks others only that long.
-				baseline = {
-					through: frozen,
-					count: await countChunked(0, frozen),
-					takenAt: startedAt,
-				};
-				await store.save(baseline);
 			} else {
-				const saved = await store.load();
-				if (!saved || saved.through > frozen) return;
-				baseline = saved;
+				const lease = await store.claimRebaseline();
+				if (lease) {
+					try {
+						const nextBaseline = {
+							through: frozen,
+							count: await countChunked(0, frozen),
+							takenAt: startedAt,
+						};
+						const saved = await store.save(nextBaseline, lease);
+						if (saved) {
+							baseline = nextBaseline;
+						} else {
+							const latest = await store.load();
+							if (!latest || latest.through > frozen) return;
+							baseline = latest;
+						}
+					} catch (err) {
+						await store.release?.(lease).catch(() => {});
+						throw err;
+					}
+				} else {
+					const saved = await store.load();
+					if (!saved || saved.through > frozen) return;
+					baseline = saved;
+				}
 			}
 		}
 		if (baseline && frozen > baseline.through) {

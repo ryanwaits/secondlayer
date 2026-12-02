@@ -12,6 +12,7 @@ import {
 	DOCS_KEY_DAILY_LIMIT,
 	assertCanMint,
 	assertUnderKeyCeiling,
+	lockAccountForKeyMint,
 	mintApiKey,
 	mintDocsKey,
 	resolveMintProduct,
@@ -61,11 +62,16 @@ app.post("/", requireAuth(), async (c) => {
 	await assertUnderKeyCeiling(db, accountId);
 	await assertKeyCreateLimit(c, accountId);
 
-	const minted = await mintApiKey(db, {
-		accountId,
-		name: parsed.name,
-		product: resolveMintProduct(caller, parsed.product),
-		ip: getClientIp(c),
+	const product = resolveMintProduct(caller, parsed.product);
+	const minted = await db.transaction().execute(async (trx) => {
+		await lockAccountForKeyMint(trx, accountId);
+		await assertUnderKeyCeiling(trx, accountId);
+		return mintApiKey(trx, {
+			accountId,
+			name: parsed.name,
+			product,
+			ip: getClientIp(c),
+		});
 	});
 	trackProductEvent(
 		{ distinctId: accountId },
@@ -187,6 +193,9 @@ app.get("/", requireAuth(), async (c) => {
 
 app.delete("/:id", requireAuth(), async (c) => {
 	const { id } = c.req.param();
+	if (!z.string().uuid().safeParse(id).success) {
+		return c.json({ error: "Key not found" }, 404);
+	}
 	// biome-ignore lint/suspicious/noExplicitAny: interop boundary or dynamic-shape value where typing adds friction without runtime safety
 	const accountId = (c as any).get("accountId");
 	const db = getDb();

@@ -669,12 +669,7 @@ export const OPENAPI_SPEC = {
  *  - the credential there is a minted account key, not an instance token.
  */
 function platformSpec(): typeof OPENAPI_SPEC {
-	const KEYED_PREFIXES = [
-		"/v1/streams",
-		"/v1/index",
-		"/v1/proofs",
-		"/v1/bitcoin",
-	];
+	const KEYED_PREFIXES = ["/v1/streams", "/v1/index", "/v1/bitcoin"];
 	const paths: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(OPENAPI_SPEC.paths)) {
 		if (isWorkloadPath(key)) continue;
@@ -697,7 +692,7 @@ function platformSpec(): typeof OPENAPI_SPEC {
 		info: {
 			...OPENAPI_SPEC.info,
 			description:
-				"Hosted Secondlayer API. Index, Streams, Bitcoin and Proofs are served here with an account API key (`sk-sl_*`) as `Authorization: Bearer`; Proofs are never metered. Discovery `GET /v1/index` and `/v1/streams` stay open. Hosted Subgraphs and Webhooks are routed by the gateway to each account's private tenant stack.",
+				"Hosted Secondlayer API. Index, Streams and Bitcoin are served here with an account API key (`sk-sl_*`) as `Authorization: Bearer`. Proofs are free and unkeyed. Discovery `GET /v1/index` and `/v1/streams` stay open. Hosted Subgraphs and Webhooks are routed by the gateway to each account's private tenant stack.",
 		},
 		tags: [
 			...OPENAPI_SPEC.tags.filter(

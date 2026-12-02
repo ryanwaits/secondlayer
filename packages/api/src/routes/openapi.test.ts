@@ -289,4 +289,123 @@ describe("route-vs-OpenAPI parity", () => {
 		);
 		expect(staleAllowlist).toEqual([]);
 	});
+
+	const PLATFORM_NON_PUBLIC_ROUTES = new Set([
+		"DELETE /api/accounts/insights/{}/dismiss",
+		"DELETE /api/accounts/insights/{}/expected",
+		"DELETE /api/accounts/insights/{}/snooze",
+		"DELETE /api/push/subscriptions",
+		"GET /api/accounts/insights",
+		"GET /api/accounts/me",
+		"GET /api/accounts/me/updates",
+		"GET /api/billing/alerts",
+		"GET /api/billing/caps",
+		"GET /api/billing/credits",
+		"GET /api/billing/rows",
+		"GET /api/billing/usage",
+		"GET /api/cli/device/{}",
+		"GET /api/oauth/requests/{}",
+		"GET /api/public/credits/packs",
+		"GET /api/public/waitlist/{}/demand",
+		"GET /api/push/prefs",
+		"PATCH /api/accounts/me",
+		"PATCH /api/billing/caps",
+		"POST /api/accounts/insights/{}/dismiss",
+		"POST /api/accounts/insights/{}/expected",
+		"POST /api/accounts/insights/{}/snooze",
+		"POST /api/auth/logout",
+		"POST /api/auth/magic-link",
+		"POST /api/auth/verify",
+		"POST /api/billing/stripe",
+		"POST /api/billing/topup",
+		"POST /api/cli/device",
+		"POST /api/cli/device/token",
+		"POST /api/cli/device/{}/approve",
+		"POST /api/cli/device/{}/deny",
+		"POST /api/oauth/requests/{}/approve",
+		"POST /api/oauth/requests/{}/deny",
+		"POST /api/public/contact",
+		"POST /api/public/docs-key",
+		"POST /api/public/updates",
+		"POST /api/public/updates/confirm",
+		"POST /api/public/updates/resubscribe",
+		"POST /api/public/updates/unsubscribe",
+		"POST /api/public/waitlist",
+		"POST /api/push/subscriptions",
+		"POST /v1/chain-read/v2/contracts/call-read/{}/{}/{}",
+		"PUT /api/billing/alerts",
+		"PUT /api/push/prefs",
+	]);
+
+	test("every mounted platform /v1/* and /api/* route is documented in OpenAPI or explicitly allowlisted", () => {
+		const platform = specs[1] as Spec;
+		const app = createApiApp("platform");
+		const documented = new Set(
+			operations(platform).map(([key]) => {
+				const [method, path] = key.split(" ");
+				return `${method} ${normalizeRoutePath(path as string)}`;
+			}),
+		);
+
+		const mounted = new Set<string>();
+		const undocumented: string[] = [];
+
+		for (const route of app.routes) {
+			if (!PUBLIC_METHODS.has(route.method)) continue;
+			if (route.path === "*" || route.path.endsWith("/*")) continue;
+			if (!route.path.startsWith("/v1") && !route.path.startsWith("/api")) {
+				continue;
+			}
+			const key = `${route.method} ${normalizeRoutePath(route.path)}`;
+			mounted.add(key);
+			if (!documented.has(key) && !PLATFORM_NON_PUBLIC_ROUTES.has(key)) {
+				undocumented.push(`${route.method} ${route.path}`);
+			}
+		}
+
+		expect(undocumented).toEqual([]);
+		const staleAllowlist = [...PLATFORM_NON_PUBLIC_ROUTES].filter(
+			(k) => !mounted.has(k),
+		);
+		expect(staleAllowlist).toEqual([]);
+	});
+
+	test("platform OpenAPI leaves /v1/proofs unkeyed and /v1 discovery reflects live auth rules", async () => {
+		const platform = openapiSpec("platform") as unknown as {
+			paths: Record<
+				string,
+				Record<string, { security?: Array<Record<string, unknown>> }>
+			>;
+		};
+		for (const [path, item] of Object.entries(platform.paths)) {
+			if (!path.startsWith("/v1/proofs")) continue;
+			for (const method of METHODS) {
+				const op = item[method];
+				if (op && op.security !== undefined) {
+					expect(
+						op.security.some((entry) => Object.keys(entry).length === 0),
+						`${method} ${path}`,
+					).toBe(true);
+				}
+			}
+		}
+
+		const prevMode = process.env.INSTANCE_MODE;
+		process.env.INSTANCE_MODE = "platform";
+		try {
+			const app = createApiApp("platform");
+			const res = await app.request("/v1");
+			expect(res.status).toBe(200);
+			const body = (await res.json()) as {
+				surfaces: Array<{ name: string; path: string; auth: string }>;
+			};
+			expect(body.surfaces.map((s) => s.path)).not.toContain("/v1/api-keys");
+			const indexSurface = body.surfaces.find((s) => s.path === "/v1/index");
+			expect(indexSurface?.auth).not.toContain("anon allowed");
+			expect(indexSurface?.auth).toContain("bearer required");
+		} finally {
+			if (prevMode === undefined) delete process.env.INSTANCE_MODE;
+			else process.env.INSTANCE_MODE = prevMode;
+		}
+	});
 });

@@ -1,5 +1,6 @@
 import { getSourceDb } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db/schema";
+import { ValidationError } from "@secondlayer/shared/errors";
 import type { Kysely } from "kysely";
 import {
 	encodeIndexCursor,
@@ -184,9 +185,17 @@ export async function readBlockByRef(
 	const isHeight = /^(0|[1-9]\d*)$/.test(ref);
 	let query = db.selectFrom("blocks").select(BLOCK_COLUMNS);
 
-	query = isHeight
-		? query.where("height", "=", Number(ref)).where("canonical", "=", true)
-		: query.where("hash", "=", ref);
+	if (isHeight) {
+		const height = Number(ref);
+		if (!Number.isSafeInteger(height)) {
+			throw new ValidationError(
+				"block height must be a safe non-negative integer",
+			);
+		}
+		query = query.where("height", "=", height).where("canonical", "=", true);
+	} else {
+		query = query.where("hash", "=", ref);
+	}
 
 	const row = await query.orderBy("height", "desc").limit(1).executeTakeFirst();
 	return row ? normalizeBlock(row) : null;

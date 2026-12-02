@@ -1248,6 +1248,7 @@ describe.skipIf(!HAS_DB)("credits gate: allowance pre-check (DB)", () => {
 					parent_hash: "0xdef",
 					burn_block_height: 100,
 					burn_block_hash: "0x123",
+					is_canonical: true,
 				}),
 			}),
 		);

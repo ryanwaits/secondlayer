@@ -1074,4 +1074,26 @@ describe.skipIf(!HAS_DB)("billing thresholds in the database", () => {
 			upsertCaps(db, account.id, { monthly_cap_cents: -1 }),
 		).rejects.toThrow();
 	});
+
+	test("GET /api/billing/usage rejects out-of-range month values with 400", async () => {
+		const account = await makeAccount(`month-val-${Date.now()}@test.invalid`);
+		const app = new Hono<{ Variables: { accountId: string } }>();
+		app.onError(errorHandler);
+		app.use("*", async (c, next) => {
+			c.set("accountId", account.id);
+			await next();
+		});
+		app.route("/api/billing", billingRouter);
+
+		for (const bad of [
+			"2026-00",
+			"2026-13",
+			"2026-99",
+			"0000-01",
+			"not-a-month",
+		]) {
+			const res = await app.request(`/api/billing/usage?month=${bad}`);
+			expect(res.status, bad).toBe(400);
+		}
+	});
 });

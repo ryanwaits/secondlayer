@@ -199,20 +199,23 @@ export function createApiApp(mode: InstanceMode): Hono {
 		// so a per-IP limit there would be one bucket for every user.
 		app.route("/api/oauth", oauthConsentRouter);
 		app.route("/api/keys", keysRouter);
-		app.use("/api/auth/*", ipRateLimit(10));
+		app.use("/api/auth/*", ipRateLimit(10, "auth"));
 		app.route("/api/auth", authRouter);
 		// Own path and limiter: the CLI polls every few seconds, which the
 		// 10/min `/api/auth/*` limit would trip.
 		app.use("/api/cli/device/*", ipRateLimit(30, "cli-device"));
 		app.route("/api/cli/device", cliDeviceRouter);
 		app.route("/api/billing/stripe", webhooksStripeRouter);
-		app.use("/api/public/credits/*", ipRateLimit(20));
+		app.use("/api/public/credits/*", ipRateLimit(20, "public-credits"));
 		app.route("/api/public/credits", publicCreditsRouter);
-		app.use("/api/public/waitlist", ipRateLimit(20));
-		app.use("/api/public/waitlist/*", ipRateLimit(60));
+		app.use("/api/public/waitlist", ipRateLimit(20, "public-waitlist"));
+		app.use(
+			"/api/public/waitlist/:list/*",
+			ipRateLimit(60, "public-waitlist-read"),
+		);
 		app.route("/api/public/waitlist", publicWaitlistRouter);
 		app.route("/api/public/contact", publicContactRouter);
-		app.use("/api/public/updates/*", ipRateLimit(60));
+		app.use("/api/public/updates/*", ipRateLimit(60, "public-updates"));
 		app.route("/api/public/updates", publicUpdatesRouter);
 		app.route("/api/public/docs-key", publicDocsKeyRouter);
 	}

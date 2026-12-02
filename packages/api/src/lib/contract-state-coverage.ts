@@ -36,12 +36,16 @@ export type SavedCoverage = {
 	gapHeights: number;
 };
 
+export type CoverageLease = string;
+
 export type ContractStateCoverageStore = {
 	load(): Promise<SavedCoverage | null>;
-	claim(): Promise<boolean>;
-	/** Persist progress and refresh the claim. */
-	save(state: SavedCoverage): Promise<void>;
-	release(): Promise<void>;
+	claim(): Promise<CoverageLease | null>;
+	save(
+		state: SavedCoverage,
+		lease: CoverageLease,
+	): Promise<CoverageLease | null>;
+	release(lease: CoverageLease): Promise<void>;
 };
 
 export type ContractStateCoverageOptions = {
@@ -154,17 +158,17 @@ export function postgresContractStateCoverageStore(
 			};
 		},
 		async claim() {
-			const { rows } = await sql<{ id: boolean }>`
+			const { rows } = await sql<{ lease: string }>`
 				INSERT INTO contract_state_coverage (id, claimed_at) VALUES (TRUE, now())
 				ON CONFLICT (id) DO UPDATE SET claimed_at = now()
 				WHERE contract_state_coverage.claimed_at IS NULL
 					OR contract_state_coverage.claimed_at < now() - make_interval(secs => ${claimTtlMs / 1000})
-				RETURNING id
+				RETURNING to_char(claimed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS lease
 			`.execute(db());
-			return rows.length > 0;
+			return rows[0]?.lease ?? null;
 		},
-		async save(state) {
-			await sql`
+		async save(state, lease) {
+			const { rows } = await sql<{ lease: string }>`
 				UPDATE contract_state_coverage
 				SET from_height = ${state.fromHeight},
 					checked_through = ${state.checkedThrough},
@@ -172,12 +176,16 @@ export function postgresContractStateCoverageStore(
 					gap_heights = ${state.gapHeights},
 					updated_at = now(),
 					claimed_at = now()
-				WHERE id
+				WHERE id AND claimed_at = (${lease}::text)::timestamptz
+				RETURNING to_char(claimed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS lease
 			`.execute(db());
+			return rows[0]?.lease ?? null;
 		},
-		async release() {
+		async release(lease) {
 			await sql`
-				UPDATE contract_state_coverage SET claimed_at = NULL WHERE id
+				UPDATE contract_state_coverage
+				SET claimed_at = NULL
+				WHERE id AND claimed_at = (${lease}::text)::timestamptz
 			`.execute(db());
 		},
 	};
@@ -228,7 +236,9 @@ export function createContractStateCoverage(
 		stored: SavedCoverage | null,
 		fromHeight: number,
 		frozen: number,
-	): Promise<void> {
+		initialLease: CoverageLease,
+	): Promise<CoverageLease | null> {
+		let currentLease = initialLease;
 		const lowered = stored !== null && fromHeight < stored.fromHeight;
 		let state: SavedCoverage;
 		if (!stored || lowered) {
@@ -239,8 +249,11 @@ export function createContractStateCoverage(
 				gapHeights: 0,
 			};
 		} else {
-			const truncatedHeights = stored.gapHeights - gapHeightCount(stored.gaps);
 			const gaps = await recheck(stored.gaps);
+			const truncatedHeights =
+				gaps.length < maxStoredRanges
+					? 0
+					: Math.max(0, stored.gapHeights - gapHeightCount(stored.gaps));
 			state = {
 				fromHeight,
 				checkedThrough: stored.checkedThrough,
@@ -253,10 +266,15 @@ export function createContractStateCoverage(
 			const hi = Math.min(frozen, lo + chunkBlocks - 1);
 			const found = await findMissing(lo, hi);
 			let gaps = mergeGapHeights(state.gaps, found);
-			let truncated = state.gapHeights - gapHeightCount(state.gaps);
+			let truncated = Math.max(
+				0,
+				state.gapHeights - gapHeightCount(state.gaps),
+			);
 			if (gaps.length > maxStoredRanges) {
 				truncated += gapHeightCount(gaps.slice(maxStoredRanges));
 				gaps = gaps.slice(0, maxStoredRanges);
+			} else if (gaps.length < maxStoredRanges) {
+				truncated = 0;
 			}
 			state = {
 				fromHeight,
@@ -271,11 +289,15 @@ export function createContractStateCoverage(
 					gap_heights: found.length,
 				});
 			}
-			await store.save(state);
+			const nextLease = await store.save(state, currentLease);
+			if (!nextLease) return null;
+			currentLease = nextLease;
 			value = publish(state);
 		}
-		await store.save(state);
+		const nextLease = await store.save(state, currentLease);
+		if (!nextLease) return null;
 		value = publish(state);
+		return nextLease;
 	}
 
 	async function run(): Promise<void> {
@@ -291,16 +313,17 @@ export function createContractStateCoverage(
 			return;
 		}
 		const frozen = Math.min(bounds.finalized, bounds.tip);
-		if (!(await store.claim())) {
+		let lease = await store.claim();
+		if (!lease) {
 			const stored = await store.load();
 			if (stored) value = publish(stored);
 			return;
 		}
 		try {
 			const stored = await store.load();
-			await scan(stored, fromHeight, frozen);
+			lease = await scan(stored, fromHeight, frozen, lease);
 		} finally {
-			await store.release();
+			if (lease) await store.release(lease);
 		}
 	}
 

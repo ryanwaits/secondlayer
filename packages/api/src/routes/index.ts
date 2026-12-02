@@ -1,7 +1,9 @@
 import { logger } from "@secondlayer/shared";
 import { readChainReorgsForHeightRange } from "@secondlayer/shared/db/queries/chain-reorgs";
+import { RateLimitError, ValidationError } from "@secondlayer/shared/errors";
 import { isPlatformMode } from "@secondlayer/shared/mode";
 import { type Context, Hono } from "hono";
+import { getClientIp, ipBucket } from "../auth/http.ts";
 import {
 	type BitcoinTipProvider,
 	type BtcReorgsReader,
@@ -145,7 +147,12 @@ import {
 	VM_INDEX_EVENT_CONFIG,
 	VM_INDEX_EVENT_TYPES,
 } from "../index/vm-events.ts";
-import { longPollIndex, parseWaitSeconds } from "../index/wait.ts";
+import {
+	INDEX_LONG_POLL_BUSY_MESSAGE,
+	acquireLongPollSlot,
+	longPollIndex,
+	parseWaitSeconds,
+} from "../index/wait.ts";
 import { contractStateCoverage } from "../lib/contract-state-coverage.ts";
 import { validateQueryParams } from "../middleware/validation.ts";
 import {
@@ -225,6 +232,23 @@ export type IndexRouterOptions = {
  * metering, since the client already holds the data. Returns the 304 Response to
  * return early, or null to continue. Mirrors the Streams route wiring.
  */
+const INT4_MAX = 2_147_483_647;
+
+function longPollSlotKey(c: Context<IndexEnv>): string | null {
+	const tenant = c.get("indexTenant");
+	if (tenant?.tier === "internal") return null;
+	if (tenant?.account_id) return `account:${tenant.account_id}`;
+	if (tenant?.tenant_id) return `tenant:${tenant.tenant_id}`;
+	return `ip:${ipBucket(getClientIp(c))}`;
+}
+
+function parseOptionalToHeight(query: URLSearchParams): number | undefined {
+	const raw = query.get("to_height");
+	if (raw === null) return undefined;
+	const n = Number(raw);
+	return Number.isSafeInteger(n) && n >= 0 ? n : undefined;
+}
+
 function applyIndexCache(
 	c: Context<IndexEnv>,
 	query: URLSearchParams,
@@ -495,21 +519,43 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 	router.get("/events", async (c) => {
 		const query = new URL(c.req.url).searchParams;
 		const waitSeconds = parseWaitSeconds(query.get("wait") ?? undefined);
-		const response = await longPollIndex({
-			waitSeconds,
-			isEmpty: (r) => r.events.length === 0,
-			// Re-fetches the tip fresh every attempt — a stale tip would report
-			// "still empty" forever regardless of what actually committed.
-			build: async () => {
-				const tip = await getTip();
-				return getIndexEventsResponse({
-					query,
-					tip,
-					readEvents: opts.readEvents,
-					readReorgs,
-				});
-			},
-		});
+		const requestedToHeight = parseOptionalToHeight(query);
+		let releaseSlot: (() => Promise<void>) | null = null;
+		if (waitSeconds !== undefined && waitSeconds > 0) {
+			const slotKey = longPollSlotKey(c);
+			if (slotKey !== null) {
+				releaseSlot = await acquireLongPollSlot(slotKey);
+				if (!releaseSlot) {
+					c.header("Retry-After", "1");
+					throw new RateLimitError(INDEX_LONG_POLL_BUSY_MESSAGE);
+				}
+			}
+		}
+		let response: Awaited<ReturnType<typeof getIndexEventsResponse>>;
+		try {
+			response = await longPollIndex({
+				waitSeconds,
+				signal: c.req.raw.signal,
+				isEmpty: (r) => r.events.length === 0,
+				canWait: (r) =>
+					query.get("order") !== "desc" &&
+					(requestedToHeight === undefined ||
+						requestedToHeight >= r.tip.block_height),
+				// Re-fetches the tip fresh every attempt — a stale tip would report
+				// "still empty" forever regardless of what actually committed.
+				build: async () => {
+					const tip = await getTip();
+					return getIndexEventsResponse({
+						query,
+						tip,
+						readEvents: opts.readEvents,
+						readReorgs,
+					});
+				},
+			});
+		} finally {
+			await releaseSlot?.();
+		}
 		c.set("indexTip", response.tip);
 		const notModified = applyIndexCache(c, query, response.tip, {
 			events: response.events,
@@ -601,20 +647,43 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 			parsedFromHeight !== undefined && Number.isFinite(parsedFromHeight)
 				? parsedFromHeight - 1
 				: undefined;
-		const response = await longPollIndex({
-			waitSeconds,
-			isEmpty: tipOnly
-				? (r) => knownHeight === undefined || r.tip.block_height <= knownHeight
-				: (r) => r.blocks.length === 0,
-			// Re-fetches the tip fresh every attempt — see the /events handler.
-			// This is also the shape `IndexHttpClient.getIndexTip({ wait,
-			// knownHeight })` uses to learn the tip: an empty page here (nothing
-			// past `knownHeight + 1`) is exactly what makes waiting meaningful.
-			build: async () => {
-				const tip = await getTip();
-				return getBlocksResponse({ query, tip, readBlocks: opts.readBlocks });
-			},
-		});
+		const requestedToHeight = parseOptionalToHeight(query);
+		let releaseSlot: (() => Promise<void>) | null = null;
+		if (waitSeconds !== undefined && waitSeconds > 0) {
+			const slotKey = longPollSlotKey(c);
+			if (slotKey !== null) {
+				releaseSlot = await acquireLongPollSlot(slotKey);
+				if (!releaseSlot) {
+					c.header("Retry-After", "1");
+					throw new RateLimitError(INDEX_LONG_POLL_BUSY_MESSAGE);
+				}
+			}
+		}
+		let response: Awaited<ReturnType<typeof getBlocksResponse>>;
+		try {
+			response = await longPollIndex({
+				waitSeconds,
+				signal: c.req.raw.signal,
+				isEmpty: tipOnly
+					? (r) =>
+							knownHeight === undefined || r.tip.block_height <= knownHeight
+					: (r) => r.blocks.length === 0,
+				canWait: (r) =>
+					tipOnly ||
+					requestedToHeight === undefined ||
+					requestedToHeight >= indexSourceWindowTip(r.tip).block_height,
+				// Re-fetches the tip fresh every attempt — see the /events handler.
+				// This is also the shape `IndexHttpClient.getIndexTip({ wait,
+				// knownHeight })` uses to learn the tip: an empty page here (nothing
+				// past `knownHeight + 1`) is exactly what makes waiting meaningful.
+				build: async () => {
+					const tip = await getTip();
+					return getBlocksResponse({ query, tip, readBlocks: opts.readBlocks });
+				},
+			});
+		} finally {
+			await releaseSlot?.();
+		}
 		c.set("indexTip", response.tip);
 		const notModified = applyIndexCache(
 			c,
@@ -633,10 +702,19 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 	});
 
 	router.get("/blocks/:heightOrHash", async (c) => {
+		const heightOrHash = c.req.param("heightOrHash");
+		if (
+			/^(0|[1-9]\d*)$/.test(heightOrHash) &&
+			!Number.isSafeInteger(Number(heightOrHash))
+		) {
+			throw new ValidationError(
+				"block height must be a safe non-negative integer",
+			);
+		}
 		const tip = await getTip();
 		c.set("indexTip", tip);
 		const read = opts.readBlockByRef ?? readBlockByRef;
-		const block = await read(c.req.param("heightOrHash"));
+		const block = await read(heightOrHash);
 		if (!block) return c.json({ error: "Block not found" }, 404);
 		// A point-get is cheap reference data — served but not metered. Immutable
 		// once the block is canonical and past finality.
@@ -769,7 +847,11 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 	router.get("/pox/cycles/:reward_cycle", async (c) => {
 		const raw = c.req.param("reward_cycle");
 		const rewardCycle = Number(raw);
-		if (!Number.isInteger(rewardCycle) || rewardCycle < 0) {
+		if (
+			!/^(0|[1-9]\d*)$/.test(raw) ||
+			!Number.isSafeInteger(rewardCycle) ||
+			rewardCycle > INT4_MAX
+		) {
 			return c.json(
 				{ error: "reward_cycle must be a non-negative integer" },
 				400,
@@ -978,7 +1060,8 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 
 	router.get("/sbtc/withdrawals/:request_id", async (c) => {
 		const raw = c.req.param("request_id");
-		if (!/^(0|[1-9]\d*)$/.test(raw)) {
+		const requestId = Number(raw);
+		if (!/^(0|[1-9]\d*)$/.test(raw) || !Number.isSafeInteger(requestId)) {
 			return c.json(
 				{ error: "request_id must be a non-negative integer" },
 				400,
@@ -990,7 +1073,7 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 		const btcTipHeight = await (opts.readPoxTipBurnHeight ?? readTipBurnHeight)(
 			tip,
 		);
-		const lifecycle = await read(Number(raw), { btcTipHeight });
+		const lifecycle = await read(requestId, { btcTipHeight });
 		if (!lifecycle) return c.json({ error: "Withdrawal not found" }, 404);
 		// `finalized`: terminal AND past finality — a still-REQUESTED withdrawal
 		// can still be accepted/rejected later, even if its create event is

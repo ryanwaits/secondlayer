@@ -44,39 +44,66 @@ export class InProcSlotCounter implements SlotCounter {
 	}
 }
 
-const ACQUIRE_LUA = `
-local n = redis.call('INCR', KEYS[1])
-if n > tonumber(ARGV[1]) then
-  redis.call('DECR', KEYS[1])
+export const ACQUIRE_SLOT_LUA = `
+local key = KEYS[1]
+local now = tonumber(ARGV[1])
+local limit = tonumber(ARGV[2])
+local ttlMs = tonumber(ARGV[3])
+local member = ARGV[4]
+redis.call('ZREMRANGEBYSCORE', key, '-inf', now)
+if redis.call('ZCARD', key) >= limit then
   return 0
 end
-redis.call('PEXPIRE', KEYS[1], ARGV[2])
+redis.call('ZADD', key, now + ttlMs, member)
+local pttl = redis.call('PTTL', key)
+if pttl < ttlMs then
+  redis.call('PEXPIRE', key, ttlMs)
+end
 return 1
 `;
 
-const RELEASE_LUA = `
-local n = redis.call('DECR', KEYS[1])
-if n <= 0 then redis.call('DEL', KEYS[1]) end
-return n
+export const RELEASE_SLOT_LUA = `
+local key = KEYS[1]
+local member = ARGV[1]
+redis.call('ZREM', key, member)
+if redis.call('ZCARD', key) == 0 then
+  redis.call('DEL', key)
+end
+return 1
 `;
 
-export class RedisSlotCounter implements SlotCounter {
-	private readonly redis;
+export type SlotRedisClient = Pick<ReturnType<typeof getRedisClient>, "send">;
 
-	constructor(url: string) {
-		this.redis = getRedisClient(url);
+export class RedisSlotCounter implements SlotCounter {
+	private readonly redis: SlotRedisClient;
+	private readonly now: () => number;
+
+	constructor(
+		url: string,
+		opts?: { redis?: SlotRedisClient; now?: () => number },
+	) {
+		this.redis = opts?.redis ?? getRedisClient(url);
+		this.now = opts?.now ?? Date.now;
 	}
 
 	async acquire(key: string, limit: number, ttlMs: number) {
 		const redisKey = `slots:${key}`;
+		const member = crypto.randomUUID();
+		const nowMs = this.now();
 		try {
-			const taken = await redisSendWithTimeout(this.redis, "EVAL", [
-				ACQUIRE_LUA,
-				"1",
-				redisKey,
-				String(limit),
-				String(ttlMs),
-			]);
+			const taken = await redisSendWithTimeout(
+				this.redis as ReturnType<typeof getRedisClient>,
+				"EVAL",
+				[
+					ACQUIRE_SLOT_LUA,
+					"1",
+					redisKey,
+					String(nowMs),
+					String(limit),
+					String(ttlMs),
+					member,
+				],
+			);
 			if (Number(taken) !== 1) return null;
 		} catch {
 			logSlotFailure();
@@ -87,11 +114,11 @@ export class RedisSlotCounter implements SlotCounter {
 			if (released) return;
 			released = true;
 			try {
-				await redisSendWithTimeout(this.redis, "EVAL", [
-					RELEASE_LUA,
-					"1",
-					redisKey,
-				]);
+				await redisSendWithTimeout(
+					this.redis as ReturnType<typeof getRedisClient>,
+					"EVAL",
+					[RELEASE_SLOT_LUA, "1", redisKey, member],
+				);
 			} catch {}
 		};
 	}

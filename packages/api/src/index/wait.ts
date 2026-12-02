@@ -24,8 +24,24 @@ import {
 	createWakeBus,
 	sourceListenerUrl,
 } from "@secondlayer/shared/queue/listener";
+import { getSlotCounter } from "../lib/slot-counter.ts";
 
 export { MAX_INDEX_WAIT_SECONDS };
+
+export const INDEX_LONG_POLL_MAX_CONCURRENT = 8;
+const INDEX_LONG_POLL_SLOT_TTL_MS = (MAX_INDEX_WAIT_SECONDS + 10) * 1000;
+export const INDEX_LONG_POLL_BUSY_MESSAGE = `Too many concurrent long-poll requests (max ${INDEX_LONG_POLL_MAX_CONCURRENT}). Retry shortly.`;
+
+export async function acquireLongPollSlot(
+	key: string,
+	limit = INDEX_LONG_POLL_MAX_CONCURRENT,
+): Promise<(() => Promise<void>) | null> {
+	return getSlotCounter().acquire(
+		`index-wait:${key}`,
+		limit,
+		INDEX_LONG_POLL_SLOT_TTL_MS,
+	);
+}
 
 /** Parse the `wait` query param (seconds). `undefined`/absent means "don't
  *  wait" — every existing caller that never sends it keeps today's behavior
@@ -162,8 +178,9 @@ export function currentIndexTipGeneration(): number {
 export async function waitForIndexTipAdvance(
 	seconds: number | undefined,
 	sinceGeneration?: number,
+	signal?: AbortSignal,
 ): Promise<void> {
-	if (!seconds || seconds <= 0 || draining) return;
+	if (!seconds || seconds <= 0 || draining || signal?.aborted) return;
 	if (
 		sinceGeneration !== undefined &&
 		wakeBus &&
@@ -179,10 +196,16 @@ export async function waitForIndexTipAdvance(
 			done = true;
 			clearTimeout(timer);
 			drainWaiters.delete(finish);
+			signal?.removeEventListener("abort", finish);
 			resolve();
 		};
 		const timer = setTimeout(finish, ms);
 		drainWaiters.add(finish);
+		signal?.addEventListener("abort", finish, { once: true });
+		if (signal?.aborted) {
+			finish();
+			return;
+		}
 		(wakeBus?.wait() ?? new Promise<void>(() => {})).then(finish);
 	});
 }
@@ -202,18 +225,27 @@ export async function longPollIndex<T>(opts: {
 	waitSeconds: number | undefined;
 	isEmpty: (result: T) => boolean;
 	build: () => Promise<T>;
+	canWait?: (result: T) => boolean;
+	signal?: AbortSignal;
 }): Promise<T> {
 	const totalMs =
 		Math.min(MAX_INDEX_WAIT_SECONDS, Math.max(0, opts.waitSeconds ?? 0)) * 1000;
 	let generation = currentIndexTipGeneration();
 	let result = await opts.build();
-	if (totalMs <= 0) return result;
+	if (totalMs <= 0 || opts.signal?.aborted) return result;
+	if (opts.canWait && !opts.canWait(result)) return result;
 
 	const deadline = Date.now() + totalMs;
-	while (!draining && opts.isEmpty(result) && Date.now() < deadline) {
+	while (
+		!draining &&
+		!opts.signal?.aborted &&
+		opts.isEmpty(result) &&
+		(!opts.canWait || opts.canWait(result)) &&
+		Date.now() < deadline
+	) {
 		const remainingSeconds = (deadline - Date.now()) / 1000;
-		await waitForIndexTipAdvance(remainingSeconds, generation);
-		if (draining) break;
+		await waitForIndexTipAdvance(remainingSeconds, generation, opts.signal);
+		if (draining || opts.signal?.aborted) break;
 		generation = currentIndexTipGeneration();
 		result = await opts.build();
 	}

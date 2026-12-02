@@ -204,10 +204,12 @@ function parseCycleLimit(raw: string | null): number {
 	return n;
 }
 
+const INT4_MAX = 2_147_483_647;
+
 function parseCycleCursor(raw: string | null): number | undefined {
 	if (raw === null) return undefined;
 	const n = Number(raw);
-	if (!Number.isInteger(n) || n < 0) {
+	if (!/^(0|[1-9]\d*)$/.test(raw) || !Number.isSafeInteger(n) || n > INT4_MAX) {
 		throw new ValidationError(
 			"cursor must be a non-negative integer reward_cycle",
 		);

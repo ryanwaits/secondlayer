@@ -450,7 +450,7 @@ app.patch("/caps", sessionOnly(), async (c) => {
 	return c.json(await capsBody(db, accountId, updated));
 });
 
-const MONTH_RE = /^\d{4}-\d{2}$/;
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 app.get("/usage", async (c) => {
 	const accountId = getAccountId(c);
@@ -463,6 +463,12 @@ app.get("/usage", async (c) => {
 	const now = monthParam
 		? new Date(`${monthParam}-01T00:00:00.000Z`)
 		: new Date();
+	if (
+		monthParam !== undefined &&
+		(Number(monthParam.slice(0, 4)) < 1 || Number.isNaN(now.getTime()))
+	) {
+		return c.json({ error: "month must be YYYY-MM" }, 400);
+	}
 
 	const db = getDb();
 	const [usage, daily, rateDayUsdMicros, service] = await Promise.all([

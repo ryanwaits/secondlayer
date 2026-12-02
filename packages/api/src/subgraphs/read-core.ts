@@ -208,7 +208,7 @@ export async function handleRowById(
 	}
 
 	const numericId = Number(id);
-	if (!Number.isInteger(numericId)) {
+	if (!/^(0|[1-9]\d*)$/.test(id) || !Number.isSafeInteger(numericId)) {
 		return c.json({ error: "Row not found", code: "ROW_NOT_FOUND" }, 404);
 	}
 
@@ -266,10 +266,23 @@ export async function handleTableStream(
 	}
 	const sn = subgraphSchemaName(subgraph);
 	const tbl = `${ident(sn)}.${ident(tableName)}`;
-	const since =
-		sinceRaw != null && Number.isFinite(Number(sinceRaw))
-			? Number(sinceRaw)
-			: null;
+	let since: number | null = null;
+	if (sinceRaw !== undefined) {
+		const parsedSince = Number(sinceRaw);
+		if (
+			!/^(0|[1-9]\d*)$/.test(sinceRaw) ||
+			!Number.isSafeInteger(parsedSince)
+		) {
+			return c.json(
+				{
+					error: "since must be a non-negative integer",
+					code: "VALIDATION_ERROR",
+				},
+				400,
+			);
+		}
+		since = parsedSince;
+	}
 
 	const releaseSlot = await getSlotCounter().acquire(
 		SUBGRAPH_STREAM_SLOT_KEY,

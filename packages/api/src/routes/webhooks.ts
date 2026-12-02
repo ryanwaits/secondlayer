@@ -15,6 +15,7 @@ import {
 	deleteWebhook,
 	getWebhook,
 	getWebhookByName,
+	isWebhookId,
 	listWebhooks,
 	notReorgOrphaned,
 	notifyWebhooksChanged,
@@ -335,41 +336,10 @@ app.post("/", async (c) => {
 	}
 	const input = parsed.data;
 
-	if (isTestnetWebhookStack()) {
+	const testnet = isTestnetWebhookStack();
+	if (testnet) {
 		const shapeError = testnetShapeError(input);
 		if (shapeError) return c.json(shapeError, 400);
-		const counts = await getDb()
-			.selectFrom("webhooks")
-			.select([
-				sql<string>`count(*)`.as("total"),
-				sql<string>`count(*) filter (where account_id = ${accountId})`.as(
-					"mine",
-				),
-			])
-			.executeTakeFirstOrThrow();
-		if (Number(counts.mine) >= MAX_TESTNET_WEBHOOKS_PER_ACCOUNT) {
-			return c.json(
-				{
-					error: `Testnet accounts can have ${MAX_TESTNET_WEBHOOKS_PER_ACCOUNT} webhooks`,
-					code: "TESTNET_WEBHOOK_LIMIT",
-				},
-				400,
-			);
-		}
-		if (Number(counts.total) >= MAX_TESTNET_WEBHOOKS_TOTAL) {
-			return c.json(
-				{
-					error: "Testnet webhooks are at capacity, try again later",
-					code: "TESTNET_CAPACITY",
-				},
-				503,
-			);
-		}
-	}
-
-	const existing = await getWebhookByName(getDb(), accountId, input.name);
-	if (existing) {
-		return c.json({ error: `Webhook "${input.name}" already exists` }, 409);
 	}
 
 	// Outside the try/catch below: a bad/unknown rune is a client error
@@ -377,19 +347,77 @@ app.post("/", async (c) => {
 	const triggers = await normalizeRuneTriggers(input.triggers);
 
 	try {
-		const { webhook, signingSecret } = await createWebhook(getDb(), {
-			accountId,
-			name: input.name,
-			triggers,
-			url: input.url,
-			format: input.format,
-			authConfig: input.authConfig ?? {},
-			maxRetries: input.maxRetries,
-			timeoutMs: input.timeoutMs,
-			concurrency: input.concurrency,
-		});
+		const outcome = await getDb()
+			.transaction()
+			.execute(async (trx) => {
+				if (testnet) {
+					await sql`SELECT pg_advisory_xact_lock(hashtext('testnet-webhooks-global'))`.execute(
+						trx,
+					);
+					const counts = await trx
+						.selectFrom("webhooks")
+						.select([
+							sql<string>`count(*)`.as("total"),
+							sql<string>`count(*) filter (where account_id = ${accountId})`.as(
+								"mine",
+							),
+						])
+						.executeTakeFirstOrThrow();
+					if (Number(counts.mine) >= MAX_TESTNET_WEBHOOKS_PER_ACCOUNT) {
+						return {
+							kind: "error" as const,
+							status: 400 as const,
+							body: {
+								error: `Testnet accounts can have ${MAX_TESTNET_WEBHOOKS_PER_ACCOUNT} webhooks`,
+								code: "TESTNET_WEBHOOK_LIMIT",
+							},
+						};
+					}
+					if (Number(counts.total) >= MAX_TESTNET_WEBHOOKS_TOTAL) {
+						return {
+							kind: "error" as const,
+							status: 503 as const,
+							body: {
+								error: "Testnet webhooks are at capacity, try again later",
+								code: "TESTNET_CAPACITY",
+							},
+						};
+					}
+				}
+
+				const existing = await getWebhookByName(trx, accountId, input.name);
+				if (existing) {
+					return {
+						kind: "error" as const,
+						status: 409 as const,
+						body: { error: `Webhook "${input.name}" already exists` },
+					};
+				}
+
+				const created = await createWebhook(trx, {
+					accountId,
+					name: input.name,
+					triggers,
+					url: input.url,
+					format: input.format,
+					authConfig: input.authConfig ?? {},
+					maxRetries: input.maxRetries,
+					timeoutMs: input.timeoutMs,
+					concurrency: input.concurrency,
+				});
+				return { kind: "created" as const, ...created };
+			});
+		if (outcome.kind === "error") {
+			return c.json(outcome.body, outcome.status);
+		}
 		await notifyWebhooksChanged(getDb(), accountId);
-		return c.json({ webhook: toDetail(webhook), signingSecret }, 201);
+		return c.json(
+			{
+				webhook: toDetail(outcome.webhook),
+				signingSecret: outcome.signingSecret,
+			},
+			201,
+		);
 	} catch (err) {
 		// A concurrent create with the same name: the global handler answers 409.
 		if (isUniqueViolation(err)) throw err;
@@ -1132,12 +1160,16 @@ app.get("/:id/dead", async (c) => {
 app.post("/:id/dead/:outboxId/requeue", async (c) => {
 	const accountId = getTenantScopedAccountId(c);
 	if (accountId === null) return c.json({ error: "Unauthorized" }, 401);
+	const outboxId = c.req.param("outboxId");
+	if (!isWebhookId(outboxId)) {
+		return c.json({ error: "Dead row not found" }, 404);
+	}
 	const sub = await getWebhook(getDb(), accountId, c.req.param("id"));
 	if (!sub) return c.json({ error: "Webhook not found" }, 404);
 
 	const updated = await casTransition<OutboxStatus, { id: string }>(getDb(), {
 		table: "webhook_outbox",
-		id: c.req.param("outboxId"),
+		id: outboxId,
 		from: ["dead"],
 		to: "pending",
 		stampUpdatedAt: false,
