@@ -29,7 +29,7 @@
  * Prints PASS or FAIL, then tears down the devnet, the compose project (with
  * volumes) and the scratch dir. `--keep` leaves everything running.
  */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { $, type Subprocess } from "bun";
@@ -62,8 +62,6 @@ const composeFiles = [
 	join(OSS_DIR, "docker-compose.yml"),
 	"-f",
 	join(OSS_DIR, "docker-compose.devnet.yml"),
-	"-f",
-	join(scratch, "compose.smoke.yml"),
 ];
 const composeEnv = {
 	...process.env,
@@ -179,22 +177,6 @@ function startReceiver() {
 }
 
 async function startStack(): Promise<void> {
-	// docker/oss/docker-compose.yml hands the runtime ARCHIVE_SIGNING_PUBLIC_KEY,
-	// BITCOIN_RPC_URL and BITCOIN_RPC_USERNAME, which the runtime's config guard
-	// (packages/shared/src/runtime/config.ts) refuses as unknown keys. Unset them
-	// so the one-box boots; drop this once the guard accepts them.
-	writeFileSync(
-		join(scratch, "compose.smoke.yml"),
-		[
-			"services:",
-			"  secondlayer:",
-			"    environment:",
-			"      ARCHIVE_SIGNING_PUBLIC_KEY: null",
-			"      BITCOIN_RPC_URL: null",
-			"      BITCOIN_RPC_USERNAME: null",
-			"",
-		].join("\n"),
-	);
 	log("building and starting the OSS stack");
 	await $`docker compose -p ${PROJECT} ${composeFiles} up -d --build postgres secondlayer`
 		.env(composeEnv)
