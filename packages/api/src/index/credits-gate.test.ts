@@ -5,7 +5,12 @@ import { getDb } from "@secondlayer/shared/db";
 import { Hono } from "hono";
 import { errorHandler } from "../middleware/error.ts";
 import type { IndexEnv } from "./auth.ts";
-import { indexCreditsGate, isUnmeteredRead } from "./credits-gate.ts";
+import {
+	debitCreditedRead,
+	indexCreditsGate,
+	isUnmeteredRead,
+	resolveIndexLedgerSource,
+} from "./credits-gate.ts";
 
 const HAS_DB = !!process.env.DATABASE_URL;
 
@@ -46,6 +51,35 @@ describe("isUnmeteredRead", () => {
 		for (const path of METERED_PATHS) {
 			expect(isUnmeteredRead(path), path).toBe(false);
 		}
+	});
+});
+
+describe("resolveIndexLedgerSource", () => {
+	test("state writes and vm events get their own ledger source", () => {
+		expect(resolveIndexLedgerSource("/v1/index/state-writes", null)).toBe(
+			"index:state_writes",
+		);
+		for (const type of [
+			"var_set",
+			"map_set",
+			"map_insert",
+			"map_delete",
+			"nested_contract_call",
+		]) {
+			expect(resolveIndexLedgerSource("/v1/index/events", type), type).toBe(
+				"index:vm_events",
+			);
+		}
+	});
+
+	test("every other index read keeps the plain index source", () => {
+		expect(resolveIndexLedgerSource("/v1/index/events", "ft_transfer")).toBe(
+			"index",
+		);
+		expect(resolveIndexLedgerSource("/v1/index/events", null)).toBe("index");
+		expect(resolveIndexLedgerSource("/v1/index/transactions", "map_set")).toBe(
+			"index",
+		);
 	});
 });
 
@@ -110,5 +144,76 @@ describe.skipIf(!HAS_DB)("index credits gate past the allowance (DB)", () => {
 			const res = await a.request(path);
 			expect(res.status, path).toBe(402);
 		}
+	});
+});
+
+describe.skipIf(!HAS_DB)("debitCreditedRead ledger source (DB)", () => {
+	const db = HAS_DB ? getDb() : (null as never);
+	let prevMode: string | undefined;
+	let accountId: string;
+
+	beforeAll(async () => {
+		prevMode = process.env.INSTANCE_MODE;
+		process.env.INSTANCE_MODE = "platform";
+		const row = await db
+			.insertInto("accounts")
+			.values({ email: `index-source-${crypto.randomUUID()}@example.com` })
+			.returning("id")
+			.executeTakeFirstOrThrow();
+		accountId = row.id;
+	});
+	afterAll(async () => {
+		if (prevMode === undefined)
+			Reflect.deleteProperty(process.env, "INSTANCE_MODE");
+		else process.env.INSTANCE_MODE = prevMode;
+		await db.deleteFrom("accounts").where("id", "=", accountId).execute();
+	});
+
+	async function readAndGetSources(url: string): Promise<string[]> {
+		const before = new Set(await sources());
+		const a = new Hono<IndexEnv>();
+		a.use("*", async (c, next) => {
+			c.set("indexTenant", {
+				tenant_id: `account:${accountId}`,
+				account_id: accountId,
+				tier: "free",
+				scopes: [],
+			});
+			await next();
+		});
+		a.get("*", async (c) => {
+			await debitCreditedRead(c, [{}]);
+			return c.json({ ok: true });
+		});
+		await a.request(url);
+		return (await sources()).filter((s) => !before.has(s));
+	}
+
+	async function sources(): Promise<string[]> {
+		const rows = await db
+			.selectFrom("usage_ledger")
+			.select("source")
+			.where("account_id", "=", accountId)
+			.where("unit", "=", "rows.delivered")
+			.execute();
+		return rows.map((r) => r.source);
+	}
+
+	test("a state-writes read is recorded as index:state_writes", async () => {
+		expect(await readAndGetSources("/v1/index/state-writes")).toEqual([
+			"index:state_writes",
+		]);
+	});
+
+	test("a vm event read is recorded as index:vm_events", async () => {
+		expect(
+			await readAndGetSources("/v1/index/events?event_type=map_set"),
+		).toEqual(["index:vm_events"]);
+	});
+
+	test("a classic event read stays index", async () => {
+		expect(
+			await readAndGetSources("/v1/index/events?event_type=ft_transfer"),
+		).toEqual(["index"]);
 	});
 });

@@ -42,6 +42,8 @@ import { CliLine } from "../webhooks/shared";
 
 const SOURCE_LABEL: Record<string, string> = {
 	index: "Index",
+	"index:vm_events": "Index · VM events",
+	"index:state_writes": "Index · state writes",
 	streams: "Streams",
 };
 

@@ -1,3 +1,4 @@
+import { VM_EVENT_TYPES } from "@secondlayer/shared";
 import { RateLimitError } from "@secondlayer/shared/errors";
 import type { Context, MiddlewareHandler } from "hono";
 import {
@@ -73,6 +74,24 @@ export function indexCreditsGate(): MiddlewareHandler<IndexEnv> {
 	};
 }
 
+const STATE_WRITES_ROUTE = /\/state-writes\/?$/;
+const EVENTS_ROUTE = /\/events\/?$/;
+
+export function resolveIndexLedgerSource(
+	path: string,
+	eventType: string | null,
+): string {
+	if (STATE_WRITES_ROUTE.test(path)) return "index:state_writes";
+	if (
+		EVENTS_ROUTE.test(path) &&
+		eventType !== null &&
+		(VM_EVENT_TYPES as readonly string[]).includes(eventType)
+	) {
+		return "index:vm_events";
+	}
+	return "index";
+}
+
 /** Post-read meter for a keyed caller: no-op for anon and for the
  *  `internal` tier, including an account-bound first-party key (a hosted
  *  webhook evaluator's reads are ours, billed per webhook event instead). Meters every row, live or history; the monthly allowance
@@ -88,10 +107,14 @@ export async function debitCreditedRead(
 	if (!tenant?.account_id || tenant.tier === "internal") return;
 	if (isUnmeteredRead(c.req.path)) return;
 	const accountId = tenant.account_id;
+	const query = new URL(c.req.url).searchParams;
 	await meterRowsDelivered(
 		accountId,
 		rows.length,
-		"index",
+		resolveIndexLedgerSource(
+			c.req.path,
+			query.get("event_type") ?? query.get("types"),
+		),
 		tenant.api_key_id ?? null,
 	);
 }

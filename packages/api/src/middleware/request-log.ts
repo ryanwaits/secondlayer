@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
-import { logger } from "@secondlayer/shared";
+import {
+	DECODED_EVENT_TYPES,
+	VM_EVENT_TYPES,
+	logger,
+} from "@secondlayer/shared";
 import type { InsertApiRequestLogRow } from "@secondlayer/shared/db";
 import type { MiddlewareHandler } from "hono";
 import { getRequestId } from "./request-id.ts";
@@ -23,6 +27,23 @@ export function pathTemplate(path: string): string {
 				: segment,
 		)
 		.join("/");
+}
+
+const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set([
+	...DECODED_EVENT_TYPES,
+	...VM_EVENT_TYPES,
+]);
+const EVENTS_PATH = /^\/v1\/(index|streams)\/events\/?$/;
+
+export function requestPathTemplate(url: URL): string {
+	const template = pathTemplate(url.pathname);
+	if (!EVENTS_PATH.test(url.pathname)) return template;
+	const raw =
+		url.searchParams.get("event_type") ?? url.searchParams.get("types");
+	if (!raw) return template;
+	const types = raw.split(",").map((type) => type.trim());
+	if (!types.every((type) => KNOWN_EVENT_TYPES.has(type))) return template;
+	return `${template}?event_type=${[...new Set(types)].sort().join(",")}`;
 }
 
 function shortHash(value: string): string {
@@ -81,16 +102,15 @@ export function requestLog(opts: {
 			| undefined;
 		if (!tenant?.account_id || tenant.tier === "internal") return;
 
-		const { paramsHash, cursorHash, pageSize } = queryFingerprint(
-			new URL(c.req.url),
-		);
+		const url = new URL(c.req.url);
+		const { paramsHash, cursorHash, pageSize } = queryFingerprint(url);
 		const row: InsertApiRequestLogRow = {
 			request_id: getRequestId(c) ?? null,
 			account_id: tenant.account_id,
 			api_key_id: tenant.api_key_id ?? null,
 			method: c.req.method,
 			path: c.req.path.slice(0, MAX_PATH_CHARS),
-			path_template: pathTemplate(c.req.path),
+			path_template: requestPathTemplate(url),
 			params_hash: paramsHash,
 			cursor_hash: cursorHash,
 			page_size: pageSize,
