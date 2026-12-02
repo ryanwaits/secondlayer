@@ -1,5 +1,11 @@
 # @secondlayer/cli
 
+## 24.2.4
+
+### Patch Changes
+
+- 0a8f7f9: `sl repair` rejects `--to-block` below `--from-block`, matching `sl verify` and `sl archive quote`.
+
 ## 24.2.3
 
 ### Patch Changes

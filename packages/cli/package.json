@@ -1,6 +1,6 @@
 {
 	"name": "@secondlayer/cli",
-	"version": "24.2.3",
+	"version": "24.2.4",
 	"description": "Deploy subgraphs and webhooks, and run your own Stacks instance, from one terminal.",
 	"repository": {
 		"type": "git",
