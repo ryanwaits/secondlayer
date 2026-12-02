@@ -109,6 +109,12 @@ const isDecimal = (value: unknown): value is string =>
 	typeof value === "string" && /^\d+$/.test(value);
 const isCount = (value: unknown): value is number =>
 	typeof value === "number" && Number.isFinite(value);
+const MAX_RUNE_DIVISIBILITY = 38;
+const isDivisibility = (value: unknown): value is number =>
+	typeof value === "number" &&
+	Number.isInteger(value) &&
+	value >= 0 &&
+	value <= MAX_RUNE_DIVISIBILITY;
 
 function readStamp(
 	body: Json,
@@ -194,7 +200,7 @@ export function runeSymbol(symbol: string | null): string {
 	return symbol || "¤";
 }
 
-function parseRune(raw: unknown): RuneRow | null {
+export function parseRune(raw: unknown): RuneRow | null {
 	if (
 		!isObject(raw) ||
 		typeof raw.id !== "string" ||
@@ -202,7 +208,7 @@ function parseRune(raw: unknown): RuneRow | null {
 		!(raw.symbol === null || typeof raw.symbol === "string") ||
 		!isDecimal(raw.mints) ||
 		!isDecimal(raw.supply) ||
-		!isCount(raw.divisibility)
+		!isDivisibility(raw.divisibility)
 	)
 		return null;
 	return {
@@ -258,16 +264,26 @@ export type StripStats = Exclude<TopicStats, { kind: "runes" }>;
 export async function getTopicStats(
 	topic: DataTopic,
 ): Promise<TopicStats | null> {
-	if (topic.stats === "sbtc") {
-		const data = await getSbtcStats();
-		return data ? { kind: "sbtc", data } : null;
+	switch (topic.stats) {
+		case "sbtc": {
+			const data = await getSbtcStats();
+			return data ? { kind: "sbtc", data } : null;
+		}
+		case "pox": {
+			const data = await getPoxStats();
+			return data ? { kind: "pox", data } : null;
+		}
+		case "runes": {
+			const data = await getRunesStats();
+			return data ? { kind: "runes", data } : null;
+		}
+		default:
+			return assertNever(topic.stats);
 	}
-	if (topic.stats === "pox") {
-		const data = await getPoxStats();
-		return data ? { kind: "pox", data } : null;
-	}
-	const data = await getRunesStats();
-	return data ? { kind: "runes", data } : null;
+}
+
+function assertNever(value: never): never {
+	throw new Error(`Unhandled topic stats kind: ${String(value)}`);
 }
 
 const count = new Intl.NumberFormat("en-US");

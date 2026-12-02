@@ -1,14 +1,13 @@
 import { ApiError, apiRequest, getSessionFromRequest } from "@/lib/api";
-import { isSameOrigin } from "@/lib/same-origin";
+import { crossSiteRefusal } from "@/lib/same-origin";
 import { NextResponse } from "next/server";
 
 export async function POST(
 	req: Request,
 	context: { params: Promise<{ code: string }> },
 ) {
-	if (!isSameOrigin(req)) {
-		return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-	}
+	const refused = crossSiteRefusal(req);
+	if (refused) return refused;
 	const sessionToken = getSessionFromRequest(req);
 	if (!sessionToken) {
 		return NextResponse.json({ error: "Sign in first" }, { status: 401 });

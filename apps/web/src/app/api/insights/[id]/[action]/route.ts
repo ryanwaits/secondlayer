@@ -31,7 +31,13 @@ async function handle(
 			: action === "expected" || action === "dismiss" || action === "snooze";
 	if (!allowed) return invalid("Invalid action");
 
-	const parts = decodeURIComponent(prefixed).split(":");
+	let decoded: string;
+	try {
+		decoded = decodeURIComponent(prefixed);
+	} catch {
+		return invalid("Invalid insight id");
+	}
+	const parts = decoded.split(":");
 	const [prefix, id] = parts;
 	if (parts.length !== 2 || (prefix !== "t" && prefix !== "a")) {
 		return invalid("Invalid insight id");

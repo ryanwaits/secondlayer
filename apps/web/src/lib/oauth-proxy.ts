@@ -1,5 +1,5 @@
 import { ApiError, apiRequest, getSessionFromRequest } from "@/lib/api";
-import { isSameOrigin } from "@/lib/same-origin";
+import { crossSiteRefusal } from "@/lib/same-origin";
 import { NextResponse } from "next/server";
 
 /**
@@ -12,9 +12,10 @@ export async function proxyOauth(
 	req: Request,
 	path: string,
 	method: "GET" | "POST" | "DELETE",
-): Promise<NextResponse> {
-	if (method !== "GET" && !isSameOrigin(req)) {
-		return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+): Promise<Response> {
+	if (method !== "GET") {
+		const refused = crossSiteRefusal(req);
+		if (refused) return refused;
 	}
 	const sessionToken = getSessionFromRequest(req);
 	if (!sessionToken) {

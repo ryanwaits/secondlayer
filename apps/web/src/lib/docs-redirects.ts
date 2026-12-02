@@ -1,66 +1,39 @@
 export type DocsRedirect = readonly [source: string, destination: string];
 
-export const DOCS_REDIRECTS: readonly DocsRedirect[] = [
+const HTML_REDIRECTS: readonly DocsRedirect[] = [
 	["/docs/api/index", "/docs/api-reference#index-api"],
-	["/docs/api/index.md", "/docs/api-reference.md"],
 	["/docs/api/streams", "/docs/api-reference#streams-api"],
-	["/docs/api/streams.md", "/docs/api-reference.md"],
 	["/docs/api/proofs", "/docs/api-reference#proofs-api"],
-	["/docs/api/proofs.md", "/docs/api-reference.md"],
 	["/docs/api/subgraphs", "/docs/api-reference#subgraphs-api"],
-	["/docs/api/subgraphs.md", "/docs/api-reference.md"],
 	["/docs/api/webhooks", "/docs/api-reference#webhooks-api"],
-	["/docs/api/webhooks.md", "/docs/api-reference.md"],
 	["/docs/api/instance", "/docs/api-reference#instance-api"],
-	["/docs/api/instance.md", "/docs/api-reference.md"],
 	["/docs/sdk-reference", "/docs/sdk"],
-	["/docs/sdk-reference.md", "/docs/sdk.md"],
 	["/docs/sdk-reference/client", "/docs/sdk#client"],
-	["/docs/sdk-reference/client.md", "/docs/sdk.md"],
 	["/docs/sdk-reference/streams", "/docs/sdk#sl-streams"],
-	["/docs/sdk-reference/streams.md", "/docs/sdk.md"],
 	["/docs/sdk-reference/index", "/docs/sdk#sl-index"],
-	["/docs/sdk-reference/index.md", "/docs/sdk.md"],
 	["/docs/sdk-reference/subgraphs", "/docs/sdk#sl-subgraphs"],
-	["/docs/sdk-reference/subgraphs.md", "/docs/sdk.md"],
 	["/docs/sdk-reference/webhooks", "/docs/sdk#sl-webhooks"],
-	["/docs/sdk-reference/webhooks.md", "/docs/sdk.md"],
 	["/docs/sdk-reference/archive", "/docs/sdk#sl-archive"],
-	["/docs/sdk-reference/archive.md", "/docs/sdk.md"],
 	["/docs/sdk-reference/contracts", "/docs/sdk#sl-contracts"],
-	["/docs/sdk-reference/contracts.md", "/docs/sdk.md"],
 	["/docs/sdk-reference/instance", "/docs/sdk#sl-instance"],
-	["/docs/sdk-reference/instance.md", "/docs/sdk.md"],
 	["/docs/sdk-reference/helpers", "/docs/sdk#helpers"],
-	["/docs/sdk-reference/helpers.md", "/docs/sdk.md"],
 	["/docs/sdk-reference/errors", "/docs/sdk#errors"],
-	["/docs/sdk-reference/errors.md", "/docs/sdk.md"],
 	["/docs/rest-api", "/docs/cursors"],
-	["/docs/rest-api.md", "/docs/cursors.md"],
 	["/docs/guides/handle-reorgs", "/docs/reorgs"],
-	["/docs/guides/handle-reorgs.md", "/docs/reorgs.md"],
 	["/docs/filters-reference", "/docs/sdk#filters-package"],
-	["/docs/filters-reference.md", "/docs/sdk.md"],
 	["/docs/verify-reference", "/docs/sdk#verify-package"],
-	["/docs/verify-reference.md", "/docs/sdk.md"],
 	[
 		"/docs/guides/ft-transfers-by-address",
 		"/docs/transfers#ft-transfers-by-address",
 	],
-	["/docs/guides/ft-transfers-by-address.md", "/docs/transfers.md"],
 	[
 		"/docs/guides/nft-transfers-for-collection",
 		"/docs/transfers#nft-transfers-for-a-collection",
 	],
-	["/docs/guides/nft-transfers-for-collection.md", "/docs/transfers.md"],
 	["/docs/guides/contract-function-calls", "/docs/contract-calls"],
-	["/docs/guides/contract-function-calls.md", "/docs/contract-calls.md"],
 	["/docs/guides/decode-print-events", "/docs/print-events"],
-	["/docs/guides/decode-print-events.md", "/docs/print-events.md"],
 	["/docs/guides/read-contract-state", "/docs/contract-state"],
-	["/docs/guides/read-contract-state.md", "/docs/contract-state.md"],
 	["/docs/subgraphs-reference", "/docs/sdk#subgraphs-package"],
-	["/docs/subgraphs-reference.md", "/docs/sdk.md"],
 	["/docs/migrate-chainhook", "/docs/webhooks#coming-from-chainhook"],
 	["/docs/subscriptions", "/docs/webhooks"],
 	["/docs/deploy/railway", "/docs/deploy"],
@@ -72,23 +45,16 @@ export const DOCS_REDIRECTS: readonly DocsRedirect[] = [
 	["/docs/sinks/custom", "/docs/sinks#write-your-own-sink"],
 	["/docs/introduction", "/docs"],
 	["/docs/how-it-fits", "/docs#pick-a-product"],
-	["/docs/how-it-fits.md", "/docs/introduction.md"],
 	["/docs/quickstart", "/docs#quick-start"],
 	["/docs/self-host/upgrade", "/docs/self-host#upgrade"],
 	["/docs/self-host/production", "/docs/self-host"],
-	["/docs/self-host/production.md", "/docs/self-host.md"],
 	["/docs/self-host/hardware", "/docs/self-host"],
-	["/docs/self-host/hardware.md", "/docs/self-host.md"],
 	["/docs/subgraphs/handlers", "/docs/subgraphs"],
-	["/docs/subgraphs/handlers.md", "/docs/subgraphs.md"],
 	["/docs/subgraphs/reading", "/docs/subgraphs"],
-	["/docs/subgraphs/reading.md", "/docs/subgraphs.md"],
 	["/docs/subgraphs/hosted", "/docs/subgraphs"],
 	["/docs/webhooks/deliveries", "/docs/webhooks"],
-	["/docs/webhooks/deliveries.md", "/docs/webhooks.md"],
 	["/docs/webhooks/event-shapes", "/docs/webhooks#event-shapes"],
 	["/docs/devnet", "/docs/local-chain"],
-	["/docs/devnet.md", "/docs/local-chain.md"],
 	["/docs/changelog/archive", "/docs/changelog#older-releases"],
 	["/docs/contracts", "/docs/api-reference#list-contracts-by-trait"],
 	["/docs/pox5-events", "/docs/pox5"],
@@ -98,6 +64,29 @@ export const DOCS_REDIRECTS: readonly DocsRedirect[] = [
 	["/docs/workflows", "/docs/webhooks"],
 	["/docs/sentries", "/docs/webhooks"],
 ];
+
+function markdownDestination(destination: string): string {
+	const path = destination.split("#")[0] ?? destination;
+	return path === "/docs" ? "/docs/introduction.md" : `${path}.md`;
+}
+
+export function withMarkdownTwins(
+	redirects: readonly DocsRedirect[],
+): readonly DocsRedirect[] {
+	const taken = new Set(redirects.map(([source]) => source));
+	const twins: DocsRedirect[] = [];
+	for (const [source, destination] of redirects) {
+		if (source.endsWith(".md")) continue;
+		const twin = `${source}.md`;
+		const target = markdownDestination(destination);
+		if (taken.has(twin) || twin === target) continue;
+		twins.push([twin, target]);
+	}
+	return [...redirects, ...twins];
+}
+
+export const DOCS_REDIRECTS: readonly DocsRedirect[] =
+	withMarkdownTwins(HTML_REDIRECTS);
 
 export function docsRedirects() {
 	return DOCS_REDIRECTS.map(([source, destination]) => ({

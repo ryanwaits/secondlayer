@@ -63,6 +63,10 @@ const nextConfig: NextConfig = {
 					},
 				],
 			},
+			{
+				source: "/api/:path*",
+				headers: [{ key: "Cache-Control", value: "no-store" }],
+			},
 			// A new service worker ships on the next visit, not after a day in cache.
 			{
 				source: "/sw.js",
