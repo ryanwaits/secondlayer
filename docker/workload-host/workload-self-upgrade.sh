@@ -16,14 +16,24 @@
 # $WORKLOAD_STATE_DIR/bad-sha so it isn't retried until a newer sha is
 # deployed.
 #
+# Egress firewall: every run, after the checkout has settled on its final sha
+# (no-op, plain HEAD move, upgrade or rollback), docker-user-egress.sh from
+# the checkout is re-applied if its sha256 differs from
+# $WORKLOAD_STATE_DIR/egress_applied_sha256, so rule changes land without
+# re-provisioning. APP_SERVER_IP / APP_SERVER_IPV6 come from the env, then
+# the env file, else are resolved from APP_SERVER_URL's host (getent; IPv6
+# may be empty). A failed or unresolvable apply leaves the hash unrecorded
+# (retried next run) and fails the run, without touching the service.
+#
 # Usage (normally via the timer):
 #   docker/workload-host/workload-self-upgrade.sh
 #
 # Overridable via env (defaults are the production layout):
 #   WORKLOAD_CHECKOUT_DIR     /opt/secondlayer-workload/src
 #   WORKLOAD_ENV_FILE         /opt/secondlayer-workload/workload.env
-#                             (APP_SERVER_URL, GATEWAY_PORT are read from it
-#                             unless already set in the environment)
+#                             (APP_SERVER_URL, GATEWAY_PORT, APP_SERVER_IP,
+#                             APP_SERVER_IPV6 are read from it unless already
+#                             set in the environment)
 #   WORKLOAD_STATE_DIR        /var/lib/secondlayer-workload
 #   WORKLOAD_UPGRADE_LOCK     /run/secondlayer-workload-upgrade.lock
 #   WORKLOAD_HEALTH_URL       http://127.0.0.1:${GATEWAY_PORT:-8080}/healthz
@@ -45,6 +55,7 @@ HEALTH_TIMEOUT="${WORKLOAD_HEALTH_TIMEOUT:-60}"
 IDLE_TIMEOUT="${WORKLOAD_IDLE_TIMEOUT:-180}"
 BAD_SHA_FILE="$STATE_DIR/bad-sha"
 LAST_SEQ_FILE="$STATE_DIR/last_deploy_sequence"
+EGRESS_HASH_FILE="$STATE_DIR/egress_applied_sha256"
 SERVICE="secondlayer-workload"
 # Paths the running service depends on; a diff outside these needs no restart.
 RELEVANT_PATHS=(packages/workload packages/platform packages/shared packages/stacks docker/workload package.json bun.lock)
@@ -109,6 +120,53 @@ record_deploy_sequence() {
 	fi
 }
 
+app_server_host() {
+	local host="${APP_SERVER_URL#*://}"
+	host="${host%%/*}"
+	printf '%s\n' "${host%:*}"
+}
+
+# Re-apply docker-user-egress.sh from the checkout when it differs from the
+# last successfully applied copy.
+converge_egress() {
+	local script="$CHECKOUT/docker/workload-host/docker-user-egress.sh"
+	local hash applied="" host ipv4 ipv6
+	if [ ! -f "$script" ]; then
+		log "ERROR: $script missing, egress rules not converged"
+		return 1
+	fi
+	hash=$(sha256sum "$script" | awk '{print $1}')
+	if [ -f "$EGRESS_HASH_FILE" ]; then
+		applied=$(tr -d '[:space:]' <"$EGRESS_HASH_FILE")
+	fi
+	if [ "$hash" = "$applied" ]; then
+		return 0
+	fi
+
+	host=$(app_server_host)
+	ipv4="${APP_SERVER_IP:-$(env_file_value APP_SERVER_IP)}"
+	if [ -z "$ipv4" ] && [ -n "$host" ]; then
+		ipv4=$(getent ahostsv4 "$host" | awk 'NR==1{print $1}') || true
+	fi
+	if [ -z "$ipv4" ]; then
+		log "ERROR: cannot determine APP_SERVER_IP (env, $ENV_FILE, or resolving '$host'), egress rules NOT applied"
+		return 1
+	fi
+	ipv6="${APP_SERVER_IPV6:-$(env_file_value APP_SERVER_IPV6)}"
+	if [ -z "$ipv6" ] && [ -n "$host" ]; then
+		ipv6=$(getent ahostsv6 "$host" | awk '$1 !~ /^::ffff:/ {print $1; exit}') || true
+	fi
+
+	log "applying egress rules ${hash:0:12} (APP_SERVER_IP=$ipv4 APP_SERVER_IPV6=${ipv6:-none})"
+	if ! APP_SERVER_IP="$ipv4" APP_SERVER_IPV6="$ipv6" bash "$script"; then
+		log "ERROR: docker-user-egress.sh failed, egress rules NOT converged (retrying next run)"
+		return 1
+	fi
+	mkdir -p "$STATE_DIR"
+	printf '%s\n' "$hash" >"$EGRESS_HASH_FILE"
+	log "egress rules applied ${hash:0:12}"
+}
+
 # Everything runs inside main() so bash has parsed the whole script before the
 # first checkout: this file lives in the checkout it is about to move.
 main() {
@@ -121,6 +179,22 @@ main() {
 	APP_SERVER_URL="${APP_SERVER_URL:-$(env_file_value APP_SERVER_URL)}"
 	GATEWAY_PORT="${GATEWAY_PORT:-$(env_file_value GATEWAY_PORT)}"
 	HEALTH_URL="${WORKLOAD_HEALTH_URL:-http://127.0.0.1:${GATEWAY_PORT:-8080}/healthz}"
+
+	# Subshell keeps errexit live inside upgrade (it is ignored in `||`
+	# contexts) while still converging egress whatever upgrade returned.
+	local status=0
+	set +e
+	(
+		set -e
+		upgrade
+	)
+	status=$?
+	set -e
+	converge_egress || status=1
+	return "$status"
+}
+
+upgrade() {
 	if [ -z "$APP_SERVER_URL" ]; then
 		log "APP_SERVER_URL is not set (env or $ENV_FILE)"
 		return 1
