@@ -119,13 +119,20 @@ function withTransaction<T>(
 	return db.isTransaction ? fn(db) : db.transaction().execute(fn);
 }
 
+export const MAX_METER_QUANTITY: number = 1_000_000_000;
+
 function assertChargeInput(input: MeterInput): void {
 	if (!Object.prototype.hasOwnProperty.call(PRICES, input.unit)) {
 		throw new Error(`meter: unknown unit ${String(input.unit)}`);
 	}
-	if (!Number.isFinite(input.quantity) || input.quantity < 0) {
+	if (
+		!Number.isFinite(input.quantity) ||
+		input.quantity < 0 ||
+		input.quantity > MAX_METER_QUANTITY ||
+		Number(PRICES[input.unit]) * input.quantity > Number.MAX_SAFE_INTEGER
+	) {
 		throw new Error(
-			`meter: quantity must be a finite number >= 0, got ${input.quantity}`,
+			`meter: quantity must be a finite number in [0, ${MAX_METER_QUANTITY}], got ${input.quantity}`,
 		);
 	}
 }
@@ -255,6 +262,9 @@ export async function recordTopup(
 	db: Kysely<Database>,
 	input: TopupInput,
 ): Promise<{ balance: bigint }> {
+	if (input.usdMicros <= 0n) {
+		throw new Error(`meter: topup must be positive, got ${input.usdMicros}`);
+	}
 	const occurredAt = input.occurredAt ?? new Date();
 	return withTransaction(db, async (trx) => {
 		const { claimed } = await claimLedgerEntry(trx, {
@@ -288,6 +298,9 @@ export async function grantCredits(
 	db: Kysely<Database>,
 	input: GrantInput,
 ): Promise<{ granted: boolean; balance: bigint }> {
+	if (input.usdMicros <= 0n) {
+		throw new Error(`meter: grant must be positive, got ${input.usdMicros}`);
+	}
 	const occurredAt = input.occurredAt ?? new Date();
 	return withTransaction(db, async (trx) => {
 		const { claimed } = await claimLedgerEntry(trx, {

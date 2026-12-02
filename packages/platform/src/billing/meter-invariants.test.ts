@@ -7,14 +7,18 @@ import {
 	test,
 } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { getDb } from "@secondlayer/shared/db";
+import { getDb, sql } from "@secondlayer/shared/db";
 import {
 	creditCredits,
 	getCredits,
 	getMonthlyCreditsSpend,
+	recordCreditsSpend,
 } from "../db/queries/account-credits.ts";
 import { upsertCaps } from "../db/queries/account-spend-caps.ts";
-import { burnRateUsdMicros } from "../db/queries/usage-ledger.ts";
+import {
+	IdempotencyConflictError,
+	burnRateUsdMicros,
+} from "../db/queries/usage-ledger.ts";
 import { grantCredits, meter, recordRefund, recordTopup } from "./meter.ts";
 import { PRICES } from "./prices.ts";
 
@@ -39,6 +43,7 @@ afterEach(async () => {
 	if (!HAS_DB) return;
 	for (const table of [
 		"usage_ledger",
+		"usage_monthly_totals",
 		"account_credits",
 		"account_spend_caps",
 	] as const) {
@@ -331,3 +336,343 @@ describe.skipIf(!HAS_DB)("recordRefund", () => {
 		).rejects.toThrow(/refund must be positive/);
 	});
 });
+
+describe.skipIf(!HAS_DB)("Step 1 billing guards", () => {
+	test("backward month write never wipes newer month spend", async () => {
+		const july = new Date("2026-07-01T00:00:00Z");
+		const june = new Date("2026-06-30T23:59:59Z");
+		const august = new Date("2026-08-01T00:00:00Z");
+
+		await recordCreditsSpend(db, accountId, 50_000n, july);
+		await recordCreditsSpend(db, accountId, 10_000n, june);
+
+		const row = await db
+			.selectFrom("account_credits")
+			.select(["spent_month", "spent_month_usd_micros"])
+			.where("account_id", "=", accountId)
+			.executeTakeFirstOrThrow();
+		expect(row.spent_month).toBe("2026-07");
+		expect(BigInt(row.spent_month_usd_micros)).toBe(60_000n);
+		expect(await getMonthlyCreditsSpend(db, accountId, july)).toBe(60_000n);
+
+		await recordCreditsSpend(db, accountId, 20_000n, august);
+		expect(await getMonthlyCreditsSpend(db, accountId, august)).toBe(20_000n);
+	});
+
+	test("cross-account and cross-unit idempotency key collision throws", async () => {
+		const other = await db
+			.insertInto("accounts")
+			.values({ email: null, ghost: true })
+			.returning("id")
+			.executeTakeFirstOrThrow();
+		accountIds.push(other.id);
+
+		await creditCredits(db, accountId, 1_000_000n);
+		await creditCredits(db, other.id, 1_000_000n);
+		const key = randomUUID();
+
+		await meter(db, {
+			accountId,
+			unit: "archive.partition",
+			quantity: 1,
+			source: "test",
+			idempotencyKey: key,
+		});
+
+		await expect(
+			meter(db, {
+				accountId: other.id,
+				unit: "archive.partition",
+				quantity: 1,
+				source: "test",
+				idempotencyKey: key,
+			}),
+		).rejects.toThrow(IdempotencyConflictError);
+
+		await expect(
+			meter(db, {
+				accountId,
+				unit: "memory.gb_hour",
+				quantity: 1,
+				source: "test",
+				idempotencyKey: key,
+			}),
+		).rejects.toThrow(IdempotencyConflictError);
+
+		const replay = await meter(db, {
+			accountId,
+			unit: "archive.partition",
+			quantity: 1,
+			source: "test",
+			idempotencyKey: key,
+		});
+		expect(replay.debited).toBe(true);
+	});
+
+	test("recordTopup and grantCredits reject non-positive amounts", async () => {
+		for (const amount of [0n, -1n]) {
+			await expect(
+				recordTopup(db, {
+					accountId,
+					usdMicros: amount,
+					source: "test",
+					idempotencyKey: randomUUID(),
+				}),
+			).rejects.toThrow(/topup must be positive/);
+			await expect(
+				grantCredits(db, {
+					accountId,
+					usdMicros: amount,
+					source: "test",
+					idempotencyKey: randomUUID(),
+				}),
+			).rejects.toThrow(/grant must be positive/);
+		}
+	});
+
+	test("meter rejects oversized quantity", async () => {
+		await creditCredits(db, accountId, 1_000_000n);
+		for (const [unit, quantity] of [
+			["archive.partition.events", 1_000_000_000_001],
+			["memory.gb_hour", 1_000_000_001],
+		] as const) {
+			await expect(
+				meter(db, {
+					accountId,
+					unit,
+					quantity,
+					source: "test",
+					idempotencyKey: randomUUID(),
+				}),
+			).rejects.toThrow(/quantity/);
+		}
+	});
+});
+
+async function assertBillingConservation(targetAccountId: string) {
+	const { rows: balanceRows } = await sql<{
+		balance: string;
+		ledger_net: string;
+	}>`
+		SELECT
+			COALESCE((SELECT balance_usd_micros FROM account_credits WHERE account_id = ${targetAccountId}), 0) AS balance,
+			COALESCE((SELECT SUM(-debited_usd_micros) FROM usage_ledger WHERE account_id = ${targetAccountId}), 0) AS ledger_net
+	`.execute(db);
+	expect(BigInt(balanceRows[0]?.balance ?? "0")).toBe(
+		BigInt(balanceRows[0]?.ledger_net ?? "0"),
+	);
+
+	const { rows: totalsDrift } = await sql<{
+		unit: string;
+		month: string;
+	}>`
+		WITH ledger_totals AS (
+			SELECT unit, to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM') AS month, SUM(quantity) AS quantity
+			FROM usage_ledger
+			WHERE account_id = ${targetAccountId}
+			GROUP BY 1, 2
+		)
+		SELECT COALESCE(l.unit, t.unit) AS unit, COALESCE(l.month, t.month) AS month
+		FROM ledger_totals l
+		FULL OUTER JOIN usage_monthly_totals t
+			ON t.account_id = ${targetAccountId} AND t.unit = l.unit AND t.month = l.month
+		WHERE COALESCE(l.quantity, 0) <> COALESCE(t.quantity, 0)
+	`.execute(db);
+	expect(totalsDrift).toEqual([]);
+}
+
+describe.skipIf(!HAS_DB)(
+	"0228 billing invariant CHECKs and conservation",
+	() => {
+		test("all billing CHECK constraints are validated in pg_constraint", async () => {
+			const expected = [
+				"usage_ledger_debited_matches_amount_check",
+				"usage_ledger_unit_check",
+				"usage_ledger_quantity_nonnegative_check",
+				"usage_ledger_usd_micros_sign_check",
+				"usage_monthly_totals_quantity_nonnegative_check",
+				"usage_monthly_totals_month_format_check",
+				"account_credits_spent_month_usd_micros_nonnegative_check",
+				"account_credits_refill_pair_check",
+				"account_spend_caps_alert_threshold_pct_check",
+				"account_spend_caps_compute_cap_nonnegative_check",
+				"account_spend_caps_storage_cap_nonnegative_check",
+			];
+			const { rows } = await sql<{ conname: string; convalidated: boolean }>`
+			SELECT c.conname, c.convalidated
+			FROM pg_constraint c
+			JOIN pg_namespace n ON n.oid = c.connamespace
+			WHERE n.nspname = 'public' AND c.conname = ANY(${expected})
+		`.execute(db);
+			expect(rows.map((r) => r.conname).sort()).toEqual([...expected].sort());
+			expect(rows.every((r) => r.convalidated)).toBe(true);
+		});
+
+		test("usage_ledger rejects mismatched debited flag", async () => {
+			await expect(
+				db
+					.insertInto("usage_ledger")
+					.values({
+						account_id: accountId,
+						unit: "archive.partition",
+						quantity: 1,
+						usd_micros: "50000",
+						debited_usd_micros: "0",
+						debited: true,
+						source: "test",
+						idempotency_key: randomUUID(),
+					})
+					.execute(),
+			).rejects.toThrow(/usage_ledger_debited_matches_amount_check/);
+
+			await expect(
+				db
+					.insertInto("usage_ledger")
+					.values({
+						account_id: accountId,
+						unit: "rows.delivered",
+						quantity: 10,
+						usd_micros: "0",
+						debited_usd_micros: "0",
+						debited: false,
+						source: "test",
+						idempotency_key: randomUUID(),
+					})
+					.execute(),
+			).rejects.toThrow(/usage_ledger_debited_matches_amount_check/);
+		});
+
+		test("usage_monthly_totals rejects negative quantity and malformed month", async () => {
+			await expect(
+				db
+					.insertInto("usage_monthly_totals")
+					.values({
+						account_id: accountId,
+						unit: "rows.delivered",
+						month: "2026-06",
+						quantity: -1,
+					})
+					.execute(),
+			).rejects.toThrow(/usage_monthly_totals_quantity_nonnegative_check/);
+
+			for (const badMonth of ["2026-00", "2026-13", "26-06", "not-a-month"]) {
+				await expect(
+					db
+						.insertInto("usage_monthly_totals")
+						.values({
+							account_id: accountId,
+							unit: "rows.delivered",
+							month: badMonth,
+							quantity: 1,
+						})
+						.execute(),
+				).rejects.toThrow(/usage_monthly_totals_month_format_check/);
+			}
+		});
+
+		test("account_credits rejects negative spent_month_usd_micros and unpaired refill fields", async () => {
+			await expect(
+				db
+					.insertInto("account_credits")
+					.values({
+						account_id: accountId,
+						balance_usd_micros: "0",
+						spent_month: "2026-06",
+						spent_month_usd_micros: "-1",
+					})
+					.execute(),
+			).rejects.toThrow(
+				/account_credits_spent_month_usd_micros_nonnegative_check/,
+			);
+
+			await expect(
+				db
+					.insertInto("account_credits")
+					.values({
+						account_id: accountId,
+						balance_usd_micros: "0",
+						refill_below_usd_micros: "5000000",
+						refill_pack_usd: null,
+					})
+					.execute(),
+			).rejects.toThrow(/account_credits_refill_pair_check/);
+
+			await expect(
+				db
+					.insertInto("account_credits")
+					.values({
+						account_id: accountId,
+						balance_usd_micros: "0",
+						refill_below_usd_micros: null,
+						refill_pack_usd: 25,
+					})
+					.execute(),
+			).rejects.toThrow(/account_credits_refill_pair_check/);
+		});
+
+		test("account_spend_caps rejects out-of-range alert_threshold_pct and negative sub-caps", async () => {
+			for (const badPct of [0, 101]) {
+				await expect(
+					db
+						.insertInto("account_spend_caps")
+						.values({
+							account_id: accountId,
+							alert_threshold_pct: badPct,
+						})
+						.execute(),
+				).rejects.toThrow(/account_spend_caps_alert_threshold_pct_check/);
+			}
+
+			await expect(
+				db
+					.insertInto("account_spend_caps")
+					.values({
+						account_id: accountId,
+						compute_cap_cents: -1,
+					})
+					.execute(),
+			).rejects.toThrow(/account_spend_caps_compute_cap_nonnegative_check/);
+
+			await expect(
+				db
+					.insertInto("account_spend_caps")
+					.values({
+						account_id: accountId,
+						storage_cap_cents: -1,
+					})
+					.execute(),
+			).rejects.toThrow(/account_spend_caps_storage_cap_nonnegative_check/);
+		});
+
+		test("balance and monthly totals conserve across topups, grants, charges, partial debits, and refunds", async () => {
+			await recordTopup(db, {
+				accountId,
+				usdMicros: 100_000n,
+				source: "test",
+				idempotencyKey: randomUUID(),
+			});
+			await grantCredits(db, {
+				accountId,
+				usdMicros: 20_000n,
+				source: "test",
+				idempotencyKey: randomUUID(),
+			});
+			await partition(1);
+			await recordRefund(db, {
+				accountId,
+				usdMicros: 30_000n,
+				source: "test",
+				idempotencyKey: randomUUID(),
+			});
+			await meter(db, {
+				accountId,
+				unit: "memory.gb_hour",
+				quantity: 2,
+				source: "test",
+				idempotencyKey: randomUUID(),
+			});
+			await partition(1);
+			await assertBillingConservation(accountId);
+		});
+	},
+);

@@ -126,27 +126,31 @@ export async function recordCreditsSpend(
 	db: Kysely<Database>,
 	accountId: string,
 	usdMicros: bigint,
-	now: Date = new Date(),
+	now?: Date,
 ): Promise<void> {
-	const month = monthKey(now);
+	const monthExpr =
+		now === undefined
+			? sql<string>`to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM')`
+			: sql<string>`${monthKey(now)}`;
+	const updatedAtExpr = now === undefined ? sql<Date>`now()` : now;
 	await db
 		.insertInto("account_credits")
 		.values({
 			account_id: accountId,
 			balance_usd_micros: "0",
-			spent_month: month,
+			spent_month: monthExpr,
 			spent_month_usd_micros: usdMicros.toString(),
-			updated_at: now,
+			updated_at: updatedAtExpr,
 		})
 		.onConflict((oc) =>
 			oc.column("account_id").doUpdateSet({
-				spent_month: month,
+				spent_month: sql<string>`GREATEST(account_credits.spent_month, ${monthExpr})`,
 				spent_month_usd_micros: sql`CASE
-					WHEN account_credits.spent_month = ${month}
+					WHEN account_credits.spent_month IS NOT NULL AND account_credits.spent_month >= ${monthExpr}
 					THEN account_credits.spent_month_usd_micros + ${usdMicros.toString()}
 					ELSE ${usdMicros.toString()}
 				END`,
-				updated_at: now,
+				updated_at: updatedAtExpr,
 			}),
 		)
 		.execute();
@@ -155,15 +159,19 @@ export async function recordCreditsSpend(
 export async function getMonthlyCreditsSpend(
 	db: Kysely<Database>,
 	accountId: string,
-	now: Date = new Date(),
+	now?: Date,
 ): Promise<bigint> {
+	const monthExpr =
+		now === undefined
+			? sql<string>`to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM')`
+			: sql<string>`${monthKey(now)}`;
 	const row = await db
 		.selectFrom("account_credits")
-		.select(["spent_month", "spent_month_usd_micros"])
+		.select("spent_month_usd_micros")
 		.where("account_id", "=", accountId)
+		.where("spent_month", "=", monthExpr)
 		.executeTakeFirst();
-	if (!row || row.spent_month !== monthKey(now)) return 0n;
-	return BigInt(row.spent_month_usd_micros);
+	return row ? BigInt(row.spent_month_usd_micros) : 0n;
 }
 
 export type CreditsStopReason = "credits" | "cap";
@@ -180,7 +188,7 @@ export type AccountSpendState = {
 export async function accountSpendState(
 	db: Kysely<Database>,
 	accountId: string,
-	now: Date = new Date(),
+	now?: Date,
 ): Promise<AccountSpendState> {
 	const row = await db
 		.selectFrom("accounts")
@@ -196,6 +204,7 @@ export async function accountSpendState(
 			"account_credits.spent_month",
 			"account_credits.spent_month_usd_micros",
 			"account_spend_caps.monthly_cap_cents",
+			sql<string>`to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM')`.as("db_month"),
 		])
 		.where("accounts.id", "=", accountId)
 		.executeTakeFirst();
@@ -211,8 +220,12 @@ export async function accountSpendState(
 			stackBlock: null,
 		};
 	}
+	const expectedMonth = now === undefined ? row?.db_month : monthKey(now);
 	const spent =
-		row?.spent_month === monthKey(now) && row.spent_month_usd_micros != null
+		row != null &&
+		row.spent_month != null &&
+		row.spent_month === expectedMonth &&
+		row.spent_month_usd_micros != null
 			? BigInt(row.spent_month_usd_micros)
 			: 0n;
 	const overCap = isOverMonthlyCreditCap(spent, row?.monthly_cap_cents ?? null);
@@ -236,7 +249,7 @@ export async function accountSpendState(
 export async function getCreditsStatus(
 	db: Kysely<Database>,
 	accountId: string,
-	now: Date = new Date(),
+	now?: Date,
 ): Promise<{ ok: boolean; reason: CreditsStopReason | null }> {
 	const state = await accountSpendState(db, accountId, now);
 	return { ok: state.canRunStack, reason: state.stackBlock };
@@ -306,6 +319,7 @@ export type DueRefill = {
 	balanceUsdMicros: bigint;
 	belowUsdMicros: bigint;
 	packUsd: number;
+	refillPendingIntentId: string | null;
 };
 
 const REFILL_COOLDOWN_MS = 60 * 60 * 1000;
@@ -324,6 +338,7 @@ export async function listDueRefills(
 			"account_credits.balance_usd_micros",
 			"account_credits.refill_below_usd_micros",
 			"account_credits.refill_pack_usd",
+			"account_credits.refill_pending_intent_id",
 		])
 		.where("account_credits.refill_below_usd_micros", "is not", null)
 		.where("account_credits.refill_pack_usd", "is not", null)
@@ -349,9 +364,43 @@ export async function listDueRefills(
 				balanceUsdMicros: BigInt(row.balance_usd_micros),
 				belowUsdMicros: BigInt(row.refill_below_usd_micros),
 				packUsd: Number(row.refill_pack_usd),
+				refillPendingIntentId: row.refill_pending_intent_id ?? null,
 			},
 		];
 	});
+}
+
+export async function setRefillPendingIntent(
+	db: Kysely<Database>,
+	accountId: string,
+	intentId: string,
+): Promise<void> {
+	await db
+		.updateTable("account_credits")
+		.set({
+			refill_pending_intent_id: intentId,
+			updated_at: sql<Date>`now()`,
+		})
+		.where("account_id", "=", accountId)
+		.execute();
+}
+
+export async function clearRefillPendingIntent(
+	db: Kysely<Database>,
+	accountId: string,
+	intentId?: string,
+): Promise<void> {
+	let query = db
+		.updateTable("account_credits")
+		.set({
+			refill_pending_intent_id: null,
+			updated_at: sql<Date>`now()`,
+		})
+		.where("account_id", "=", accountId);
+	if (intentId !== undefined) {
+		query = query.where("refill_pending_intent_id", "=", intentId);
+	}
+	await query.execute();
 }
 
 /**

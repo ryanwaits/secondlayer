@@ -3,6 +3,16 @@ import { type Kysely, sql } from "kysely";
 import { monthKey } from "./account-credits.ts";
 import { type ServiceState, getServiceState } from "./hosted-stack-state.ts";
 
+export class IdempotencyConflictError extends Error {
+	readonly idempotencyKey: string;
+
+	constructor(idempotencyKey: string, detail: string) {
+		super(`meter: idempotency conflict for ${idempotencyKey}: ${detail}`);
+		this.name = "IdempotencyConflictError";
+		this.idempotencyKey = idempotencyKey;
+	}
+}
+
 export type LedgerEntry = {
 	accountId: string;
 	unit: string;
@@ -60,6 +70,12 @@ export async function claimLedgerEntry(
 		.selectAll()
 		.where("idempotency_key", "=", entry.idempotencyKey)
 		.executeTakeFirstOrThrow();
+	if (existing.account_id !== entry.accountId || existing.unit !== entry.unit) {
+		throw new IdempotencyConflictError(
+			entry.idempotencyKey,
+			`claimed for (${existing.account_id}, ${existing.unit}), got (${entry.accountId}, ${entry.unit})`,
+		);
+	}
 	return { row: existing, claimed: false };
 }
 
