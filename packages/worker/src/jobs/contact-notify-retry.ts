@@ -10,6 +10,7 @@ import { getErrorMessage, logger } from "@secondlayer/shared";
 import { getDb } from "@secondlayer/shared/db";
 import { notifyContact } from "@secondlayer/shared/email";
 import { getInstanceMode } from "@secondlayer/shared/mode";
+import { claimThenSend } from "./claim-then-send.ts";
 import { scheduleCron } from "./cron-schedule.ts";
 
 const INTERVAL_MS = 10 * 60 * 1000;
@@ -42,14 +43,33 @@ export async function retryUnnotifiedContacts(
 		.execute();
 	let sent = 0;
 	for (const { id, ...row } of rows) {
-		if (!(await notify(id, row))) continue;
-		await db
-			.updateTable("contact_requests")
-			.set({ notified_at: now })
-			.where("id", "=", id)
-			.where("notified_at", "is", null)
-			.execute();
-		sent++;
+		const release = async () => {
+			await db
+				.updateTable("contact_requests")
+				.set({ notified_at: null })
+				.where("id", "=", id)
+				.where("notified_at", "=", now)
+				.execute();
+		};
+		let delivered = false;
+		const ran = await claimThenSend({
+			claim: async () => {
+				const claimed = await db
+					.updateTable("contact_requests")
+					.set({ notified_at: now })
+					.where("id", "=", id)
+					.where("notified_at", "is", null)
+					.returning("id")
+					.executeTakeFirst();
+				return Boolean(claimed);
+			},
+			send: async () => {
+				delivered = await notify(id, row);
+				if (!delivered) await release();
+			},
+			release,
+		});
+		if (ran && delivered) sent++;
 	}
 	return sent;
 }

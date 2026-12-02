@@ -1,19 +1,27 @@
+import { logger } from "@secondlayer/shared";
+
 const inFlight = new Set<Promise<unknown>>();
 
-/**
- * Run `tick` once after `firstTickMs`, then every `intervalMs`. Returns the
- * stop function. Every run is tracked so shutdown can wait for it with
- * {@link settleInFlightTicks} instead of cutting a tick off mid-write.
- */
 export function scheduleCron(
 	tick: () => Promise<unknown>,
 	firstTickMs: number,
 	intervalMs: number,
 ): () => void {
+	let running = false;
 	const run = () => {
-		const pending = tick().catch(() => {});
+		if (running) {
+			logger.warn("Cron tick skipped (previous tick still in flight)");
+			return;
+		}
+		running = true;
+		const pending = Promise.resolve()
+			.then(() => tick())
+			.catch(() => {})
+			.finally(() => {
+				running = false;
+				inFlight.delete(pending);
+			});
 		inFlight.add(pending);
-		pending.finally(() => inFlight.delete(pending));
 	};
 	const initial = setTimeout(run, firstTickMs);
 	const interval = setInterval(run, intervalMs);
