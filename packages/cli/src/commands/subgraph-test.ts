@@ -1,20 +1,28 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { Index, resolveApiKey, resolveBaseUrl } from "@secondlayer/sdk";
+import { dirname, relative, resolve } from "node:path";
+import { Index, resolveBaseUrl } from "@secondlayer/sdk";
 import type { IndexContractCall, IndexEvent } from "@secondlayer/sdk";
 import {
-	DECODED_EVENT_TYPES,
-	type DecodedEventType,
-	VM_EVENT_TYPES,
-	type VmEventType,
-} from "@secondlayer/stacks/filters";
-import {
+	type FetchEventsSource,
+	SourceReadError,
+	type TestIndexClient,
 	runSubgraphTest as applySubgraphTest,
+	fetchSubgraphTestEvents,
 	toContractCallPayload,
 	toHandlerPayload,
 } from "@secondlayer/subgraphs/testing";
-import { error, info, printError, success, warn } from "../lib/output.ts";
+import { deriveVerification } from "@secondlayer/subgraphs/verification";
+import { isMerchantUrl } from "../lib/api-url.ts";
+import {
+	error,
+	info,
+	output,
+	printError,
+	success,
+	warn,
+} from "../lib/output.ts";
+import { resolveDataPlaneKey } from "../lib/resolve-auth.ts";
 
 export { toContractCallPayload, toHandlerPayload };
 
@@ -87,23 +95,6 @@ export function loadCassette(
 	return parsed;
 }
 
-function eventTypeFor(filter: { type: string }):
-	| DecodedEventType
-	| VmEventType
-	| null {
-	if (filter.type === "contract_deploy") {
-		return null;
-	}
-	const candidate = filter.type === "print_event" ? "print" : filter.type;
-	if (DECODED_EVENT_TYPES.includes(candidate as DecodedEventType)) {
-		return candidate as DecodedEventType;
-	}
-	if (VM_EVENT_TYPES.includes(candidate as VmEventType)) {
-		return candidate as VmEventType;
-	}
-	return null;
-}
-
 /** Where the metered reads this command makes actually go. Resolved through
  *  the SDK's own resolver so the message can never name a different endpoint
  *  than the one that was called. */
@@ -146,28 +137,31 @@ export function indexReadFailure(
 	const where = `reading source "${ctx.source}" (${range}) from ${ctx.apiUrl}`;
 	const offlineHint = `Replay a recorded cassette instead of reading: secondlayer subgraphs test ${ctx.file} --offline`;
 
+	const hosted = isMerchantUrl(ctx.apiUrl);
+	const credentialName = hosted ? "SECONDLAYER_API_KEY" : "INSTANCE_TOKEN";
+
 	if (status === 402) {
 		const details = e.body?.details as
 			| { oldest_seekable_height?: number }
 			| undefined;
+		const remedy = hosted
+			? "Index reads are metered against your monthly allowance and credits. Top up at https://www.secondlayer.tools/account/credits."
+			: `Set ${credentialName} to read older history.`;
 		return {
-			message: `Blocks ${ctx.fromHeight}–${ctx.toHeight} are below the free read window.`,
+			message: `Index read refused (HTTP 402) while ${where}.`,
 			hint: details?.oldest_seekable_height
-				? `Try --from ${details.oldest_seekable_height}, or add a paid API key (INSTANCE_TOKEN) to test against older history.`
-				: "Add a paid API key (INSTANCE_TOKEN) to test against older history.",
+				? `Try --from ${details.oldest_seekable_height}. ${remedy}`
+				: remedy,
 		};
 	}
 
 	if (status === 401 || status === 403) {
-		// The credential and endpoint come from INSTANCE_TOKEN / SECONDLAYER_API_URL for
-		// this read exactly as they do for `subgraphs deploy`, so say which one
-		// is missing rather than asserting the key is bad.
-		const credential = resolveApiKey()
-			? "INSTANCE_TOKEN is set in this shell"
-			: "no INSTANCE_TOKEN is set in this shell";
+		const credential = resolveDataPlaneKey()
+			? `${credentialName} is set in this shell`
+			: `no ${credentialName} is set in this shell`;
 		return {
 			message: `Index read rejected (HTTP ${status}) while ${where}.`,
-			hint: `${credential}. This read uses the same SECONDLAYER_API_URL + INSTANCE_TOKEN pair as \`secondlayer subgraphs deploy\` — confirm both point at the instance you deployed to (\`secondlayer status\`), then retry. ${offlineHint}`,
+			hint: `${credential}. This read uses the same SECONDLAYER_API_URL + ${credentialName} pair as \`secondlayer subgraphs deploy\` — confirm both point at the instance you deployed to (\`secondlayer status\`), then retry. ${offlineHint}`,
 		};
 	}
 
@@ -205,6 +199,17 @@ export interface SubgraphTestOptions {
 	record?: boolean;
 	offline?: boolean;
 	limit?: string;
+	recent?: string;
+	json?: boolean;
+}
+
+function parsePositiveInt(flag: string, value: string): number {
+	const n = Number(value);
+	if (!Number.isInteger(n) || n < 1) {
+		error(`${flag} must be a positive integer.`);
+		process.exit(1);
+	}
+	return n;
 }
 
 export async function runSubgraphTest(
@@ -217,44 +222,49 @@ export async function runSubgraphTest(
 		process.exit(1);
 	}
 
-	const { readFile } = await import("node:fs/promises");
-	const { bundleSubgraphCode } = await import("@secondlayer/bundler");
+	const recent = options.recent
+		? parsePositiveInt("--recent", options.recent)
+		: undefined;
 
-	const source = await readFile(absPath, "utf8");
-	const bundled = await bundleSubgraphCode(source);
-	const sources = (bundled.sources ?? {}) as Record<
+	const { readFile } = await import("node:fs/promises");
+	const { loadSubgraphDefinition } = await import("./subgraphs.ts");
+	const { withDerivedAbis } = await import("../lib/derive-abi.ts");
+
+	const raw = await readFile(absPath, "utf8");
+	const { source } = options.offline
+		? { source: raw }
+		: await withDerivedAbis(raw);
+	const { mod, bundled } = await loadSubgraphDefinition(
+		source,
+		relative(process.cwd(), absPath),
+	);
+	const sources = (bundled.sources ?? {}) as unknown as Record<
 		string,
-		{
-			type: string;
-			contractId?: string | string[];
-			topic?: string;
-			functionName?: string;
-		}
+		FetchEventsSource
 	>;
 	const filterHash = filterHashOf(sources);
 
-	// Handlers must come from the LOCAL file — running the deployed bundle
-	// would defeat the purpose.
-	const mod = (await import(`${absPath}?t=${Date.now()}`)) as {
-		default?: { handlers?: Record<string, unknown>; schema?: unknown };
-	};
-	const def = mod.default;
+	const def = mod.default ?? mod;
 	if (!def?.handlers || !def.schema) {
 		error(
 			"File must default-export a defineSubgraph() definition with handlers and schema.",
 		);
 		process.exit(1);
 	}
+	const determinism = deriveVerification(
+		{ sources: bundled.sources as never, backfillMode: def.backfillMode },
+		bundled.findings,
+	);
 
-	const cached = loadCassette(bundled.name, filterHash);
+	const cached = recent ? null : loadCassette(bundled.name, filterHash);
 	if (cached && "stale" in cached) {
 		warn(`Cassette discarded (${cached.stale}) — re-recording.`);
 	}
 	const usable = cached && !("stale" in cached) ? cached : null;
 
 	let events: Record<string, CassetteRow[]>;
-	let fromHeight: number;
-	let toHeight: number;
+	let fromHeight: number | undefined;
+	let toHeight: number | undefined;
 
 	if (usable && options.offline !== false && !options.from) {
 		info(
@@ -270,109 +280,60 @@ export async function runSubgraphTest(
 			);
 			process.exit(1);
 		}
-		if (!options.from) {
-			error(
-				"--from <height> is required for the first run (Index reads are metered). Later runs replay the cassette.",
-			);
-			process.exit(1);
-		}
-		fromHeight = Number(options.from);
-		// Bounded by default: an unbounded sweep from a genesis height would
-		// bill for the whole chain.
-		toHeight = options.to ? Number(options.to) : fromHeight + 100;
-		if (!Number.isInteger(fromHeight) || !Number.isInteger(toHeight)) {
-			error("--from/--to must be integers.");
-			process.exit(1);
-		}
-		const limit = options.limit ? Number(options.limit) : 500;
-
-		const index = new Index();
-		events = {};
-		let sourcesTested = 0;
-		for (const [name, filter] of Object.entries(sources)) {
-			if (filter.type === "contract_call") {
-				sourcesTested++;
-				info(
-					`Fetching ${name} (contract_call) blocks ${fromHeight}–${toHeight}…`,
+		if (!recent) {
+			if (!options.from) {
+				error(
+					"--from <height> or --recent <n> is required for the first run (Index reads are metered). Later runs replay the cassette.",
 				);
-				try {
-					const envelope = await index.contractCalls.list({
-						...(filter.contractId
-							? {
-									contractId: Array.isArray(filter.contractId)
-										? filter.contractId
-										: filter.contractId,
-								}
-							: {}),
-						...(filter.functionName
-							? { functionName: filter.functionName }
-							: {}),
-						fromHeight,
-						toHeight,
-						limit,
-					});
-					events[name] = envelope.contract_calls;
-				} catch (err) {
-					const failure = indexReadFailure(err, {
-						source: name,
-						fromHeight,
-						toHeight,
-						apiUrl: indexApiUrl(),
-						file,
-					});
-					printError(failure.message, { hint: failure.hint });
-					process.exit(1);
-				}
-				continue;
+				process.exit(1);
 			}
-
-			const eventType = eventTypeFor(filter);
-			if (eventType === null) {
-				warn(
-					filter.type === "contract_deploy"
-						? `source "${name}" (contract_deploy) has no Index list endpoint — skipped.`
-						: `source "${name}" (${filter.type}) is not readable from Index — skipped.`,
-				);
-				continue;
-			}
-			sourcesTested++;
-			info(`Fetching ${name} (${eventType}) blocks ${fromHeight}–${toHeight}…`);
-			try {
-				const envelope = await index.events.list({
-					eventType,
-					...(filter.contractId
-						? {
-								contractId: Array.isArray(filter.contractId)
-									? filter.contractId
-									: filter.contractId,
-							}
-						: {}),
-					fromHeight,
-					toHeight,
-					limit,
-				});
-				events[name] = envelope.events;
-			} catch (err) {
-				const failure = indexReadFailure(err, {
-					source: name,
-					fromHeight,
-					toHeight,
-					apiUrl: indexApiUrl(),
-					file,
-				});
-				printError(failure.message, { hint: failure.hint });
+			fromHeight = Number(options.from);
+			toHeight = options.to ? Number(options.to) : fromHeight + 100;
+			if (!Number.isInteger(fromHeight) || !Number.isInteger(toHeight)) {
+				error("--from/--to must be integers.");
 				process.exit(1);
 			}
 		}
+		const limit = options.limit ? Number(options.limit) : 500;
 
-		if (sourcesTested === 0) {
+		let fetched: Awaited<ReturnType<typeof fetchSubgraphTestEvents>>;
+		try {
+			fetched = await fetchSubgraphTestEvents({
+				index: new Index() as unknown as TestIndexClient,
+				sources,
+				fromHeight,
+				toHeight,
+				limit,
+				recent,
+				onFetch: (name, label) => info(`Fetching ${name} (${label})…`),
+			});
+		} catch (err) {
+			if (!(err instanceof SourceReadError)) throw err;
+			const failure = indexReadFailure(err.cause, {
+				source: err.source,
+				fromHeight: fromHeight ?? 0,
+				toHeight: toHeight ?? 0,
+				apiUrl: indexApiUrl(),
+				file,
+			});
+			printError(failure.message, { hint: failure.hint });
+			process.exit(1);
+		}
+		for (const skip of fetched.skipped) warn(skip.reason);
+		events = fetched.events as Record<string, CassetteRow[]>;
+
+		if (fetched.sourcesTested === 0) {
 			error(
 				"No sources were tested — every source is unreadable from Index (e.g. contract_deploy has no list endpoint).",
 			);
 			process.exit(1);
 		}
 
-		if (options.record !== false) {
+		if (
+			options.record !== false &&
+			fromHeight !== undefined &&
+			toHeight !== undefined
+		) {
 			const cassette: Cassette = {
 				decoderVersion: DECODER_VERSION,
 				filterHash,
@@ -393,10 +354,7 @@ export async function runSubgraphTest(
 	}
 
 	for (const name of Object.keys(events)) {
-		const handler =
-			(def.handlers as Record<string, unknown>)[name] ??
-			(def.handlers as Record<string, unknown>)["*"];
-		if (typeof handler !== "function") {
+		if (typeof (def.handlers as Record<string, unknown>)[name] !== "function") {
 			warn(`source "${name}": no handler — skipped.`);
 		}
 	}
@@ -408,36 +366,58 @@ export async function runSubgraphTest(
 		events: events as Parameters<typeof applySubgraphTest>[0]["events"],
 	});
 
-	info("");
-	for (const table of result.tables) {
-		info(`  ${table.name.padEnd(24)} ${String(table.rows).padStart(6)} rows`);
-		const sample = table.sampleRow;
-		if (sample) {
-			const preview = Object.entries(sample)
-				.filter(([k]) => !k.startsWith("_"))
-				.slice(0, 4)
-				.map(([k, v]) => `${k}=${String(v).slice(0, 24)}`)
-				.join("  ");
-			info(`  ${"".padEnd(24)} ${preview}`);
-		}
-	}
-	info("");
+	const range =
+		fromHeight !== undefined && toHeight !== undefined
+			? `blocks ${fromHeight}–${toHeight}`
+			: `newest ${recent} rows per source`;
+	const failed = result.code !== "NO_EVENTS" && !result.ok;
 
-	if (result.code === "NO_EVENTS") {
-		warn(
-			result.hint ??
-				`No events matched these sources in blocks ${fromHeight}–${toHeight}. Widen the range (--to) or check the source filters.`,
-		);
-		return;
-	}
-	if (result.code === "EMPTY_MAPPING" || !result.ok) {
-		error(
-			result.hint ??
-				`${result.matched} event${result.matched === 1 ? "" : "s"} applied, but NO rows were written — the shape of the field-mapping bug that shipped a 0-row subgraph. Check your handler's field names against the payload.`,
-		);
-		process.exit(1);
-	}
-	success(
-		`${result.matched} event${result.matched === 1 ? "" : "s"} → ${result.written} row${result.written === 1 ? "" : "s"} across ${result.tables.length} table${result.tables.length === 1 ? "" : "s"} (blocks ${fromHeight}–${toHeight})`,
-	);
+	output({
+		json: options.json,
+		data: { ...result, range, determinism },
+		human: () => {
+			info("");
+			for (const table of result.tables) {
+				info(
+					`  ${table.name.padEnd(24)} ${String(table.rows).padStart(6)} rows`,
+				);
+				const sample = table.sampleRow;
+				if (sample) {
+					const preview = Object.entries(sample)
+						.filter(([k]) => !k.startsWith("_"))
+						.slice(0, 4)
+						.map(([k, v]) => `${k}=${String(v).slice(0, 24)}`)
+						.join("  ");
+					info(`  ${"".padEnd(24)} ${preview}`);
+				}
+			}
+			info("");
+			for (const e of result.errors ?? []) {
+				error(
+					`handler ${e.source} threw at block ${e.blockHeight} (${e.txId}): ${e.error}`,
+				);
+			}
+			if (determinism.reasons.length > 0) {
+				warn(
+					`Verification ${determinism.level}: ${determinism.reasons.join("; ")}`,
+				);
+			}
+			if (result.code === "NO_EVENTS") {
+				warn(
+					result.hint ??
+						`No events matched these sources in ${range}. Widen the range or check the source filters.`,
+				);
+			} else if (failed) {
+				error(
+					result.hint ??
+						`${result.matched} event${result.matched === 1 ? "" : "s"} applied, but NO rows were written — the shape of the field-mapping bug that shipped a 0-row subgraph. Check your handler's field names against the payload.`,
+				);
+			} else {
+				success(
+					`${result.matched} event${result.matched === 1 ? "" : "s"} → ${result.written} row${result.written === 1 ? "" : "s"} across ${result.tables.length} table${result.tables.length === 1 ? "" : "s"} (${range})`,
+				);
+			}
+		},
+	});
+	if (failed) process.exit(1);
 }

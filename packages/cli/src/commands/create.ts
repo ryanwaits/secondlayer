@@ -1,12 +1,15 @@
 import { readFileSync } from "node:fs";
 import { SecondLayer } from "@secondlayer/sdk";
-import type { CreateWebhookRequest } from "@secondlayer/sdk";
+import type {
+	CreateWebhookRequest,
+	CreateWebhookResponse,
+} from "@secondlayer/sdk";
 import {
 	type ChainTrigger,
 	ChainTriggerSchema,
 } from "@secondlayer/shared/schemas/webhooks";
 import type { Command } from "commander";
-import { blue, error, info, success } from "../lib/output.ts";
+import { blue, error, info, output, success } from "../lib/output.ts";
 import { resolveHostedAuth } from "../lib/resolve-auth.ts";
 
 export interface CreateWebhookOptions {
@@ -15,6 +18,7 @@ export interface CreateWebhookOptions {
 	trigger?: string[];
 	triggersFile?: string;
 	format?: string;
+	json?: boolean;
 }
 
 /**
@@ -102,8 +106,7 @@ export async function createChainWebhook(
 	}
 
 	const sl = await getWebhookClient();
-	let webhookId: string;
-	let signingSecret: string;
+	let created: CreateWebhookResponse;
 	try {
 		const res = await sl.webhooks.create({
 			name,
@@ -113,9 +116,8 @@ export async function createChainWebhook(
 				"standard-webhooks") as CreateWebhookRequest["format"],
 			...(authConfig ? { authConfig } : {}),
 		} as CreateWebhookRequest);
-		webhookId = res.webhook.id;
-		signingSecret = res.signingSecret;
-		success(`Webhook provisioned: ${blue(webhookId)}`);
+		created = res;
+		success(`Webhook provisioned: ${blue(res.webhook.id)}`);
 	} catch (err) {
 		error(
 			`Webhook provisioning failed: ${err instanceof Error ? err.message : String(err)}`,
@@ -123,12 +125,25 @@ export async function createChainWebhook(
 		process.exit(1);
 	}
 
-	info(`Signing secret (store securely): ${signingSecret}`);
-
-	console.log();
-	success(
-		`Done. Next:\n  View deliveries:\n  secondlayer webhooks get ${name}`,
-	);
+	const { webhook, signingSecret } = created;
+	output({
+		json: opts.json,
+		data: {
+			id: webhook.id,
+			name: webhook.name,
+			url: webhook.url,
+			status: webhook.status,
+			signingSecret,
+			triggers: webhook.triggers,
+		},
+		human: () => {
+			info(`Signing secret (store securely): ${signingSecret}`);
+			console.log();
+			success(
+				`Done. Next:\n  View deliveries:\n  secondlayer webhooks get ${name}`,
+			);
+		},
+	});
 }
 
 export async function getWebhookClient(): Promise<SecondLayer> {
@@ -152,6 +167,7 @@ export function addWebhooksCreateCommand(parent: Command): void {
 		)
 		.option("--triggers-file <path>", "Chain triggers as a JSON array file")
 		.option("--format <format>", "Delivery format (default standard-webhooks)")
+		.option("--json", "Output the created webhook as JSON")
 		.addHelpText(
 			"after",
 			`

@@ -14,7 +14,7 @@ import { error as logError, note, output, writeData } from "../lib/output.ts";
 import {
 	isOssMode,
 	resolveApiUrl,
-	resolveEnvKey,
+	resolveDataPlaneKey,
 } from "../lib/resolve-auth.ts";
 
 export function registerContextCommand(program: Command): void {
@@ -27,7 +27,7 @@ export function registerContextCommand(program: Command): void {
 		.action(async (o: { json?: boolean }) => {
 			try {
 				const apiUrl = resolveApiUrl();
-				const apiKey = resolveEnvKey();
+				const apiKey = resolveDataPlaneKey();
 				const sl = new SecondLayer({ baseUrl: apiUrl, apiKey });
 				const snapshot = await sl.context();
 

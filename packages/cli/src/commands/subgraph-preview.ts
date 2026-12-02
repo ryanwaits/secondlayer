@@ -1,32 +1,24 @@
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-import {
-	Index,
-	type IndexContractCall,
-	type IndexEvent,
-	resolveBaseUrl,
-} from "@secondlayer/sdk";
-import {
-	DECODED_EVENT_TYPES,
-	type DecodedEventType,
-} from "@secondlayer/stacks/filters";
+import { relative, resolve } from "node:path";
+import { Index, resolveBaseUrl } from "@secondlayer/sdk";
 import {
 	type EventTrace,
+	type FetchEventsSource,
+	SourceReadError,
 	type SubgraphTestResult,
+	type TestIndexClient,
 	runSubgraphTest as applySubgraphTest,
+	fetchSubgraphTestEvents,
 } from "@secondlayer/subgraphs/testing";
-import { error, info, printError, success, warn } from "../lib/output.ts";
+import {
+	error,
+	info,
+	output,
+	printError,
+	success,
+	warn,
+} from "../lib/output.ts";
 import { indexReadFailure } from "./subgraph-test.ts";
-
-type CassetteRow = IndexEvent | IndexContractCall;
-
-function eventTypeFor(filter: { type: string }): DecodedEventType | null {
-	if (filter.type === "contract_deploy") return null;
-	const candidate = filter.type === "print_event" ? "print" : filter.type;
-	return DECODED_EVENT_TYPES.includes(candidate as DecodedEventType)
-		? (candidate as DecodedEventType)
-		: null;
-}
 
 /** Format one event's IN/OUT lines (exported for unit tests). */
 export function formatEventTrace(t: EventTrace): string[] {
@@ -65,6 +57,7 @@ export interface SubgraphPreviewOptions {
 	from?: string;
 	to?: string;
 	sample?: string;
+	json?: boolean;
 }
 
 export async function runSubgraphPreview(
@@ -94,29 +87,20 @@ export async function runSubgraphPreview(
 	}
 
 	const { readFile } = await import("node:fs/promises");
-	const { bundleSubgraphCode } = await import("@secondlayer/bundler");
-
+	const { loadSubgraphDefinition } = await import("./subgraphs.ts");
 	const { withDerivedAbis } = await import("../lib/derive-abi.ts");
+
 	const { source } = await withDerivedAbis(await readFile(absPath, "utf8"));
-	const bundled = await bundleSubgraphCode(source);
-	const sources = (bundled.sources ?? {}) as Record<
+	const { mod, bundled } = await loadSubgraphDefinition(
+		source,
+		relative(process.cwd(), absPath),
+	);
+	const sources = (bundled.sources ?? {}) as unknown as Record<
 		string,
-		{
-			type: string;
-			contractId?: string | string[];
-			topic?: string;
-			functionName?: string;
-		}
+		FetchEventsSource
 	>;
 
-	const mod = (await import(`${absPath}?t=${Date.now()}`)) as {
-		default?: {
-			handlers?: Record<string, unknown>;
-			schema?: unknown;
-			sources?: Record<string, unknown>;
-		};
-	};
-	const def = mod.default;
+	const def = mod.default ?? mod;
 	if (!def?.schema) {
 		error(
 			"File must default-export a defineSubgraph() definition with schema.",
@@ -125,121 +109,85 @@ export async function runSubgraphPreview(
 	}
 	const handlers = (def.handlers ?? {}) as Record<string, unknown>;
 
-	const index = new Index();
-	const events: Record<string, CassetteRow[]> = {};
-	let sourcesTested = 0;
-	for (const [name, filter] of Object.entries(sources)) {
-		if (filter.type === "contract_call") {
-			sourcesTested++;
-			info(
-				`Fetching ${name} (contract_call) blocks ${fromHeight}–${toHeight} (sample ${sample})…`,
-			);
-			try {
-				const envelope = await index.contractCalls.list({
-					...(filter.contractId
-						? {
-								contractId: Array.isArray(filter.contractId)
-									? filter.contractId
-									: filter.contractId,
-							}
-						: {}),
-					...(filter.functionName ? { functionName: filter.functionName } : {}),
-					fromHeight,
-					toHeight,
-					limit: sample,
-				});
-				events[name] = envelope.contract_calls.slice(0, sample);
-			} catch (err) {
-				const failure = indexReadFailure(err, {
-					source: name,
-					fromHeight,
-					toHeight,
-					apiUrl: resolveBaseUrl(),
-					file,
-				});
-				printError(failure.message, { hint: failure.hint });
-				process.exit(1);
-			}
-			continue;
-		}
-
-		const eventType = eventTypeFor(filter);
-		if (eventType === null) {
-			warn(
-				filter.type === "contract_deploy"
-					? `source "${name}" (contract_deploy) has no Index list endpoint — skipped.`
-					: `source "${name}" (${filter.type}) is not readable from Index — skipped.`,
-			);
-			continue;
-		}
-		sourcesTested++;
-		info(
-			`Fetching ${name} (${eventType}) blocks ${fromHeight}–${toHeight} (sample ${sample})…`,
-		);
-		try {
-			const envelope = await index.events.list({
-				eventType,
-				...(filter.contractId
-					? {
-							contractId: Array.isArray(filter.contractId)
-								? filter.contractId
-								: filter.contractId,
-						}
-					: {}),
-				fromHeight,
-				toHeight,
-				limit: sample,
-			});
-			events[name] = envelope.events.slice(0, sample);
-		} catch (err) {
-			const failure = indexReadFailure(err, {
-				source: name,
-				fromHeight,
-				toHeight,
-				apiUrl: resolveBaseUrl(),
-				file,
-			});
-			printError(failure.message, { hint: failure.hint });
-			process.exit(1);
-		}
+	let fetched: Awaited<ReturnType<typeof fetchSubgraphTestEvents>>;
+	try {
+		fetched = await fetchSubgraphTestEvents({
+			index: new Index() as unknown as TestIndexClient,
+			sources,
+			fromHeight,
+			toHeight,
+			limit: sample,
+			onFetch: (name, label) =>
+				info(`Fetching ${name} (${label}, sample ${sample})…`),
+		});
+	} catch (err) {
+		if (!(err instanceof SourceReadError)) throw err;
+		const failure = indexReadFailure(err.cause, {
+			source: err.source,
+			fromHeight,
+			toHeight,
+			apiUrl: resolveBaseUrl(),
+			file,
+		});
+		printError(failure.message, { hint: failure.hint });
+		process.exit(1);
 	}
+	for (const skip of fetched.skipped) warn(skip.reason);
 
-	if (sourcesTested === 0) {
+	if (fetched.sourcesTested === 0) {
 		error(
 			"No sources were tested — every source is unreadable from Index (e.g. contract_deploy has no list endpoint).",
 		);
 		process.exit(1);
 	}
 
+	const events = Object.fromEntries(
+		Object.entries(fetched.events).map(([name, rows]) => [
+			name,
+			rows.slice(0, sample),
+		]),
+	);
+
 	const result = await applySubgraphTest({
 		schema: def.schema as Parameters<typeof applySubgraphTest>[0]["schema"],
 		handlers,
 		sources: sources as Parameters<typeof applySubgraphTest>[0]["sources"],
-		events: events as Parameters<typeof applySubgraphTest>[0]["events"],
+		events,
 		trace: true,
 	});
 
-	info("");
-	for (const line of formatPreviewReport(result)) {
-		if (line.startsWith("warn:")) warn(line.slice("warn: ".length));
-		else info(line);
-	}
-	info("");
-
-	if (result.code === "NO_EVENTS") {
-		warn(
-			result.hint ??
-				`No events matched these sources in blocks ${fromHeight}–${toHeight}.`,
-		);
-		return;
-	}
-	if (result.code === "EMPTY_MAPPING" || !result.ok) {
-		error(
-			result.hint ?? "At least one matched event wrote 0 rows — empty mapping.",
-		);
-		process.exit(1);
-	}
-	success(
-		`${result.matched} event${result.matched === 1 ? "" : "s"} → ${result.written} row${result.written === 1 ? "" : "s"} (preview sample)`,
-	);
+	const failed = result.code !== "NO_EVENTS" && !result.ok;
+	output({
+		json: options.json,
+		data: { ...result, range: `blocks ${fromHeight}–${toHeight}` },
+		human: () => {
+			info("");
+			for (const line of formatPreviewReport(result)) {
+				if (line.startsWith("warn:")) warn(line.slice("warn: ".length));
+				else info(line);
+			}
+			info("");
+			for (const e of result.errors ?? []) {
+				error(
+					`handler ${e.source} threw at block ${e.blockHeight} (${e.txId}): ${e.error}`,
+				);
+			}
+			if (result.code === "NO_EVENTS") {
+				warn(
+					result.hint ??
+						`No events matched these sources in blocks ${fromHeight}–${toHeight}.`,
+				);
+			} else if (failed) {
+				error(
+					result.hint ??
+						"At least one matched event wrote 0 rows — empty mapping.",
+				);
+			} else {
+				success(
+					`${result.matched} event${result.matched === 1 ? "" : "s"} → ${result.written} row${result.written === 1 ? "" : "s"} (preview sample)`,
+				);
+			}
+		},
+	});
+	if (failed) process.exit(1);
 }

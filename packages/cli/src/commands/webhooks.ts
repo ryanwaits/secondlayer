@@ -760,15 +760,8 @@ Examples:
 		.option("--json", "Output as JSON")
 		.action(async (idOrName: string, options: TestOptions) => {
 			try {
-				const signingSecret = resolveSigningSecret(options);
 				const client = await getWebhookClient();
 				const { detail } = await resolveWebhookRef(client, idOrName);
-				const row = representativeRow(detail);
-				const fixture = buildWebhookTestFixture({
-					webhook: detail,
-					row,
-					signingSecret,
-				});
 
 				// --post (default): server builds for the real format, SSRF-guards,
 				// and LOGS the delivery. --local: legacy client-side POST (no log,
@@ -783,6 +776,14 @@ Examples:
 					console.log(JSON.stringify(result, null, 2));
 					return;
 				}
+
+				const signingSecret = resolveSigningSecret(options);
+				const row = representativeRow(detail);
+				const fixture = buildWebhookTestFixture({
+					webhook: detail,
+					row,
+					signingSecret,
+				});
 
 				let postResult: { status: number; body: string } | null = null;
 				if (options.post && options.local) {

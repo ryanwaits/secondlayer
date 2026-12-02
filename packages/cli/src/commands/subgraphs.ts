@@ -150,17 +150,63 @@ export async function loadSubgraphDefinition(
 	return { mod: await import(url), bundled };
 }
 
+type PackageManager = "bun" | "pnpm" | "yarn" | "npm";
+
+const PACKAGE_MANAGER_LOCKFILES: ReadonlyArray<[string, PackageManager]> = [
+	["bun.lock", "bun"],
+	["bun.lockb", "bun"],
+	["pnpm-lock.yaml", "pnpm"],
+	["yarn.lock", "yarn"],
+	["package-lock.json", "npm"],
+];
+
+const PACKAGE_MANAGER_COMMANDS: Record<
+	PackageManager,
+	{ exec: string[]; install: string[]; addDev: string }
+> = {
+	bun: { exec: ["bunx"], install: ["bun", "install"], addDev: "bun add -d" },
+	pnpm: {
+		exec: ["pnpm", "exec"],
+		install: ["pnpm", "install"],
+		addDev: "pnpm add -D",
+	},
+	yarn: { exec: ["yarn"], install: ["yarn", "install"], addDev: "yarn add -D" },
+	npm: { exec: ["npx"], install: ["npm", "install"], addDev: "npm install -D" },
+};
+
+/** The project's package manager: its lockfile, else the runtime running the CLI. */
+export function detectPackageManager(
+	dir: string,
+	runtimeIsBun = Boolean(process.versions.bun),
+): PackageManager {
+	for (const [lockfile, manager] of PACKAGE_MANAGER_LOCKFILES) {
+		if (existsSync(join(dir, lockfile))) return manager;
+	}
+	return runtimeIsBun ? "bun" : "npm";
+}
+
 async function typecheckHandler(absPath: string): Promise<void> {
+	const manager =
+		PACKAGE_MANAGER_COMMANDS[detectPackageManager(dirname(absPath))];
 	await new Promise<void>((res, rej) => {
+		const [command = "npx", ...execArgs] = manager.exec;
 		const child = spawn(
-			"bunx",
-			["tsc", "--noEmit", "--allowJs", "--target", "es2022", absPath],
+			command,
+			[
+				...execArgs,
+				"tsc",
+				"--noEmit",
+				"--allowJs",
+				"--target",
+				"es2022",
+				absPath,
+			],
 			{ stdio: "inherit" },
 		);
 		child.on("error", (err) =>
 			rej(
 				new Error(
-					`Failed to run tsc — install typescript (\`bun add -d typescript\`) or drop --strict. (${err.message})`,
+					`Failed to run tsc — install typescript (\`${manager.addDev} typescript\`) or drop --strict. (${err.message})`,
 				),
 			),
 		);
@@ -526,9 +572,11 @@ export function ensureScaffoldPackageJson(dir: string): void {
 
 export type ScaffoldDependencyInstaller = (dir: string) => Promise<void>;
 
-async function runBunInstall(dir: string): Promise<void> {
+async function runPackageInstall(dir: string): Promise<void> {
+	const manager = detectPackageManager(dir);
+	const [command = "npm", ...args] = PACKAGE_MANAGER_COMMANDS[manager].install;
 	await new Promise<void>((resolvePromise, reject) => {
-		const proc = spawn("bun", ["install"], {
+		const proc = spawn(command, args, {
 			cwd: dir,
 			stdio: "inherit",
 		});
@@ -540,10 +588,10 @@ async function runBunInstall(dir: string): Promise<void> {
 				return;
 			}
 			if (exitCode !== null) {
-				reject(new Error(`bun install exited with code ${exitCode}`));
+				reject(new Error(`${manager} install exited with code ${exitCode}`));
 				return;
 			}
-			reject(new Error(`bun install exited with signal ${signal}`));
+			reject(new Error(`${manager} install exited with signal ${signal}`));
 		});
 	});
 }
@@ -556,7 +604,7 @@ export async function installScaffoldDependencies(
 	} = {},
 ): Promise<"installed" | "skipped"> {
 	if (options.install === false) return "skipped";
-	await (options.installer ?? runBunInstall)(dir);
+	await (options.installer ?? runPackageInstall)(dir);
 	return "installed";
 }
 
@@ -857,6 +905,7 @@ export function registerSubgraphsCommand(program: Command): void {
 			"--table-per-topic",
 			"With --from-contract: one table per print topic instead of a single wide table",
 		)
+		.option("--json", "Output the created file as JSON")
 		.addHelpText(
 			"after",
 			`
@@ -882,6 +931,7 @@ Examples:
 					trait?: string;
 					blank?: boolean;
 					tablePerTopic?: boolean;
+					json?: boolean;
 				},
 			) => {
 				const modeCount = [opts.fromContract, opts.trait, opts.blank].filter(
@@ -961,6 +1011,20 @@ Examples:
 					);
 				}
 				info(`Next: secondlayer subgraphs deploy subgraphs/${name}.ts`);
+				output({
+					json: opts.json,
+					data: {
+						name,
+						file: filePath,
+						mode: opts.fromContract
+							? "from-contract"
+							: opts.trait
+								? "trait"
+								: "blank",
+						next: `secondlayer subgraphs deploy subgraphs/${name}.ts`,
+					},
+					human: () => {},
+				});
 			},
 		);
 
@@ -1145,6 +1209,7 @@ Examples:
 			"--allow-uncommitted",
 			"Don't warn when the source file isn't committed in git",
 		)
+		.option("--json", "Output the deploy result (or dry-run preview) as JSON")
 		.addHelpText(
 			"after",
 			"\nIf the source file isn't committed in git, deploy warns that the deployed\ndefinition's only copy is the row in the database. It never blocks; pass\n--allow-uncommitted to silence the warning.\n\nHosted: set SECONDLAYER_API_KEY and SECONDLAYER_API_URL=https://api.secondlayer.tools.\nHostable sources are event filters and contract_call/contract_deploy; anything else\nreturns 422 SOURCE_NOT_HOSTABLE. Set startBlock (or --start-block) so the first\ndeploy does not backfill from genesis.",
@@ -1159,6 +1224,7 @@ Examples:
 					yes?: boolean;
 					strict?: boolean;
 					allowUncommitted?: boolean;
+					json?: boolean;
 				},
 			) => {
 				try {
@@ -1266,19 +1332,31 @@ Examples:
 						);
 
 						if (dryRun) {
-							printSubgraphDeployPreview(
-								createSubgraphDeployPreview(validated, {
-									bundleBytes: Buffer.byteLength(handlerCode, "utf8"),
-								}),
-								{
+							const preview = createSubgraphDeployPreview(validated, {
+								bundleBytes: Buffer.byteLength(handlerCode, "utf8"),
+							});
+							output({
+								json: options.json,
+								data: {
+									dryRun: true,
 									network: config.network,
 									file: absPath,
-									bundled: true,
+									...preview,
+									verification: localVerification,
 								},
-							);
-							for (const line of formatVerificationLines(localVerification)) {
-								info(`  ${line}`);
-							}
+								human: () => {
+									printSubgraphDeployPreview(preview, {
+										network: config.network,
+										file: absPath,
+										bundled: true,
+									});
+									for (const line of formatVerificationLines(
+										localVerification,
+									)) {
+										info(`  ${line}`);
+									}
+								},
+							});
 							return;
 						}
 
@@ -1445,6 +1523,19 @@ Examples:
 							printVerification();
 							await printDeployFooter();
 						}
+						if (options.json) {
+							writeData(
+								JSON.stringify(
+									{
+										name: effectiveDef.name,
+										...result,
+										verification: result.verification ?? localVerification,
+									},
+									null,
+									2,
+								),
+							);
+						}
 					} else {
 						const verification = checkDeterminism(
 							effectiveDef,
@@ -1452,17 +1543,27 @@ Examples:
 						);
 
 						if (dryRun) {
-							printSubgraphDeployPreview(
-								createSubgraphDeployPreview(validated),
-								{
+							const preview = createSubgraphDeployPreview(validated);
+							output({
+								json: options.json,
+								data: {
+									dryRun: true,
 									network: config.network,
 									file: absPath,
-									bundled: false,
+									...preview,
+									verification,
 								},
-							);
-							for (const line of formatVerificationLines(verification)) {
-								info(`  ${line}`);
-							}
+								human: () => {
+									printSubgraphDeployPreview(preview, {
+										network: config.network,
+										file: absPath,
+										bundled: false,
+									});
+									for (const line of formatVerificationLines(verification)) {
+										info(`  ${line}`);
+									}
+								},
+							});
 							return;
 						}
 
@@ -1498,6 +1599,15 @@ Examples:
 						}
 						for (const line of formatVerificationLines(verification)) {
 							info(`  ${line}`);
+						}
+						if (options.json) {
+							writeData(
+								JSON.stringify(
+									{ name: effectiveDef.name, ...result, verification },
+									null,
+									2,
+								),
+							);
 						}
 
 						await closeDb();
@@ -1559,133 +1669,145 @@ Examples:
 			"-w, --watch",
 			"Refresh every 2s until synced; exits non-zero on error or a billing pause, or Ctrl-C",
 		)
-		.action(async (name: string, options: { watch?: boolean }) => {
-			const renderOnce = async (opts: { clearScreen?: boolean } = {}) => {
-				const subgraph = await getSubgraphApi(name);
-				// Clear only once the poll has answered, so a failed poll leaves
-				// the last good snapshot on screen instead of a blank terminal.
-				if (opts.clearScreen) process.stdout.write("\x1Bc");
-
-				const rowCounts =
-					Object.entries(subgraph.tables)
-						.map(
-							([t, info]: [string, { rowCount: number }]) =>
-								`${t}: ${info.rowCount}`,
-						)
-						.join(", ") || "N/A";
-				const totalRows = Object.values(subgraph.tables).reduce(
-					(sum, info: { rowCount: number }) => sum + info.rowCount,
-					0,
-				);
-
-				const errorRate =
-					subgraph.health.totalProcessed > 0
-						? `${(subgraph.health.errorRate * 100).toFixed(2)}%`
-						: "N/A";
-
-				const sync = subgraph.sync;
-				const syncDisplay = sync
-					? formatSubgraphSync(sync)
-					: {
-							line: "unknown",
-							remainingLabel: "Blocks Remaining",
-							remaining: "N/A",
-						};
-
-				const gapSummary =
-					sync && sync.gaps.count > 0
-						? `${sync.gaps.count} unresolved (${sync.gaps.totalMissingBlocks} missing blocks)`
-						: "none";
-				const integrity = sync?.integrity ?? "unknown";
-
-				console.log(
-					formatKeyValue([
-						["Name", subgraph.name],
-						["Version", subgraph.version],
-						["Pin", subgraph.pin ?? "none (deployed before pins)"],
-						["Verification", formatVerificationStatus(subgraph.verification)],
-						[
-							"Status",
-							formatSubgraphStatus(
-								subgraph.status,
-								subgraph.health.billingPausedCode,
-							),
-						],
-						["Sync", syncDisplay.line],
-						[syncDisplay.remainingLabel, syncDisplay.remaining],
-						["Integrity", integrity],
-						["Gaps", gapSummary],
-						["Last Block", String(subgraph.lastProcessedBlock)],
-						["Rows Indexed", totalRows.toLocaleString()],
-						["Table Rows", rowCounts],
-						["Total Errors", String(subgraph.health.totalErrors)],
-						["Error Rate", errorRate],
-						["Last Error", subgraph.health.lastError ?? "none"],
-						["Last Error At", subgraph.health.lastErrorAt ?? "N/A"],
-						["Created", subgraph.createdAt],
-						["Updated", subgraph.updatedAt],
-					]),
-				);
-
-				if (sync && sync.gaps.count > 0) {
-					console.log(dim(`\nRun: secondlayer subgraphs gaps ${name}`));
+		.option("--json", "Output the full status as JSON (not with --watch)")
+		.action(
+			async (name: string, options: { watch?: boolean; json?: boolean }) => {
+				if (options.json && options.watch) {
+					error("--json cannot be combined with --watch");
+					process.exit(1);
 				}
-
-				const tableEntries = Object.entries(subgraph.tables);
-				if (tableEntries.length > 0) {
-					console.log(dim("\nTable endpoints:"));
-					for (const [_t, info] of tableEntries as [
-						string,
-						{ endpoint: string },
-					][]) {
-						console.log(dim(`  ${info.endpoint}`));
+				const renderOnce = async (opts: { clearScreen?: boolean } = {}) => {
+					const subgraph = await getSubgraphApi(name);
+					if (options.json) {
+						writeData(JSON.stringify(subgraph, null, 2));
+						return subgraph;
 					}
-				}
+					// Clear only once the poll has answered, so a failed poll leaves
+					// the last good snapshot on screen instead of a blank terminal.
+					if (opts.clearScreen) process.stdout.write("\x1Bc");
 
-				return subgraph;
-			};
+					const rowCounts =
+						Object.entries(subgraph.tables)
+							.map(
+								([t, info]: [string, { rowCount: number }]) =>
+									`${t}: ${info.rowCount}`,
+							)
+							.join(", ") || "N/A";
+					const totalRows = Object.values(subgraph.tables).reduce(
+						(sum, info: { rowCount: number }) => sum + info.rowCount,
+						0,
+					);
 
-			try {
-				if (!options.watch) {
-					await renderOnce();
-					return;
-				}
-				// A watch runs through deploys and restarts of the instance it
-				// polls, so one failed poll is a warning, not the end. Three in a
-				// row means the instance is gone, and the error surfaces.
-				let consecutiveFailures = 0;
-				// eslint-disable-next-line no-constant-condition
-				while (true) {
-					let sg: Awaited<ReturnType<typeof renderOnce>>;
-					try {
-						sg = await renderOnce({ clearScreen: true });
-						consecutiveFailures = 0;
-					} catch (err) {
-						consecutiveFailures += 1;
-						if (consecutiveFailures > WATCH_TRANSIENT_FAILURE_LIMIT) throw err;
-						console.log(
-							dim(
-								`poll failed (${consecutiveFailures}/${WATCH_TRANSIENT_FAILURE_LIMIT}): ${err instanceof Error ? err.message : String(err)}; retrying`,
-							),
-						);
-						await new Promise((res) => setTimeout(res, 2000));
-						continue;
+					const errorRate =
+						subgraph.health.totalProcessed > 0
+							? `${(subgraph.health.errorRate * 100).toFixed(2)}%`
+							: "N/A";
+
+					const sync = subgraph.sync;
+					const syncDisplay = sync
+						? formatSubgraphSync(sync)
+						: {
+								line: "unknown",
+								remainingLabel: "Blocks Remaining",
+								remaining: "N/A",
+							};
+
+					const gapSummary =
+						sync && sync.gaps.count > 0
+							? `${sync.gaps.count} unresolved (${sync.gaps.totalMissingBlocks} missing blocks)`
+							: "none";
+					const integrity = sync?.integrity ?? "unknown";
+
+					console.log(
+						formatKeyValue([
+							["Name", subgraph.name],
+							["Version", subgraph.version],
+							["Pin", subgraph.pin ?? "none (deployed before pins)"],
+							["Verification", formatVerificationStatus(subgraph.verification)],
+							[
+								"Status",
+								formatSubgraphStatus(
+									subgraph.status,
+									subgraph.health.billingPausedCode,
+								),
+							],
+							["Sync", syncDisplay.line],
+							[syncDisplay.remainingLabel, syncDisplay.remaining],
+							["Integrity", integrity],
+							["Gaps", gapSummary],
+							["Last Block", String(subgraph.lastProcessedBlock)],
+							["Rows Indexed", totalRows.toLocaleString()],
+							["Table Rows", rowCounts],
+							["Total Errors", String(subgraph.health.totalErrors)],
+							["Error Rate", errorRate],
+							["Last Error", subgraph.health.lastError ?? "none"],
+							["Last Error At", subgraph.health.lastErrorAt ?? "N/A"],
+							["Created", subgraph.createdAt],
+							["Updated", subgraph.updatedAt],
+						]),
+					);
+
+					if (sync && sync.gaps.count > 0) {
+						console.log(dim(`\nRun: secondlayer subgraphs gaps ${name}`));
 					}
-					const verdict = watchVerdict(sg);
-					if (verdict.kind === "synced") {
-						console.log(dim("\nSynced, exiting watch."));
+
+					const tableEntries = Object.entries(subgraph.tables);
+					if (tableEntries.length > 0) {
+						console.log(dim("\nTable endpoints:"));
+						for (const [_t, info] of tableEntries as [
+							string,
+							{ endpoint: string },
+						][]) {
+							console.log(dim(`  ${info.endpoint}`));
+						}
+					}
+
+					return subgraph;
+				};
+
+				try {
+					if (!options.watch) {
+						await renderOnce();
 						return;
 					}
-					if (verdict.kind === "stopped") {
-						error(verdict.message);
-						process.exit(1);
+					// A watch runs through deploys and restarts of the instance it
+					// polls, so one failed poll is a warning, not the end. Three in a
+					// row means the instance is gone, and the error surfaces.
+					let consecutiveFailures = 0;
+					// eslint-disable-next-line no-constant-condition
+					while (true) {
+						let sg: Awaited<ReturnType<typeof renderOnce>>;
+						try {
+							sg = await renderOnce({ clearScreen: true });
+							consecutiveFailures = 0;
+						} catch (err) {
+							consecutiveFailures += 1;
+							if (consecutiveFailures > WATCH_TRANSIENT_FAILURE_LIMIT)
+								throw err;
+							console.log(
+								dim(
+									`poll failed (${consecutiveFailures}/${WATCH_TRANSIENT_FAILURE_LIMIT}): ${err instanceof Error ? err.message : String(err)}; retrying`,
+								),
+							);
+							await new Promise((res) => setTimeout(res, 2000));
+							continue;
+						}
+						const verdict = watchVerdict(sg);
+						if (verdict.kind === "synced") {
+							console.log(dim("\nSynced, exiting watch."));
+							return;
+						}
+						if (verdict.kind === "stopped") {
+							error(verdict.message);
+							process.exit(1);
+						}
+						await new Promise((res) => setTimeout(res, 2000));
 					}
-					await new Promise((res) => setTimeout(res, 2000));
+				} catch (err) {
+					handleApiError(err, "get subgraph status");
 				}
-			} catch (err) {
-				handleApiError(err, "get subgraph status");
-			}
-		});
+			},
+		);
 
 	subgraphs
 		.command("spec <nameOrFile>")
@@ -1747,11 +1869,17 @@ Examples:
 		.option("--offline", "Replay the recorded cassette; never hit the network")
 		.option("--no-record", "Don't write a cassette")
 		.option("--limit <n>", "Max events per source", "500")
+		.option(
+			"--recent <n>",
+			"Test the newest n rows per source instead of a height range",
+		)
+		.option("--json", "Output the result as JSON")
 		.addHelpText(
 			"after",
 			`
 Examples:
   $ secondlayer subgraphs test subgraphs/bns-names.ts --from 167484 --to 167600
+  $ secondlayer subgraphs test subgraphs/bns-names.ts --recent 25 --json
   $ secondlayer subgraphs test subgraphs/bns-names.ts --offline`,
 		)
 		.action(async (file: string, options) => {
@@ -1769,6 +1897,7 @@ Examples:
 		.option("--from <height>", "Start block height (required)")
 		.option("--to <height>", "End block height (defaults to --from + 100)")
 		.option("--sample <n>", "Max events per source (default 10)", "10")
+		.option("--json", "Output the result and traces as JSON")
 		.addHelpText(
 			"after",
 			`
@@ -1789,6 +1918,7 @@ Examples:
 			"Drop a subgraph's data and rebuild it from its start block (destructive)",
 		)
 		.option("-y, --yes", "Skip confirmation")
+		.option("--json", "Output the operation result as JSON")
 		.addHelpText(
 			"after",
 			`
@@ -1804,6 +1934,7 @@ Examples:
 				name: string,
 				options: {
 					yes?: boolean;
+					json?: boolean;
 				},
 			) => {
 				try {
@@ -1820,8 +1951,14 @@ Examples:
 
 					const result = await reindexSubgraphApi(name);
 
-					success(result.message);
-					info(`From block ${result.fromBlock} to ${result.toBlock}`);
+					output({
+						json: options.json,
+						data: result,
+						human: () => {
+							success(result.message);
+							info(`From block ${result.fromBlock} to ${result.toBlock}`);
+						},
+					});
 				} catch (err) {
 					handleApiError(err, "reindex subgraph");
 				}
@@ -1833,6 +1970,7 @@ Examples:
 		.description("Backfill a block range without dropping existing data")
 		.option("--from-block <n>", "Start block height")
 		.option("--to-block <n>", "End block height")
+		.option("--json", "Output the operation result as JSON")
 		.addHelpText(
 			"after",
 			`
@@ -1845,6 +1983,7 @@ Examples:
 				options: {
 					fromBlock?: string;
 					toBlock?: string;
+					json?: boolean;
 				},
 			) => {
 				try {
@@ -1871,8 +2010,14 @@ Examples:
 						toBlock,
 					});
 
-					success(result.message);
-					info(`From block ${result.fromBlock} to ${result.toBlock}`);
+					output({
+						json: options.json,
+						data: result,
+						human: () => {
+							success(result.message);
+							info(`From block ${result.fromBlock} to ${result.toBlock}`);
+						},
+					});
 				} catch (err) {
 					handleApiError(err, "backfill subgraph");
 				}
@@ -1882,6 +2027,7 @@ Examples:
 	subgraphs
 		.command("stop <name>")
 		.description("Stop a running reindex or backfill operation")
+		.option("--json", "Output the operation result as JSON")
 		.addHelpText(
 			"after",
 			`
@@ -1892,11 +2038,15 @@ Examples:
   $ secondlayer subgraphs stop my-graph
   $ secondlayer subgraphs operations my-graph   # confirm it went to cancelled`,
 		)
-		.action(async (name: string) => {
+		.action(async (name: string, options: { json?: boolean }) => {
 			try {
 				info(`Stopping operation for subgraph "${name}"...`);
 				const result = await stopSubgraphApi(name);
-				success(result.message);
+				output({
+					json: options.json,
+					data: result,
+					human: () => success(result.message),
+				});
 			} catch (err) {
 				handleApiError(err, "stop subgraph operation");
 			}
@@ -2196,8 +2346,12 @@ Examples:
 		.description("Delete a subgraph and its data")
 		.option("-y, --yes", "Skip confirmation")
 		.option("--force", "Cancel active operations and force delete")
+		.option("--json", "Output the delete result as JSON")
 		.action(
-			async (name: string, options: { yes?: boolean; force?: boolean }) => {
+			async (
+				name: string,
+				options: { yes?: boolean; force?: boolean; json?: boolean },
+			) => {
 				try {
 					const ok = await confirmDestructive({
 						message: `Delete subgraph "${name}" and all its data? This cannot be undone.`,
@@ -2212,7 +2366,11 @@ Examples:
 						const result = await deleteSubgraphApi(name, {
 							force: options.force,
 						});
-						success(result.message);
+						output({
+							json: options.json,
+							data: result,
+							human: () => success(result.message),
+						});
 					} catch (delErr) {
 						const msg =
 							delErr instanceof Error ? delErr.message : String(delErr);
@@ -2251,7 +2409,10 @@ Examples:
 			"--balances",
 			"With --trait: track per-holder balances via ctx.increment (FT only)",
 		)
-		.option("--no-install", "Skip bun install after writing package.json")
+		.option(
+			"--no-install",
+			"Skip installing dependencies after writing package.json",
+		)
 		.addHelpText(
 			"after",
 			`
@@ -2338,17 +2499,21 @@ Examples:
 					ensureScaffoldPackageJson(dir);
 
 					success(`Created ${outPath}`);
+					const installCommand =
+						PACKAGE_MANAGER_COMMANDS[detectPackageManager(dir)].install.join(
+							" ",
+						);
 					if (options.install === false) {
-						info(`Run: cd ${dir} && bun install`);
+						info(`Run: cd ${dir} && ${installCommand}`);
 					} else {
-						info("Installing dependencies with bun install...");
+						info(`Installing dependencies with ${installCommand}...`);
 						try {
 							await installScaffoldDependencies(dir);
 						} catch (err) {
 							error(
 								`Dependency install failed: ${err instanceof Error ? err.message : String(err)}`,
 							);
-							info(`Run: cd ${dir} && bun install`);
+							info(`Run: cd ${dir} && ${installCommand}`);
 							process.exit(1);
 						}
 					}
