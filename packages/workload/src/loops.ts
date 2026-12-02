@@ -121,6 +121,7 @@ export function createMemorySampleTick(deps: {
 export interface StorageSampleTick {
 	tick: () => Promise<void>;
 	pending: () => MeterBatchItem[];
+	drain: (timeoutMs: number) => Promise<boolean>;
 }
 
 /** Samples every running tenant that has no sample for today's UTC day, flushes
@@ -176,7 +177,11 @@ export function createStorageSampleTick(deps: {
 		}
 	}, deps.onSkip);
 
-	return { tick, pending: () => pending };
+	return {
+		tick,
+		pending: () => pending,
+		drain: (timeoutMs) => tick.drain(timeoutMs),
+	};
 }
 
 export function createBackupTick(deps: {

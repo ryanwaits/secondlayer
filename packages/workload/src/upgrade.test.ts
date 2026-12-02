@@ -36,6 +36,7 @@ import {
 import { forceTenantState } from "./tenant-fixture.ts";
 import {
 	type TargetShaCache,
+	canDeploySequence,
 	createUpgradeRunner,
 	resolveTargetSha,
 	upgradeTenants,
@@ -50,6 +51,27 @@ function jsonResponse(status: number, body: unknown): Response {
 
 const GOOD_SHA = "a".repeat(40);
 const OTHER_SHA = "b".repeat(40);
+
+describe("canDeploySequence", () => {
+	test("allows any target when tenant has no recorded sequence", () => {
+		expect(canDeploySequence(null, null)).toBe(true);
+		expect(canDeploySequence(undefined, null)).toBe(true);
+		expect(canDeploySequence(null, 100)).toBe(true);
+	});
+
+	test("blocks null or lower target sequence for a sequenced tenant", () => {
+		expect(canDeploySequence(200, null)).toBe(false);
+		expect(canDeploySequence("200", undefined)).toBe(false);
+		expect(canDeploySequence("200", 199)).toBe(false);
+		expect(canDeploySequence(200, 0)).toBe(false);
+	});
+
+	test("allows equal or higher target sequence for a sequenced tenant", () => {
+		expect(canDeploySequence("200", 200)).toBe(true);
+		expect(canDeploySequence("200", 201)).toBe(true);
+		expect(canDeploySequence(0, 0)).toBe(true);
+	});
+});
 
 describe("resolveTargetSha", () => {
 	test("a good sha is returned and cached", async () => {
@@ -492,6 +514,88 @@ describe.skipIf(!HAS_DB)("upgradeTenants", () => {
 		await deleteTenant(db, ahead);
 		await deleteTenant(db, behind);
 	});
+
+	test("a sequenced tenant is never downgraded when target sequence is null", async () => {
+		const sequenced = await seedRunningTenant(OTHER_SHA);
+		const legacy = await seedRunningTenant(OTHER_SHA);
+		await setTenantImageSha(db, sequenced, OTHER_SHA, 500);
+		composeCalls = [];
+
+		await upgradeTenants(
+			{
+				...cfg(async (args, env) => {
+					composeCalls.push({ args, env });
+					return { code: 0, stdout: "", stderr: "" };
+				}),
+				getTargetSequence: () => null,
+			},
+			GOOD_SHA,
+		);
+
+		const touched = (accountId: string) =>
+			composeCalls.some((c) =>
+				c.args.includes(`tenant-${acct8For(accountId)}`),
+			);
+		expect(touched(sequenced)).toBe(false);
+		expect(touched(legacy)).toBe(true);
+		expect((await getTenant(db, sequenced))?.image_sha).toBe(OTHER_SHA);
+		expect((await getTenant(db, legacy))?.image_sha).toBe(GOOD_SHA);
+
+		await deleteTenant(db, sequenced);
+		await deleteTenant(db, legacy);
+	});
+
+	test("upgradeTenant re-checks image_sequence and image_sha inside inLane", async () => {
+		const advancedSeq = await seedRunningTenant(OTHER_SHA);
+		const alreadyCurrent = await seedRunningTenant(OTHER_SHA);
+		await setTenantImageSha(db, advancedSeq, OTHER_SHA, 100);
+		await setTenantImageSha(db, alreadyCurrent, OTHER_SHA, 100);
+		composeCalls = [];
+
+		let releaseSeq = () => {};
+		const heldSeq = inLane(
+			advancedSeq,
+			() =>
+				new Promise<void>((resolve) => {
+					releaseSeq = resolve;
+				}),
+		);
+		let releaseCurrent = () => {};
+		const heldCurrent = inLane(
+			alreadyCurrent,
+			() =>
+				new Promise<void>((resolve) => {
+					releaseCurrent = resolve;
+				}),
+		);
+
+		const round = upgradeTenants(
+			{
+				...cfg(async (args, env) => {
+					composeCalls.push({ args, env });
+					return { code: 0, stdout: "", stderr: "" };
+				}),
+				getTargetSequence: () => 200,
+			},
+			GOOD_SHA,
+		);
+		await Bun.sleep(30);
+		await setTenantImageSha(db, advancedSeq, "c".repeat(40), 300);
+		await setTenantImageSha(db, alreadyCurrent, GOOD_SHA, 200);
+		releaseSeq();
+		releaseCurrent();
+		await Promise.all([heldSeq, heldCurrent, round]);
+
+		expect(composeCalls).toHaveLength(0);
+		expect((await getTenant(db, advancedSeq))?.image_sha).toBe("c".repeat(40));
+		expect(Number((await getTenant(db, advancedSeq))?.image_sequence)).toBe(
+			300,
+		);
+		expect((await getTenant(db, alreadyCurrent))?.image_sha).toBe(GOOD_SHA);
+
+		await deleteTenant(db, advancedSeq);
+		await deleteTenant(db, alreadyCurrent);
+	}, 5_000);
 
 	test("a tenant already on the target sha and template is skipped with no compose calls", async () => {
 		const a = await seedRunningTenant(GOOD_SHA);

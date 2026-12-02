@@ -16,6 +16,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
 	chmodSync,
+	existsSync,
 	mkdirSync,
 	readFileSync,
 	renameSync,
@@ -31,6 +32,7 @@ import {
 	type TenantRow,
 	acct8For,
 	getTenant,
+	insertDestroyedTombstone,
 	insertProvisioningTenant,
 	listPollableTenants,
 	listProvisioningTenants,
@@ -474,18 +476,25 @@ export function templateSha(cfg: ProvisionerConfig): string | null {
 	}
 }
 
+export function canDeploySequence(
+	tenantSeq: number | string | null | undefined,
+	targetSeq: number | null | undefined,
+): boolean {
+	if (tenantSeq == null) return true;
+	const current = Number(tenantSeq);
+	if (!Number.isFinite(current)) return true;
+	if (targetSeq == null) return false;
+	return targetSeq >= current;
+}
+
 export async function recordTenantRelease(
 	cfg: ProvisionerConfig,
 	accountId: string,
 	imageSha: string,
 	template: string | null = templateSha(cfg),
+	deploySequence: number | null = cfg.getTargetSequence?.() ?? null,
 ): Promise<void> {
-	await setTenantImageSha(
-		cfg.db,
-		accountId,
-		imageSha,
-		cfg.getTargetSequence?.() ?? null,
-	);
+	await setTenantImageSha(cfg.db, accountId, imageSha, deploySequence);
 	if (template) await setTenantTemplateSha(cfg.db, accountId, template);
 }
 
@@ -1034,10 +1043,29 @@ async function startOnce(
 		});
 		return;
 	}
-	// Stopped tenants upgrade lazily (plan 064, Design): every restart uses
-	// whatever's currently deployed, not whatever this tenant last ran.
 	const targetSha = requireTargetSha(cfg, accountId, "start");
-	// Callers that cached the row as `stopped` see a start is under way.
+	const targetSequence = cfg.getTargetSequence?.() ?? null;
+	const downgradeBlocked = !canDeploySequence(
+		current.image_sequence,
+		targetSequence,
+	);
+	let imageSha = targetSha;
+	if (downgradeBlocked) {
+		logger.warn("workload.provisioner.start_downgrade_blocked", {
+			accountId,
+			acct8,
+			tenantSequence: Number(current.image_sequence),
+			targetSequence,
+			currentImageSha: current.image_sha,
+			targetSha,
+		});
+		if (!current.image_sha) {
+			throw new Error(
+				`refusing to start tenant-${acct8}: target sequence ${targetSequence ?? "null"} is behind tenant sequence ${current.image_sequence} and no current image_sha is recorded`,
+			);
+		}
+		imageSha = current.image_sha;
+	}
 	cfg.onTenantChanged?.(accountId);
 	await ensureTenantEnv(cfg, accountId);
 	const result = await runCompose(
@@ -1052,7 +1080,7 @@ async function startOnce(
 			"-d",
 			"--wait",
 		],
-		composeEnv(targetSha, current.has_subgraphs),
+		composeEnv(imageSha, current.has_subgraphs),
 	);
 	if (result.code !== 0) {
 		throw new Error(
@@ -1068,11 +1096,22 @@ async function startOnce(
 		logger.error("workload.provisioner.start_lost_race", { accountId, acct8 });
 		return;
 	}
-	await recordTenantRelease(cfg, accountId, targetSha);
+	if (downgradeBlocked) {
+		const template = templateSha(cfg);
+		if (template) await setTenantTemplateSha(cfg.db, accountId, template);
+	} else {
+		await recordTenantRelease(
+			cfg,
+			accountId,
+			imageSha,
+			undefined,
+			targetSequence,
+		);
+	}
 	logger.info("workload.provisioner.start", {
 		accountId,
 		acct8,
-		imageSha: targetSha,
+		imageSha,
 	});
 }
 
@@ -1098,36 +1137,45 @@ async function destroyOnce(
 	const runCompose = cfg.runCompose ?? spawnCompose;
 	const acct8 = acct8For(accountId);
 	const dir = tenantDir(cfg, acct8);
-	const workloadImageTag = requireTargetSha(cfg, accountId, "destroy");
 	if (!cfg.backups) {
 		throw new Error(
 			`refusing to destroy tenant-${acct8}: no backup store configured (TENANT_BACKUP_*)`,
 		);
 	}
 	const row = await getTenant(cfg.db, accountId);
+	const envFile = join(dir, ".env");
+	const needsComposeDown =
+		(row != null && row.state !== "destroyed") || existsSync(envFile);
+	const workloadImageTag = needsComposeDown
+		? requireTargetSha(cfg, accountId, "destroy")
+		: null;
 	if (row && row.state !== "destroyed") {
 		await finalBackupTenant(cfg.backups, acct8);
 	}
-	const result = await runCompose(
-		[
-			"-p",
-			projectName(acct8),
-			"-f",
-			cfg.composeFile,
-			"--env-file",
-			join(dir, ".env"),
-			"down",
-			"-v",
-		],
-		// The profile too, so `down` removes the processor container.
-		composeEnv(workloadImageTag, row?.has_subgraphs ?? false),
-	);
-	if (result.code !== 0) {
-		throw new Error(
-			`docker compose down failed for tenant-${acct8} (exit ${result.code})`,
+	if (needsComposeDown && workloadImageTag) {
+		const result = await runCompose(
+			[
+				"-p",
+				projectName(acct8),
+				"-f",
+				cfg.composeFile,
+				"--env-file",
+				envFile,
+				"down",
+				"-v",
+			],
+			composeEnv(workloadImageTag, row?.has_subgraphs ?? false),
 		);
+		if (result.code !== 0) {
+			throw new Error(
+				`docker compose down failed for tenant-${acct8} (exit ${result.code})`,
+			);
+		}
 	}
-	if (row && row.state !== "destroyed") {
+	if (!row) {
+		await insertDestroyedTombstone(cfg.db, accountId, acct8);
+		cfg.onTenantChanged?.(accountId);
+	} else if (row.state !== "destroyed") {
 		await transitionTenant(cfg.db, accountId, {
 			from: ["provisioning", "running", "stopped"],
 			to: "destroyed",

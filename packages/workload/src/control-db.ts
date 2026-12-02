@@ -344,6 +344,20 @@ export async function insertProvisioningTenant(
 	};
 }
 
+export async function insertDestroyedTombstone(
+	db: postgres.Sql,
+	accountId: string,
+	acct8: string = acct8For(accountId),
+): Promise<boolean> {
+	const inserted = await db<{ account_id: string }[]>`
+		INSERT INTO tenants (account_id, acct8, state)
+		VALUES (${accountId}, ${acct8}, 'destroyed')
+		ON CONFLICT DO NOTHING
+		RETURNING account_id
+	`;
+	return inserted.length > 0;
+}
+
 export interface TransitionTenant {
 	from: readonly TenantState[];
 	to: TenantState;

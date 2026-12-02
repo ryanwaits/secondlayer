@@ -26,6 +26,7 @@ import {
 
 const TENANT_TIMEOUT_MS = 5_000;
 const LIST_LIMIT = 200;
+const MAX_LIST_PAGES = 50;
 
 export interface WebhookSummaryLike {
 	id: string;
@@ -88,6 +89,7 @@ export interface WebhookIncidentWatchDeps {
 	listTenants?: () => Promise<TenantRow[]>;
 	endpointFor?: (tenant: TenantRow) => TenantEndpoint | null;
 	now?: () => number;
+	maxPages?: number;
 }
 
 export function createWebhookIncidentWatch(
@@ -107,24 +109,34 @@ export function createWebhookIncidentWatch(
 	const endpointFor =
 		deps.endpointFor ?? ((tenant) => realTenantEndpoint(cfg, tenant));
 	const now = deps.now ?? Date.now;
+	const maxPages = deps.maxPages ?? MAX_LIST_PAGES;
 	const postUrl = `${platform.appServerUrl.replace(/\/+$/, "")}/internal/webhook-incidents`;
 
 	async function reportTenant(tenant: TenantRow): Promise<void> {
 		const endpoint = endpointFor(tenant);
 		if (!endpoint) return;
 
-		let list: WebhookSummaryLike[];
+		const byId = new Map<string, WebhookSummaryLike>();
+		let exhausted = false;
 		try {
-			const res = await doFetch(
-				`${endpoint.baseUrl}/api/webhooks?_limit=${LIST_LIMIT}`,
-				{
-					headers: { authorization: `Bearer ${endpoint.instanceToken}` },
-					signal: AbortSignal.timeout(TENANT_TIMEOUT_MS),
-				},
-			);
-			if (!res.ok) throw new Error(`tenant api ${res.status}`);
-			const body = (await res.json()) as { data?: WebhookSummaryLike[] };
-			list = body.data ?? [];
+			for (let page = 0; page < maxPages; page++) {
+				const offset = page * LIST_LIMIT;
+				const res = await doFetch(
+					`${endpoint.baseUrl}/api/webhooks?_limit=${LIST_LIMIT}&_offset=${offset}`,
+					{
+						headers: { authorization: `Bearer ${endpoint.instanceToken}` },
+						signal: AbortSignal.timeout(TENANT_TIMEOUT_MS),
+					},
+				);
+				if (!res.ok) throw new Error(`tenant api ${res.status}`);
+				const body = (await res.json()) as { data?: WebhookSummaryLike[] };
+				const items = body.data ?? [];
+				for (const item of items) byId.set(item.id, item);
+				if (items.length < LIST_LIMIT) {
+					exhausted = true;
+					break;
+				}
+			}
 		} catch (err) {
 			logger.warn("workload.webhook_incidents.tenant_failed", {
 				accountId: tenant.account_id,
@@ -132,6 +144,15 @@ export function createWebhookIncidentWatch(
 			});
 			return;
 		}
+		if (!exhausted) {
+			logger.warn("workload.webhook_incidents.page_cap_reached", {
+				accountId: tenant.account_id,
+				maxPages,
+				fetched: byId.size,
+			});
+			return;
+		}
+		const list = [...byId.values()];
 
 		const observedAt = now();
 		try {

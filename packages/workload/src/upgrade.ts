@@ -20,6 +20,7 @@ import type { FetchLike } from "./fetch-like.ts";
 import {
 	type ProvisionerConfig,
 	type RunCompose,
+	canDeploySequence,
 	composeEnv,
 	ensureTenantEnv,
 	inLane,
@@ -31,6 +32,8 @@ import {
 	tenantDir,
 	tenantServices,
 } from "./provisioner.ts";
+
+export { canDeploySequence };
 
 const IMAGE_SHA_PATTERN = /^[0-9a-f]{40}$/;
 
@@ -88,13 +91,7 @@ export async function resolveTargetSha(
 		body.deploy_sequence >= 0
 			? body.deploy_sequence
 			: null;
-	// Forward only: once a sequence is known, an answer with a lower one (or
-	// none) came from a replica still on an older deploy, mid-roll. A rollback
-	// is a new deploy with a NEWER sequence, so it is followed.
-	if (
-		cache.sequence != null &&
-		(sequence === null || sequence < cache.sequence)
-	) {
+	if (!canDeploySequence(cache.sequence, sequence)) {
 		logger.warn("workload.upgrade.health_older_deploy_ignored", {
 			sequence,
 			knownSequence: cache.sequence,
@@ -160,13 +157,7 @@ export async function upgradeTenants(
 				(template !== null && t.template_sha !== template),
 		)
 		.filter((t) => {
-			// Forward only: a tenant whose database has seen a newer deploy's
-			// migrations must never be put on an older image.
-			if (
-				targetSequence !== null &&
-				t.image_sequence !== null &&
-				Number(t.image_sequence) > targetSequence
-			) {
+			if (!canDeploySequence(t.image_sequence, targetSequence)) {
 				logger.warn("workload.upgrade.skipped_tenant_ahead_of_target", {
 					accountId: t.account_id,
 					tenantSequence: Number(t.image_sequence),
@@ -185,7 +176,14 @@ export async function upgradeTenants(
 
 	for (const listed of stale) {
 		const outcome = await inLane(listed.account_id, () =>
-			upgradeTenant(cfg, runCompose, listed.account_id, targetSha, template),
+			upgradeTenant(
+				cfg,
+				runCompose,
+				listed.account_id,
+				targetSha,
+				targetSequence,
+				template,
+			),
 		);
 		if (outcome === "failed") return;
 	}
@@ -196,6 +194,7 @@ async function upgradeTenant(
 	runCompose: RunCompose,
 	accountId: string,
 	targetSha: string,
+	targetSequence: number | null,
 	template: string | null,
 ): Promise<"upgraded" | "skipped" | "failed"> {
 	const tenant = await getTenant(cfg.db, accountId);
@@ -203,6 +202,24 @@ async function upgradeTenant(
 		logger.info("workload.upgrade.skipped_tenant_not_running", {
 			accountId,
 			state: tenant?.state ?? null,
+		});
+		return "skipped";
+	}
+	if (
+		tenant.image_sha === targetSha &&
+		(template === null || tenant.template_sha === template)
+	) {
+		logger.info("workload.upgrade.skipped_tenant_already_current", {
+			accountId,
+			imageSha: tenant.image_sha,
+		});
+		return "skipped";
+	}
+	if (!canDeploySequence(tenant.image_sequence, targetSequence)) {
+		logger.warn("workload.upgrade.skipped_tenant_ahead_of_target", {
+			accountId,
+			tenantSequence: Number(tenant.image_sequence),
+			targetSequence,
 		});
 		return "skipped";
 	}
@@ -253,7 +270,13 @@ async function upgradeTenant(
 		return "failed";
 	}
 
-	await recordTenantRelease(cfg, accountId, targetSha, template);
+	await recordTenantRelease(
+		cfg,
+		accountId,
+		targetSha,
+		template,
+		targetSequence,
+	);
 	logger.info("workload.upgrade.tenant_upgraded", {
 		accountId,
 		from: tenant.image_sha,

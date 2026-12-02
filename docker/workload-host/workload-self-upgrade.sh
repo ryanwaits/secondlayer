@@ -44,6 +44,7 @@ LOCK_FILE="${WORKLOAD_UPGRADE_LOCK:-/run/secondlayer-workload-upgrade.lock}"
 HEALTH_TIMEOUT="${WORKLOAD_HEALTH_TIMEOUT:-60}"
 IDLE_TIMEOUT="${WORKLOAD_IDLE_TIMEOUT:-180}"
 BAD_SHA_FILE="$STATE_DIR/bad-sha"
+LAST_SEQ_FILE="$STATE_DIR/last_deploy_sequence"
 SERVICE="secondlayer-workload"
 # Paths the running service depends on; a diff outside these needs no restart.
 RELEVANT_PATHS=(packages/workload packages/platform packages/shared packages/stacks docker/workload package.json bun.lock)
@@ -101,6 +102,13 @@ wait_healthy() {
 	return 1
 }
 
+record_deploy_sequence() {
+	if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
+		mkdir -p "$STATE_DIR"
+		printf '%s\n' "$1" >"$LAST_SEQ_FILE"
+	fi
+}
+
 # Everything runs inside main() so bash has parsed the whole script before the
 # first checkout: this file lives in the checkout it is about to move.
 main() {
@@ -118,16 +126,31 @@ main() {
 		return 1
 	fi
 
-	local target current changed
-	target=$(curl -fsS "$APP_SERVER_URL/health" 2>/dev/null |
+	local health_body target target_seq last_seq current changed
+	health_body=$(curl -fsS "$APP_SERVER_URL/health" 2>/dev/null) || true
+	target=$(printf '%s\n' "$health_body" |
 		sed -n 's/.*"image_sha"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1) || true
 	if ! [[ "$target" =~ ^[0-9a-f]{40}$ ]]; then
 		log "no valid image_sha from $APP_SERVER_URL/health, skipping"
 		return 0
 	fi
+	target_seq=$(printf '%s\n' "$health_body" |
+		sed -n 's/.*"deploy_sequence"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\)[[:space:]]*[,}].*/\1/p' | head -n 1) || true
+
+	last_seq=""
+	if [ -f "$LAST_SEQ_FILE" ]; then
+		last_seq=$(tr -d '[:space:]' <"$LAST_SEQ_FILE")
+	fi
+	if [[ "$last_seq" =~ ^[0-9]+$ ]]; then
+		if ! [[ "$target_seq" =~ ^[0-9]+$ ]] || [ "$target_seq" -lt "$last_seq" ]; then
+			log "skipping $target (deploy_sequence ${target_seq:-missing} < last applied $last_seq)"
+			return 0
+		fi
+	fi
 
 	current=$(git rev-parse HEAD)
 	if [ "$current" = "$target" ]; then
+		record_deploy_sequence "$target_seq"
 		return 0
 	fi
 
@@ -150,6 +173,7 @@ main() {
 	changed=$(git diff --name-only "$current" "$target" -- "${RELEVANT_PATHS[@]}")
 	if [ -z "$changed" ]; then
 		git checkout --quiet "$target"
+		record_deploy_sequence "$target_seq"
 		log "$current -> $target (no service changes, no restart)"
 		return 0
 	fi
@@ -157,6 +181,7 @@ main() {
 	log "upgrading $current -> $target"
 	if apply_sha "$target" wait-idle && wait_healthy "$target"; then
 		rm -f "$BAD_SHA_FILE"
+		record_deploy_sequence "$target_seq"
 		log "upgraded to $target"
 		return 0
 	fi

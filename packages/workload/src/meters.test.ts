@@ -1344,4 +1344,53 @@ describe("createMeterSocketRegistry", () => {
 			registry.stopAll();
 		}
 	});
+
+	test("sync closes stopped tenant sockets without dropping queued counts, then prunes after drain", async () => {
+		const root = mkdtempSync(join(tmpdir(), "meter-registry-stop-"));
+		const socketPathFor = (accountId: string) =>
+			join(root, accountId, "sockets", "meter.sock");
+		mkdirSync(join(root, "a", "sockets"), { recursive: true });
+		mkdirSync(join(root, "b", "sockets"), { recursive: true });
+		const stopped: string[] = [];
+		const started: string[] = [];
+		const registry = createMeterSocketRegistry({
+			socketPathFor,
+			start: (path, counter) => {
+				started.push(path);
+				const handle = startMeterSocketServer(path, counter);
+				return {
+					stop: () => {
+						stopped.push(path);
+						handle.stop();
+					},
+				};
+			},
+		});
+		try {
+			registry.sync(["a", "b"]);
+			expect(registry.gauge()).toEqual({ running: 2, servers: 2 });
+			const res = await fetch("http://localhost/", {
+				method: "POST",
+				body: JSON.stringify({ delivered_events: 11 }),
+				unix: socketPathFor("a"),
+			});
+			expect(res.status).toBe(200);
+
+			registry.sync(["b"]);
+			expect(stopped).toEqual([socketPathFor("a")]);
+			expect(existsSync(socketPathFor("a"))).toBe(false);
+			expect(registry.gauge()).toEqual({ running: 1, servers: 1 });
+			expect(registry.counters.get("a")?.peek()).toBe(11);
+
+			expect(registry.counters.get("a")?.drain()).toBe(11);
+			registry.sync(["b"]);
+			expect(registry.counters.has("a")).toBe(false);
+
+			registry.sync(["a", "b"]);
+			expect(started.filter((p) => p === socketPathFor("a"))).toHaveLength(2);
+			expect(registry.gauge()).toEqual({ running: 2, servers: 2 });
+		} finally {
+			registry.stopAll();
+		}
+	});
 });

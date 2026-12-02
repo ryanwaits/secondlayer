@@ -248,6 +248,10 @@ export class EventCounter {
 		if (Number.isFinite(n) && n > 0) this.count += Math.floor(n);
 	}
 
+	peek(): number {
+		return this.count;
+	}
+
 	drain(): number {
 		const n = this.count;
 		this.count = 0;
@@ -309,9 +313,8 @@ export function createMeterSocketRegistry(opts: {
 	let running = new Set<string>();
 
 	function ensure(accountId: string): EventCounter | undefined {
-		const existing = counters.get(accountId);
-		if (existing) return existing;
-		const counter = new EventCounter();
+		if (servers.has(accountId)) return counters.get(accountId);
+		const counter = counters.get(accountId) ?? new EventCounter();
 		const socketPath = opts.socketPathFor(accountId);
 		try {
 			rmSync(socketPath, { force: true });
@@ -329,7 +332,7 @@ export function createMeterSocketRegistry(opts: {
 
 	function gauge(): { running: number; servers: number } {
 		let up = 0;
-		for (const accountId of running) if (counters.has(accountId)) up++;
+		for (const accountId of running) if (servers.has(accountId)) up++;
 		return { running: running.size, servers: up };
 	}
 
@@ -338,6 +341,25 @@ export function createMeterSocketRegistry(opts: {
 		ensure,
 		sync(runningAccountIds) {
 			running = new Set(runningAccountIds);
+			for (const [accountId, server] of [...servers]) {
+				if (running.has(accountId)) continue;
+				try {
+					server.stop();
+				} catch (err) {
+					logger.warn("workload.meters.socket_stop_failed", {
+						accountId,
+						error: err instanceof Error ? err.message : String(err),
+					});
+				}
+				servers.delete(accountId);
+				try {
+					rmSync(opts.socketPathFor(accountId), { force: true });
+				} catch {}
+			}
+			for (const [accountId, counter] of [...counters]) {
+				if (running.has(accountId) || servers.has(accountId)) continue;
+				if (counter.peek() === 0) counters.delete(accountId);
+			}
 			for (const accountId of running) ensure(accountId);
 			const g = gauge();
 			if (g.servers !== g.running) {

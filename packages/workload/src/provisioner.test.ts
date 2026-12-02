@@ -26,6 +26,7 @@ import {
 	getTenant,
 	insertProvisioningTenant,
 	setTenantHasSubgraphs,
+	setTenantImageSha,
 } from "./control-db.ts";
 import {
 	type ComposeResult,
@@ -883,6 +884,51 @@ describe.skipIf(!HAS_DB)("provisioner up/stop/start/destroy", () => {
 		await deleteTenant(db, accountId);
 	});
 
+	test("start() keeps current image_sha and image_sequence when target sequence is lower or null", async () => {
+		secretsRoot = mkdtempSync(join(tmpdir(), "workload-secrets-"));
+		const accountId = crypto.randomUUID();
+		await up({ ...cfg(), getTargetSequence: () => 500 }, accountId);
+		await stop(cfg(), accountId, "credits");
+
+		targetSha = OTHER_SHA;
+		composeCalls.length = 0;
+		await start({ ...cfg(), getTargetSequence: () => 400 }, accountId);
+		expect(composeCalls[0]?.env.WORKLOAD_IMAGE_TAG).toBe(TARGET_SHA);
+		let row = await getTenant(db, accountId);
+		expect(row?.state).toBe("running");
+		expect(row?.image_sha).toBe(TARGET_SHA);
+		expect(Number(row?.image_sequence)).toBe(500);
+
+		await stop(cfg(), accountId, "credits");
+		composeCalls.length = 0;
+		await start({ ...cfg(), getTargetSequence: () => null }, accountId);
+		expect(composeCalls[0]?.env.WORKLOAD_IMAGE_TAG).toBe(TARGET_SHA);
+		row = await getTenant(db, accountId);
+		expect(row?.state).toBe("running");
+		expect(row?.image_sha).toBe(TARGET_SHA);
+		expect(Number(row?.image_sequence)).toBe(500);
+
+		await deleteTenant(db, accountId);
+	});
+
+	test("start() refuses when downgrade is blocked and tenant has no recorded image_sha", async () => {
+		secretsRoot = mkdtempSync(join(tmpdir(), "workload-secrets-"));
+		const accountId = crypto.randomUUID();
+		await up({ ...cfg(), getTargetSequence: () => 500 }, accountId);
+		await stop(cfg(), accountId, "credits");
+		await db`UPDATE tenants SET image_sha = NULL WHERE account_id = ${accountId}`;
+		composeCalls.length = 0;
+
+		await expect(
+			start({ ...cfg(), getTargetSequence: () => 400 }, accountId),
+		).rejects.toThrow(/behind tenant sequence/);
+		expect(composeCalls).toHaveLength(0);
+		expect((await getTenant(db, accountId))?.state).toBe("stopped");
+
+		await setTenantImageSha(db, accountId, TARGET_SHA, 500);
+		await deleteTenant(db, accountId);
+	});
+
 	test("destroy() takes a final dump, then leaves a destroyed tombstone after compose down -v", async () => {
 		secretsRoot = mkdtempSync(join(tmpdir(), "workload-secrets-"));
 		const accountId = crypto.randomUUID();
@@ -1080,6 +1126,44 @@ describe.skipIf(!HAS_DB)("provisioner up/stop/start/destroy", () => {
 		const dumps = backups.objects.size;
 		await destroy({ ...cfg(), backups: backups.cfg }, accountId);
 		expect(backups.objects.size).toBe(dumps);
+		expect((await getTenant(db, accountId))?.state).toBe("destroyed");
+
+		await deleteTenant(db, accountId);
+	});
+
+	test("destroy() on a never-provisioned account skips compose down, writes a tombstone, and blocks up()", async () => {
+		secretsRoot = mkdtempSync(join(tmpdir(), "workload-secrets-"));
+		const accountId = crypto.randomUUID();
+		const backups = fakeBackups(0);
+		composeCalls.length = 0;
+
+		await destroy({ ...cfg(), backups: backups.cfg }, accountId);
+		expect(composeCalls).toHaveLength(0);
+		expect(backups.objects.size).toBe(0);
+		expect((await getTenant(db, accountId))?.state).toBe("destroyed");
+
+		expect(await up(cfg(), accountId)).toBe("destroyed");
+		expect(composeCalls).toHaveLength(0);
+
+		await destroy({ ...cfg(), backups: backups.cfg }, accountId);
+		expect(composeCalls).toHaveLength(0);
+		expect((await getTenant(db, accountId))?.state).toBe("destroyed");
+
+		await deleteTenant(db, accountId);
+	});
+
+	test("destroy() on a never-provisioned account with a stray .env runs compose down then tombstones", async () => {
+		secretsRoot = mkdtempSync(join(tmpdir(), "workload-secrets-"));
+		const accountId = crypto.randomUUID();
+		const dir = join(secretsRoot, acct8For(accountId));
+		mkdirSync(dir, { recursive: true });
+		writeFileSync(join(dir, ".env"), "POSTGRES_PASSWORD=pw\n", { mode: 0o600 });
+		const backups = fakeBackups(0);
+		composeCalls.length = 0;
+
+		await destroy({ ...cfg(), backups: backups.cfg }, accountId);
+		expect(composeCalls).toHaveLength(1);
+		expect(composeCalls[0]?.args).toContain("down");
 		expect((await getTenant(db, accountId))?.state).toBe("destroyed");
 
 		await deleteTenant(db, accountId);

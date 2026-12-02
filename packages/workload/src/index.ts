@@ -457,25 +457,36 @@ async function main(): Promise<void> {
 		appServerUrl,
 		workloadHostKey,
 	});
-	const webhookIncidentLoop = setInterval(() => {
-		checkWebhookIncidents().catch((err) => {
-			logger.error("workload.webhook_incidents.tick_failed", {
-				error: err instanceof Error ? err.message : String(err),
+	const webhookIncidentTick = skipWhileRunning(
+		async () => {
+			await checkWebhookIncidents().catch((err) => {
+				logger.error("workload.webhook_incidents.tick_failed", {
+					error: err instanceof Error ? err.message : String(err),
+				});
 			});
-		});
-	}, WEBHOOK_INCIDENT_INTERVAL_MS);
+		},
+		() => logger.warn("workload.webhook_incidents.skipped_overlap"),
+	);
+	const webhookIncidentLoop = setInterval(
+		webhookIncidentTick,
+		WEBHOOK_INCIDENT_INTERVAL_MS,
+	);
 
 	const checkPushWatch = createPushWatch(provisionerCfg, {
 		appServerUrl,
 		workloadHostKey,
 	});
-	const pushWatchLoop = setInterval(() => {
-		checkPushWatch().catch((err) => {
-			logger.error("workload.push_watch.tick_failed", {
-				error: err instanceof Error ? err.message : String(err),
+	const pushWatchTick = skipWhileRunning(
+		async () => {
+			await checkPushWatch().catch((err) => {
+				logger.error("workload.push_watch.tick_failed", {
+					error: err instanceof Error ? err.message : String(err),
+				});
 			});
-		});
-	}, PUSH_WATCH_INTERVAL_MS);
+		},
+		() => logger.warn("workload.push_watch.skipped_overlap"),
+	);
+	const pushWatchLoop = setInterval(pushWatchTick, PUSH_WATCH_INTERVAL_MS);
 
 	let shuttingDown = false;
 	const shutdown = async () => {
@@ -501,6 +512,20 @@ async function main(): Promise<void> {
 		}
 		meterSockets.stopAll();
 		server.stop();
+
+		const [eventsDrained, memoryDrained, storageDrained] = await Promise.all([
+			eventFlushTick.drain(SHUTDOWN_FLUSH_TIMEOUT_MS),
+			memoryFlushTick.drain(SHUTDOWN_FLUSH_TIMEOUT_MS),
+			storageSample.drain(SHUTDOWN_FLUSH_TIMEOUT_MS),
+		]);
+		if (!eventsDrained || !memoryDrained || !storageDrained) {
+			logger.warn("workload.meters.shutdown_drain_timeout", {
+				timeoutMs: SHUTDOWN_FLUSH_TIMEOUT_MS,
+				eventsDrained,
+				memoryDrained,
+				storageDrained,
+			});
+		}
 
 		// Final flush: drains each meter's live accumulator (an EventCounter's
 		// in-flight minute, memory's in-flight hour) plus whatever's already
