@@ -66,6 +66,7 @@ export async function applyReorgs<
 		ctx: { cursor: string | null },
 	) => Promise<void> | void;
 	maxRollbackDepth?: number;
+	feed?: "btc" | "vm" | null;
 }): Promise<ReorgRewind | null> {
 	const fresh = opts.reorgs.filter(
 		(reorg) => !opts.handled.has(opts.keyOf(reorg)),
@@ -104,7 +105,12 @@ export async function applyReorgs<
 		);
 	}
 
-	const rewind = Cursor.atHeight(forkPoint);
+	const rewind = Cursor.atHeight(
+		forkPoint,
+		(opts.cursor === null ? null : Cursor.feedOf(opts.cursor)) ??
+			opts.feed ??
+			null,
+	);
 	for (const reorg of applicable) {
 		// Sink first: rollback + rewound cursor commit atomically. A user
 		// onReorg (if any) runs after, for observability.
@@ -454,6 +460,7 @@ export async function consumeStreamsEvents<TTx = never>(opts: {
 				sink: opts.sink,
 				onReorg: opts.onReorg,
 				maxRollbackDepth: opts.maxRollbackDepth,
+				feed: opts.chain === "bitcoin" ? "btc" : null,
 			});
 			if (rewound) {
 				cursor = rewound.cursor;
@@ -498,6 +505,7 @@ export async function consumeStreamsEvents<TTx = never>(opts: {
 					sink: opts.sink,
 					onReorg: opts.onReorg,
 					maxRollbackDepth: opts.maxRollbackDepth,
+					feed: opts.chain === "bitcoin" ? "btc" : null,
 				});
 				if (rewound) {
 					cursor = rewound.cursor;
@@ -792,6 +800,8 @@ export function assertNotStalled(
 	);
 }
 
+const DESC_CURSOR_PREFIX = "desc:";
+
 /** A position as `[block, index]`, or null when `cursor` is not a Streams
  *  cursor (other feeds spell theirs differently and are not compared). */
 function positionOf(cursor: string): [number, number] | null {
@@ -811,10 +821,13 @@ export function assertCursorForward(
 	next: string | null | undefined,
 ): void {
 	if (!from || !next) return;
-	const a = positionOf(from);
-	const b = positionOf(next);
+	const fromDesc = from.startsWith(DESC_CURSOR_PREFIX);
+	if (fromDesc !== next.startsWith(DESC_CURSOR_PREFIX)) return;
+	const a = positionOf(fromDesc ? from.slice(DESC_CURSOR_PREFIX.length) : from);
+	const b = positionOf(fromDesc ? next.slice(DESC_CURSOR_PREFIX.length) : next);
 	if (!a || !b) return;
-	if (b[0] > a[0] || (b[0] === a[0] && b[1] >= a[1])) return;
+	const order = b[0] - a[0] || b[1] - a[1];
+	if (fromDesc ? order <= 0 : order >= 0) return;
 	throw new ApiError(
 		0,
 		`The feed answered a read from cursor ${from} with next_cursor ${next}, which is behind it. Rows already delivered would be read again, so the loop stopped.`,

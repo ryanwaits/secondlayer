@@ -1,7 +1,7 @@
 import {
 	blockEndCursor,
 	decodeTaggedStreamsCursor,
-	encodeStreamsCursor,
+	encodeFeedCursor,
 } from "@secondlayer/shared";
 import { ValidationError } from "./errors.ts";
 
@@ -36,9 +36,21 @@ export const Cursor = {
 	 * cursor below `0:0`, and `0:0` itself is exclusive, so returning it here
 	 * skipped the genesis event.
 	 */
-	atHeight(height: number): string | null {
+	atHeight(height: number, feed: "btc" | "vm" | null = null): string | null {
 		if (height <= 0) return null;
-		return encodeStreamsCursor(blockEndCursor(height - 1));
+		return encodeFeedCursor(feed ?? "stacks", blockEndCursor(height - 1));
+	},
+
+	/** The feed tag (`btc` / `vm`) a cursor carries; `null` when untagged. */
+	feedOf(cursor: string): "btc" | "vm" | null {
+		try {
+			return decodeTaggedStreamsCursor(cursor).feed;
+		} catch {
+			throw new ValidationError(
+				`Invalid stream cursor "${cursor}"; expected "<block>:<index>", optionally prefixed "btc:" or "vm:" (e.g. "951475:3").`,
+				400,
+			);
+		}
 	},
 
 	/**

@@ -152,5 +152,9 @@ export function decode(event: StreamsEvent): IndexEvent {
 					raw_value: optionalString(p.raw_value),
 				},
 			};
+		default:
+			throw new Error(
+				`Unsupported event_type: ${String((event as { event_type: unknown }).event_type)}`,
+			);
 	}
 }

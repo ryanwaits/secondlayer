@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
 	ApiError,
 	AuthError,
@@ -57,7 +58,7 @@ export interface SecondLayerOptions {
 /** One cached GET response: its validator and the body it validated. */
 export type EtagEntry = { etag: string; body: string };
 
-/** Storage for `etagCache`. Keys are full request URLs. Either method may be
+/** Storage for `etagCache`. Keys are credential-scoped request URLs. Either method may be
  *  async, so a disk or KV store works as well as a Map. */
 export interface EtagCache {
 	get(key: string): EtagEntry | undefined | Promise<EtagEntry | undefined>;
@@ -320,11 +321,15 @@ export abstract class BaseClient {
 	protected fetchImpl: FetchLike;
 	protected requestTimeoutMs: number;
 	protected etagCache: EtagCache | null;
+	private readonly etagScope: string;
 
 	constructor(options: Partial<SecondLayerOptions> = {}) {
 		this.baseUrl = resolveBaseUrl(options.baseUrl, options.apiKey);
 		this.apiKey = resolveApiKey(options.apiKey, this.baseUrl);
 		this.origin = options.origin ?? "cli";
+		this.etagScope = this.apiKey
+			? createHash("sha256").update(this.apiKey).digest("hex").slice(0, 16)
+			: "anon";
 		this.requestTimeoutMs =
 			options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
 		// Bind the global so a bare `fetch` reference doesn't lose its Request
@@ -354,7 +359,9 @@ export abstract class BaseClient {
 	): Promise<T> {
 		return this.withRequestBudget(opts.signal, async (signal) => {
 			const cacheKey =
-				method === "GET" && this.etagCache ? `${this.baseUrl}${path}` : null;
+				method === "GET" && this.etagCache
+					? `${this.etagScope}:${this.baseUrl}${path}`
+					: null;
 			const cached = cacheKey ? await this.etagCache?.get(cacheKey) : undefined;
 			const response = await this.fetchResponse(
 				method,

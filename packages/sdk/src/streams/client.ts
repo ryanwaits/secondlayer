@@ -574,7 +574,8 @@ export function createStreamsClient(
 			address: params.address,
 			batchSize: params.batchSize ?? 100,
 			fetchEvents,
-			fetchReorgs,
+			fetchReorgs: (reorgParams) =>
+				listReorgs({ ...reorgParams, chain: "bitcoin" }),
 			onBatch: params.onBatch as unknown as NonNullable<
 				StreamsEventsConsumeParams<TTx>["onBatch"]
 			>,
@@ -635,9 +636,14 @@ export function createStreamsClient(
 					.sort(
 						(a, b) => a.from_block - b.from_block || a.to_block - b.to_block,
 					);
+				let completed = fromCursor;
 				for (const file of files) {
 					if (params.signal?.aborted) break;
 					await params.onDumpFile(file, { from: fromCursor });
+					completed = maxCursor(completed, file.max_cursor);
+				}
+				if (params.signal?.aborted) {
+					return { cursor: completed, pages: 0, emptyPolls: 0 };
 				}
 
 				// Seam: tail live from just past the dumped coverage. Cursor input is
@@ -653,6 +659,7 @@ export function createStreamsClient(
 					notTypes: params.notTypes,
 					filters: params.filters,
 					fetchEvents,
+					fetchReorgs,
 					onBatch: params.onBatch,
 					onReorg: params.onReorg,
 					emptyBackoffMs: params.emptyBackoffMs,

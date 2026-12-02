@@ -1,0 +1,210 @@
+import { describe, expect, test } from "bun:test";
+import {
+	ApiError,
+	Index,
+	MemoryEtagCache,
+	type StreamsDumpFile,
+	createStreamsClient,
+} from "../index.ts";
+import { assertCursorForward } from "../streams/consumer.ts";
+import { decode } from "../streams/decode.ts";
+import type { StreamsEvent } from "../streams/types.ts";
+
+const TIP = {
+	block_height: 200,
+	block_hash: "0x01",
+	burn_block_height: 300,
+	finalized_height: 190,
+	lag_seconds: 0,
+};
+
+function jsonResponse(body: unknown): Response {
+	return new Response(JSON.stringify(body), {
+		status: 200,
+		headers: { "Content-Type": "application/json" },
+	});
+}
+
+const forkAt90 = {
+	detected_at: "2026-05-02T22:00:00.000Z",
+	fork_point_height: 90,
+	orphaned_range: { from: "91:0", to: "100:0" },
+	new_canonical_tip: "100:0",
+};
+
+describe("bitcoin consume reorgs", () => {
+	test("idle polls read the bitcoin reorg list and rewind keeps the btc tag", async () => {
+		const reorgUrls: URL[] = [];
+		const client = createStreamsClient({
+			apiKey: "sk-test",
+			fetchImpl: async (input) => {
+				const url = new URL(input.toString());
+				if (url.pathname.endsWith("/streams/reorgs")) {
+					reorgUrls.push(url);
+					return jsonResponse({ reorgs: [forkAt90], next_since: null });
+				}
+				return jsonResponse({
+					events: [],
+					next_cursor: null,
+					tip: TIP,
+					reorgs: [],
+				});
+			},
+		});
+
+		const rewound: Array<string | null> = [];
+		await client.events.consume({
+			chain: "bitcoin",
+			fromCursor: "btc:100:5",
+			batchSize: 10,
+			mode: "bounded",
+			onBatch: () => undefined,
+			onReorg: (_reorg, ctx) => {
+				rewound.push(ctx.cursor);
+			},
+		});
+
+		expect(reorgUrls.length).toBeGreaterThan(0);
+		expect(reorgUrls[0]?.searchParams.get("chain")).toBe("bitcoin");
+		expect(rewound).toHaveLength(1);
+		expect(rewound[0]?.startsWith("btc:89:")).toBe(true);
+	});
+});
+
+describe("events.replay", () => {
+	const file = (from: number, to: number, max: string): StreamsDumpFile => ({
+		path: `events/block_height/${from}-${to}/events.parquet`,
+		from_block: from,
+		to_block: to,
+		min_cursor: `${from}:0`,
+		max_cursor: max,
+		row_count: 1,
+		byte_size: 1,
+		sha256: "x",
+		schema_version: 1,
+		created_at: "2026-05-29T00:00:00.000Z",
+	});
+	const manifest = {
+		dataset: "stacks-streams",
+		network: "mainnet",
+		version: "v0",
+		schema_version: 1,
+		generated_at: "2026-05-29T00:00:00.000Z",
+		producer_version: "1.0.0",
+		finality_lag_blocks: 6,
+		latest_finalized_cursor: "19999:2",
+		coverage: { from_block: 0, to_block: 19999 },
+		files: [file(0, 9999, "9999:5"), file(10000, 19999, "19999:2")],
+	};
+
+	function clientWith(requests: string[]) {
+		return createStreamsClient({
+			apiKey: "sk-test",
+			baseUrl: "http://secondlayer.test",
+			dumpsBaseUrl: "https://dumps.secondlayer.test",
+			verifyDumpsManifest: false,
+			fetchImpl: (async (input: string | URL | Request) => {
+				const url = String(input);
+				if (url.endsWith("/manifest/latest.json")) {
+					return jsonResponse(manifest);
+				}
+				requests.push(url);
+				if (new URL(url).pathname.endsWith("/streams/reorgs")) {
+					return jsonResponse({ reorgs: [], next_since: null });
+				}
+				return jsonResponse({
+					events: [],
+					next_cursor: null,
+					tip: TIP,
+					reorgs: [],
+				});
+			}) as never,
+		});
+	}
+
+	test("an abort mid-dump returns the last completed file, not the manifest's finalized cursor", async () => {
+		const requests: string[] = [];
+		const controller = new AbortController();
+		const result = await clientWith(requests).events.replay({
+			from: "genesis",
+			mode: "bounded",
+			signal: controller.signal,
+			onDumpFile: () => controller.abort(),
+			onBatch: () => undefined,
+		});
+		expect(result.cursor).toBe("9999:5");
+		expect(requests).toEqual([]);
+	});
+
+	test("the live tail polls the reorg list on idle pages", async () => {
+		const requests: string[] = [];
+		await clientWith(requests).events.replay({
+			from: "genesis",
+			mode: "bounded",
+			onDumpFile: () => undefined,
+			onBatch: () => undefined,
+			onReorg: () => undefined,
+		});
+		expect(requests.some((u) => u.includes("/v1/streams/reorgs"))).toBe(true);
+	});
+});
+
+describe("decode", () => {
+	test("throws on an event type it does not know", () => {
+		const event = {
+			cursor: "1:0",
+			block_height: 1,
+			block_hash: "0x01",
+			burn_block_height: 2,
+			tx_id: "0x1",
+			tx_index: 0,
+			event_index: 0,
+			event_type: "future_event",
+			contract_id: null,
+			payload: {},
+			ts: "2026-05-02T21:43:00.000Z",
+		} as unknown as StreamsEvent;
+		expect(() => decode(event)).toThrow(/Unsupported event_type: future_event/);
+	});
+});
+
+describe("etag cache scope", () => {
+	test("a shared cache never replays one key's page to another key", async () => {
+		const cache = new MemoryEtagCache();
+		const seenValidators: Array<string | null> = [];
+		const fetchImpl = async (
+			_input: string | URL | Request,
+			init?: RequestInit,
+		) => {
+			const headers = new Headers(init?.headers);
+			seenValidators.push(headers.get("If-None-Match"));
+			return new Response(JSON.stringify({ ok: true }), {
+				status: 200,
+				headers: { ETag: '"v1"', "Content-Type": "application/json" },
+			});
+		};
+		const base = {
+			baseUrl: "http://secondlayer.test",
+			etagCache: cache,
+			fetchImpl,
+		};
+		await new Index({ ...base, apiKey: "key-a" }).discover();
+		await new Index({ ...base, apiKey: "key-b" }).discover();
+		await new Index({ ...base, apiKey: "key-a" }).discover();
+		expect(seenValidators).toEqual([null, null, '"v1"']);
+	});
+});
+
+describe("assertCursorForward", () => {
+	test("rejects a desc cursor that moves forward", () => {
+		expect(() => assertCursorForward("desc:50:2", "desc:60:0")).toThrow(
+			ApiError,
+		);
+	});
+
+	test("accepts a desc cursor that pages older and an asc cursor that pages newer", () => {
+		expect(() => assertCursorForward("desc:50:2", "desc:40:9")).not.toThrow();
+		expect(() => assertCursorForward("50:2", "60:0")).not.toThrow();
+		expect(() => assertCursorForward("50:2", "40:0")).toThrow(ApiError);
+	});
+});
