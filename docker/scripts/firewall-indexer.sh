@@ -59,4 +59,44 @@ for spec in \
 	fi
 done
 
+ipv6_disabled() {
+	local flag="${IPV6_DISABLE_FILE:-/proc/sys/net/ipv6/conf/all/disable_ipv6}"
+	[ -r "$flag" ] && [ "$(cat "$flag" 2>/dev/null)" = "1" ]
+}
+
+if ! ipv6_disabled; then
+	if ! command -v ip6tables >/dev/null 2>&1; then
+		echo "firewall-indexer: ip6tables unavailable while IPv6 is enabled" >&2
+		exit 1
+	fi
+
+	NODE_IPV6="${INDEXER_ALLOW_IPV6:-}"
+	if [ -n "$NODE_IPV6" ]; then
+		ip6tables -D DOCKER-USER -p tcp --dport "$PORT" -s "$NODE_IPV6" -j RETURN 2>/dev/null || true
+	fi
+	ip6tables -D DOCKER-USER -p tcp --dport "$PORT" -j DROP 2>/dev/null || true
+
+	if [ -n "$NODE_IPV6" ]; then
+		ip6tables -I DOCKER-USER 1 -p tcp --dport "$PORT" -s "$NODE_IPV6" -j RETURN || exit 1
+		ip6tables -I DOCKER-USER 2 -p tcp --dport "$PORT" -j DROP || exit 1
+		ip6_specs=(
+			"-p tcp --dport $PORT -s $NODE_IPV6 -j RETURN"
+			"-p tcp --dport $PORT -j DROP"
+		)
+	else
+		ip6tables -I DOCKER-USER 1 -p tcp --dport "$PORT" -j DROP || exit 1
+		ip6_specs=(
+			"-p tcp --dport $PORT -j DROP"
+		)
+	fi
+
+	for spec in "${ip6_specs[@]}"; do
+		# shellcheck disable=SC2086 # word-split the spec on purpose
+		if ! ip6tables -C DOCKER-USER $spec 2>/dev/null; then
+			echo "firewall-indexer: ip6tables rule missing after insert: $spec" >&2
+			exit 1
+		fi
+	done
+fi
+
 echo "firewall-indexer: port $PORT (mainnet 3700, testnet 3701 post-DNAT) restricted to $NODE_IP + $DOCKER_NET"

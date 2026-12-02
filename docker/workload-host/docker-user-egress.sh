@@ -74,12 +74,14 @@ iptables -A DOCKER-USER -d "$METADATA_IP" -j DROP
 # "entered one tenant's bridge, forwarded toward another's."
 iptables -A DOCKER-USER -i br+ -o br+ -j DROP
 
-# Private ranges, scoped to traffic ORIGINATING from a docker bridge
-# (`-i br+`) — a container reaching the Hetzner private network, another
-# bridge's subnet directly, link-local, or loopback. Scoping to `-i br+`
-# means this only ever restricts CONTAINER-originated traffic.
-for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16 127.0.0.0/8; do
-	iptables -A DOCKER-USER -i br+ -d "$net" -j DROP
+# Private ranges, scoped to traffic ORIGINATING from a docker bridge or
+# docker0 — a container reaching the Hetzner private network, another
+# bridge's subnet directly, link-local, or loopback. Scoping to `-i br+` and
+# `-i docker0` means this only ever restricts CONTAINER-originated traffic.
+for iface in br+ docker0; do
+	for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16 127.0.0.0/8; do
+		iptables -A DOCKER-USER -i "$iface" -d "$net" -j DROP
+	done
 done
 
 # Everything else (the public internet) — accepted.
@@ -98,5 +100,44 @@ iptables -D INPUT -i docker0 -j WORKLOAD-INPUT 2>/dev/null || true
 iptables -D INPUT -i br+ -j WORKLOAD-INPUT 2>/dev/null || true
 iptables -I INPUT 1 -i docker0 -j WORKLOAD-INPUT
 iptables -I INPUT 1 -i br+ -j WORKLOAD-INPUT
+
+### 3. IPv6 DOCKER-USER + WORKLOAD-INPUT — mirror IPv4 rules ###
+
+ip6tables -F DOCKER-USER 2>/dev/null || ip6tables -N DOCKER-USER
+ip6tables -A DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+ip6tables -A DOCKER-USER -m physdev --physdev-is-bridged -j ACCEPT
+
+if [ -n "${APP_SERVER_IPV6:-}" ]; then
+	ip6tables -A DOCKER-USER -d "$APP_SERVER_IPV6" -p tcp --dport 443 -j ACCEPT
+fi
+
+ip6tables -A DOCKER-USER -i br+ -o br+ -j DROP
+
+for iface in br+ docker0; do
+	for net in fc00::/7 fe80::/10 ::1/128; do
+		ip6tables -A DOCKER-USER -i "$iface" -d "$net" -j DROP
+	done
+done
+
+ip6tables -A DOCKER-USER -j ACCEPT
+
+ip6tables -F WORKLOAD-INPUT 2>/dev/null || ip6tables -N WORKLOAD-INPUT
+ip6tables -A WORKLOAD-INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+ip6tables -A WORKLOAD-INPUT -j DROP
+
+ip6tables -D INPUT -i docker0 -j WORKLOAD-INPUT 2>/dev/null || true
+ip6tables -D INPUT -i br+ -j WORKLOAD-INPUT 2>/dev/null || true
+ip6tables -I INPUT 1 -i docker0 -j WORKLOAD-INPUT
+ip6tables -I INPUT 1 -i br+ -j WORKLOAD-INPUT
+
+ip6tables -C DOCKER-USER -i br+ -o br+ -j DROP
+for iface in br+ docker0; do
+	for net in fc00::/7 fe80::/10 ::1/128; do
+		ip6tables -C DOCKER-USER -i "$iface" -d "$net" -j DROP
+	done
+done
+ip6tables -C WORKLOAD-INPUT -j DROP
+ip6tables -C INPUT -i docker0 -j WORKLOAD-INPUT
+ip6tables -C INPUT -i br+ -j WORKLOAD-INPUT
 
 netfilter-persistent save
