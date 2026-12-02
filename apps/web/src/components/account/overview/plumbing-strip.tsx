@@ -205,6 +205,7 @@ export function PlumbingStrip({
 	now,
 	asleep,
 	creditsUsdMicros,
+	storageDayUsdMicros,
 }: {
 	rows: RowsResponse | null;
 	keys: ApiKey[] | null;
@@ -213,13 +214,19 @@ export function PlumbingStrip({
 	now: Date;
 	asleep: boolean;
 	creditsUsdMicros: string | null;
+	storageDayUsdMicros: string | null;
 }) {
 	return (
 		<section className="ov-strip" aria-label="Rows, keys and hosted stack">
 			<RowsCellView cell={rows ? rowsCell(rows, now) : null} />
 			<KeysCellView cell={keysCell(keys, now)} loaded={keys !== null} />
 			<StackCellView
-				cell={stackCell(stack, burn, { asleep, creditsUsdMicros })}
+				cell={stackCell(
+					stack,
+					burn,
+					{ asleep, creditsUsdMicros },
+					storageDayUsdMicros,
+				)}
 			/>
 		</section>
 	);

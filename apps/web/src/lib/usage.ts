@@ -73,6 +73,17 @@ export function formatUnitQuantity(unit: string, quantity: string): string {
 	return Number(quantity).toLocaleString("en-US");
 }
 
+export function latestStorageDayUsdMicros(
+	daily: readonly DailySpend[],
+): string | null {
+	let latest: DailySpend | null = null;
+	for (const row of daily) {
+		if (row.unit !== "storage.gb_day") continue;
+		if (!latest || row.date > latest.date) latest = row;
+	}
+	return latest ? latest.usdMicros : null;
+}
+
 export function deliveredRowsIn(usage: UsageRow[]): number {
 	const rd = usage.find((u) => u.unit === "rows.delivered");
 	return rd ? Number(rd.quantity) : 0;

@@ -109,12 +109,16 @@ export function stackCell(
 	stack: HostedStack | null,
 	burn: Burn | null,
 	context: StackContext,
+	storageDayUsdMicros: string | null,
 ): StackCell | null {
 	if (!stack) return null;
 	const latest = latestMemoryHour(stack.memory24h);
 	const gb = latest ? (latest.observedGb ?? latest.billedGb).toFixed(2) : null;
 	const points = stack.memory24h.map((m) => m.observedGb ?? m.billedGb);
 	const status = overviewStackStatus(stack, context);
+	const storagePerDay = storageDayUsdMicros
+		? formatUsd(storageDayUsdMicros)
+		: "$0.00";
 	switch (status) {
 		case "none":
 			return {
@@ -129,7 +133,7 @@ export function stackCell(
 			return {
 				tone: "alarm",
 				word: "stopped",
-				perDay: "$0.00",
+				perDay: storagePerDay,
 				gb,
 				points,
 				caption: "Add credits to start it again.",
@@ -138,7 +142,7 @@ export function stackCell(
 			return {
 				tone: "alarm",
 				word: "stopped",
-				perDay: "$0.00",
+				perDay: storagePerDay,
 				gb,
 				points,
 				caption: "Check your credits.",
@@ -148,7 +152,7 @@ export function stackCell(
 			return {
 				tone: "idle",
 				word: "asleep",
-				perDay: "$0.00",
+				perDay: storagePerDay,
 				gb,
 				points,
 				caption: "Every webhook is paused, so memory isn't billed.",
@@ -160,7 +164,7 @@ export function stackCell(
 			return {
 				tone: "idle",
 				word: "starting",
-				perDay: "$0.00",
+				perDay: storagePerDay,
 				gb,
 				points,
 				caption: "Starts again on its own within a few minutes.",

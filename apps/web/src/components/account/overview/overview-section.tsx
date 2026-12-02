@@ -56,6 +56,7 @@ import {
 	ROWS_ALLOWANCE,
 	currentUtcMonth,
 	formatRows,
+	latestStorageDayUsdMicros,
 	monthLabel,
 	monthParam,
 	nextMonthLabel,
@@ -396,6 +397,7 @@ export interface OverviewBodyProps {
 	subgraphFindings?: readonly Insight[];
 	inbox?: readonly Insight[];
 	asleep?: boolean;
+	storageDayUsdMicros?: string | null;
 	onboarding?: OverviewOnboarding | null;
 }
 
@@ -411,6 +413,7 @@ export function OverviewBody({
 	subgraphFindings = [],
 	inbox = [],
 	asleep = false,
+	storageDayUsdMicros = null,
 	onboarding = null,
 	pending = NOT_PENDING,
 }: OverviewBodyProps) {
@@ -542,6 +545,7 @@ export function OverviewBody({
 					now={now}
 					asleep={asleep}
 					creditsUsdMicros={billing?.creditsUsdMicros ?? null}
+					storageDayUsdMicros={storageDayUsdMicros}
 				/>
 			)}
 
@@ -642,6 +646,7 @@ export function OverviewSection({
 		service,
 		rows: rowsData,
 		usage,
+		daily,
 	} = useAccountData();
 	const webhooksSeed = initial ? webhooksListSeed(initial.webhooks) : undefined;
 	const subgraphsSeed = initial
@@ -752,6 +757,7 @@ export function OverviewSection({
 			subgraphFindings={subgraphFindings}
 			inbox={insights.filter((i) => i.severity !== "recovered")}
 			asleep={asleep}
+			storageDayUsdMicros={latestStorageDayUsdMicros(daily[month] ?? [])}
 			onboarding={onboarding}
 		/>
 	);
