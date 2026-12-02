@@ -191,11 +191,18 @@ export async function restartReplay(
 ): Promise<boolean> {
 	const owned = await db
 		.selectFrom("webhook_replays")
-		.select("id")
+		.select(["id", "status", "enqueued_count", "scanned_count"])
 		.where("id", "=", id)
 		.where("webhook_id", "=", webhookId)
 		.executeTakeFirst();
 	if (!owned) return false;
+	if (
+		owned.status === "failed" &&
+		owned.enqueued_count === 0 &&
+		owned.scanned_count === 0
+	) {
+		return false;
+	}
 	const row = await transitionReplay(db, id, ["done", "failed"], "running", {
 		finished_at: null,
 		delivered: null,
@@ -272,7 +279,7 @@ async function progressWithFinalize(
 		finished_at: sql`now()`,
 		total: sql`enqueued_count`,
 		gave_up: dead,
-		delivered: sql`enqueued_count - ${dead}`,
+		delivered: sql`GREATEST(0, enqueued_count - ${dead})`,
 	});
 	if (finalized) return progressOf(finalized, 0);
 	const fresh = await db

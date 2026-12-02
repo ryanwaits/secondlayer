@@ -353,6 +353,33 @@ describe.skipIf(!HAS_DB)("oauth store", () => {
 		expect(await revokeOauthGrant(db, grantId, accountId)).toBe(false);
 	});
 
+	test("concurrent revoke and refresh serialize with zero live tokens left", async () => {
+		for (let i = 0; i < 5; i++) {
+			const { tokens, accountId, clientId } = await tokensFor();
+			const grantId = (await listOauthGrants(db, accountId))[0].id;
+			const [revoked, refreshed] = await Promise.all([
+				revokeOauthGrant(db, grantId, accountId),
+				refreshOauthTokens(db, {
+					refreshToken: tokens.refresh_token,
+					clientId,
+				}),
+			]);
+			expect(revoked).toBe(true);
+			const remaining = await db
+				.selectFrom("oauth_tokens")
+				.select("token_hash")
+				.where("grant_id", "=", grantId)
+				.execute();
+			expect(remaining).toEqual([]);
+			if (refreshed.ok) {
+				expect(
+					await resolveOauthAccessToken(db, refreshed.tokens.access_token),
+				).toBeNull();
+			}
+			expect(await resolveOauthAccessToken(db, tokens.access_token)).toBeNull();
+		}
+	});
+
 	test("purge drops expired rows, dead grants and never-used clients", async () => {
 		const { tokens, accountId } = await tokensFor();
 		const unused = await makeClient();

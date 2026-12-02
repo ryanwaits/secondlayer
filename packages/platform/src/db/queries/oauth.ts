@@ -293,21 +293,28 @@ export async function revokeOauthGrant(
 	grantId: string,
 	accountId?: string,
 ): Promise<boolean> {
-	let q = db
-		.updateTable("oauth_grants")
-		.set({ revoked_at: new Date() })
-		.where("id", "=", grantId)
-		.where("revoked_at", "is", null);
-	if (accountId !== undefined) q = q.where("account_id", "=", accountId);
-	const res = await q.executeTakeFirst();
-	const revoked = Number(res.numUpdatedRows) > 0;
-	if (revoked) {
-		await db
+	const run = async (trx: Db | Transaction<Database>): Promise<boolean> => {
+		let lockQ = trx
+			.selectFrom("oauth_grants")
+			.select(["id", "revoked_at"])
+			.where("id", "=", grantId);
+		if (accountId !== undefined) {
+			lockQ = lockQ.where("account_id", "=", accountId);
+		}
+		const grant = await lockQ.forUpdate().executeTakeFirst();
+		if (!grant || grant.revoked_at !== null) return false;
+		await trx
+			.updateTable("oauth_grants")
+			.set({ revoked_at: new Date() })
+			.where("id", "=", grantId)
+			.execute();
+		await trx
 			.deleteFrom("oauth_tokens")
 			.where("grant_id", "=", grantId)
 			.execute();
-	}
-	return revoked;
+		return true;
+	};
+	return db.isTransaction ? run(db) : db.transaction().execute(run);
 }
 
 /**
@@ -405,24 +412,30 @@ export async function refreshOauthTokens(
 		return grantError(invalid);
 	const hash = hashOauthSecret(input.refreshToken);
 	const result = await db.transaction().execute(async (trx) => {
-		// Row lock: a concurrent use of the same token waits here, then finds
-		// it retired below and revokes the grant.
+		const candidate = await trx
+			.selectFrom("oauth_tokens")
+			.select("grant_id")
+			.where("token_hash", "=", hash)
+			.where("kind", "=", "refresh")
+			.executeTakeFirst();
+		if (!candidate) return { retired: true as const };
+		const grant = await trx
+			.selectFrom("oauth_grants")
+			.select(["id", "client_id", "revoked_at"])
+			.where("id", "=", candidate.grant_id)
+			.forUpdate()
+			.executeTakeFirst();
+		if (!grant || grant.revoked_at) return grantError(invalid);
 		const live = await trx
-			.selectFrom("oauth_tokens as t")
-			.innerJoin("oauth_grants as g", "g.id", "t.grant_id")
-			.select([
-				"t.grant_id",
-				"g.client_id",
-				"g.revoked_at",
-				sql<boolean>`t.expires_at <= now()`.as("expired"),
-			])
-			.where("t.token_hash", "=", hash)
-			.where("t.kind", "=", "refresh")
-			.forUpdate("t")
+			.selectFrom("oauth_tokens")
+			.select(["grant_id", sql<boolean>`expires_at <= now()`.as("expired")])
+			.where("token_hash", "=", hash)
+			.where("kind", "=", "refresh")
+			.forUpdate()
 			.executeTakeFirst();
 		if (!live) return { retired: true as const };
-		if (live.revoked_at || live.expired) return grantError(invalid);
-		if (live.client_id !== input.clientId)
+		if (live.expired) return grantError(invalid);
+		if (grant.client_id !== input.clientId)
 			return grantError("The token is for another client.");
 		await trx
 			.deleteFrom("oauth_tokens")
@@ -433,7 +446,7 @@ export async function refreshOauthTokens(
 			.values({ token_hash: hash, grant_id: live.grant_id })
 			.onConflict((oc) => oc.column("token_hash").doNothing())
 			.execute();
-		const tokens = await issueTokens(trx, live.grant_id, live.client_id);
+		const tokens = await issueTokens(trx, live.grant_id, grant.client_id);
 		return { ok: true as const, tokens };
 	});
 	if (!("retired" in result)) return result;

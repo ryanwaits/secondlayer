@@ -63,6 +63,7 @@ export type KeyTrustResult = {
 		| "trusted"
 		| "registry-unsigned"
 		| "registry-signature-invalid"
+		| "registry-malformed"
 		| "unknown-key"
 		| "key-compromised"
 		| "signed-outside-validity";
@@ -105,17 +106,49 @@ export function verifyRegistry(
 			detail: err instanceof Error ? err.message : "root verification failed",
 		};
 	}
-	return valid
-		? {
-				trusted: true,
-				reason: "trusted",
-				detail: "registry verified against root",
-			}
-		: {
+	if (!valid) {
+		return {
+			trusted: false,
+			reason: "registry-signature-invalid",
+			detail: "registry signature does not match the pinned root key",
+		};
+	}
+	const seen = new Set<string>();
+	for (const key of registry.keys) {
+		if (seen.has(key.key_id)) {
+			return {
 				trusted: false,
-				reason: "registry-signature-invalid",
-				detail: "registry signature does not match the pinned root key",
+				reason: "registry-malformed",
+				detail: `duplicate key_id ${key.key_id} in registry`,
 			};
+		}
+		seen.add(key.key_id);
+		let derivedId: string;
+		try {
+			derivedId = keyIdFor(key.public_key_pem);
+		} catch (err) {
+			return {
+				trusted: false,
+				reason: "registry-malformed",
+				detail:
+					err instanceof Error
+						? err.message
+						: `invalid public key PEM for ${key.key_id}`,
+			};
+		}
+		if (key.key_id !== derivedId) {
+			return {
+				trusted: false,
+				reason: "registry-malformed",
+				detail: `key_id ${key.key_id} does not match public_key_pem (${derivedId})`,
+			};
+		}
+	}
+	return {
+		trusted: true,
+		reason: "trusted",
+		detail: "registry verified against root",
+	};
 }
 
 /**
@@ -161,9 +194,23 @@ export function checkKeyTrust(
 			detail: `object predates key validity (${signedAt} < ${key.valid_from})`,
 		};
 	}
+	if (key.status === "retired" && key.valid_until === null) {
+		return {
+			trusted: false,
+			reason: "signed-outside-validity",
+			detail: `retired key ${keyId} is missing valid_until`,
+		};
+	}
 	if (key.valid_until !== null) {
 		const until = Date.parse(key.valid_until);
-		if (!Number.isNaN(until) && signedTime > until) {
+		if (Number.isNaN(until)) {
+			return {
+				trusted: false,
+				reason: "signed-outside-validity",
+				detail: `unparseable valid_until on key ${keyId}`,
+			};
+		}
+		if (signedTime > until) {
 			return {
 				trusted: false,
 				reason: "signed-outside-validity",
@@ -172,8 +219,6 @@ export function checkKeyTrust(
 		}
 	}
 
-	// A retired key that was valid at signing time is fine — that is the whole
-	// point of recording a validity window rather than a boolean.
 	return {
 		trusted: true,
 		reason: "trusted",

@@ -114,6 +114,25 @@ describe("registry authenticity", () => {
 		});
 		expect(verifyRegistry(reg, ROOT.publicPem).trusted).toBe(false);
 	});
+
+	test("a signed registry with duplicate key_id is refused", () => {
+		const dup = registry();
+		dup.keys.push({ ...dup.keys[0] });
+		const result = verifyRegistry(signed(dup), ROOT.publicPem);
+		expect(result.trusted).toBe(false);
+		expect(result.reason).toBe("registry-malformed");
+	});
+
+	test("a signed registry with mismatched key_id and public_key_pem is refused", () => {
+		const mismatched = registry();
+		mismatched.keys[0] = {
+			...mismatched.keys[0],
+			key_id: "0000000000000000",
+		};
+		const result = verifyRegistry(signed(mismatched), ROOT.publicPem);
+		expect(result.trusted).toBe(false);
+		expect(result.reason).toBe("registry-malformed");
+	});
 });
 
 describe("key trust over time", () => {
@@ -187,6 +206,48 @@ describe("key trust over time", () => {
 		expect(
 			checkKeyTrust(reg, keyIdFor(ONLINE.publicPem), "not-a-date").trusted,
 		).toBe(false);
+	});
+
+	test("a retired key with null valid_until is refused", () => {
+		const broken = registry({
+			keys: [
+				{
+					key_id: keyIdFor(OLD.publicPem),
+					public_key_pem: OLD.publicPem,
+					status: "retired",
+					valid_from: "2026-01-01T00:00:00.000Z",
+					valid_until: null,
+				},
+			],
+		});
+		const result = checkKeyTrust(
+			broken,
+			keyIdFor(OLD.publicPem),
+			"2026-03-01T00:00:00.000Z",
+		);
+		expect(result.trusted).toBe(false);
+		expect(result.reason).toBe("signed-outside-validity");
+	});
+
+	test("a key with unparseable valid_until is refused (fails closed)", () => {
+		const broken = registry({
+			keys: [
+				{
+					key_id: keyIdFor(OLD.publicPem),
+					public_key_pem: OLD.publicPem,
+					status: "retired",
+					valid_from: "2026-01-01T00:00:00.000Z",
+					valid_until: "not-a-date",
+				},
+			],
+		});
+		const result = checkKeyTrust(
+			broken,
+			keyIdFor(OLD.publicPem),
+			"2026-03-01T00:00:00.000Z",
+		);
+		expect(result.trusted).toBe(false);
+		expect(result.reason).toBe("signed-outside-validity");
 	});
 });
 
