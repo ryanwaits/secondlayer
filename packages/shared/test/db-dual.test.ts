@@ -233,6 +233,17 @@ describe("DEFAULT_URL fallthrough warning", () => {
 });
 
 describe("assertDbSplit", () => {
+	let savedNodeEnv: string | undefined;
+
+	beforeEach(() => {
+		savedNodeEnv = process.env.NODE_ENV;
+	});
+
+	afterEach(() => {
+		if (savedNodeEnv === undefined) delete process.env.NODE_ENV;
+		else process.env.NODE_ENV = savedNodeEnv;
+	});
+
 	test("dormant single-DB in prod warns, never throws", async () => {
 		unsetEnv("SOURCE_DATABASE_URL");
 		unsetEnv("TARGET_DATABASE_URL");
@@ -243,7 +254,7 @@ describe("assertDbSplit", () => {
 		expect(() => assertDbSplit()).not.toThrow();
 	});
 
-	test("split prod with one var unset + DATABASE_URL absent → DEFAULT_URL, no throw", async () => {
+	test("split prod with one var unset + DATABASE_URL absent → throws", async () => {
 		process.env.INSTANCE_MODE = "platform";
 		unsetEnv("DATABASE_URL");
 		unsetEnv("TARGET_DATABASE_URL");
@@ -254,8 +265,36 @@ describe("assertDbSplit", () => {
 		const { assertDbSplit, getDbSplitStatus } = await import(
 			"../src/db/index.ts"
 		);
-		// Target falls through to the built-in DEFAULT_URL — the silent wrong-DB case.
 		expect(getDbSplitStatus().targetDb).toBe("127.0.0.1:5440/secondlayer");
+		expect(() => assertDbSplit()).toThrow(/TARGET_DATABASE_URL unset/);
+	});
+
+	test("split prod with identical SOURCE and TARGET URLs → throws", async () => {
+		process.env.INSTANCE_MODE = "platform";
+		unsetEnv("DATABASE_URL");
+		const url = "postgres://postgres:x@postgres:5432/secondlayer";
+		process.env.SOURCE_DATABASE_URL = url;
+		process.env.TARGET_DATABASE_URL = url;
+		process.env.NODE_ENV = "production";
+
+		const { assertDbSplit } = await import("../src/db/index.ts");
+		expect(() => assertDbSplit()).toThrow(
+			/SOURCE_DATABASE_URL === TARGET_DATABASE_URL/,
+		);
+	});
+
+	test("split non-prod with fallback or identical URLs warns, never throws", async () => {
+		process.env.INSTANCE_MODE = "platform";
+		unsetEnv("DATABASE_URL");
+		unsetEnv("TARGET_DATABASE_URL");
+		process.env.SOURCE_DATABASE_URL =
+			"postgres://postgres:x@postgres:5432/secondlayer";
+		process.env.NODE_ENV = "development";
+
+		const { assertDbSplit } = await import("../src/db/index.ts");
+		expect(() => assertDbSplit()).not.toThrow();
+
+		process.env.TARGET_DATABASE_URL = process.env.SOURCE_DATABASE_URL;
 		expect(() => assertDbSplit()).not.toThrow();
 	});
 
@@ -266,6 +305,7 @@ describe("assertDbSplit", () => {
 			"postgres://postgres:x@postgres:5432/secondlayer";
 		process.env.TARGET_DATABASE_URL =
 			"postgres://postgres:x@postgres-platform:5432/secondlayer_platform";
+		process.env.NODE_ENV = "production";
 
 		const { assertDbSplit } = await import("../src/db/index.ts");
 		expect(() => assertDbSplit()).not.toThrow();

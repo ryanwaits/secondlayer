@@ -111,10 +111,13 @@ export function withLeaderLock(
 ): () => Promise<void> {
 	const pollMs = opts.pollMs ?? 15_000;
 	const heartbeatMs = opts.heartbeatMs ?? 10_000;
-	const backend = (opts.createBackend ?? createPostgresLeaderBackend)();
+	const createBackend = opts.createBackend ?? createPostgresLeaderBackend;
 
+	let backend: LeaderBackend | null = createBackend();
 	let stopped = false;
 	let isLeader = false;
+	let acquiring = false;
+	let inFlightAcquire: Promise<void> | null = null;
 	let stopWork: StopFn | null = null;
 	let pollTimer: ReturnType<typeof setInterval> | null = null;
 	let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
@@ -125,19 +128,25 @@ export function withLeaderLock(
 			clearInterval(heartbeatTimer);
 			heartbeatTimer = null;
 		}
-		if (stopWork) {
+		const currentStopWork = stopWork;
+		stopWork = null;
+		if (currentStopWork) {
 			try {
-				await stopWork();
+				await currentStopWork();
 			} catch (err) {
 				logger.warn("Leader work stop failed", { error: String(err) });
 			}
-			stopWork = null;
+		}
+		const currentBackend = backend;
+		backend = null;
+		if (currentBackend) {
+			await currentBackend.close().catch(() => {});
 		}
 	}
 
 	function startHeartbeat() {
 		heartbeatTimer = setInterval(async () => {
-			if (stopped || !isLeader) return;
+			if (stopped || !isLeader || !backend) return;
 			try {
 				await backend.ping();
 			} catch (err) {
@@ -150,21 +159,42 @@ export function withLeaderLock(
 		}, heartbeatMs);
 	}
 
-	async function tryAcquire() {
-		if (stopped || isLeader) return;
-		try {
-			if (await backend.tryAcquire(lockKey)) {
+	function tryAcquire(): Promise<void> {
+		if (stopped || isLeader || acquiring) return Promise.resolve();
+		acquiring = true;
+		const run = (async () => {
+			try {
+				if (!backend) backend = createBackend();
+				const currentBackend = backend;
+				const acquired = await currentBackend.tryAcquire(lockKey);
+				if (!acquired) return;
+				if (stopped) {
+					await relinquish();
+					return;
+				}
 				isLeader = true;
 				logger.info("Acquired leader lock", { lockKey });
-				stopWork = await startWork();
+				const sw = await startWork();
+				if (stopped) {
+					stopWork = sw;
+					await relinquish();
+					return;
+				}
+				stopWork = sw;
 				startHeartbeat();
+			} catch (err) {
+				logger.warn("Leader lock acquire failed", {
+					lockKey,
+					error: String(err),
+				});
+				await relinquish();
+			} finally {
+				acquiring = false;
+				inFlightAcquire = null;
 			}
-		} catch (err) {
-			logger.warn("Leader lock acquire failed", {
-				lockKey,
-				error: String(err),
-			});
-		}
+		})();
+		inFlightAcquire = run;
+		return run;
 	}
 
 	pollTimer = setInterval(tryAcquire, pollMs);
@@ -173,7 +203,9 @@ export function withLeaderLock(
 	return async () => {
 		stopped = true;
 		if (pollTimer) clearInterval(pollTimer);
+		if (inFlightAcquire) {
+			await inFlightAcquire;
+		}
 		await relinquish();
-		await backend.close().catch(() => {});
 	};
 }

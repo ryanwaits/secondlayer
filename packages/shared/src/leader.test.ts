@@ -105,6 +105,111 @@ describe("withLeaderLock", () => {
 		expect(held.has(1)).toBe(true);
 		await stopB();
 	});
+
+	test("startWork throwing releases the lock and allows retry", async () => {
+		const { held, backend } = lockRegistry();
+		let attempts = 0;
+
+		const stopA = withLeaderLock(
+			1,
+			async () => {
+				attempts++;
+				if (attempts === 1) throw new Error("boom");
+				return () => {};
+			},
+			{ createBackend: backend, pollMs: 25 },
+		);
+
+		await waitFor(() => attempts === 1);
+		await tick();
+		expect(held.has(1)).toBe(false);
+
+		await waitFor(() => attempts === 2 && held.has(1));
+		expect(attempts).toBe(2);
+		expect(held.has(1)).toBe(true);
+
+		await stopA();
+		expect(held.has(1)).toBe(false);
+	});
+
+	test("stop called while startWork is pending stops work and releases lock", async () => {
+		const { held, backend } = lockRegistry();
+		let releaseStart!: () => void;
+		const startGate = new Promise<void>((r) => {
+			releaseStart = r;
+		});
+		let workStarted = false;
+		let workStopped = false;
+
+		const stop = withLeaderLock(
+			1,
+			async () => {
+				workStarted = true;
+				await startGate;
+				return () => {
+					workStopped = true;
+				};
+			},
+			{ createBackend: backend, pollMs: 10 },
+		);
+
+		await waitFor(() => workStarted);
+		expect(held.has(1)).toBe(true);
+
+		const stopPromise = stop();
+		releaseStart();
+		await stopPromise;
+
+		expect(workStopped).toBe(true);
+		expect(held.has(1)).toBe(false);
+	});
+
+	test("stop called while tryAcquire is pending releases lock without starting work", async () => {
+		const held = new Set<number>();
+		let releaseAcquire!: () => void;
+		const acquireGate = new Promise<void>((r) => {
+			releaseAcquire = r;
+		});
+		let acquireCalls = 0;
+		let workStarted = false;
+
+		const backend = (): LeaderBackend => {
+			let mine: number | null = null;
+			return {
+				async tryAcquire(key) {
+					acquireCalls++;
+					await acquireGate;
+					held.add(key);
+					mine = key;
+					return true;
+				},
+				async ping() {},
+				async close() {
+					if (mine !== null) held.delete(mine);
+					mine = null;
+				},
+			};
+		};
+
+		const stop = withLeaderLock(
+			1,
+			() => {
+				workStarted = true;
+				return () => {};
+			},
+			{ createBackend: backend, pollMs: 10 },
+		);
+
+		await new Promise((r) => setTimeout(r, 35));
+		expect(acquireCalls).toBe(1);
+
+		const stopPromise = stop();
+		releaseAcquire();
+		await stopPromise;
+
+		expect(workStarted).toBe(false);
+		expect(held.has(1)).toBe(false);
+	});
 });
 
 describe.skipIf(!HAS_DB)("withLeaderLock (real Postgres advisory lock)", () => {

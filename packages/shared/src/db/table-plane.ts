@@ -113,4 +113,28 @@ export const TABLE_TO_DB = {
 	push_prefs: "target",
 	push_sent: "target",
 	service_heartbeats: "both",
-} satisfies Record<keyof Database, DbPlane>;
+} as const satisfies Record<keyof Database, DbPlane>;
+
+/** Table names present on the SOURCE (chain + decoded) database plane. */
+export type SourceTableName = {
+	[K in keyof typeof TABLE_TO_DB]: (typeof TABLE_TO_DB)[K] extends
+		| "source"
+		| "both"
+		? K
+		: never;
+}[keyof typeof TABLE_TO_DB];
+
+/** Table names present on the TARGET (control) database plane. */
+export type TargetTableName = {
+	[K in keyof typeof TABLE_TO_DB]: (typeof TABLE_TO_DB)[K] extends
+		| "target"
+		| "both"
+		? K
+		: never;
+}[keyof typeof TABLE_TO_DB];
+
+/** Subset of `Database` tables hosted on the SOURCE (chain) plane. */
+export type SourceDatabase = Pick<Database, SourceTableName>;
+
+/** Subset of `Database` tables hosted on the TARGET (control) plane. */
+export type TargetDatabase = Pick<Database, TargetTableName>;

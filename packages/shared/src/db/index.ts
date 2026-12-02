@@ -197,21 +197,18 @@ export function getDbSplitStatus(): DbSplitStatus {
 
 /**
  * Boot guard for the chain/control DB split. Surfaces three misconfigurations
- * loudly (fail-soft — logs, never throws, so a misconfig can't brick startup):
+ * loudly — throws in production when a split is requested but misconfigured:
  *
  *  1. Silent wrong-DB: a split is requested (one of SOURCE_/TARGET_ set) but
  *     `DATABASE_URL` is absent (the split-prod default) and the OTHER var is
  *     unset, so it falls through to the built-in dev `DEFAULT_URL` — about to
- *     read/write a real-but-wrong database. This is the failure mode the
- *     remove-DATABASE_URL decision creates; catch it.
+ *     read/write a real-but-wrong database. Throws in prod.
  *  2. Collapsed split: both vars set but resolve to the same DB (typo, or a
- *     stray `DATABASE_URL` masking the intent).
+ *     stray `DATABASE_URL` masking the intent). Throws in prod.
  *  3. Dormant split (prod only): neither var set, so all services share one
- *     Postgres failure domain. Not an error, but no longer silent.
+ *     Postgres failure domain. Warns, never throws.
  */
 export function assertDbSplit(): void {
-	// Runtime read — inlining `process.env.NODE_ENV` gets constant-folded in the
-	// shipped dist (this prod branch would die silently). See env.ts.
 	const isProd = isProductionEnv();
 	const wantsSplit = !!(
 		process.env.SOURCE_DATABASE_URL || process.env.TARGET_DATABASE_URL
@@ -228,8 +225,11 @@ export function assertDbSplit(): void {
 		const which =
 			source === DEFAULT_URL ? "SOURCE_DATABASE_URL" : "TARGET_DATABASE_URL";
 		const msg = `${which} unset and DATABASE_URL absent — resolving to built-in DEFAULT_URL; refusing to silently use the wrong database`;
-		if (isProd) console.error(`❌ ${msg}`);
-		else console.warn(`⚠️  ${msg}`);
+		if (isProd) {
+			console.error(`❌ ${msg}`);
+			throw new Error(msg);
+		}
+		console.warn(`⚠️  ${msg}`);
 		return;
 	}
 
@@ -245,8 +245,11 @@ export function assertDbSplit(): void {
 	if (source === target) {
 		const msg =
 			"DB split requested but SOURCE_DATABASE_URL === TARGET_DATABASE_URL (check for a typo or a stray DATABASE_URL fallback)";
-		if (isProd) console.error(`❌ ${msg}`);
-		else console.warn(`⚠️  ${msg}`);
+		if (isProd) {
+			console.error(`❌ ${msg}`);
+			throw new Error(msg);
+		}
+		console.warn(`⚠️  ${msg}`);
 	}
 }
 
@@ -387,4 +390,10 @@ export {
 } from "./migration-role.ts";
 export type { MigrationRole } from "./migration-role.ts";
 export { TABLE_TO_DB } from "./table-plane.ts";
-export type { DbPlane } from "./table-plane.ts";
+export type {
+	DbPlane,
+	SourceDatabase,
+	SourceTableName,
+	TargetDatabase,
+	TargetTableName,
+} from "./table-plane.ts";
