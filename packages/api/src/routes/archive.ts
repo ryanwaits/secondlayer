@@ -33,6 +33,7 @@ import {
 	presignArchiveObject,
 } from "../lib/archive-r2.ts";
 import { getAccountId } from "../lib/ownership.ts";
+import { topUpUrl } from "../lib/read-credits.ts";
 import { InvalidJSONError } from "../middleware/error.ts";
 
 /**
@@ -405,6 +406,8 @@ export function createArchiveRouter(options: ArchiveRouterOptions = {}): Hono {
 					{
 						error: "insufficient_credits",
 						shortfall_usd_micros: Number(err.shortfallUsdMicros),
+						hint: "Add usage credits to fetch archive partitions.",
+						top_up_url: topUpUrl(),
 					},
 					402,
 				);

@@ -62,6 +62,19 @@ const HOSTED_SURFACES = [
 		auth: "bearer required, metered per row",
 	},
 	{
+		name: "subgraphs",
+		path: "/v1/subgraphs",
+		description:
+			"Your own subgraph tables, deployed and queried through the hosted stack.",
+		auth: "bearer required (account key sk-sl_*); private per account",
+	},
+	{
+		name: "webhooks",
+		path: "/api/webhooks",
+		description: "Signed chain event POSTs to your endpoint.",
+		auth: "bearer required (account key sk-sl_*)",
+	},
+	{
 		name: "proofs",
 		path: "/v1/proofs",
 		description:

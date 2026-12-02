@@ -130,7 +130,7 @@ async function trackFirstRead(
 	);
 }
 
-function topUpUrl(): string {
+export function topUpUrl(): string {
 	return `${process.env.DASHBOARD_URL ?? "https://secondlayer.tools"}/account/credits`;
 }
 

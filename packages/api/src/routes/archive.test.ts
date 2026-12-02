@@ -473,8 +473,14 @@ describe.skipIf(!HAS_DB)("POST /fetch", () => {
 		const res = await postJson(app, "/fetch", { flow: "bootstrap", paths });
 
 		expect(res.status).toBe(402);
-		const body = (await res.json()) as { shortfall_usd_micros: number };
+		const body = (await res.json()) as {
+			shortfall_usd_micros: number;
+			hint: string;
+			top_up_url: string;
+		};
 		expect(body.shortfall_usd_micros).toBe(50_000);
+		expect(body.hint).toBe("Add usage credits to fetch archive partitions.");
+		expect(body.top_up_url).toEndWith("/account/credits");
 
 		const rows = await db
 			.selectFrom("archive_fetches")
