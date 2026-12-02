@@ -13,7 +13,7 @@ import { extractReference } from "../../../scripts/reference/extract";
 await extractReference({
 	package: "packages/subgraphs",
 	entry: ["src/index.ts", "src/testing/index.ts", "src/verify/index.ts"],
-	docsBase: "/docs/subgraphs",
+	docsBase: "/docs/sdk",
 	out: "apps/web/src/generated/reference/subgraphs",
 	groups: [
 		{

@@ -13,7 +13,7 @@ import { extractReference } from "../../../scripts/reference/extract";
 await extractReference({
 	package: "packages/stacks",
 	entry: "src/filters/index.ts",
-	docsBase: "/docs/filters",
+	docsBase: "/docs/sdk",
 	out: "apps/web/src/generated/reference/filters",
 	groups: [
 		{

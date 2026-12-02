@@ -11,7 +11,7 @@ import { extractReference } from "../../../scripts/reference/extract";
 await extractReference({
 	package: "packages/verify",
 	entry: "src/index.ts",
-	docsBase: "/docs/verification",
+	docsBase: "/docs/sdk",
 	out: "apps/web/src/generated/reference/verify",
 	groups: [
 		{
