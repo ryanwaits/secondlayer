@@ -56,12 +56,22 @@ export const PROOFS_RATE_LIMITS = {
 	account: {
 		default: { limit: 20, windowMs: 1_000 },
 		witness: { limit: 2, windowMs: 1_000 },
+		writes: { limit: 60, windowMs: 60_000 },
 	},
 	anonymous: {
 		default: { limit: 10, windowMs: 1_000 },
 		witness: { limit: 1, windowMs: 1_000 },
+		writes: { limit: 20, windowMs: 60_000 },
 	},
 } as const;
+
+export const PROOFS_WRITES_DAILY_LIMITS = {
+	account: { limit: 1_000, windowMs: 86_400_000 },
+	anonymous: { limit: 100, windowMs: 86_400_000 },
+} as const;
+
+const WRITES_BULK_HINT =
+	"Rate limit exceeded. Single-block verification only: read bulk state writes from GET /v1/index/state-writes with an account key.";
 
 /** `marf-witness serve` caps a header page at one difficulty period. */
 export const MAX_BITCOIN_HEADERS = 2016;
@@ -85,13 +95,19 @@ function proofsRateLimit(bucket: Bucket): MiddlewareHandler<IndexEnv> {
 		if (!isPlatformMode()) return next();
 		const tenant = c.get("indexTenant");
 		if (tenant?.tier === "internal") return next();
-		const { limit, windowMs } = tenant
-			? PROOFS_RATE_LIMITS.account[bucket]
-			: PROOFS_RATE_LIMITS.anonymous[bucket];
-		const key = tenant
-			? `proofs:${bucket}:${tenant.tenant_id}`
-			: `proofs:${bucket}:anon:${ipBucket(getClientIp(c))}`;
-		const result = await getRateLimitStore().check(key, limit, windowMs);
+		const tier = tenant ? "account" : "anonymous";
+		const { limit, windowMs } = PROOFS_RATE_LIMITS[tier][bucket];
+		const subject = tenant
+			? tenant.tenant_id
+			: `anon:${ipBucket(getClientIp(c))}`;
+		const isWrites = bucket === "writes";
+		const checkOpts = isWrites ? { failClosed: true } : undefined;
+		const result = await getRateLimitStore().check(
+			`proofs:${bucket}:${subject}`,
+			limit,
+			windowMs,
+			checkOpts,
+		);
 		c.header("X-RateLimit-Limit", String(limit));
 		c.header(
 			"X-RateLimit-Remaining",
@@ -100,7 +116,22 @@ function proofsRateLimit(bucket: Bucket): MiddlewareHandler<IndexEnv> {
 		c.header("X-RateLimit-Reset", String(result.resetAt));
 		if (!result.allowed) {
 			c.header("Retry-After", String(result.retryAfter));
-			throw new RateLimitError("Rate limit exceeded");
+			throw new RateLimitError(
+				isWrites ? WRITES_BULK_HINT : "Rate limit exceeded",
+			);
+		}
+		if (isWrites) {
+			const daily = PROOFS_WRITES_DAILY_LIMITS[tier];
+			const dayResult = await getRateLimitStore().check(
+				`proofs:${bucket}:day:${subject}`,
+				daily.limit,
+				daily.windowMs,
+				checkOpts,
+			);
+			if (!dayResult.allowed) {
+				c.header("Retry-After", String(dayResult.retryAfter));
+				throw new RateLimitError(WRITES_BULK_HINT);
+			}
 		}
 		return next();
 	};
@@ -449,7 +480,7 @@ export function createProofsRouter(opts: ProofsRouterOptions = {}) {
 		});
 	});
 
-	router.get("/writes/:height", limited, async (c) => {
+	router.get("/writes/:height", proofsRateLimit("writes"), async (c) => {
 		validateQueryParams(new URL(c.req.url).searchParams, []);
 		const height = parseNonNegativeInteger(c.req.param("height"), "height");
 		const read = opts.readBlockWrites ?? readBlockStateWrites;

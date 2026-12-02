@@ -15,7 +15,11 @@ import {
 	reverseBytes,
 } from "@secondlayer/stacks/bitcoin";
 import { Hono } from "hono";
-import { _resetRateLimitStoreForTests } from "../auth/rate-limit-store.ts";
+import { ipBucket } from "../auth/http.ts";
+import {
+	_resetRateLimitStoreForTests,
+	getRateLimitStore,
+} from "../auth/rate-limit-store.ts";
 import { createApiApp } from "../create-app.ts";
 import {
 	IMMUTABLE_CACHE_CONTROL,
@@ -25,6 +29,7 @@ import { INDEX_READ_SCOPE, type IndexTokenStore } from "../index/auth.ts";
 import { errorHandler } from "../middleware/error.ts";
 import {
 	PROOFS_RATE_LIMITS,
+	PROOFS_WRITES_DAILY_LIMITS,
 	type ProofsRouterOptions,
 	createProofsRouter,
 } from "./proofs.ts";
@@ -813,19 +818,70 @@ describe("state writes for naming a block's diff", () => {
 		expect(reads).toEqual([]);
 	});
 
-	test("hosted reads take the default proofs bucket", async () => {
-		process.env.INSTANCE_MODE = "platform";
-		const { limit } = PROOFS_RATE_LIMITS.account.default;
-		for (let i = 0; i < limit; i++) {
-			const res = await get("/v1/proofs/writes/9137005", FREE_KEY, {
-				readBlockWrites,
-			});
-			expect(res.status).toBe(200);
-			expect(res.headers.get("x-ratelimit-limit")).toBe(String(limit));
-		}
-		const limited = await get("/v1/proofs/writes/9137005", FREE_KEY, {
-			readBlockWrites,
+	describe("hosted writes quota", () => {
+		beforeEach(() => {
+			process.env.INSTANCE_MODE = "platform";
 		});
-		expect(limited.status).toBe(429);
+
+		const fromIp = (ip: string) => ({ "x-forwarded-for": ip });
+		const writesFrom = (ip: string, key?: string) =>
+			get("/v1/proofs/writes/9137005", key, { readBlockWrites }, fromIp(ip));
+		const block = (ip: string) =>
+			get(`/v1/proofs/block/${ID}`, undefined, undefined, fromIp(ip));
+
+		test("a keyed account gets the per-minute writes bucket and 429s past it", async () => {
+			const { limit } = PROOFS_RATE_LIMITS.account.writes;
+			for (let i = 0; i < limit; i++) {
+				const res = await writesFrom("203.0.113.40", FREE_KEY);
+				expect(res.status).toBe(200);
+				expect(res.headers.get("x-ratelimit-limit")).toBe(String(limit));
+			}
+			const limited = await writesFrom("203.0.113.40", FREE_KEY);
+			expect(limited.status).toBe(429);
+			expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+		});
+
+		test("anonymous callers get the lower per-minute bucket, and the 429 points bulk readers at state-writes", async () => {
+			const { limit } = PROOFS_RATE_LIMITS.anonymous.writes;
+			for (let i = 0; i < limit; i++) {
+				expect((await writesFrom("203.0.113.41")).status).toBe(200);
+			}
+			const limited = await writesFrom("203.0.113.41");
+			expect(limited.status).toBe(429);
+			expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+			const body = (await limited.json()) as { error: string; code: string };
+			expect(body.code).toBe("RATE_LIMIT_ERROR");
+			expect(body.error).toContain("/v1/index/state-writes");
+		});
+
+		test("the daily cap 429s even when the minute window has room", async () => {
+			const { limit, windowMs } = PROOFS_WRITES_DAILY_LIMITS.anonymous;
+			const store = getRateLimitStore();
+			const key = `proofs:writes:day:anon:${ipBucket("203.0.113.42")}`;
+			for (let i = 0; i < limit; i++) {
+				await store.check(key, limit, windowMs);
+			}
+			const limited = await writesFrom("203.0.113.42");
+			expect(limited.status).toBe(429);
+			expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+			expect(((await limited.json()) as { error: string }).error).toContain(
+				"/v1/index/state-writes",
+			);
+		});
+
+		test("exhausting writes leaves the default proof routes served", async () => {
+			const { limit } = PROOFS_RATE_LIMITS.anonymous.writes;
+			for (let i = 0; i <= limit; i++) await writesFrom("203.0.113.43");
+			expect((await writesFrom("203.0.113.43")).status).toBe(429);
+			expect((await block("203.0.113.43")).status).toBe(200);
+		});
+
+		test("first-party internal keys are not throttled", async () => {
+			const { limit } = PROOFS_RATE_LIMITS.account.writes;
+			for (let i = 0; i <= limit; i++) {
+				const res = await writesFrom("203.0.113.44", INTERNAL_KEY);
+				expect(res.status).toBe(200);
+			}
+		});
 	});
 });

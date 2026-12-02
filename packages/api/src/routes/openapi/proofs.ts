@@ -249,7 +249,7 @@ export const proofsPaths = {
 			tags: ["proofs"],
 			summary: "State writes of a block",
 			"x-nav-title": "Block writes",
-			description: `Every MARF write the canonical block at \`height\` committed, in the node's write order, from this instance's indexed \`state_writes\`: the names a verifier needs to label each written leaf of the block's witness. A write the witness does not hold, or a leaf no write names, fails that check, so the rows are checked, not trusted. 404 when the instance has no writes for the block (its node did not subscribe to \`state_writes\` at that height); verifiers then report the diff unnamed. Near the tip the block at a height can change, so this is short-cached. ${FREE}`,
+			description: `Every MARF write the canonical block at \`height\` committed, in the node's write order, from this instance's indexed \`state_writes\`: the names a verifier needs to label each written leaf of the block's witness. A write the witness does not hold, or a leaf no write names, fails that check, so the rows are checked, not trusted. 404 when the instance has no writes for the block (its node did not subscribe to \`state_writes\` at that height); verifiers then report the diff unnamed. Near the tip the block at a height can change, so this is short-cached. Free and keyless, for single-block verification only: hosted limits are 20 requests per minute and 100 per day per IP, or 60 per minute and 1,000 per day per account with a key. Read bulk writes from \`GET /v1/index/state-writes\`. Bytes are passed through unchanged; verify them, do not trust them.`,
 			security: READ_SECURITY,
 			parameters: [
 				{
