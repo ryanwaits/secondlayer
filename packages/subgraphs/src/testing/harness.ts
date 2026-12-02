@@ -49,6 +49,8 @@ export interface TestSubgraphContext<S extends SubgraphSchema>
 	commit(): Promise<void>;
 	/** Swap the transaction metadata handlers see (`ctx.tx`). */
 	setTx(tx: Partial<TxMeta>): void;
+	/** Update `ctx.block` in place, as the runtime does per block. */
+	setBlock(block: Partial<BlockMeta>): void;
 	/** Insert ops queued since `opsCheckpoint()`, for preview IN/OUT traces. */
 	pendingInsertsSince(
 		checkpoint: number,
@@ -95,6 +97,9 @@ export function createTestContext<const S extends SubgraphSchema>(
 	// would recurse because ctx === impl and the own property shadows the method.
 	ctx.setTx = (tx) => {
 		SubgraphContext.prototype.setTx.call(impl, defaultTx(tx));
+	};
+	ctx.setBlock = (block) => {
+		Object.assign(impl.block, block);
 	};
 	ctx.pendingInsertsSince = (checkpoint) => impl.insertsSince(checkpoint);
 	// opsCheckpoint stays on the SubgraphContext prototype — do not overwrite.

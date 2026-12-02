@@ -32,6 +32,7 @@ export {
 } from "./run.ts";
 export type {
 	EventTrace,
+	HandlerError,
 	IndexContractCallRow,
 	IndexEventRow,
 	IndexTestRow,

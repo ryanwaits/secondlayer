@@ -1,7 +1,13 @@
 import { toJsonSafe } from "@secondlayer/shared/streams-rows";
 import { camelizeKeys } from "../print-schema.ts";
+import {
+	decodeFunctionArgs,
+	decodeRawResult,
+	decodeStateHex,
+	mapAbiTypes,
+} from "../runtime/runner.ts";
 import { printFieldEquals } from "../runtime/source-matcher.ts";
-import type { SubgraphSchema } from "../types.ts";
+import type { SubgraphFilter, SubgraphSchema } from "../types.ts";
 import {
 	type TxMeta,
 	buildEvent,
@@ -52,6 +58,46 @@ export interface SubgraphTestSource {
 	topic?: string;
 	where?: Record<string, string | readonly string[]>;
 	functionName?: string;
+	abi?: unknown;
+}
+
+/** A handler exception captured during a test or probe run. */
+export interface HandlerError {
+	source: string;
+	txId: string;
+	blockHeight: number;
+	error: string;
+	stack?: string;
+}
+
+const MAX_HANDLER_ERRORS = 20;
+
+function recordHandlerError(
+	errors: HandlerError[],
+	entry: Omit<HandlerError, "error" | "stack">,
+	err: unknown,
+): void {
+	if (errors.length >= MAX_HANDLER_ERRORS) return;
+	errors.push({
+		...entry,
+		error: err instanceof Error ? err.message : String(err),
+		...(err instanceof Error && err.stack ? { stack: err.stack } : {}),
+	});
+}
+
+function blockMetaFromRow(row: IndexTestRow): {
+	height?: number;
+	hash?: string;
+	timestamp?: number;
+} {
+	const r = row as Record<string, unknown>;
+	const time =
+		typeof r.block_time === "string" ? Date.parse(r.block_time) : Number.NaN;
+	return {
+		...(typeof r.block_height === "number" ? { height: r.block_height } : {}),
+		...(typeof r.block_hash === "string" ? { hash: r.block_hash } : {}),
+		...(Number.isFinite(time) ? { timestamp: Math.floor(time / 1000) } : {}),
+	};
 }
 
 /** Per-event IN/OUT trace for `subgraphs preview`. */
@@ -68,7 +114,7 @@ export interface EventTrace {
 /** The outcome of a test run: matches, writes, and table rows. */
 export interface SubgraphTestResult {
 	ok: boolean;
-	code?: "EMPTY_MAPPING" | "NO_EVENTS" | "NO_SOURCES";
+	code?: "EMPTY_MAPPING" | "HANDLER_ERROR" | "NO_EVENTS" | "NO_SOURCES";
 	matched: number;
 	written: number;
 	tables: Array<{
@@ -82,6 +128,8 @@ export interface SubgraphTestResult {
 	traces?: EventTrace[];
 	/** Keys present on every matched IN and never written to any OUT column. */
 	unusedInKeys?: string[];
+	/** Handler exceptions (capped at 20); present whenever any handler threw. */
+	errors?: HandlerError[];
 }
 
 /** A subgraph's schema, handlers, sources, and the events to run. */
@@ -119,9 +167,17 @@ function indexPrintWhereAllows(
 	);
 }
 
+function abiOf(filter: { abi?: unknown } | undefined):
+	| {
+			variables?: Array<{ name: string; type: unknown }>;
+	  }
+	| undefined {
+	return filter?.abi as never;
+}
+
 /** Map an Index event row onto the payload shape a handler expects. */
 export function toHandlerPayload(
-	_filter: { type: string } | undefined,
+	filter: { type: string; abi?: unknown } | undefined,
 	row: IndexEventRow,
 ): Record<string, unknown> {
 	const tx = defaultTx(txFromRow(row));
@@ -148,7 +204,12 @@ export function toHandlerPayload(
 			contractId: row.contract_id ?? "",
 			varName: typeof r.var_name === "string" ? r.var_name : "",
 			rawValue,
-			value: rawValue,
+			value: decodeStateHex(
+				rawValue,
+				abiOf(filter)?.variables?.find(
+					(v) => v.name === (typeof r.var_name === "string" ? r.var_name : ""),
+				)?.type,
+			),
 			tx,
 		};
 	}
@@ -161,10 +222,10 @@ export function toHandlerPayload(
 			sender: typeof r.sender === "string" ? r.sender : null,
 			caller: typeof r.caller === "string" ? r.caller : "",
 			functionName: typeof r.function_name === "string" ? r.function_name : "",
-			args: argsHex,
+			args: decodeFunctionArgs(argsHex),
 			arguments: argsHex,
 			rawResult: typeof r.raw_result === "string" ? r.raw_result : "",
-			result: null,
+			result: decodeRawResult(r.raw_result),
 			tx,
 		};
 	}
@@ -175,12 +236,19 @@ export function toHandlerPayload(
 	) {
 		const rawKey = typeof r.raw_key === "string" ? r.raw_key : "";
 		const rawValue = typeof r.raw_value === "string" ? r.raw_value : "";
+		const map = typeof r.map === "string" ? r.map : "";
+		const [keyType, valueType] = mapAbiTypes(
+			(filter ?? { type: row.event_type }) as SubgraphFilter,
+			map,
+		);
 		return {
 			contractId: row.contract_id ?? "",
-			map: typeof r.map === "string" ? r.map : "",
+			map,
 			rawKey,
-			key: rawKey,
-			...(row.event_type === "map_delete" ? {} : { rawValue, value: rawValue }),
+			key: decodeStateHex(rawKey, keyType),
+			...(row.event_type === "map_delete"
+				? {}
+				: { rawValue, value: decodeStateHex(rawValue, valueType) }),
 			tx,
 		};
 	}
@@ -299,6 +367,7 @@ export async function runSubgraphTest(
 	let matched = 0;
 	let firstEvent: SubgraphTestResult["firstEvent"];
 	const traces: EventTrace[] = [];
+	const errors: HandlerError[] = [];
 
 	for (const [name, rows] of Object.entries(events)) {
 		const filter = sources[name];
@@ -334,6 +403,7 @@ export async function runSubgraphTest(
 			matched++;
 			const checkpoint = ctx.opsCheckpoint();
 			try {
+				ctx.setBlock(blockMetaFromRow(row));
 				ctx.setTx(txFromRow(row));
 				const event = buildEvent(
 					filter as Parameters<typeof buildEvent>[0],
@@ -341,8 +411,16 @@ export async function runSubgraphTest(
 					{ tx: ctx.tx },
 				);
 				await (handler as (e: unknown, c: unknown) => unknown)(event, ctx);
-			} catch {
-				// Counted as matched; rows may still be empty → EMPTY_MAPPING.
+			} catch (err) {
+				recordHandlerError(
+					errors,
+					{
+						source: name,
+						txId: rowMeta(row).txId ?? "",
+						blockHeight: rowMeta(row).blockHeight ?? 0,
+					},
+					err,
+				);
 			}
 			if (trace) {
 				const inserts = ctx.pendingInsertsSince(checkpoint);
@@ -377,6 +455,7 @@ export async function runSubgraphTest(
 	const traceFields = {
 		...(trace ? { traces } : {}),
 		...(unusedInKeys ? { unusedInKeys } : {}),
+		...(errors.length > 0 ? { errors } : {}),
 	};
 
 	if (fetched === 0) {
@@ -387,6 +466,22 @@ export async function runSubgraphTest(
 			written,
 			tables,
 			hint: "No events matched these sources in the given range. Widen the range or check the source filters.",
+			...traceFields,
+		};
+	}
+
+	if (written === 0 && errors.length > 0) {
+		const first = errors[0];
+		return {
+			ok: false,
+			code: "HANDLER_ERROR",
+			matched,
+			written: 0,
+			tables,
+			firstEvent: firstEvent
+				? { ...firstEvent, data: toJsonSafe(firstEvent.data) }
+				: undefined,
+			hint: `${errors.length} handler error${errors.length === 1 ? "" : "s"}, no rows written. First (${first?.source}): ${first?.error}`,
 			...traceFields,
 		};
 	}
@@ -460,6 +555,8 @@ export interface ProbeHandlersResult {
 	written: number;
 	tables: string[];
 	firstEventKeys?: string[];
+	code?: "HANDLER_ERROR";
+	errors?: HandlerError[];
 }
 
 /**
@@ -474,6 +571,7 @@ export async function probeHandlers(
 	const ctx = createTestContext(def.schema);
 	let matched = 0;
 	let firstEventKeys: string[] | undefined;
+	const errors: HandlerError[] = [];
 
 	for (const sample of samples) {
 		const filter = def.sources[sample.source];
@@ -492,8 +590,12 @@ export async function probeHandlers(
 				sample.event,
 			);
 			await (handler as (e: unknown, c: unknown) => unknown)(event, ctx);
-		} catch {
-			// Counted as matched; rows may still be empty → EMPTY_MAPPING.
+		} catch (err) {
+			recordHandlerError(
+				errors,
+				{ source: sample.source, txId: "", blockHeight: 0 },
+				err,
+			);
 		}
 	}
 
@@ -508,5 +610,9 @@ export async function probeHandlers(
 		written,
 		tables,
 		...(firstEventKeys !== undefined ? { firstEventKeys } : {}),
+		...(written === 0 && errors.length > 0
+			? { code: "HANDLER_ERROR" as const }
+			: {}),
+		...(errors.length > 0 ? { errors } : {}),
 	};
 }

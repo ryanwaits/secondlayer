@@ -36,7 +36,7 @@ export interface RunResult {
 	skipped?: number;
 }
 
-function decodeFunctionArgs(args: unknown): unknown[] {
+export function decodeFunctionArgs(args: unknown): unknown[] {
 	let parsed = args;
 	if (typeof parsed === "string") {
 		try {
@@ -52,7 +52,7 @@ function decodeFunctionArgs(args: unknown): unknown[] {
 	});
 }
 
-function decodeRawResult(raw: unknown): unknown {
+export function decodeRawResult(raw: unknown): unknown {
 	if (typeof raw === "string" && raw.length > 2) {
 		return decodeClarityValue(raw);
 	}
@@ -73,7 +73,7 @@ function decodeRawHex(hex: string): unknown {
  * optionals and responses). Falls back to the untyped {@link decodeRawHex}
  * when there is no declared type or the hex does not decode.
  */
-function decodeStateHex(hex: string, abiType: unknown): unknown {
+export function decodeStateHex(hex: string, abiType: unknown): unknown {
 	if (abiType === undefined || !hex.startsWith("0x") || hex.length <= 2) {
 		return decodeRawHex(hex);
 	}
@@ -88,7 +88,7 @@ function decodeStateHex(hex: string, abiType: unknown): unknown {
 	}
 }
 
-function mapAbiTypes(filter: SubgraphFilter, name: string): unknown[] {
+export function mapAbiTypes(filter: SubgraphFilter, name: string): unknown[] {
 	const abi = "abi" in filter ? filter.abi : undefined;
 	const def = abi?.maps?.find((m) => m.name === name);
 	return def ? [def.key, def.value] : [];
