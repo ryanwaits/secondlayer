@@ -1,5 +1,11 @@
 # @secondlayer/api
 
+## 1.64.35
+
+### Patch Changes
+
+- f25e08d: Updates confirm writes `pending -> confirmed` through the subscriber state machine.
+
 ## 1.64.34
 
 ### Patch Changes
