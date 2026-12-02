@@ -111,7 +111,7 @@ let pgSchemaName: string;
 
 beforeAll(async () => {
 	db = getDb();
-	pgSchemaName = `sg_parity_test_${randomUUID().slice(0, 8)}`;
+	pgSchemaName = `subgraph_parity_test_${randomUUID().slice(0, 8)}`;
 	await sql.raw(`CREATE SCHEMA "${pgSchemaName}"`).execute(db);
 	await sql
 		.raw(
@@ -173,5 +173,85 @@ describe("Postgres flush and memory store hold identical rows", () => {
 			// Deleted by tx2, re-created by tx3: a new row.
 			row("wstx", "3", 1_230_195, 3),
 		]);
+	});
+});
+
+describe("Postgres and memory reads agree on null", () => {
+	it("findMany with a null column matches only rows whose column is null", async () => {
+		const pgCtx = new SubgraphContext(
+			db,
+			pgSchemaName,
+			schema,
+			blockAt(1_230_300),
+			txN(100),
+		);
+		pgCtx.insert("reserves", { token: "nullable", amount: null });
+		pgCtx.insert("reserves", { token: "filled", amount: 1n });
+		await pgCtx.flush();
+
+		const store = new MemoryStore();
+		const memCtx = new MemorySubgraphContext(
+			store,
+			schema,
+			blockAt(1_230_300),
+			txN(100),
+		);
+		memCtx.insert("reserves", { token: "nullable", amount: null });
+		memCtx.insert("reserves", { token: "filled", amount: 1n });
+		await memCtx.commitOps();
+
+		const readTokens = async (ctx: SubgraphContext) =>
+			(await ctx.findMany("reserves", { amount: null })).map((r) => r.token);
+		const reader = new SubgraphContext(
+			db,
+			pgSchemaName,
+			schema,
+			blockAt(1_230_301),
+			txN(101),
+		);
+		const memReader = new MemorySubgraphContext(
+			store,
+			schema,
+			blockAt(1_230_301),
+			txN(101),
+		);
+
+		expect(await readTokens(reader)).toEqual(["nullable"]);
+		expect(await readTokens(memReader)).toEqual(["nullable"]);
+	});
+});
+
+describe("upsert requires a matching uniqueKeys constraint", () => {
+	const unkeyed = {
+		events: {
+			columns: { label: { type: "text" }, amount: { type: "uint" } },
+		},
+	} as unknown as SubgraphSchema;
+
+	it("throws instead of degrading to a plain insert", () => {
+		const ctx = new SubgraphContext(
+			db,
+			pgSchemaName,
+			unkeyed,
+			blockAt(1_230_400),
+			txN(200),
+		);
+		expect(() => ctx.upsert("events", { label: "a" }, { amount: 1n })).toThrow(
+			'upsert("events") requires a uniqueKeys constraint on [label]',
+		);
+		expect(ctx.opsCheckpoint()).toBe(0);
+	});
+
+	it("throws for a key that is not a declared unique constraint", () => {
+		const ctx = new SubgraphContext(
+			db,
+			pgSchemaName,
+			schema,
+			blockAt(1_230_400),
+			txN(200),
+		);
+		expect(() =>
+			ctx.upsert("reserves", { amount: 1n }, { token: "a" }),
+		).toThrow("requires a uniqueKeys constraint");
 	});
 });

@@ -27,15 +27,39 @@ export interface GeneratedSQL {
 // but concatenated (`idx_<schema>_<table>_<col>_id`, plus an optional
 // account-scoped schema prefix) they can exceed that — two different columns
 // could then truncate to the same name and silently collide on CREATE INDEX.
-// Route the sort-composite name through here: short names pass through
-// unchanged (human-readable, matches the single-column naming style); an
-// oversized name is truncated and given a content hash suffix so it can't
-// collide with a different oversized name that happens to share a prefix.
+// Every generated index and constraint name goes through here: short names
+// pass through unchanged (human-readable); an oversized name is truncated and
+// given a content hash suffix so it can't collide with a different oversized
+// name that happens to share a prefix.
 const MAX_IDENT_BYTES = 63;
 function safeIndexName(name: string): string {
-	if (name.length <= MAX_IDENT_BYTES) return name;
+	if (Buffer.byteLength(name) <= MAX_IDENT_BYTES) return name;
 	const hash = createHash("sha256").update(name).digest("hex").slice(0, 8);
 	return `${name.slice(0, MAX_IDENT_BYTES - hash.length - 1)}_${hash}`;
+}
+
+export function trgmIndexName(
+	schemaName: string,
+	tableName: string,
+	colName: string,
+): string {
+	return safeIndexName(`idx_${schemaName}_${tableName}_${colName}_trgm`);
+}
+
+export function compositeIndexName(
+	schemaName: string,
+	tableName: string,
+	position: number,
+): string {
+	return safeIndexName(`idx_${schemaName}_${tableName}_composite_${position}`);
+}
+
+export function uniqueConstraintName(
+	schemaName: string,
+	tableName: string,
+	cols: readonly string[],
+): string {
+	return safeIndexName(`uq_${schemaName}_${tableName}_${cols.join("_")}`);
 }
 
 /**
@@ -52,7 +76,7 @@ export function emitIndexedColumnIndexDDL(
 ): { create: string[]; drop: string[] } {
 	const concurrently = opts?.concurrently ? " CONCURRENTLY" : "";
 	const qualified = `${quotePgIdent(schemaName)}.${quotePgIdent(tableName)}`;
-	const plain = `idx_${schemaName}_${tableName}_${colName}`;
+	const plain = safeIndexName(`idx_${schemaName}_${tableName}_${colName}`);
 	const composite = safeIndexName(
 		`idx_${schemaName}_${tableName}_${colName}_id`,
 	);
@@ -124,10 +148,12 @@ export function emitTableDDL(
 	);
 
 	statements.push(
-		`CREATE INDEX IF NOT EXISTS ${quotePgIdent(`idx_${schemaName}_${tableName}_block_height`)} ON ${qualifiedName} (_block_height)`,
+		`CREATE INDEX IF NOT EXISTS ${quotePgIdent(
+			safeIndexName(`idx_${schemaName}_${tableName}_block_height`),
+		)} ON ${qualifiedName} (_block_height)`,
 	);
 	statements.push(
-		`CREATE INDEX IF NOT EXISTS ${quotePgIdent(`idx_${schemaName}_${tableName}_tx_id`)} ON ${qualifiedName} (_tx_id)`,
+		`CREATE INDEX IF NOT EXISTS ${quotePgIdent(safeIndexName(`idx_${schemaName}_${tableName}_tx_id`))} ON ${qualifiedName} (_tx_id)`,
 	);
 
 	// Single-column indexes, plus a composite `(col, "_id")` sort index.
@@ -147,7 +173,7 @@ export function emitTableDDL(
 	for (const [colName, col] of Object.entries(tableDef.columns)) {
 		if (col.search) {
 			statements.push(
-				`CREATE INDEX IF NOT EXISTS ${quotePgIdent(`idx_${schemaName}_${tableName}_${colName}_trgm`)} ON ${qualifiedName} USING gin (${quotePgIdent(colName)} gin_trgm_ops)`,
+				`CREATE INDEX IF NOT EXISTS ${quotePgIdent(trgmIndexName(schemaName, tableName, colName))} ON ${qualifiedName} USING gin (${quotePgIdent(colName)} gin_trgm_ops)`,
 			);
 		}
 	}
@@ -157,7 +183,7 @@ export function emitTableDDL(
 			// biome-ignore lint/style/noNonNullAssertion: value is non-null after preceding check or by construction; TS narrowing limitation
 			const cols = tableDef.indexes[i]!;
 			const idxName = quotePgIdent(
-				`idx_${schemaName}_${tableName}_composite_${i}`,
+				compositeIndexName(schemaName, tableName, i),
 			);
 			statements.push(
 				`CREATE INDEX IF NOT EXISTS ${idxName} ON ${qualifiedName} (${cols.map(quotePgIdent).join(", ")})`,
@@ -171,7 +197,7 @@ export function emitTableDDL(
 			// biome-ignore lint/style/noNonNullAssertion: value is non-null after preceding check or by construction; TS narrowing limitation
 			const cols = tableDef.uniqueKeys[i]!;
 			const constraintName = quotePgIdent(
-				`uq_${schemaName}_${tableName}_${cols.join("_")}`,
+				uniqueConstraintName(schemaName, tableName, cols),
 			);
 			statements.push(
 				`ALTER TABLE ${qualifiedName} ADD CONSTRAINT ${constraintName} UNIQUE (${cols.map(quotePgIdent).join(", ")})`,

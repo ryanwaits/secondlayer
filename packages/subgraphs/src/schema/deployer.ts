@@ -14,12 +14,15 @@ import {
 } from "../verification.ts";
 import {
 	TYPE_MAP,
+	compositeIndexName,
 	emitIndexedColumnIndexDDL,
 	emitTableDDL,
 	generateSubgraphSQL,
 	tableNeedsTrgm,
+	trgmIndexName,
+	uniqueConstraintName,
 } from "./generator.ts";
-import { pgSchemaName } from "./utils.ts";
+import { pgSchemaName, quotePgIdent } from "./utils.ts";
 
 type AnyDb = Kysely<Database>;
 
@@ -483,7 +486,7 @@ export async function deploySchema(
 					if (col.search) {
 						await sql
 							.raw(
-								`CREATE INDEX IF NOT EXISTS idx_${schemaName}_${tableName}_${colName}_trgm ON ${qualifiedName} USING gin (${colName} gin_trgm_ops)`,
+								`CREATE INDEX IF NOT EXISTS ${quotePgIdent(trgmIndexName(schemaName, tableName, colName))} ON ${qualifiedName} USING gin (${colName} gin_trgm_ops)`,
 							)
 							.execute(ddlDb);
 					}
@@ -515,7 +518,9 @@ export async function deploySchema(
 					const was = existingSchema[tableName]?.columns[colName];
 					const now = def.schema[tableName]?.columns[colName];
 					if (!now) continue;
-					const trgmIdx = `idx_${schemaName}_${tableName}_${colName}_trgm`;
+					const trgmIdx = quotePgIdent(
+						trgmIndexName(schemaName, tableName, colName),
+					);
 					const indexedIdx = emitIndexedColumnIndexDDL(
 						schemaName,
 						tableName,
@@ -553,7 +558,11 @@ export async function deploySchema(
 			for (const [tableName, conDiff] of Object.entries(diff.constraints)) {
 				const qualifiedName = `${schemaName}.${tableName}`;
 				for (const cols of conDiff.addedUniqueKeys) {
-					const constraintName = `uq_${schemaName}_${tableName}_${cols.join("_")}`;
+					const constraintName = uniqueConstraintName(
+						schemaName,
+						tableName,
+						cols,
+					);
 					const exists = await sql<{ exists: boolean }>`
 						SELECT EXISTS (
 							SELECT 1 FROM pg_constraint
@@ -565,7 +574,7 @@ export async function deploySchema(
 					if (!exists) {
 						await sql
 							.raw(
-								`ALTER TABLE ${qualifiedName} ADD CONSTRAINT ${constraintName} UNIQUE (${cols.join(", ")})`,
+								`ALTER TABLE ${qualifiedName} ADD CONSTRAINT ${quotePgIdent(constraintName)} UNIQUE (${cols.join(", ")})`,
 							)
 							.execute(ddlDb);
 					}
@@ -578,7 +587,9 @@ export async function deploySchema(
 					const i = (def.schema[tableName]?.indexes ?? []).findIndex(
 						(entry) => JSON.stringify(entry) === JSON.stringify(cols),
 					);
-					const idxName = `idx_${schemaName}_${tableName}_composite_${i}`;
+					const idxName = quotePgIdent(
+						compositeIndexName(schemaName, tableName, i),
+					);
 					await sql
 						.raw(
 							`CREATE INDEX CONCURRENTLY IF NOT EXISTS ${idxName} ON ${qualifiedName} (${cols.join(", ")})`,
@@ -590,7 +601,9 @@ export async function deploySchema(
 						(entry) => JSON.stringify(entry) === JSON.stringify(cols),
 					);
 					if (i < 0) continue;
-					const idxName = `idx_${schemaName}_${tableName}_composite_${i}`;
+					const idxName = quotePgIdent(
+						compositeIndexName(schemaName, tableName, i),
+					);
 					await sql
 						.raw(`DROP INDEX CONCURRENTLY IF EXISTS ${schemaName}.${idxName}`)
 						.execute(ddlDb);

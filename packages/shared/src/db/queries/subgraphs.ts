@@ -59,6 +59,14 @@ export function pgSchemaName(subgraphName: string): string {
 	return `subgraph_${safeName}`;
 }
 
+const LOCAL_REGISTER_ATTEMPTS = 3;
+
+function isUniqueViolation(err: unknown): boolean {
+	return (
+		err instanceof Error && (err as Error & { code?: string }).code === "23505"
+	);
+}
+
 /** OSS writes empty account_id — name is the local unique key. */
 export function localSubgraphAccountId(accountId?: string): string {
 	if (!isPlatformMode()) return "";
@@ -117,27 +125,27 @@ export async function registerSubgraph(
 		updated_at: new Date(),
 	};
 
-	// OSS: name is unique. Upsert by name so leftover rows with a non-empty
-	// account_id (pre-local-namespace deploys) don't insert a second row.
 	if (!isPlatformMode()) {
-		const existing = await db
-			.selectFrom("subgraphs")
-			.select("id")
-			.where("name", "=", data.name)
-			.executeTakeFirst();
-		if (existing) {
-			return await db
+		for (let attempt = 1; ; attempt++) {
+			const adopted = await db
 				.updateTable("subgraphs")
 				.set({ ...updateSet, account_id: "" })
-				.where("id", "=", existing.id)
+				.where("name", "=", data.name)
 				.returningAll()
-				.executeTakeFirstOrThrow();
+				.executeTakeFirst();
+			if (adopted) return adopted;
+			try {
+				return await db
+					.insertInto("subgraphs")
+					.values(values)
+					.returningAll()
+					.executeTakeFirstOrThrow();
+			} catch (err) {
+				if (attempt >= LOCAL_REGISTER_ATTEMPTS || !isUniqueViolation(err)) {
+					throw err;
+				}
+			}
 		}
-		return await db
-			.insertInto("subgraphs")
-			.values(values)
-			.returningAll()
-			.executeTakeFirstOrThrow();
 	}
 
 	return await db
@@ -346,9 +354,7 @@ export async function deleteSubgraph(
 	// One transaction: DDL is transactional in Postgres, so a failed row delete
 	// leaves the schema in place instead of a registered subgraph with no tables.
 	const remove = async (trx: Kysely<Database>) => {
-		await sql`DROP SCHEMA IF EXISTS ${sql.raw(`"${schemaName}"`)} CASCADE`.execute(
-			trx,
-		);
+		await sql`DROP SCHEMA IF EXISTS ${sql.id(schemaName)} CASCADE`.execute(trx);
 		await trx.deleteFrom("subgraphs").where("id", "=", subgraph.id).execute();
 	};
 	if (db.isTransaction) await remove(db);

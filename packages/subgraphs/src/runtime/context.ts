@@ -1,5 +1,4 @@
 import type { Database } from "@secondlayer/shared/db";
-import { logger } from "@secondlayer/shared/logger";
 import { type Kysely, type Transaction, sql } from "kysely";
 import { TYPE_MAP, emitJournalDDL } from "../schema/generator.ts";
 import type { SubgraphSchema } from "../types.ts";
@@ -189,34 +188,23 @@ export class SubgraphContext {
 				uk.every((c) => keyColumns.includes(c)),
 		);
 
-		const meta = { _block_height: this.block.height, _tx_id: this._tx.txId };
-
-		if (hasUniqueConstraint) {
-			this.ops.push({
-				kind: "insert",
-				table,
-				data: { ...key, ...row, ...meta, _upsert_keys: keyColumns },
-			});
-		} else {
-			logger.warn(
-				"upsert called without matching uniqueKeys constraint, using fallback",
-				{
-					table,
-					keys: keyColumns,
-				},
+		if (!hasUniqueConstraint) {
+			throw new Error(
+				`upsert("${table}") requires a uniqueKeys constraint on [${keyColumns.join(", ")}]`,
 			);
-			this.ops.push({
-				kind: "insert",
-				table,
-				data: {
-					...key,
-					...row,
-					...meta,
-					_upsert_fallback_keys: keyColumns,
-					_upsert_fallback_set: row,
-				},
-			});
 		}
+
+		this.ops.push({
+			kind: "insert",
+			table,
+			data: {
+				...key,
+				...row,
+				_block_height: this.block.height,
+				_tx_id: this._tx.txId,
+				_upsert_keys: keyColumns,
+			},
+		});
 	}
 
 	delete(table: string, where: Record<string, unknown>): void {
@@ -504,8 +492,6 @@ export class SubgraphContext {
 					? { ...op.data, ...(op.set ?? {}) }
 					: { ...op.data };
 			(baseRow as Record<string, unknown>)._upsert_keys = undefined;
-			(baseRow as Record<string, unknown>)._upsert_fallback_keys = undefined;
-			(baseRow as Record<string, unknown>)._upsert_fallback_set = undefined;
 			return {
 				// Increments surface as "updated" to subscribers — the row payload
 				// carries the key + the applied delta, not the absolute value.
@@ -581,10 +567,6 @@ export class SubgraphContext {
 		const data = { ...op.data };
 		// biome-ignore lint/performance/noDelete: must remove key, not set undefined — Object.keys must not include these
 		delete data._upsert_keys;
-		// biome-ignore lint/performance/noDelete: same as above
-		delete data._upsert_fallback_keys;
-		// biome-ignore lint/performance/noDelete: same as above
-		delete data._upsert_fallback_set;
 
 		// _block_height and _tx_id are captured at insert/upsert time (not flush time)
 		// to ensure correct tx attribution when multiple txs are batched per block
@@ -937,12 +919,7 @@ function isSystemColumn(col: string): boolean {
 function stripControlKeys(
 	data: Record<string, unknown>,
 ): Record<string, unknown> {
-	const {
-		_upsert_keys: _a,
-		_upsert_fallback_keys: _b,
-		_upsert_fallback_set: _c,
-		...clean
-	} = data;
+	const { _upsert_keys: _a, ...clean } = data;
 	return clean;
 }
 
@@ -995,6 +972,10 @@ function buildWhereClause(where: Record<string, unknown>): {
 	if (entries.length === 0) return { clause: "TRUE", values: [] };
 
 	for (const [k] of entries) validateColumnName(k);
-	const parts = entries.map(([k, v]) => `"${k}" = ${escapeLiteral(v)}`);
+	const parts = entries.map(([k, v]) =>
+		v === null || v === undefined
+			? `"${k}" IS NULL`
+			: `"${k}" = ${escapeLiteral(v)}`,
+	);
 	return { clause: parts.join(" AND "), values: [] };
 }

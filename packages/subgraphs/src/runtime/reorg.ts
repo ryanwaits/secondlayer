@@ -10,7 +10,6 @@ import {
 import {
 	getSubgraph,
 	listSubgraphs,
-	setReindexCursor,
 } from "@secondlayer/shared/db/queries/subgraphs";
 import { logger } from "@secondlayer/shared/logger";
 import { sql } from "kysely";
@@ -164,8 +163,7 @@ async function stopReindexBehindFork(
 /**
  * Moves the cursor back to `height` in the transaction that reverts the rows
  * above it, so a crash or a skipped reprocess can never leave a cursor claiming
- * rows the revert removed. Moves backward only; a reindexing subgraph's cursor
- * is handled by its queued reindex op instead.
+ * rows the revert removed. Moves backward only.
  */
 async function rewindCursorTo(
 	tx: Pick<ReturnType<typeof getRawClient>, "unsafe">,
@@ -174,7 +172,7 @@ async function rewindCursorTo(
 ): Promise<void> {
 	await tx.unsafe(
 		`UPDATE subgraphs SET last_processed_block = $1, updated_at = now()
-		 WHERE id = $2 AND status IN ('active', 'error') AND last_processed_block > $1`,
+		 WHERE id = $2 AND status IN ('active', 'reindexing', 'error') AND last_processed_block > $1`,
 		[Math.max(0, height), subgraphId],
 	);
 }
@@ -239,7 +237,7 @@ async function reorgOneSubgraph(
 				// captured is the state before any fork-era op touched it).
 				// prev_row NULL = the row was created in the fork era.
 				const earliest = `
-					SELECT DISTINCT ON (row_key) row_key, prev_row
+					SELECT DISTINCT ON (row_key) row_key
 					FROM "${schemaName}"."_journal"
 					WHERE block_height >= $1 AND table_name = $2
 					ORDER BY row_key, _jid ASC`;
@@ -252,13 +250,21 @@ async function reorgOneSubgraph(
 					[blockHeight],
 				);
 				// 3. Restore pre-fork row states (pure SQL — NUMERIC precision
-				// never round-trips through JS). Restored rows were created
-				// pre-fork, so step 2 cannot have matched them.
+				// never round-trips through JS). One pre-image per physical row
+				// (`_id`), however many keyed or by-where ops touched it; a
+				// pre-image created at/after the fork belongs to a fork-era row
+				// and stays reverted.
 				await tx.unsafe(
 					`INSERT INTO "${schemaName}"."${tableName}"
-					 SELECT r.* FROM (${earliest}) e
-					 CROSS JOIN LATERAL jsonb_populate_record(NULL::"${schemaName}"."${tableName}", e.prev_row) r
-					 WHERE e.prev_row IS NOT NULL`,
+					 SELECT r.* FROM (
+						SELECT DISTINCT ON ((prev_row->>'_id')::bigint) prev_row
+						FROM "${schemaName}"."_journal"
+						WHERE block_height >= $1 AND table_name = $2
+							AND prev_row IS NOT NULL
+							AND (prev_row->>'_block_height')::bigint < $1
+						ORDER BY (prev_row->>'_id')::bigint, _jid ASC
+					 ) e
+					 CROSS JOIN LATERAL jsonb_populate_record(NULL::"${schemaName}"."${tableName}", e.prev_row) r`,
 					[blockHeight, tableName],
 				);
 			}
@@ -291,9 +297,8 @@ async function reorgOneSubgraph(
 	});
 
 	if (current.status === "reindexing") {
-		// No runner stopped it (a stranded reindex): the cursor goes back to just
-		// before the fork and a queued reindex op resumes the walk from there.
-		await setReindexCursor(targetDb, sg.id, Math.max(0, blockHeight - 1));
+		// No runner stopped it (a stranded reindex): the revert already moved the
+		// cursor to just before the fork, and a queued reindex op resumes the walk.
 		try {
 			await createSubgraphOperation(targetDb, {
 				subgraphId: current.id,
