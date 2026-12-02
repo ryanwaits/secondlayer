@@ -62,7 +62,7 @@ printf '%s\\t%s\\n' "$*" "$msg" >> "$SLACK_LOG"
 type BlockResult = {
 	height: number;
 	code: number;
-	report: Record<string, unknown>;
+	report: Record<string, unknown> | null;
 };
 
 type SlackPost = {
@@ -110,13 +110,19 @@ function createHarness() {
 
 	const run = (
 		results: BlockResult[],
-		opts: { dockerExit?: number; sample?: number } = {},
+		opts: { dockerExit?: number; sample?: number; output?: string[] } = {},
 	) => {
 		const lines = results.map((r) => {
-			const encoded = Buffer.from(JSON.stringify(r.report)).toString("base64");
+			const encoded =
+				r.report === null
+					? ""
+					: Buffer.from(JSON.stringify(r.report, null, 2)).toString("base64");
 			return `RESULT ${r.height} ${r.code} ${encoded}`;
 		});
-		writeFileSync(resultsFile, `${lines.join("\n")}\n`);
+		writeFileSync(
+			resultsFile,
+			`${[...(opts.output ?? []), ...lines].join("\n")}\n`,
+		);
 
 		const proc = Bun.spawnSync(["bash", SCRIPT], {
 			env: {
@@ -240,6 +246,65 @@ describe("witness-check-alert.sh", () => {
 		expect(second.code).toBe(2);
 		expect(h.state()).toBe("unchecked");
 		expect(h.slackPosts()).toHaveLength(1);
+	});
+
+	it("treats exit 1 with an empty report as unchecked, not a broken link", () => {
+		const h = createHarness();
+		const res = h.run([
+			{ height: 90001, code: 1, report: null },
+			{ height: 50001, code: 1, report: null },
+		]);
+
+		expect(res.code).toBe(2);
+		expect(h.state()).toBe("unchecked");
+		expect(h.slackPosts()).toHaveLength(1);
+		expect(h.slackPosts()[0]?.flags).toBe("");
+		expect(h.slackPosts()[0]?.message).toContain("no block could be checked");
+		expect(h.slackPosts()[0]?.message).not.toContain("FAILED verification");
+		expect(h.slackPosts()[0]?.message).toContain("90001 50001");
+	});
+
+	it("still pages broken for exit 1 with a failing JSON report", () => {
+		const h = createHarness();
+		const res = h.run([
+			{
+				height: 90001,
+				code: 1,
+				report: {
+					ok: false,
+					height: 90001,
+					failures: [{ code: "state_root_mismatch" }],
+				},
+			},
+			{ height: 50001, code: 1, report: null },
+		]);
+
+		expect(res.code).toBe(1);
+		expect(h.state()).toBe("broken");
+		expect(h.slackPosts()).toHaveLength(1);
+		expect(h.slackPosts()[0]?.flags).toBe("--force");
+		expect(h.slackPosts()[0]?.message).toContain("block(s) 90001 FAILED");
+	});
+
+	it("treats a cli install failure as unchecked for every sampled block", () => {
+		const h = createHarness();
+		const res = h.run([], {
+			dockerExit: 3,
+			sample: 2,
+			output: [
+				'error: No version matching "24.2.5" found for specifier "@secondlayer/cli"',
+				"INSTALL_FAILED",
+			],
+		});
+
+		expect(res.code).toBe(2);
+		expect(res.out).toContain("cli install failed");
+		expect(h.state()).toBe("unchecked");
+		expect(h.slackPosts()).toHaveLength(1);
+		expect(h.slackPosts()[0]?.flags).toBe("");
+		expect(h.slackPosts()[0]?.message).toContain(
+			"run exit 3; unchecked: 89988 1)",
+		);
 	});
 
 	for (const priorState of ["broken", "unchecked"] as const) {

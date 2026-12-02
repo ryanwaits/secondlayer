@@ -7,7 +7,11 @@
 #
 # Half the sample comes from the last RECENT_WINDOW blocks, half from all of
 # history. Exit codes per block follow `secondlayer verify`: 0 proven, 1 a link
-# is broken, 2 could not check. A broken link pages --force once per incident;
+# is broken, 2 could not check. Exit 1 counts as broken only with a JSON report
+# that says `"ok": false`; exit 1 with no report (crash, install failure) is
+# unchecked. The CLI installs once per run with retries, since a fresh npm
+# `latest` can briefly not resolve; if it never installs, every block is
+# unchecked. A broken link pages --force once per incident;
 # a run where no block could be checked pages once per incident; recovery posts
 # an all-clear. Reports land in REPORT_DIR, kept REPORT_DAYS.
 #
@@ -55,23 +59,38 @@ mkdir -p "$REPORT_DIR"
 find "$REPORT_DIR" -name '*.json' -mtime +"$REPORT_DAYS" -delete 2>/dev/null || true
 run_ts=$(date -u +%Y%m%dT%H%M%SZ)
 
-# One container per run, so the CLI installs once.
+# One container per run; the CLI installs once, before any block is checked.
 output=$(timeout "$RUN_TIMEOUT" docker run --rm \
   -e SECONDLAYER_API_URL="$API_URL" -e SECONDLAYER_API_KEY="$OPS_CHECK_API_KEY" \
   -e HEIGHTS="$heights" "$BUN_IMAGE" sh -c '
+    for attempt in 1 2 3; do
+      bun add -g @secondlayer/cli@latest >&2 && break
+      [ "$attempt" -eq 3 ] && { echo INSTALL_FAILED; exit 3; }
+      sleep 60
+    done
+    PATH="$(bun pm bin -g):$PATH"
     for h in $HEIGHTS; do
-      bunx @secondlayer/cli@latest verify block "$h" --rows --json 2>/dev/null > "/tmp/$h.json"
+      secondlayer verify block "$h" --rows --json 2>/dev/null > "/tmp/$h.json"
       echo "RESULT $h $? $(base64 -w0 < "/tmp/$h.json")"
     done' 2>&1)
 status=$?
 
+is_failing_report() {
+  [ -s "$1" ] && grep -q '^[[:space:]]*{' "$1" && grep -Eq '"ok":[[:space:]]*false' "$1"
+}
+
 proven=0 broken="" unchecked=""
+if grep -qx INSTALL_FAILED <<< "$output"; then
+  log "cli install failed, no block checked"
+  unchecked=" ${heights% }"
+fi
 while read -r tag h code body; do
   [ "$tag" = "RESULT" ] || continue
-  printf '%s' "$body" | base64 -d > "$REPORT_DIR/$run_ts-$h.json" 2>/dev/null || true
+  report="$REPORT_DIR/$run_ts-$h.json"
+  printf '%s' "$body" | base64 -d > "$report" 2>/dev/null || true
   case "$code" in
     0) proven=$((proven + 1)) ;;
-    1) broken="$broken $h" ;;
+    1) if is_failing_report "$report"; then broken="$broken $h"; else unchecked="$unchecked $h"; fi ;;
     *) unchecked="$unchecked $h" ;;
   esac
 done <<< "$output"
