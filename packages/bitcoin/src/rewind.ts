@@ -8,6 +8,11 @@
 import { hexToBytes } from "@noble/hashes/utils.js";
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
+import {
+	UPSERT_CHUNK_SIZE,
+	assertCheckpointMatches,
+	chunk,
+} from "./db/store.ts";
 import { CHECKPOINT_NAME, type Database } from "./db/types.ts";
 import { GENESIS_DIGEST } from "./integrity/digest.ts";
 import { checkInvariant } from "./runes/invariant.ts";
@@ -86,24 +91,26 @@ async function reversePayloadInDb(
 	}
 
 	if (payload.balancesSpent.length > 0) {
-		await trx
-			.insertInto("rune_balances")
-			.values(
-				payload.balancesSpent.map((row) => ({
-					txid: outpointTxid(row.outpoint),
-					vout: outpointVout(row.outpoint),
-					rune_id: row.runeId,
-					amount: row.amount.toString(),
-					address: row.address ?? null,
-				})),
-			)
-			.execute();
+		for (const batch of chunk(payload.balancesSpent, UPSERT_CHUNK_SIZE)) {
+			await trx
+				.insertInto("rune_balances")
+				.values(
+					batch.map((row) => ({
+						txid: outpointTxid(row.outpoint),
+						vout: outpointVout(row.outpoint),
+						rune_id: row.runeId,
+						amount: row.amount.toString(),
+						address: row.address ?? null,
+					})),
+				)
+				.execute();
+		}
 	}
 
-	if (payload.entriesEtched.length > 0) {
+	for (const batch of chunk(payload.entriesEtched, UPSERT_CHUNK_SIZE)) {
 		await trx
 			.deleteFrom("rune_entries")
-			.where("rune_id", "in", payload.entriesEtched)
+			.where("rune_id", "in", batch)
 			.execute();
 	}
 
@@ -179,6 +186,8 @@ export async function rewindTo(
 	const affectedRuneIds = new Set<string>();
 
 	await db.transaction().execute(async (trx) => {
+		await assertCheckpointMatches(trx, state);
+
 		const payloads: UndoPayload[] = [];
 		for (let height = checkpoint; height > forkHeight; height--) {
 			const row = await trx

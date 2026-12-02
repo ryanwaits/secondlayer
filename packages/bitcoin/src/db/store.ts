@@ -113,6 +113,86 @@ export function chunk<T>(items: T[], size: number): T[][] {
 	return out;
 }
 
+export const RUNES_WRITER_LOCK_KEY = 0x72756e6573n;
+
+/** Another process holds the Runes writer advisory lock; two writers would mix fork branches in `rune_balances`. */
+export class RunesWriterLockHeldError extends Error {
+	constructor() {
+		super(
+			"another process holds the Runes writer lock (follow or backfill already running)",
+		);
+		this.name = "RunesWriterLockHeldError";
+	}
+}
+
+/** `runes_checkpoint` no longer matches the in-memory `RuneState` this write was computed from; nothing is written. Discard the state and reload from Postgres. */
+export class CheckpointConflictError extends Error {
+	constructor(
+		readonly expected: { height: number | undefined; hash: string | undefined },
+		readonly actual: { height: number; hash: string } | undefined,
+	) {
+		super(
+			`runes_checkpoint is ${
+				actual ? `${actual.height}:${actual.hash}` : "absent"
+			} but state is at ${
+				expected.height === undefined
+					? "no checkpoint"
+					: `${expected.height}:${expected.hash}`
+			}`,
+		);
+		this.name = "CheckpointConflictError";
+	}
+}
+
+/**
+ * Runs `fn` while holding the session-level Runes writer advisory lock on a
+ * dedicated connection, released when `fn` settles. Throws
+ * `RunesWriterLockHeldError` without running `fn` if another session holds it.
+ */
+export async function withRunesWriterLock<T>(
+	db: Kysely<Database>,
+	fn: () => Promise<T>,
+): Promise<T> {
+	return db.connection().execute(async (conn) => {
+		const { rows } = await sql<{ locked: boolean }>`
+			select pg_try_advisory_lock(${RUNES_WRITER_LOCK_KEY}) as locked
+		`.execute(conn);
+		if (!rows[0]?.locked) throw new RunesWriterLockHeldError();
+		try {
+			return await fn();
+		} finally {
+			await sql`select pg_advisory_unlock(${RUNES_WRITER_LOCK_KEY})`.execute(
+				conn,
+			);
+		}
+	});
+}
+
+/** Locks the checkpoint row and throws `CheckpointConflictError` unless it matches `state`'s `(height, hash)`. Must be the first statement of the writing transaction. */
+export async function assertCheckpointMatches(
+	trx: Kysely<Database>,
+	state: Pick<RuneState, "height" | "hash">,
+): Promise<void> {
+	const row = await trx
+		.selectFrom("runes_checkpoint")
+		.select(["height", "hash"])
+		.where("name", "=", CHECKPOINT_NAME)
+		.forUpdate()
+		.executeTakeFirst();
+	const matches =
+		state.height === undefined
+			? row === undefined
+			: row !== undefined &&
+				row.height === state.height &&
+				row.hash === state.hash;
+	if (!matches) {
+		throw new CheckpointConflictError(
+			{ height: state.height, hash: state.hash },
+			row,
+		);
+	}
+}
+
 export function openStore(databaseUrl: string): Kysely<Database> {
 	const client = postgres(databaseUrl, { max: 4 });
 	return new Kysely<Database>({
@@ -434,6 +514,8 @@ export async function flush(
 		: undefined;
 
 	await db.transaction().execute(async (trx) => {
+		await assertCheckpointMatches(trx, state);
+
 		for (const batch of chunk(dirtyEntryRows, ENTRY_CHUNK_SIZE)) {
 			await trx
 				.insertInto("rune_entries")

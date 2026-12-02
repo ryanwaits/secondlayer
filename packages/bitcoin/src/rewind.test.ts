@@ -12,7 +12,13 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import { sql } from "kysely";
 import type { Kysely } from "kysely";
 import { migrateToLatest } from "./db/migrate.ts";
-import { flush, loadState, openStore } from "./db/store.ts";
+import {
+	CheckpointConflictError,
+	POSTGRES_MAX_PARAMETERS,
+	flush,
+	loadState,
+	openStore,
+} from "./db/store.ts";
 import type { Database } from "./db/types.ts";
 import { computeStateHash } from "./integrity/digest.ts";
 import {
@@ -24,6 +30,7 @@ import {
 import { checkInvariant } from "./runes/invariant.ts";
 import {
 	type RuneState,
+	addBurned,
 	addMints,
 	beginUndoCapture,
 	createRuneState,
@@ -372,5 +379,102 @@ describe.skipIf(!testUrl)("rewindTo", () => {
 
 		expect(snapshotState(state, runeId)).toEqual(stateBefore);
 		expect(await snapshotDb()).toEqual(dbBefore);
+	});
+
+	test("rewinding with a checkpoint another writer moved throws and writes nothing", async () => {
+		const runeId = "1:0";
+		const state = await threeBlockState(runeId);
+		await db
+			.updateTable("runes_checkpoint")
+			.set({ hash: "e".repeat(64) })
+			.execute();
+		const stateBefore = snapshotState(state, runeId);
+		const dbBefore = await snapshotDb();
+
+		await expect(rewindTo(db, state, 840_000)).rejects.toBeInstanceOf(
+			CheckpointConflictError,
+		);
+
+		expect(snapshotState(state, runeId)).toEqual(stateBefore);
+		expect(await snapshotDb()).toEqual(dbBefore);
+	});
+
+	test("flushing from a state whose checkpoint another writer moved throws and writes nothing", async () => {
+		const runeId = "1:0";
+		const state = createRuneState();
+		seedGenesis(state);
+		await applyAndFlushBlock(db, state, 840_000, runeId, 1n);
+		await db.updateTable("runes_checkpoint").set({ height: 840_005 }).execute();
+		const dbBefore = await snapshotDb();
+
+		await expect(
+			applyAndFlushBlock(db, state, 840_001, runeId, 1n),
+		).rejects.toBeInstanceOf(CheckpointConflictError);
+
+		expect(await snapshotDb()).toEqual(dbBefore);
+	});
+
+	test("a fresh state refuses to flush over an existing checkpoint", async () => {
+		const runeId = "1:0";
+		const first = createRuneState();
+		seedGenesis(first);
+		await applyAndFlushBlock(db, first, 840_000, runeId, 1n);
+
+		const second = createRuneState();
+		seedGenesis(second);
+		await expect(
+			applyAndFlushBlock(db, second, 840_000, runeId, 1n),
+		).rejects.toBeInstanceOf(CheckpointConflictError);
+	});
+
+	test("rewinding a block that spent more balances than one insert can bind restores them all", async () => {
+		const runeId = "1:0";
+		const spent = Math.floor(POSTGRES_MAX_PARAMETERS / 5) + 500;
+		const state = createRuneState();
+		seedGenesis(state);
+
+		const created = beginUndoCapture(state);
+		addMints(state, runeId, BigInt(spent));
+		const outpoints: string[] = [];
+		for (let i = 0; i < spent; i++) {
+			const outpoint = `${i.toString(16).padStart(64, "0")}:0`;
+			outpoints.push(outpoint);
+			setBalance(state, outpoint, runeId, 1n, "bc1qspent");
+		}
+		await flush(
+			db,
+			state,
+			[{ height: 840_000, hash: `${"0".repeat(63)}a`, time: 1_700_000_000 }],
+			checkInvariant,
+			{ undoRecorder: created },
+		);
+		endUndoCapture(state);
+
+		const spending = beginUndoCapture(state);
+		for (const outpoint of outpoints) setBalance(state, outpoint, runeId, 0n);
+		addBurned(state, runeId, BigInt(spent));
+		state.dirtyRuneIds.add(runeId);
+		await flush(
+			db,
+			state,
+			[{ height: 840_001, hash: `${"0".repeat(63)}b`, time: 1_700_000_001 }],
+			checkInvariant,
+			{ undoRecorder: spending },
+		);
+		endUndoCapture(state);
+		const balancesAfterSpend = await db
+			.selectFrom("rune_balances")
+			.select(sql<string>`count(*)`.as("n"))
+			.executeTakeFirstOrThrow();
+		expect(balancesAfterSpend.n).toBe("0");
+
+		await rewindTo(db, state, 840_000);
+
+		const restored = await db
+			.selectFrom("rune_balances")
+			.select(sql<string>`count(*)`.as("n"))
+			.executeTakeFirstOrThrow();
+		expect(restored.n).toBe(String(spent));
+		expect((await loadState(db)).height).toBe(840_000);
 	});
 });

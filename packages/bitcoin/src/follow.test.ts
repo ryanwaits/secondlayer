@@ -12,9 +12,16 @@ import { bytesToHex, concatBytes, hexToBytes } from "@noble/hashes/utils.js";
 import { Kysely, sql } from "kysely";
 import { PostgresJSDialect } from "kysely-postgres-js";
 import postgres from "postgres";
+import { runBackfill } from "./backfill.ts";
 import { migrateToLatest } from "./db/migrate.ts";
 import { dropReadIndexes } from "./db/read-indexes.ts";
-import { loadState, openStore } from "./db/store.ts";
+import {
+	CheckpointConflictError,
+	RunesWriterLockHeldError,
+	loadState,
+	openStore,
+	withRunesWriterLock,
+} from "./db/store.ts";
 import type { Database } from "./db/types.ts";
 import {
 	type BlockNotifier,
@@ -25,6 +32,7 @@ import {
 	syncOnce,
 } from "./follow.ts";
 import type { BitcoinRpcClient, BlockHeader } from "./rpc.ts";
+import { Network } from "./runes/rune.ts";
 import { UNDO_DEPTH } from "./runes/undo.ts";
 
 const testUrl = process.env.BITCOIN_TEST_DATABASE_URL;
@@ -655,5 +663,59 @@ describe.skipIf(!testUrl)("follow", () => {
 
 		const state = await import("./db/store.ts").then((m) => m.loadState(db));
 		expect(state.height).toBe(GENESIS_HEIGHT + 1);
+	});
+
+	test("runFollow refuses to start while another process holds the Runes writer lock", async () => {
+		const chain = new FakeChain();
+		chain.mine(GENESIS_HEIGHT, GENESIS_ANCHOR_HASH);
+
+		await withRunesWriterLock(db, async () => {
+			await expect(
+				runFollow({ db, rpc: chain }, new FakeNotifier()),
+			).rejects.toBeInstanceOf(RunesWriterLockHeldError);
+			await expect(
+				runBackfill({
+					db,
+					rpc: chain,
+					toHeight: GENESIS_HEIGHT,
+					fetchConcurrency: 1,
+					network: Network.Regtest,
+					genesisHeight: GENESIS_HEIGHT,
+				}),
+			).rejects.toBeInstanceOf(RunesWriterLockHeldError);
+		});
+
+		expect(await db.selectFrom("btc_blocks").selectAll().execute()).toEqual([]);
+	});
+
+	test("runFollow releases the Runes writer lock when it stops", async () => {
+		const chain = new FakeChain();
+		chain.mine(GENESIS_HEIGHT, GENESIS_ANCHOR_HASH);
+
+		await runFollow(
+			{ db, rpc: chain, until: GENESIS_HEIGHT },
+			new FakeNotifier(),
+		);
+
+		await withRunesWriterLock(db, async () => {});
+	});
+
+	test("syncOnce on a carried state another writer has since advanced throws without writing", async () => {
+		const chain = new FakeChain();
+		const h0 = chain.mine(GENESIS_HEIGHT, GENESIS_ANCHOR_HASH);
+		const deps: FollowDeps = { db, rpc: chain };
+		const first = await syncOnce(deps);
+
+		await db
+			.updateTable("runes_checkpoint")
+			.set({ height: GENESIS_HEIGHT + 3, hash: "d".repeat(64) })
+			.execute();
+		chain.mine(GENESIS_HEIGHT + 1, h0);
+
+		await expect(syncOnce(deps, first.state)).rejects.toBeInstanceOf(
+			CheckpointConflictError,
+		);
+		const blocks = await db.selectFrom("btc_blocks").select("height").execute();
+		expect(blocks.map((b) => b.height)).toEqual([GENESIS_HEIGHT]);
 	});
 });

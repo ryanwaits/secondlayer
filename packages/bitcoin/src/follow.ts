@@ -13,11 +13,16 @@ import {
 	GENESIS_HEIGHT,
 	checkContinuity,
 	resolveBlockCommitments,
-	runBackfill,
+	runBackfillUnlocked,
 } from "./backfill.ts";
 import { type ParsedBlock, parseBlock } from "./block.ts";
 import { ensureReadIndexes } from "./db/read-indexes.ts";
-import { type FlushStats, flush, loadState } from "./db/store.ts";
+import {
+	type FlushStats,
+	flush,
+	loadState,
+	withRunesWriterLock,
+} from "./db/store.ts";
 import type { Database } from "./db/types.ts";
 import { verifyBlockIntegrity } from "./integrity/merkle.ts";
 import { DeepReorgError, rewindTo } from "./rewind.ts";
@@ -248,7 +253,7 @@ export async function syncOnce(
 	// one block at a time.
 	const checkpointHeight = state.height ?? genesisHeight - 1;
 	if (tipHeight - checkpointHeight > UNDO_DEPTH) {
-		state = await runBackfill({
+		state = await runBackfillUnlocked({
 			db: deps.db,
 			rpc: deps.rpc,
 			toHeight: tipHeight - UNDO_DEPTH,
@@ -363,6 +368,14 @@ export function createHeartbeatTracker(
  * Idempotent (`CREATE INDEX IF NOT EXISTS`), so a no-op when they're there.
  */
 export async function runFollow(
+	deps: FollowDeps,
+	notifier: BlockNotifier,
+	signal?: AbortSignal,
+): Promise<void> {
+	return withRunesWriterLock(deps.db, () => followLoop(deps, notifier, signal));
+}
+
+async function followLoop(
 	deps: FollowDeps,
 	notifier: BlockNotifier,
 	signal?: AbortSignal,

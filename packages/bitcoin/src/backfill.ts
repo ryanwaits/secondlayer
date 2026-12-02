@@ -15,6 +15,7 @@ import {
 	type FlushStats,
 	flush,
 	loadState,
+	withRunesWriterLock,
 } from "./db/store.ts";
 import type { Database } from "./db/types.ts";
 import { verifyBlockIntegrity } from "./integrity/merkle.ts";
@@ -348,6 +349,12 @@ export async function* fetchBlocksInOrder(
 }
 
 export async function runBackfill(
+	options: BackfillOptions,
+): Promise<RuneState> {
+	return withRunesWriterLock(options.db, () => runBackfillUnlocked(options));
+}
+
+export async function runBackfillUnlocked(
 	options: BackfillOptions,
 ): Promise<RuneState> {
 	const flushInterval = options.flushInterval ?? DEFAULT_FLUSH_INTERVAL;
