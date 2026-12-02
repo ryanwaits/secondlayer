@@ -217,8 +217,8 @@ export interface ContractCallFilter extends TraitScope, FactoryScope {
 	 * Required whenever `functionName` is set. `secondlayer subgraphs deploy`
 	 * fills it in from the deployed contract for a single concrete
 	 * `contractId`; pass it yourself for wildcard, multi-contract or trait
-	 * sources, or a local deploy (`normalizeAbi()` from
-	 * `@secondlayer/stacks/clarity`).
+	 * sources, or a local deploy, as a literal object (a single-file subgraph
+	 * cannot import `@secondlayer/stacks`).
 	 */
 	abi?: AbiContract;
 }
@@ -240,8 +240,9 @@ export interface VarSetFilter extends TraitScope, FactoryScope {
 	varName?: string;
 	/**
 	 * Contract ABI. With a `varName` the abi defines, `event.value` is typed
-	 * and decoded from the variable's type. Pass it yourself
-	 * (`normalizeAbi()` from `@secondlayer/stacks/clarity`).
+	 * and decoded from the variable's type. `secondlayer subgraphs deploy`
+	 * and `test` fill it in for a single concrete `contractId`; otherwise
+	 * paste a literal ABI object.
 	 */
 	abi?: AbiContract;
 }
@@ -251,8 +252,9 @@ export interface MapWriteFilter extends TraitScope, FactoryScope {
 	map?: string;
 	/**
 	 * Contract ABI. With a `map` the abi defines, `event.key` and
-	 * `event.value` are typed and decoded from the map's types. Pass it
-	 * yourself (`normalizeAbi()` from `@secondlayer/stacks/clarity`).
+	 * `event.value` are typed and decoded from the map's types.
+	 * `secondlayer subgraphs deploy` and `test` fill it in for a single
+	 * concrete `contractId`; otherwise paste a literal ABI object.
 	 */
 	abi?: AbiContract;
 }

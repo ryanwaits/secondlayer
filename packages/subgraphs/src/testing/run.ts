@@ -54,11 +54,18 @@ export type IndexTestRow = IndexEventRow | IndexContractCallRow;
 
 export interface SubgraphTestSource {
 	type: string;
-	contractId?: string | string[];
+	contractId?: string | readonly string[];
 	topic?: string;
 	where?: Record<string, string | readonly string[]>;
 	functionName?: string;
 	abi?: unknown;
+	trait?: string;
+	sender?: string;
+	recipient?: string;
+	assetIdentifier?: string;
+	map?: string;
+	varName?: string;
+	caller?: string;
 }
 
 /** A handler exception captured during a test or probe run. */

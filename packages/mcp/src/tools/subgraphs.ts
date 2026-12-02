@@ -1,15 +1,13 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { bundleSubgraphCode } from "@secondlayer/bundler";
-import { DECODED_EVENT_TYPES } from "@secondlayer/shared";
-import type { DecodedEventType } from "@secondlayer/shared";
 import {
+	SourceReadError,
 	type SubgraphTestSource,
+	type TestIndexClient,
+	fetchSubgraphTestEvents,
 	runSubgraphTest,
 } from "@secondlayer/subgraphs/testing";
+import { deriveVerification } from "@secondlayer/subgraphs/verification";
 import { z } from "zod";
 import { getClient } from "../lib/client.ts";
 import {
@@ -23,45 +21,17 @@ import { defineTool } from "../lib/tool.ts";
 
 type SubgraphClientProvider = typeof getClient;
 
-type SkippedSource = { source: string; reason: string };
-
-function eventTypeFor(filter: { type: string }): DecodedEventType | null {
-	if (filter.type === "contract_deploy") return null;
-	const candidate = filter.type === "print_event" ? "print" : filter.type;
-	return DECODED_EVENT_TYPES.includes(candidate as DecodedEventType)
-		? (candidate as DecodedEventType)
-		: null;
-}
-
-function skipReason(name: string, filter: { type: string }): string {
-	return filter.type === "contract_deploy"
-		? `source "${name}" (contract_deploy) has no Index list endpoint — skipped.`
-		: `source "${name}" (${filter.type}) is not readable from Index — skipped.`;
-}
-
 async function loadBundledDefinition(handlerCode: string): Promise<{
 	handlers?: Record<string, unknown>;
 	schema?: unknown;
 	sources?: Record<string, SubgraphTestSource>;
+	backfillMode?: "blocking" | "concurrent";
 }> {
-	const dir = await mkdtemp(join(tmpdir(), "sl-mcp-sg-test-"));
-	try {
-		const file = join(
-			dir,
-			`handler-${Date.now()}-${Math.random().toString(36).slice(2)}.mjs`,
-		);
-		await writeFile(file, handlerCode);
-		const mod = (await import(pathToFileURL(file).href)) as {
-			default?: {
-				handlers?: Record<string, unknown>;
-				schema?: unknown;
-				sources?: Record<string, SubgraphTestSource>;
-			};
-		};
-		return mod.default ?? {};
-	} finally {
-		await rm(dir, { recursive: true, force: true });
-	}
+	const url = `data:text/javascript;base64,${Buffer.from(handlerCode, "utf8").toString("base64")}`;
+	const mod = (await import(url)) as {
+		default?: Awaited<ReturnType<typeof loadBundledDefinition>>;
+	};
+	return mod.default ?? {};
 }
 
 export function registerSubgraphTools(
@@ -356,13 +326,14 @@ export function registerSubgraphTools(
 
 	defineTool<{
 		code: string;
-		fromHeight: number;
+		fromHeight?: number;
 		toHeight?: number;
 		limit?: number;
+		recent?: number;
 	}>(
 		server,
 		"subgraphs_test",
-		"Prove a subgraph mapping writes rows against Index data before deploy. Pass full defineSubgraph() source plus a height range. Returns ok/written/tables; EMPTY_MAPPING means events matched but 0 rows were written — read hint for observed event.data keys and do not invent fields. subgraphs_deploy dryRun is DDL only; do not deploy until ok: true with written >= 1.",
+		"Prove a subgraph mapping writes rows against Index data before deploy. Pass full defineSubgraph() source plus a height range, or recent to test the newest rows. Returns ok/written/tables/errors/determinism; EMPTY_MAPPING means events matched but 0 rows were written — read hint for observed event.data keys and do not invent fields; HANDLER_ERROR means a handler threw — read errors. subgraphs_deploy dryRun is DDL only; do not deploy until ok: true with written >= 1.",
 		{
 			code: z
 				.string()
@@ -371,7 +342,8 @@ export function registerSubgraphTools(
 				.number()
 				.int()
 				.nonnegative()
-				.describe("Start block height (inclusive)"),
+				.optional()
+				.describe("Start block height (inclusive); required without recent"),
 			toHeight: z
 				.number()
 				.int()
@@ -385,8 +357,17 @@ export function registerSubgraphTools(
 				.max(200)
 				.optional()
 				.describe("Max Index rows per source (default 50, max 200)"),
+			recent: z
+				.number()
+				.int()
+				.positive()
+				.max(200)
+				.optional()
+				.describe(
+					"Test the newest N rows per source instead of a height range",
+				),
 		},
-		async ({ code, fromHeight, toHeight, limit }) => {
+		async ({ code, fromHeight, toHeight, limit, recent }) => {
 			const bundled = await bundleSubgraphCode(code);
 			const def = await loadBundledDefinition(bundled.handlerCode);
 			if (!def.handlers || !def.schema) {
@@ -407,56 +388,38 @@ export function registerSubgraphTools(
 				string,
 				SubgraphTestSource
 			>;
-			const to = toHeight ?? fromHeight + 100;
-			const pageLimit = Math.min(limit ?? 50, 200);
-			const index = clientProvider().index;
-			const events: Record<string, unknown[]> = {};
-			const skipped: SkippedSource[] = [];
-			let sourcesTested = 0;
-
-			for (const [name, filter] of Object.entries(sources)) {
-				if (filter.type === "contract_call") {
-					sourcesTested++;
-					const envelope = await index.contractCalls.list({
-						...(filter.contractId
-							? {
-									contractId: Array.isArray(filter.contractId)
-										? filter.contractId
-										: filter.contractId,
-								}
-							: {}),
-						...(filter.functionName
-							? { functionName: filter.functionName }
-							: {}),
-						fromHeight,
-						toHeight: to,
-						limit: pageLimit,
-					});
-					events[name] = envelope.contract_calls;
-					continue;
-				}
-
-				const eventType = eventTypeFor(filter);
-				if (eventType === null) {
-					skipped.push({ source: name, reason: skipReason(name, filter) });
-					continue;
-				}
-				sourcesTested++;
-				const envelope = await index.events.list({
-					eventType,
-					...(filter.contractId
-						? {
-								contractId: Array.isArray(filter.contractId)
-									? filter.contractId
-									: filter.contractId,
-							}
-						: {}),
-					fromHeight,
-					toHeight: to,
-					limit: pageLimit,
-				});
-				events[name] = envelope.events;
+			if (recent === undefined && fromHeight === undefined) {
+				return jsonResponse(
+					{
+						ok: false,
+						code: "NO_RANGE",
+						matched: 0,
+						written: 0,
+						tables: [],
+						hint: "Pass fromHeight, or recent to test the newest rows.",
+					},
+					true,
+				);
 			}
+			const to = toHeight ?? (fromHeight ?? 0) + 100;
+			let fetched: Awaited<ReturnType<typeof fetchSubgraphTestEvents>>;
+			try {
+				fetched = await fetchSubgraphTestEvents({
+					index: clientProvider().index as unknown as TestIndexClient,
+					sources,
+					...(recent === undefined ? { fromHeight, toHeight: to } : {}),
+					limit: Math.min(limit ?? 50, 200),
+					recent,
+				});
+			} catch (err) {
+				if (err instanceof SourceReadError) {
+					throw new Error(
+						`Index read failed for source "${err.source}": ${err.message}`,
+					);
+				}
+				throw err;
+			}
+			const { events, skipped, sourcesTested } = fetched;
 
 			if (sourcesTested === 0) {
 				return jsonResponse(
@@ -479,7 +442,18 @@ export function registerSubgraphTools(
 				sources,
 				events: events as Parameters<typeof runSubgraphTest>[0]["events"],
 			});
-			const body: Record<string, unknown> = { ...result, skipped };
+			const determinism = deriveVerification(
+				{
+					sources: bundled.sources as never,
+					backfillMode: def.backfillMode,
+				},
+				bundled.findings,
+			);
+			const body: Record<string, unknown> = {
+				...result,
+				skipped,
+				determinism,
+			};
 			if (skipped.length > 0) {
 				const skipHints = skipped.map((s) => s.reason).join(" ");
 				body.hint = result.hint ? `${result.hint} ${skipHints}` : skipHints;

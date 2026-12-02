@@ -25,6 +25,19 @@ export type {
 	TxMeta,
 } from "./harness.ts";
 export {
+	SourceReadError,
+	fetchSubgraphTestEvents,
+	indexEventTypeFor,
+	skipReason,
+} from "./fetch-events.ts";
+export type {
+	FetchEventsSource,
+	FetchSubgraphTestEventsInput,
+	FetchSubgraphTestEventsResult,
+	SkippedSource,
+	TestIndexClient,
+} from "./fetch-events.ts";
+export {
 	probeHandlers,
 	runSubgraphTest,
 	toContractCallPayload,

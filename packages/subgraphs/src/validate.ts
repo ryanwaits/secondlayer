@@ -94,7 +94,7 @@ export const AbiContractSchema: z.ZodType<unknown> = z.object({
 			name: z.string(),
 			access: z.enum(["public", "read-only", "private"], {
 				message:
-					"ABI access must be public | read-only | private — a raw Hiro/Clarinet ABI uses `read_only`. Normalize it first: normalizeAbi() from @secondlayer/stacks/clarity.",
+					"ABI access must be public | read-only | private — a raw Hiro/Clarinet ABI uses `read_only`. Use `read-only` with a hyphen, or let `secondlayer subgraphs deploy` fill in the abi.",
 			}),
 			args: z.array(z.object({ name: z.string(), type: AbiTypeSchema })),
 			// Canonical shape is a bare AbiType; raw ABIs wrap it as `{ type: … }`.
@@ -400,7 +400,7 @@ function refineDeployGates(
 				ctx.addIssue({
 					code: "custom",
 					path: ["sources", name, "abi"],
-					message: `contract_call source "${name}" has functionName but no abi. \`secondlayer subgraphs deploy\` fills it in from the deployed contract; otherwise pass abi (normalizeAbi() from @secondlayer/stacks/clarity).`,
+					message: `contract_call source "${name}" has functionName but no abi. \`secondlayer subgraphs deploy\` fills it in from the deployed contract; otherwise paste a literal abi object on the source.`,
 				});
 			}
 		}

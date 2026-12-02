@@ -109,11 +109,10 @@ Discover the matching set via `GET /v1/contracts?trait=sip-010` (see `api-rest.m
 
 Two ways to get it right without guessing:
 
-1. **Use a constant when available** (preferred). `@secondlayer/stacks` exports verified asset identifiers for tokens it has first-class support for:
+1. **Use a literal constant when you know it** (preferred). A single-file subgraph cannot import `@secondlayer/stacks`, so write the identifier as a string:
 
    ```ts
-   import { SBTC_ASSET_IDENTIFIER_MAINNET, SBTC_ASSET_IDENTIFIER_TESTNET } from "@secondlayer/stacks/sbtc";
-   // → "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token::sbtc-token"
+   const SBTC_ASSET_IDENTIFIER = "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token::sbtc-token";
    ```
 
    Note: the sBTC token has the unusual property that the asset name equals the contract name (`sbtc-token`). Most tokens don't.

@@ -84,8 +84,10 @@ export function sourcesNamingState(sources: unknown): StateSource[] {
 /**
  * Fill in `abi` for every source that needs one, from the deployed contract's
  * interface, and return the source text with the ABIs written in (as if typed
- * by hand) plus the ABIs by source name. Also fails when a state source names
- * a map or variable its contract does not define. Source text that is not statically
+ * by hand) plus the ABIs by source name. A state source that names a map or
+ * variable also gets its contract's ABI, so its `key` and `value` decode as
+ * the runtime does. Fails when a state source names a map or variable its
+ * contract does not define. Source text that is not statically
  * readable is returned unchanged; the bundler reports why.
  */
 export async function withDerivedAbis(
@@ -106,6 +108,11 @@ export async function withDerivedAbis(
 
 	const byContract = new Map<string, Promise<AbiContract>>();
 	const abis: Record<string, AbiContract> = {};
+	const hasAbi = new Set(
+		Object.entries((sources ?? {}) as Record<string, { abi?: unknown }>)
+			.filter(([, src]) => src?.abi !== undefined)
+			.map(([name]) => name),
+	);
 	const interfaceOf = (contractId: string) => {
 		let pending = byContract.get(contractId);
 		if (!pending) {
@@ -121,7 +128,7 @@ export async function withDerivedAbis(
 		} catch (err) {
 			const reason = err instanceof Error ? err.message : String(err);
 			throw new Error(
-				`Could not fetch the abi for source "${name}" (${contractId}): ${reason}. Pass abi on the source instead (normalizeAbi() from @secondlayer/stacks/clarity).`,
+				`Could not fetch the abi for source "${name}" (${contractId}): ${reason}. Pass a literal abi object on the source, or run \`secondlayer subgraphs create --from-contract ${contractId}\`.`,
 			);
 		}
 	}
@@ -141,6 +148,7 @@ export async function withDerivedAbis(
 				`Source "${name}" reads ${noun} "${stateName}", which ${contractId} does not define. Its ${noun}s: ${defined.join(", ") || "none"}.`,
 			);
 		}
+		if (!hasAbi.has(name)) abis[name] = contract;
 	}
 	return { source: injectSourceAbis(source, abis), abis };
 }
