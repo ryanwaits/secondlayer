@@ -259,3 +259,76 @@ describe("verifyBlockState on mainnet block 1,230,200", () => {
 		]);
 	});
 });
+
+describe("verifyBlockState rows are bound to the block's named writes", () => {
+	const fixedRows = rows.map((r) =>
+		r.event_index === 19
+			? {
+					...r,
+					raw_key:
+						"0x0616402da2c079e5d31d58b9cfc7286d1b1eb2f7834e0b746f6b656e2d776b696b69",
+				}
+			: r,
+	);
+	const parentLeaf = parseWitness(mainnetWitness).leaves.find(
+		(l) =>
+			hex(l.path) === hex(marfPath("__MARF_BLOCK_HEIGHT_TO_HASH::1230199")),
+	);
+	const strip = (v: string | null | undefined) => (v ?? "").replace(/^0x/, "");
+	const keyOf = (r: VmEventRow) =>
+		`vm::${r.contract_id}::0::${r.map}::${strip(r.raw_key)}`;
+	const writeOf = (r: VmEventRow): StateWrite => ({
+		tx_index: 0,
+		ordinal: r.event_index,
+		key: keyOf(r),
+		value_hex: utf8Hex(`0a${strip(r.raw_value)}`),
+	});
+	const named: BlockStateInput = {
+		height: 1230200,
+		parentBlockId: parentLeaf?.valueHash as Uint8Array,
+		stateRoot: unhex(meta.root_hex),
+		witness: mainnetWitness,
+		writes: fixedRows.map(writeOf),
+		rows: fixedRows,
+	};
+	const rowFailures = (r: Awaited<ReturnType<typeof verifyBlockState>>) =>
+		r.failures.filter((f) => f.step === "rows");
+
+	test("rows covering every named map write pass", async () => {
+		const r = await verifyBlockState(named);
+		expect(rowFailures(r)).toEqual([]);
+		expect(r.rowsChecked).toBe(2);
+	});
+
+	test("an empty row list is refused when the block named map writes", async () => {
+		const r = await verifyBlockState({ ...named, rows: [] });
+		expect(rowFailures(r).map((f) => [f.code, f.key])).toEqual(
+			fixedRows.map((row) => ["missing-row", keyOf(row)]),
+		);
+	});
+
+	test("a censored row is refused while the others still pass", async () => {
+		const r = await verifyBlockState({ ...named, rows: fixedRows.slice(1) });
+		expect(rowFailures(r).map((f) => [f.code, f.key])).toEqual([
+			["missing-row", keyOf(fixedRows[0] as VmEventRow)],
+		]);
+	});
+
+	test("a row for a leaf the block carried from its parent is not a write", async () => {
+		const carriedRow = fixedRows.find(
+			(row) => row.event_index === 22,
+		) as VmEventRow;
+		const carriedPath = hex(marfPath(keyOf(carriedRow)));
+		const parentLeaves = parseWitness(mainnetWitness).leaves.filter(
+			(l) => hex(l.path) === carriedPath,
+		);
+		const r = await verifyBlockState({
+			...named,
+			writes: fixedRows.filter((row) => row !== carriedRow).map(writeOf),
+			parentLeaves,
+		});
+		expect(rowFailures(r)).toEqual([
+			expect.objectContaining({ code: "key-not-written", ordinal: 22 }),
+		]);
+	});
+});

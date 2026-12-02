@@ -410,6 +410,15 @@ export class BlockVerifier {
 
 		const included = checkTxInclusion(proof);
 		if ("code" in included) return fail({ step: "bitcoin-tx", ...included });
+		if (typeof input === "string") {
+			const requested = input.replace(/^0x/i, "").toLowerCase();
+			if (included.txid.toLowerCase() !== requested)
+				return fail({
+					step: "bitcoin-tx",
+					code: "txid-mismatch",
+					message: `proof is for transaction ${included.txid}, not the requested ${requested}`,
+				});
+		}
 		out.txid = included.txid;
 		out.height = proof.height;
 		out.blockHash = included.blockHash;

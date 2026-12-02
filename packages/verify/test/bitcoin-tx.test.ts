@@ -140,6 +140,26 @@ describe("verifyBitcoinTx", () => {
 		expect(asked).toEqual([ABOVE.txid]);
 	});
 
+	test("a source that answers with a valid proof for a different txid is refused", async () => {
+		const result = await verifier({
+			getBitcoinTxProof: async () => proofOf(BELOW.txid),
+		}).verifyBitcoinTx(ABOVE.txid, { expect: expectStaker });
+		expect(result.ok).toBe(false);
+		expect(result.txid).toBeUndefined();
+		expect(result.failures[0]).toMatchObject({
+			step: "bitcoin-tx",
+			code: "txid-mismatch",
+		});
+	});
+
+	test("a requested txid is matched case-insensitively and with a 0x prefix", async () => {
+		const result = await verifier({
+			getBitcoinTxProof: async () => proofOf(ABOVE.txid),
+		}).verifyBitcoinTx(`0x${ABOVE.txid.toUpperCase()}`);
+		expect(result.failures).toEqual([]);
+		expect(result.ok).toBe(true);
+	});
+
 	test("a txid with no source method fails as unavailable", async () => {
 		const result = await verifier().verifyBitcoinTx(ABOVE.txid);
 		expect(result.ok).toBe(false);

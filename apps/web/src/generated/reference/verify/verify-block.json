@@ -9,7 +9,7 @@
 			"description": "Verifies a block's state against an authenticated header.\n\nThe witness must recompute `stateRoot`, then every leaf is classified. With\nstate writes, any leaf that is not a named write, a carried parent value or\nMARF bookkeeping is a hidden write. Without them the diff is still proven,\nsince every leaf is in the block: carried leaves are told apart only through\n`parentLeaves`, and the remaining writes come back unnamed.",
 			"source": {
 				"file": "packages/verify/src/state.ts",
-				"line": 250
+				"line": 269
 			},
 			"overloads": [
 				{
@@ -297,7 +297,7 @@
 			"description": "One-shot: verify a block from a checkpoint (MAINNET_CHECKPOINT by default).",
 			"source": {
 				"file": "packages/verify/src/verify-block.ts",
-				"line": 1326
+				"line": 1335
 			},
 			"overloads": [
 				{
@@ -1095,7 +1095,7 @@
 		{
 			"name": "StateFailureCode",
 			"summary": "",
-			"definition": "\"malformed\" | \"root-mismatch\" | \"bad-write\" | \"hidden-write\" | \"missing-write\" | \"key-not-written\" | \"value-mismatch\" | \"bad-row\""
+			"definition": "\"malformed\" | \"root-mismatch\" | \"bad-write\" | \"hidden-write\" | \"missing-write\" | \"key-not-written\" | \"missing-row\" | \"value-mismatch\" | \"bad-row\""
 		},
 		{
 			"name": "StateWrite",
@@ -1202,7 +1202,7 @@
 		{
 			"name": "VerifyFailureCode",
 			"summary": "",
-			"definition": "\"malformed\" | \"root-mismatch\" | \"bad-write\" | \"hidden-write\" | \"missing-write\" | \"key-not-written\" | \"value-mismatch\" | \"bad-row\" | \"tx-root-mismatch\" | \"unavailable\" | \"id-mismatch\" | \"height-mismatch\" | \"invalid-header\" | \"preimage-mismatch\" | \"burn-not-in-chain\" | \"before-checkpoint\" | \"not-ancestor\" | \"ancestry-proof-invalid\" | \"anchor-not-found\" | \"anchor-outside-window\" | \"anchor-unsigned\" | \"set-proof-invalid\" | \"below-threshold\" | \"unknown-signer\" | \"duplicate-signer\" | \"bad-signature\" | \"tx-parse\" | \"txid-mismatch\" | \"merkle-mismatch\" | \"bitcoin-header-not-in-chain\" | \"output-not-fou…"
+			"definition": "\"malformed\" | \"root-mismatch\" | \"bad-write\" | \"hidden-write\" | \"missing-write\" | \"key-not-written\" | \"missing-row\" | \"value-mismatch\" | \"bad-row\" | \"tx-root-mismatch\" | \"unavailable\" | \"id-mismatch\" | \"height-mismatch\" | \"invalid-header\" | \"preimage-mismatch\" | \"burn-not-in-chain\" | \"before-checkpoint\" | \"not-ancestor\" | \"ancestry-proof-invalid\" | \"anchor-not-found\" | \"anchor-outside-window\" | \"anchor-unsigned\" | \"set-proof-invalid\" | \"below-threshold\" | \"unknown-signer\" | \"duplicate-signer\" | \"bad-signature\" | \"tx-parse\" | \"txid-mismatch\" | \"merkle-mismatch\" | \"bitcoin-header-not-in-chain\" |…"
 		},
 		{
 			"name": "VerifyOptions",

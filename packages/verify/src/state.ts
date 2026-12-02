@@ -51,6 +51,7 @@ export type StateFailureCode =
 	| "hidden-write"
 	| "missing-write"
 	| "key-not-written"
+	| "missing-row"
 	| "value-mismatch"
 	| "bad-row";
 
@@ -192,9 +193,15 @@ function rowWrite(row: VmEventRow): [key: string, value: string] {
 	return [key, `0a${strip0x(need(row.raw_value, "raw_value")).toLowerCase()}`];
 }
 
+const isVarOrMapWrite = (key: string): boolean => {
+	const [prefix, , storeType] = key.split("::");
+	return prefix === "vm" && (storeType === "0" || storeType === "1");
+};
+
 function checkRows(
 	rows: VmEventRow[],
 	leaves: WitnessLeaf[],
+	complete: { key: string; path: string }[] | null,
 	failures: StateFailure[],
 ): number {
 	const byPath = new Map(leaves.map((l) => [hex(l.path), l]));
@@ -235,6 +242,18 @@ function checkRows(
 				...at,
 			});
 	});
+	if (complete) {
+		const covered = new Set(named.map((n) => n.path));
+		for (const w of complete)
+			if (isVarOrMapWrite(w.key) && !covered.has(w.path))
+				failures.push({
+					step: "rows",
+					code: "missing-row",
+					message: `block wrote ${w.key} but no row names it`,
+					key: w.key,
+					path: w.path,
+				});
+	}
 	return named.length;
 }
 
@@ -336,6 +355,12 @@ export async function verifyBlockState(
 				path: hex(marfPath(key)),
 			});
 	}
-	if (input.rows) out.rowsChecked = checkRows(input.rows, leaves, out.failures);
+	if (input.rows)
+		out.rowsChecked = checkRows(
+			input.rows,
+			named ? d.writes : d.hidden,
+			named ? d.writes.map((l) => ({ key: l.key, path: hex(l.path) })) : null,
+			out.failures,
+		);
 	return out;
 }
