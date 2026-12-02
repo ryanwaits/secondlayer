@@ -40,6 +40,7 @@ import {
 	loadReference,
 	resolveArchivePublicKey,
 } from "../lib/archive-reference.ts";
+import { parseBlockRange } from "../lib/block-range.ts";
 import {
 	confirmDestructive,
 	dim,
@@ -153,14 +154,6 @@ async function readBlocksPartition(
 	} finally {
 		await unlink(path).catch(() => {});
 	}
-}
-
-function parseHeight(value: string, flag: string): number {
-	const parsed = Number(value);
-	if (!Number.isSafeInteger(parsed) || parsed < 0) {
-		throw new Error(`${flag} must be a non-negative integer, got "${value}"`);
-	}
-	return parsed;
 }
 
 async function planRange(
@@ -936,14 +929,7 @@ Exit codes:
 		)
 		.action(async (opts) => {
 			try {
-				const fromBlock =
-					opts.fromBlock === undefined
-						? undefined
-						: parseHeight(opts.fromBlock, "--from-block");
-				const toBlock =
-					opts.toBlock === undefined
-						? undefined
-						: parseHeight(opts.toBlock, "--to-block");
+				const { fromBlock, toBlock } = parseBlockRange(opts);
 
 				const publicKey = await resolveArchivePublicKey({
 					explicitPem: opts.publicKey,

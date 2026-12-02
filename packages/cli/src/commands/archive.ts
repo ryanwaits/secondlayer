@@ -11,6 +11,7 @@ import {
 	formatInsufficientMessage,
 	quoteArchiveFetch,
 } from "../lib/archive-gate.ts";
+import { parseBlockRange } from "../lib/block-range.ts";
 import { resolveArchiveOpsUrl } from "../lib/http.ts";
 import { formatKeyValue, note, output, printError } from "../lib/output.ts";
 import { attachBootstrapCommand } from "./bootstrap.ts";
@@ -35,14 +36,6 @@ export type ArchiveCommandDeps = {
 	archive?: (accountKey: string) => ArchiveOps;
 	quoteArchiveFetch?: typeof quoteArchiveFetch;
 };
-
-function parseHeight(value: string, flag: string): number {
-	const parsed = Number(value);
-	if (!Number.isSafeInteger(parsed) || parsed < 0) {
-		throw new Error(`${flag} must be a non-negative integer, got "${value}"`);
-	}
-	return parsed;
-}
 
 function parseFlow(raw: string): ArchiveFlow {
 	if (raw === "bootstrap" || raw === "repair") return raw;
@@ -124,18 +117,7 @@ export async function runQuote(
 ): Promise<void> {
 	const accountKey = requireAccountKey(deps.resolveAccountKey);
 	const flow = parseFlow(opts.flow);
-	const fromBlock =
-		opts.fromBlock === undefined
-			? undefined
-			: parseHeight(opts.fromBlock, "--from-block");
-	const toBlock =
-		opts.toBlock === undefined
-			? undefined
-			: parseHeight(opts.toBlock, "--to-block");
-	if (fromBlock !== undefined && toBlock !== undefined && toBlock < fromBlock) {
-		printError("--to-block must be >= --from-block");
-		process.exit(1);
-	}
+	const { fromBlock, toBlock } = parseBlockRange(opts);
 
 	const archive = (deps.archive ?? defaultArchive)(accountKey);
 	const loaded = await archive.load(opts.against);
