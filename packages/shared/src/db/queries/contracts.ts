@@ -248,8 +248,10 @@ export async function listContractsByTrait(
  * block above this height can miss a contract that conforms but is not yet
  * labelled; catch-up compares the block against this and waits.
  *
- * Only successful deploys count: an aborted deploy creates no contract, so
- * it can never conform to a trait and must not hold the height back.
+ * Only successful deploys on canonical blocks count: an aborted or orphaned
+ * deploy creates no contract, so it can never conform to a trait and must not
+ * hold the height back. A `failed` ABI still inside its retry budget holds the
+ * height back like a `pending` one.
  *
  * Returns the height just below the oldest unclassified deploy, or the
  * canonical tip when none is outstanding (`null` with an empty chain). Reads
@@ -262,6 +264,7 @@ export async function registryClassifiedThrough(
 		SELECT LEAST(
 			(SELECT MIN(t.block_height)
 			   FROM transactions t
+			   JOIN blocks b ON b.height = t.block_height AND b.canonical = true
 			  WHERE t.type = 'smart_contract'
 			    AND t.status = 'success'
 			    AND t.contract_id IS NOT NULL
@@ -270,7 +273,9 @@ export async function registryClassifiedThrough(
 			       WHERE c.contract_id = t.contract_id AND c.canonical = true
 			    )),
 			(SELECT MIN(block_height) FROM contracts
-			  WHERE canonical = true AND abi_status = 'pending')
+			  WHERE canonical = true
+			    AND (abi_status = 'pending'
+			         OR (abi_status = 'failed' AND abi_attempts < ${ABI_MAX_ATTEMPTS})))
 		) AS first_unclassified
 	`.execute(db);
 	const first = rows[0]?.first_unclassified;
@@ -284,60 +289,85 @@ const REGISTRY_CLASSIFIED_TTL_MS = 15_000;
 
 type RegistryReading = {
 	/** Last successful value, `undefined` until the first query resolves. */
-	value: { height: number | null; at: number } | undefined;
+	value:
+		| { height: number | null; at: number; reorgId: string | null }
+		| undefined;
 	/** The one query in flight (first read or background refresh). */
-	inflight: Promise<number | null> | undefined;
+	inflight:
+		| { promise: Promise<number | null>; reorgId: string | null }
+		| undefined;
 };
 
 /**
  * One reading per database for the whole process. The query scans every deploy
  * transaction (hundreds of ms on mainnet), too heavy to run per catch-up tick
- * or per Index tip refresh. A cached value can only be lower than a fresh one
- * (the classified height only rises), so reading it is safe: callers wait
- * slightly longer, never process a block the registry hasn't covered.
+ * or per Index tip refresh. Between reorgs a cached value can only be lower
+ * than a fresh one (the classified height only rises), so reading it is safe:
+ * callers wait slightly longer, never process a block the registry hasn't
+ * covered. A reorg can lower the height, so every reading is tagged with the
+ * latest `chain_reorgs` id and dropped once a newer reorg exists.
  */
 const registryReadings = new WeakMap<Kysely<Database>, RegistryReading>();
+
+async function latestReorgId(db: Kysely<Database>): Promise<string | null> {
+	const { rows } = await sql<{ id: string }>`
+		SELECT id::text AS id FROM chain_reorgs
+		 ORDER BY detected_at DESC, id DESC LIMIT 1
+	`.execute(db);
+	return rows[0]?.id ?? null;
+}
 
 /**
  * {@link registryClassifiedThrough} behind a 15 s single-flight cache with
  * stale-while-revalidate: concurrent callers share one query, and once a value
  * exists a stale read returns it immediately while one background refresh runs.
- * Only the first read in a process awaits the query. A failed first query is
- * not cached; a failed refresh keeps the previous value and retries on the
- * next read.
+ * Only the first read in a process, or the first after a reorg, awaits the
+ * query. A failed first query is not cached; a failed refresh keeps the
+ * previous value and retries on the next read.
  */
-export function cachedRegistryClassifiedThrough(
+export async function cachedRegistryClassifiedThrough(
 	db: Kysely<Database>,
 	opts: {
 		now?: () => number;
 		read?: (db: Kysely<Database>) => Promise<number | null>;
+		reorgId?: (db: Kysely<Database>) => Promise<string | null>;
 	} = {},
 ): Promise<number | null> {
 	const now = opts.now ?? Date.now;
 	const read = opts.read ?? registryClassifiedThrough;
+	const reorgId = await (opts.reorgId ?? latestReorgId)(db);
 	let reading = registryReadings.get(db);
 	if (!reading) {
 		reading = { value: undefined, inflight: undefined };
 		registryReadings.set(db, reading);
 	}
 	const entry = reading;
+	if (entry.value && entry.value.reorgId !== reorgId) entry.value = undefined;
+	if (entry.inflight && entry.inflight.reorgId !== reorgId) {
+		entry.inflight = undefined;
+	}
 	const { value } = entry;
 	if (value && now() - value.at < REGISTRY_CLASSIFIED_TTL_MS) {
-		return Promise.resolve(value.height);
+		return value.height;
 	}
 	if (!entry.inflight) {
-		const query = read(db).then((height) => {
-			entry.value = { height, at: now() };
-			return height;
-		});
-		const inflight = query.finally(() => {
-			if (entry.inflight === inflight) entry.inflight = undefined;
-		});
-		entry.inflight = inflight;
-		// A refresh nobody awaits must not surface as an unhandled rejection.
-		inflight.catch(() => {});
+		const flight: NonNullable<RegistryReading["inflight"]> = {
+			reorgId,
+			promise: read(db).then((height) => {
+				if (entry.inflight === flight) {
+					entry.value = { height, at: now(), reorgId };
+				}
+				return height;
+			}),
+		};
+		entry.inflight = flight;
+		const clear = () => {
+			if (entry.inflight === flight) entry.inflight = undefined;
+		};
+		flight.promise.then(clear, clear);
 	}
-	return value ? Promise.resolve(value.height) : entry.inflight;
+	if (value) return value.height;
+	return entry.inflight.promise;
 }
 
 /** Drop the cached registry reading for `db`. For tests that change the

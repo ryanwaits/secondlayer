@@ -1,16 +1,26 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { getSourceDb } from "@secondlayer/shared/db";
+import { OBSERVER_APPLY_LOCK_KEY } from "@secondlayer/shared/leader";
+import { sql } from "kysely";
 import {
 	JournalApplier,
 	LIVE_BACKLOG_MAX,
 	LIVE_BURN_TIP_DISTANCE,
 	type ReceiveOutcome,
+	applyBurnBlockUnderLock,
 	chooseIngestMode,
 	receiveNewBlock,
 } from "./catch-up.ts";
 import { type IngestResult, ingestNewBlock } from "./ingest.ts";
-import { appendObserverReceipt, bodyFromText } from "./observer-journal.ts";
-import type { NewBlockPayload } from "./types/node-events.ts";
+import {
+	appendObserverReceipt,
+	bodyFromText,
+	sha256Hex,
+} from "./observer-journal.ts";
+import type {
+	NewBlockPayload,
+	NewBurnBlockPayload,
+} from "./types/node-events.ts";
 
 const HAS_DB = !!process.env.DATABASE_URL;
 const NETWORK = "catch-up-test";
@@ -320,6 +330,41 @@ describe.skipIf(!HAS_DB)("catch-up ingest", () => {
 		expect(row).toEqual({ status: "failed", error: "boom" });
 	});
 
+	test("a recovered catch-up apply resolves earlier failures of the same body", async () => {
+		const stub = gatedIngest();
+		stub.openAll();
+		const body = Buffer.from(JSON.stringify(block(900)));
+		const failed = await getSourceDb()
+			.insertInto("observer_journal")
+			.values({
+				network: NETWORK,
+				path: "/new_block",
+				source: "stacks-node",
+				raw_body: body,
+				raw_body_sha256: sha256Hex(body),
+				status: "failed",
+				semantic_sha256: null,
+				block_height: 900,
+				block_hash: "0xcatchup900",
+				burn_block_height: BURN,
+				burn_block_hash: null,
+				result: null,
+				error: "earlier",
+				processed_at: new Date(),
+			})
+			.returning("sequence")
+			.executeTakeFirstOrThrow();
+		applier = new JournalApplier({ network: NETWORK, ingest: stub.ingest });
+		applier.start();
+
+		await receive(900);
+		await applier.whenIdle();
+
+		expect((await journalStatus(String(failed.sequence))).status).toBe(
+			"retried",
+		);
+	});
+
 	test("a failed catch-up apply is retried, never skipped", async () => {
 		let attempts = 0;
 		const applied: number[] = [];
@@ -437,6 +482,107 @@ describe.skipIf(!HAS_DB)("catch-up ingest", () => {
 		expect(replayed).toEqual([5_000]);
 		expect((await journalStatus(orphan.sequence)).status).toBe("processed");
 		expect((await journalStatus(stale.sequence)).status).toBe("skipped");
+	});
+});
+
+describe.skipIf(!HAS_DB)("live burn block apply", () => {
+	const db = HAS_DB ? getSourceDb() : null;
+
+	beforeEach(clean);
+	afterEach(clean);
+
+	async function clean() {
+		if (!db) return;
+		await db
+			.deleteFrom("observer_journal")
+			.where("network", "=", NETWORK)
+			.execute();
+	}
+
+	async function burnReceipt(height: number, hash: string) {
+		if (!db) throw new Error("missing db");
+		const body = bodyFromText(
+			JSON.stringify({ burn_block_height: height, burn_block_hash: hash }),
+		);
+		const appended = await appendObserverReceipt(db, {
+			network: NETWORK,
+			path: "/new_burn_block",
+			source: null,
+			body,
+		});
+		return {
+			receipt: {
+				sequence: appended.sequence,
+				path: "/new_burn_block" as const,
+				body: Buffer.from(body),
+				rawBodySha256: "",
+			},
+			payload: {
+				burn_block_height: height,
+				burn_block_hash: hash,
+			} as NewBurnBlockPayload,
+		};
+	}
+
+	test("a live burn block waits for the apply lock before writing", async () => {
+		if (!db) throw new Error("missing db");
+		const { receipt, payload } = await burnReceipt(6_000, "0xlive");
+		const applied: number[] = [];
+		const holder = await db.connection().execute(async (conn) => {
+			await sql`SELECT pg_advisory_lock(${OBSERVER_APPLY_LOCK_KEY})`.execute(
+				conn,
+			);
+			const pending = applyBurnBlockUnderLock({
+				db,
+				network: NETWORK,
+				receipt,
+				payload,
+				apply: async (burn) => {
+					applied.push(burn.burn_block_height);
+					return { rewards: 0, slots: 0 };
+				},
+			});
+			const flag = settledFlag(pending);
+			await Bun.sleep(150);
+			const waitedWhileHeld = !flag.done && applied.length === 0;
+			await sql`SELECT pg_advisory_unlock(${OBSERVER_APPLY_LOCK_KEY})`.execute(
+				conn,
+			);
+			return { waitedWhileHeld, pending };
+		});
+
+		expect(holder.waitedWhileHeld).toBe(true);
+		expect(await holder.pending).toEqual({ rewards: 0, slots: 0 });
+		expect(applied).toEqual([6_000]);
+	});
+
+	test("a live burn block already rewritten by a later receipt is skipped, not applied", async () => {
+		if (!db) throw new Error("missing db");
+		const stale = await burnReceipt(6_100, "0xstale");
+		const newer = await burnReceipt(6_100, "0xnewer");
+		await db
+			.updateTable("observer_journal")
+			.set({ status: "processed", burn_block_height: 6_100 })
+			.where("sequence", "=", newer.receipt.sequence)
+			.execute();
+		const applied: number[] = [];
+
+		const result = await applyBurnBlockUnderLock({
+			db,
+			network: NETWORK,
+			receipt: stale.receipt,
+			payload: stale.payload,
+			apply: async (burn) => {
+				applied.push(burn.burn_block_height);
+				return { rewards: 0, slots: 0 };
+			},
+		});
+
+		expect(result).toBeNull();
+		expect(applied).toEqual([]);
+		expect((await journalStatus(stale.receipt.sequence)).status).toBe(
+			"skipped",
+		);
 	});
 });
 

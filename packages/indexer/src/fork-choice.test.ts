@@ -136,4 +136,15 @@ describe.skipIf(!HAS_DB)("fork choice", () => {
 			"0xother",
 		);
 	});
+
+	test("a three-way fork reports the block actually deposed, not the one staged against", async () => {
+		if (!db) throw new Error("missing db");
+		await seedCanonical(H, "0xmiddle", "0xparent");
+		await stage("0xlate", "0xparent", "0xfirst");
+
+		const settled = await findSettledFork(db, H + 1, "0xlate");
+
+		expect(settled?.blockHash).toBe("0xlate");
+		expect(settled?.incumbentHash).toBe("0xmiddle");
+	});
 });

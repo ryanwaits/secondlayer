@@ -16,6 +16,7 @@ import {
 import { logger } from "@secondlayer/shared/logger";
 import {
 	JournalApplier,
+	applyBurnBlockUnderLock,
 	cachedNodeBurnTip,
 	receiveNewBlock,
 } from "./catch-up.ts";
@@ -484,7 +485,15 @@ const server = Bun.serve({
 					const payload = receipt
 						? parseObserverBody<NewBurnBlockPayload>(receipt.body)
 						: ((await req.json()) as NewBurnBlockPayload);
-					const { rewards, slots } = await persistBurnBlockRewards(payload);
+					const applied = await applyBurnBlockUnderLock({
+						db: getSourceDb(),
+						network: NETWORK,
+						receipt,
+						payload,
+						apply: (burn, conn) => persistBurnBlockRewards(burn, { db: conn }),
+					});
+					if (!applied) return Response.json({ status: "ok" });
+					const { rewards, slots } = applied;
 					derivedStateCommitted = true;
 					if (receipt) {
 						await markObserverProcessed(getSourceDb(), receipt, {

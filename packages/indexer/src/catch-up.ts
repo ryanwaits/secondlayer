@@ -115,8 +115,75 @@ export function cachedNodeBurnTip(
 type JournalRow = {
 	sequence: string | number | bigint;
 	raw_body: Buffer;
+	raw_body_sha256: string;
 	received_at: Date;
 };
+
+async function hasNewerBurnReceipt(
+	conn: Kysely<Database>,
+	network: string,
+	burnBlockHeight: number,
+	sequence: string,
+): Promise<boolean> {
+	const newer = await conn
+		.selectFrom("observer_journal")
+		.select("sequence")
+		.where("path", "=", "/new_burn_block")
+		.where("network", "=", network)
+		.where("status", "=", "processed")
+		.where("burn_block_height", "=", burnBlockHeight)
+		.where("sequence", ">", sequence)
+		.limit(1)
+		.executeTakeFirst();
+	return newer !== undefined;
+}
+
+/**
+ * Apply a live `/new_burn_block` under the cluster-wide apply lock, skipping
+ * it when a later receipt already rewrote that burn height (the write replaces
+ * per height, so a stale apply would regress it). Returns null when skipped.
+ */
+export async function applyBurnBlockUnderLock<T>(params: {
+	db: Kysely<Database>;
+	network: string;
+	receipt: ObserverReceipt | null;
+	payload: NewBurnBlockPayload;
+	apply: (payload: NewBurnBlockPayload, conn: Kysely<Database>) => Promise<T>;
+}): Promise<T | null> {
+	const { db, network, receipt, payload } = params;
+	return db.connection().execute(async (conn) => {
+		await sql`SELECT pg_advisory_lock(${OBSERVER_APPLY_LOCK_KEY})`.execute(
+			conn,
+		);
+		try {
+			if (
+				receipt &&
+				(await hasNewerBurnReceipt(
+					conn,
+					network,
+					payload.burn_block_height,
+					receipt.sequence,
+				))
+			) {
+				await transitionJournal(
+					conn,
+					receipt.sequence,
+					["received"],
+					"skipped",
+					{
+						error: "superseded by a later burn block receipt",
+					},
+				);
+				return null;
+			}
+			return await params.apply(payload, conn);
+		} finally {
+			await sql`SELECT pg_advisory_unlock(${OBSERVER_APPLY_LOCK_KEY})`.execute(
+				conn,
+			);
+		}
+	});
+}
 
 type Waiter = {
 	resolve: (result: IngestResult) => void;
@@ -323,7 +390,7 @@ export class JournalApplier {
 
 				const rows = (await conn
 					.selectFrom("observer_journal")
-					.select(["sequence", "raw_body", "received_at"])
+					.select(["sequence", "raw_body", "raw_body_sha256", "received_at"])
 					.where("status", "=", "received")
 					.where("path", "=", "/new_block")
 					.where("network", "=", this.network)
@@ -356,7 +423,7 @@ export class JournalApplier {
 			sequence,
 			path: "/new_block",
 			body: row.raw_body,
-			rawBodySha256: "",
+			rawBodySha256: row.raw_body_sha256,
 		};
 		let committed = false;
 		let payload: NewBlockPayload | null = null;
@@ -471,17 +538,14 @@ export class JournalApplier {
 			const sequence = String(row.sequence);
 			try {
 				const payload = parseObserverBody<NewBurnBlockPayload>(row.raw_body);
-				const newer = await conn
-					.selectFrom("observer_journal")
-					.select("sequence")
-					.where("path", "=", "/new_burn_block")
-					.where("network", "=", this.network)
-					.where("status", "=", "processed")
-					.where("burn_block_height", "=", payload.burn_block_height)
-					.where("sequence", ">", sequence)
-					.limit(1)
-					.executeTakeFirst();
-				if (newer) {
+				if (
+					await hasNewerBurnReceipt(
+						conn,
+						this.network,
+						payload.burn_block_height,
+						sequence,
+					)
+				) {
 					await transitionJournal(conn, sequence, ["received"], "skipped", {
 						error: "superseded by a later burn block receipt",
 					});

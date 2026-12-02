@@ -109,7 +109,7 @@ export async function findSettledFork(
 		height: Number(staged.height),
 		blockHash: staged.block_hash,
 		parentHash: staged.parent_hash,
-		incumbentHash: staged.incumbent_hash,
+		incumbentHash: incumbent?.hash ?? staged.incumbent_hash,
 		payload: staged.payload,
 	};
 }

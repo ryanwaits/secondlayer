@@ -107,6 +107,49 @@ describe.skipIf(!HAS_DB)("discoverDeploys reorg re-canonicalization", () => {
 		expect(Number(row.block_height)).toBe(H);
 	});
 
+	test("ignores a deploy on an orphaned block and one that aborted", async () => {
+		if (!db) throw new Error("missing db");
+		await db
+			.updateTable("blocks")
+			.set({ canonical: false })
+			.where("height", "=", H)
+			.execute();
+		await db
+			.insertInto("transactions")
+			.values([
+				{
+					tx_id: "0xrecanon-tx",
+					block_height: H,
+					tx_index: 0,
+					type: "smart_contract",
+					sender: "SP9",
+					status: "success",
+					contract_id: "SP9.recanon",
+					raw_tx: "0x00",
+				},
+				{
+					tx_id: "0xalready-tx",
+					block_height: H + 1,
+					tx_index: 0,
+					type: "smart_contract",
+					sender: "SP9",
+					status: "abort_by_response",
+					contract_id: "SP9.already-canon",
+					raw_tx: "0x00",
+				},
+			])
+			.execute();
+
+		await discoverDeploys(db);
+
+		const rows = await db
+			.selectFrom("contracts")
+			.select("contract_id")
+			.where("contract_id", "in", ["SP9.recanon", "SP9.already-canon"])
+			.execute();
+		expect(rows).toEqual([]);
+	});
+
 	test("leaves already-canonical contracts alone", async () => {
 		if (!db) throw new Error("missing db");
 		await db

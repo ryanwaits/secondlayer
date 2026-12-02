@@ -29,9 +29,16 @@ export async function discoverDeploys(
 ): Promise<number> {
 	const rows = await db
 		.selectFrom("transactions")
-		.select(["contract_id", "sender", "block_height"])
-		.where("type", "=", "smart_contract")
-		.where("contract_id", "is not", null)
+		.innerJoin("blocks", "blocks.height", "transactions.block_height")
+		.select([
+			"transactions.contract_id",
+			"transactions.sender",
+			"transactions.block_height",
+		])
+		.where("blocks.canonical", "=", true)
+		.where("transactions.type", "=", "smart_contract")
+		.where("transactions.status", "=", "success")
+		.where("transactions.contract_id", "is not", null)
 		// Anti-join against CANONICAL rows only: a contract flipped non-canonical
 		// by a reorg is re-selected here once its deploy tx exists on the new
 		// fork, and recordContractDeploy's upsert re-canonicalizes it (one-shot —
@@ -47,7 +54,7 @@ export async function discoverDeploys(
 				),
 			),
 		)
-		.orderBy("block_height", "desc")
+		.orderBy("transactions.block_height", "desc")
 		.limit(opts.limit ?? 500)
 		.execute();
 
