@@ -173,4 +173,41 @@ describe("checkAllCaps", () => {
 		await Promise.all([checkAllCaps(deps), checkAllCaps(deps)]);
 		expect(sends).toBe(1);
 	});
+
+	test("prior-month frozen_at does not suppress cap-reached alert in the new month", async () => {
+		const email = `cap-rollover-freeze-${crypto.randomUUID().slice(0, 8)}@example.com`;
+		const id = await makeAccount(email);
+		const now = new Date();
+		const lastMonth = new Date(
+			Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 15),
+		);
+		const monthStart = new Date(
+			Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+		);
+		await upsertCaps(db, id, {
+			monthly_cap_cents: 10_000,
+			frozen_at: lastMonth,
+		});
+		await recordCreditsSpend(db, id, 10_000n * 10_000n);
+
+		const sent: string[] = [];
+		const deps = {
+			sendEmail: async (m: { to: string; subject: string }) => {
+				if (m.to === email) sent.push(m.subject);
+				return { id: "x" } as never;
+			},
+		};
+
+		await checkAllCaps(deps);
+		expect(sent).toHaveLength(1);
+		expect(sent[0]).toContain("reached your monthly cap");
+		const caps = await getCaps(db, id);
+		expect(caps?.frozen_at).not.toBeNull();
+		expect(caps?.frozen_at?.getTime()).toBeGreaterThanOrEqual(
+			monthStart.getTime(),
+		);
+
+		await checkAllCaps(deps);
+		expect(sent).toHaveLength(1);
+	});
 });

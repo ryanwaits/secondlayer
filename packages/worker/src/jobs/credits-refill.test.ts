@@ -10,6 +10,7 @@ import {
 	creditCredits,
 	getCreditRefill,
 	setCreditRefill,
+	setRefillPendingIntent,
 } from "@secondlayer/platform/db/queries/account-credits";
 import { getDb } from "@secondlayer/shared/db";
 import type Stripe from "stripe";
@@ -64,7 +65,9 @@ type Create = (
 	opts?: Stripe.RequestOptions,
 ) => Promise<unknown>;
 
-function stubStripe(create: Create): Stripe {
+type Retrieve = (id: string) => Promise<unknown>;
+
+function stubStripe(create: Create, retrieve?: Retrieve): Stripe {
 	return {
 		customers: {
 			retrieve: async () => ({
@@ -73,7 +76,11 @@ function stubStripe(create: Create): Stripe {
 			}),
 		},
 		paymentMethods: { list: async () => ({ data: [] }) },
-		paymentIntents: { create },
+		paymentIntents: {
+			create,
+			retrieve:
+				retrieve ?? (async (id: string) => ({ id, status: "canceled" })),
+		},
 	} as unknown as Stripe;
 }
 
@@ -229,5 +236,86 @@ describe.skipIf(!HAS_DB)("runDueRefills", () => {
 			},
 		});
 		expect((await getCreditRefill(db, id)).belowUsdMicros).toBeNull();
+	});
+
+	test("persists refill_pending_intent_id and skips creating a second intent while active", async () => {
+		const { id } = await makeDueAccount();
+		let createCalls = 0;
+		const retrieved: string[] = [];
+
+		await runDueRefills({
+			stripe: stubStripe(async (params) => {
+				if (params.metadata?.secondlayer_account_id === id) {
+					createCalls += 1;
+					return { id: "pi_refill_1", status: "processing" };
+				}
+				return { status: "succeeded" };
+			}),
+		});
+		expect(createCalls).toBe(1);
+
+		const stored = await db
+			.selectFrom("account_credits")
+			.select("refill_pending_intent_id")
+			.where("account_id", "=", id)
+			.executeTakeFirstOrThrow();
+		expect(stored.refill_pending_intent_id).toBe("pi_refill_1");
+
+		await db
+			.updateTable("account_credits")
+			.set({ refill_last_at: new Date(Date.now() - 2 * 60 * 60 * 1000) })
+			.where("account_id", "=", id)
+			.execute();
+
+		for (const activeStatus of ["processing", "succeeded"] as const) {
+			await db
+				.updateTable("account_credits")
+				.set({ refill_last_at: new Date(Date.now() - 2 * 60 * 60 * 1000) })
+				.where("account_id", "=", id)
+				.execute();
+			await runDueRefills({
+				stripe: stubStripe(
+					async (params) => {
+						if (params.metadata?.secondlayer_account_id === id) {
+							createCalls += 1;
+						}
+						return { id: "pi_should_not_run", status: "succeeded" };
+					},
+					async (intentId) => {
+						retrieved.push(intentId);
+						return { id: intentId, status: activeStatus };
+					},
+				),
+			});
+			expect(createCalls).toBe(1);
+		}
+		expect(retrieved).toEqual(["pi_refill_1", "pi_refill_1"]);
+	});
+
+	test("clears canceled pending intent and creates a fresh PaymentIntent", async () => {
+		const { id } = await makeDueAccount();
+		await setRefillPendingIntent(db, id, "pi_stale_canceled");
+
+		let createCalls = 0;
+		await runDueRefills({
+			stripe: stubStripe(
+				async (params) => {
+					if (params.metadata?.secondlayer_account_id === id) {
+						createCalls += 1;
+						return { id: "pi_fresh_2", status: "succeeded" };
+					}
+					return { status: "succeeded" };
+				},
+				async (intentId) => ({ id: intentId, status: "canceled" }),
+			),
+		});
+
+		expect(createCalls).toBe(1);
+		const stored = await db
+			.selectFrom("account_credits")
+			.select("refill_pending_intent_id")
+			.where("account_id", "=", id)
+			.executeTakeFirstOrThrow();
+		expect(stored.refill_pending_intent_id).toBe("pi_fresh_2");
 	});
 });

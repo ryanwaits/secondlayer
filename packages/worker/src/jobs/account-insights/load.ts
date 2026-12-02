@@ -163,6 +163,7 @@ export async function loadAccountInput(
 			.where("occurred_at", ">=", since7d)
 			.where("occurred_at", "<=", now)
 			.where("usd_micros", ">", "0")
+			.where("unit", "<>", "refund")
 			.executeTakeFirst(),
 		db
 			.selectFrom("api_keys")

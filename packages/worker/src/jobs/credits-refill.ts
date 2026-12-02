@@ -15,8 +15,10 @@
 
 import {
 	claimRefill,
+	clearRefillPendingIntent,
 	listDueRefills,
 	setCreditRefill,
+	setRefillPendingIntent,
 } from "@secondlayer/platform/db/queries/account-credits";
 import { getAccountById } from "@secondlayer/platform/db/queries/accounts";
 import { getErrorMessage, logger } from "@secondlayer/shared";
@@ -137,10 +139,42 @@ export async function runDueRefills(deps: RefillDeps = {}): Promise<number> {
 	let charged = 0;
 
 	for (const row of due) {
-		let charging = false; // only a failed CHARGE turns auto top-up off
+		let charging = false;
 		const attemptAt = await claimRefill(db, row.accountId);
 		if (!attemptAt) continue;
 		try {
+			if (row.refillPendingIntentId) {
+				let pendingStatus: string | null = null;
+				try {
+					const pending = await stripe.paymentIntents.retrieve(
+						row.refillPendingIntentId,
+					);
+					pendingStatus = pending.status;
+				} catch (retrieveErr) {
+					if (
+						(retrieveErr as { code?: unknown } | null)?.code !==
+						"resource_missing"
+					) {
+						throw retrieveErr;
+					}
+				}
+				if (pendingStatus === "succeeded" || pendingStatus === "processing") {
+					logger.info(
+						"Credits refill skipped — pending payment intent active",
+						{
+							accountId: row.accountId,
+							paymentIntentId: row.refillPendingIntentId,
+							status: pendingStatus,
+						},
+					);
+					continue;
+				}
+				await clearRefillPendingIntent(
+					db,
+					row.accountId,
+					row.refillPendingIntentId,
+				);
+			}
 			const customer = await stripe.customers.retrieve(row.stripeCustomerId);
 			if ("deleted" in customer && customer.deleted) {
 				logger.warn("Credits refill skipped — customer deleted", {
@@ -194,6 +228,9 @@ export async function runDueRefills(deps: RefillDeps = {}): Promise<number> {
 				throw Object.assign(new Error("authentication_required"), {
 					code: "authentication_required",
 				});
+			}
+			if (intent.id) {
+				await setRefillPendingIntent(db, row.accountId, intent.id);
 			}
 			charged += 1;
 			logger.info("Credits refill payment created", {

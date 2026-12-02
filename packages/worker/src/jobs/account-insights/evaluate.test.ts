@@ -106,6 +106,7 @@ describe.skipIf(!HAS_DB)("evaluateAccountInsights", () => {
 				unit: "rows.delivered",
 				quantity: "1000",
 				usd_micros: "5000",
+				debited_usd_micros: "5000",
 				source: "test",
 				idempotency_key: `idem-${randomUUID()}`,
 			})
@@ -225,6 +226,7 @@ describe.skipIf(!HAS_DB)("evaluateAccountInsights", () => {
 				unit: "webhook.event",
 				quantity: "1",
 				usd_micros: "1000000",
+				debited_usd_micros: "1000000",
 				source: "test",
 				idempotency_key: `idem-${randomUUID()}`,
 				occurred_at: minutesAgo(30),
@@ -289,5 +291,38 @@ describe.skipIf(!HAS_DB)("evaluateAccountInsights", () => {
 			})
 			.execute();
 		expect(await listActiveAccountIds(db)).toContain(idle);
+	});
+
+	test("loadAccountInput excludes refund rows from last7dChargesUsdMicros", async () => {
+		const accountId = await makeAccount();
+		const now = new Date();
+		await db
+			.insertInto("usage_ledger")
+			.values([
+				{
+					account_id: accountId,
+					unit: "archive.partition",
+					quantity: "1",
+					usd_micros: "50000",
+					debited_usd_micros: "50000",
+					source: "test",
+					idempotency_key: `charge-${randomUUID()}`,
+					occurred_at: minutesAgo(20),
+				},
+				{
+					account_id: accountId,
+					unit: "refund",
+					quantity: "25",
+					usd_micros: "25000000",
+					debited_usd_micros: "25000000",
+					source: "stripe:refund",
+					idempotency_key: `refund-${randomUUID()}`,
+					occurred_at: minutesAgo(10),
+				},
+			])
+			.execute();
+
+		const input = await loadAccountInput(db, accountId, now);
+		expect(input.cap.last7dChargesUsdMicros).toBe(50_000n);
 	});
 });

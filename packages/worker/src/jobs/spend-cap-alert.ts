@@ -124,6 +124,9 @@ async function checkOneCap(row: CapRow, send: typeof sendEmail): Promise<void> {
 	const threshold = Math.floor((cap * row.alert_threshold_pct) / 100);
 
 	const now = new Date();
+	const monthStart = new Date(
+		Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+	);
 	const alert = (
 		mark: CapMark,
 		previous: Date | null,
@@ -137,8 +140,14 @@ async function checkOneCap(row: CapRow, send: typeof sendEmail): Promise<void> {
 			release: () => releaseCapMark(db, row.account_id, mark, now, previous),
 		});
 
-	if (projected >= cap && !row.frozen_at) {
-		if (await alert("frozen_at", null, "frozen")) {
+	const frozenAlreadySentThisCycle =
+		row.frozen_at != null && row.frozen_at >= monthStart;
+
+	if (projected >= cap) {
+		if (
+			!frozenAlreadySentThisCycle &&
+			(await alert("frozen_at", row.frozen_at, "frozen", monthStart))
+		) {
 			logger.info("Account spend cap hit — alerted", {
 				accountId: row.account_id,
 				projected,
@@ -148,8 +157,6 @@ async function checkOneCap(row: CapRow, send: typeof sendEmail): Promise<void> {
 		return;
 	}
 
-	// Clear a stale cap-reached mark once spend resets under the cap
-	// (typically the new month). Real-time enforcement already resumed reads.
 	if (projected < cap && row.frozen_at) {
 		await clearFreeze(db, row.account_id);
 		logger.info("Account spend back under cap — unfrozen", {
@@ -160,13 +167,8 @@ async function checkOneCap(row: CapRow, send: typeof sendEmail): Promise<void> {
 		return;
 	}
 
-	// Threshold alert. Debounce: once per calendar month. The credit spend
-	// counter is monthly, so anchor the resend window to the month start.
-	const monthStart = new Date(
-		Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
-	);
 	const alertAlreadySentThisCycle =
-		row.alert_sent_at && row.alert_sent_at >= monthStart;
+		row.alert_sent_at != null && row.alert_sent_at >= monthStart;
 
 	if (projected >= threshold && !alertAlreadySentThisCycle) {
 		const sent = await alert(
