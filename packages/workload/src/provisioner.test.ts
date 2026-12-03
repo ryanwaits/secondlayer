@@ -793,6 +793,27 @@ describe.skipIf(!HAS_DB)("provisioner up/stop/start/destroy", () => {
 			expect(() => assertSharedFlag(cfg(), accountId, {})).not.toThrow();
 		});
 
+		test("up() turns on the shared flag for the mainnet webhook stack and keeps the mainnet API", async () => {
+			secretsRoot = mkdtempSync(join(tmpdir(), "workload-secrets-"));
+			const accountId = crypto.randomUUID();
+			const mainnetCfg = { ...cfg(), mainnetWebhookStackAccountId: accountId };
+
+			await up(mainnetCfg, accountId);
+
+			const env = parseEnvFile(
+				readFileSync(join(secretsRoot, acct8For(accountId), ".env"), "utf8"),
+			);
+			expect(env.SHARED_WEBHOOK_STACK).toBe("true");
+			expect(env.STACKS_NETWORK).toBeUndefined();
+			expect(env.HOSTED_API_URL).toBe("https://api.secondlayer.tools");
+			expect(env.TENANT_HOSTED_READ_KEY).toBe(MINTED_KEY);
+			expect(() => assertSharedFlag(mainnetCfg, accountId, {})).toThrow(
+				/without SHARED_WEBHOOK_STACK=true/,
+			);
+
+			await deleteTenant(db, accountId);
+		});
+
 		test("another account's env is unchanged when a testnet stack is configured", async () => {
 			secretsRoot = mkdtempSync(join(tmpdir(), "workload-secrets-"));
 			const testnetAccount = crypto.randomUUID();
@@ -1639,6 +1660,21 @@ describe.skipIf(!HAS_DB)("pollCredits (review fix 3a)", () => {
 
 		await deleteTenant(db, testnetAccount);
 		await deleteTenant(db, other);
+	});
+
+	test("the mainnet shared webhook stack is never idle-stopped either", async () => {
+		const stack = crypto.randomUUID();
+		const mainnetCfg: ProvisionerConfig = {
+			...cfg({ [stack]: true }, 0),
+			mainnetWebhookStackAccountId: stack,
+		};
+		await up(mainnetCfg, stack);
+		await startedLongAgo(stack);
+
+		await pollCredits(mainnetCfg);
+
+		expect((await getTenant(db, stack))?.state).toBe("running");
+		await deleteTenant(db, stack);
 	});
 
 	test("an idle-stopped tenant is not restarted by the poll", async () => {

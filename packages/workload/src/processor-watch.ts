@@ -44,7 +44,7 @@ import {
 	type RunCompose,
 	composeEnv,
 	inLane,
-	isTestnetStackAccount,
+	isSharedStackAccount,
 	parseEnvFile,
 	projectName,
 	spawnCompose,
@@ -594,9 +594,9 @@ export function createProcessorWatch(
 	}
 
 	return async () => {
-		// The shared testnet stack serves webhooks only and runs no subgraphs.
+		// A shared webhook stack serves webhooks only and runs no subgraphs.
 		const tenants = (await listRunningTenants(cfg.db)).filter(
-			(tenant) => !isTestnetStackAccount(cfg, tenant.account_id),
+			(tenant) => !isSharedStackAccount(cfg, tenant.account_id),
 		);
 		if (tenants.length === 0) return;
 		const tip = await deps.hostedTip();

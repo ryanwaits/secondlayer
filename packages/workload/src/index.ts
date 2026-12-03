@@ -54,6 +54,7 @@ import {
 } from "./processor-watch.ts";
 import {
 	type ProvisionerConfig,
+	mainnetWebhookStackFromEnv,
 	pollCredits,
 	start as provisionStart,
 	up as provisionUp,
@@ -183,6 +184,7 @@ async function main(): Promise<void> {
 		getTargetSha: () => targetShaCache.lastGood,
 		getTargetSequence: () => targetShaCache.sequence ?? null,
 		testnetStack: testnetStackFromEnv(process.env),
+		mainnetWebhookStackAccountId: mainnetWebhookStackFromEnv(process.env),
 		onTenantChanged: (accountId) => {
 			tenantCache.invalidate(accountId);
 			stackState.schedule(accountId);
@@ -299,6 +301,7 @@ async function main(): Promise<void> {
 					countRead: (accountId, apiKeyId, n) =>
 						readCounter.add(accountId, apiKeyId, n),
 					testnetAccountId: provisionerCfg.testnetStack?.accountId,
+					mainnetWebhookAccountId: provisionerCfg.mainnetWebhookStackAccountId,
 					sha: workloadSha,
 					isBusy: upgradeRunner.isBusy,
 				},

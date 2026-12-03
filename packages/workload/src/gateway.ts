@@ -64,18 +64,38 @@ export interface GatewayDeps {
 	/** The one shared testnet webhook stack's account. Unset: every
 	 *  `/testnet/*` path is a 404. */
 	testnetAccountId?: string;
+	/** The one shared mainnet webhook stack's account. Set: every
+	 *  `/api/webhooks*` request goes to it, scoped to the caller's account.
+	 *  Unset: webhooks stay on each account's own stack. */
+	mainnetWebhookAccountId?: string;
 	/** Count `n` billable hosted subgraph reads for an account key
 	 *  (`read-meter.ts`). Fire-and-forget; never throws. */
 	countRead?: (accountId: string, apiKeyId: string | null, n: number) => void;
 	now?: () => number;
 }
 
+function isWebhookPath(pathname: string): boolean {
+	return pathname === "/api/webhooks" || pathname.startsWith("/api/webhooks/");
+}
+
 function isTestnetWebhookPath(pathname: string): boolean {
 	return (
-		pathname === "/testnet/api/webhooks" ||
-		pathname.startsWith("/testnet/api/webhooks/")
+		pathname.startsWith("/testnet/") &&
+		isWebhookPath(pathname.slice("/testnet".length))
 	);
 }
+
+function sharedStackFor(
+	deps: GatewayDeps,
+	pathname: string,
+): string | undefined {
+	if (isTestnetWebhookPath(pathname)) return deps.testnetAccountId;
+	if (isWebhookPath(pathname)) return deps.mainnetWebhookAccountId;
+	return undefined;
+}
+
+const ACCOUNT_SCOPE_HEADER = "x-secondlayer-account-id";
+const ACCOUNT_TIER_HEADER = "x-secondlayer-account-tier";
 
 export interface RateLimitDecision {
 	allowed: boolean;
@@ -278,9 +298,10 @@ async function route(
 		return res;
 	}
 
-	// Testnet webhooks run on one shared, free stack owned by an internal
-	// account. Auth and rate limits above stay the customer's; everything from
-	// here on (state, provisioning, upstream) is the stack's.
+	// Webhooks run on shared stacks owned by internal accounts: testnet's is
+	// free, mainnet's (once configured) bills each caller. Auth and rate limits
+	// above stay the customer's; state, provisioning and upstream are the
+	// stack's.
 	const testnetPath = isTestnetWebhookPath(url.pathname);
 	if (
 		url.pathname.startsWith("/testnet/") &&
@@ -288,10 +309,8 @@ async function route(
 	) {
 		return Response.json({ error: "not_found" }, { status: 404 });
 	}
-	const stackAccountId =
-		testnetPath && deps.testnetAccountId
-			? deps.testnetAccountId
-			: introspected.accountId;
+	const sharedStackAccountId = sharedStackFor(deps, url.pathname);
+	const stackAccountId = sharedStackAccountId ?? introspected.accountId;
 
 	const state = await deps.resolveTenant(stackAccountId);
 	// A read against an account with no tenant yet must not provision one —
@@ -299,7 +318,7 @@ async function route(
 	// billed service. Only a write (create/update/delete/pause/deploy/...)
 	// provisions. It also runs before the credits gate, so a new account with
 	// no credits sees an empty dashboard, not a top-up wall.
-	if (state === undefined && bucket === "read" && !testnetPath) {
+	if (state === undefined && bucket === "read" && !sharedStackAccountId) {
 		return emptyRead(url.pathname);
 	}
 	// A destroyed account's tombstone: its keys are dead whatever its balance,
@@ -367,7 +386,7 @@ async function route(
 	if (
 		state === "stopped" &&
 		bucket === "read" &&
-		!testnetPath &&
+		!sharedStackAccountId &&
 		!url.searchParams.has("wake") &&
 		(await deps.stopReason(stackAccountId)) === "idle"
 	) {
@@ -416,11 +435,13 @@ async function route(
 	forwardHeaders.set("authorization", `Bearer ${upstream.instanceToken}`);
 	forwardHeaders.delete("host");
 	forwardHeaders.delete(MCP_PROOF_HEADER);
-	// The shared testnet stack scopes by this header, so a caller can never
-	// supply it: drop it everywhere, then set it from the introspected account.
-	forwardHeaders.delete("x-secondlayer-account-id");
-	if (testnetPath) {
-		forwardHeaders.set("x-secondlayer-account-id", introspected.accountId);
+	// Shared stacks scope by these headers, so a caller can never supply them:
+	// drop them everywhere, then set them from the introspected key.
+	forwardHeaders.delete(ACCOUNT_SCOPE_HEADER);
+	forwardHeaders.delete(ACCOUNT_TIER_HEADER);
+	if (sharedStackAccountId) {
+		forwardHeaders.set(ACCOUNT_SCOPE_HEADER, introspected.accountId);
+		forwardHeaders.set(ACCOUNT_TIER_HEADER, introspected.accountTier);
 	}
 	forwardHeaders.set("x-request-id", requestId);
 

@@ -19,10 +19,7 @@ import {
 	type TenantEndpoint,
 	tenantEndpoint as realTenantEndpoint,
 } from "./processor-watch.ts";
-import {
-	type ProvisionerConfig,
-	isTestnetStackAccount,
-} from "./provisioner.ts";
+import { type ProvisionerConfig, isSharedStackAccount } from "./provisioner.ts";
 
 const TENANT_TIMEOUT_MS = 5_000;
 const LIST_LIMIT = 200;
@@ -98,13 +95,13 @@ export function createWebhookIncidentWatch(
 	deps: WebhookIncidentWatchDeps = {},
 ): () => Promise<void> {
 	const doFetch: FetchLike = deps.fetchImpl ?? fetch;
-	// The shared testnet stack has no outage emails: its webhooks belong to many
+	// A shared webhook stack has no outage emails yet: its webhooks belong to many
 	// accounts, and this watch reads a stack without the account header.
 	const listTenants =
 		deps.listTenants ??
 		(async () =>
 			(await listRunningTenants(cfg.db)).filter(
-				(t) => !isTestnetStackAccount(cfg, t.account_id),
+				(t) => !isSharedStackAccount(cfg, t.account_id),
 			));
 	const endpointFor =
 		deps.endpointFor ?? ((tenant) => realTenantEndpoint(cfg, tenant));

@@ -1183,6 +1183,211 @@ describe("testnet webhook path", () => {
 	});
 });
 
+describe("mainnet shared webhook stack", () => {
+	const STACK = "mainnet-webhook-stack";
+	const introspectAs = (body: Record<string, unknown>) =>
+		new IntrospectClient({
+			appServerUrl: "https://api.secondlayer.tools",
+			workloadHostKey: "wh-key",
+			fetchImpl: async () =>
+				new Response(
+					JSON.stringify({ account_id: "acct_1", credits_ok: true, ...body }),
+					{ status: 200, headers: { "content-type": "application/json" } },
+				),
+		});
+
+	function setup(overrides: Partial<GatewayDeps> = {}) {
+		const forwarded: { url: string; method: string; headers: Headers }[] = [];
+		const upstreamFor: string[] = [];
+		const provisioned: string[] = [];
+		const started: string[] = [];
+		const deps = baseDeps({
+			mainnetWebhookAccountId: STACK,
+			resolveTenant: async (id) => (id === STACK ? "running" : undefined),
+			startProvisioning: (id) => provisioned.push(id),
+			startTenant: (id) => started.push(id),
+			tenantUpstream: async (id) => {
+				upstreamFor.push(id);
+				return {
+					baseUrl:
+						id === STACK ? "http://127.0.0.1:29998" : "http://127.0.0.1:20001",
+					instanceToken: id === STACK ? "stack-token" : "tenant-token",
+				};
+			},
+			fetchImpl: async (input, init) => {
+				forwarded.push({
+					url: String(input),
+					method: init?.method ?? "GET",
+					headers: new Headers(init?.headers),
+				});
+				return Response.json({ data: [] });
+			},
+			...overrides,
+		});
+		return { deps, forwarded, upstreamFor, provisioned, started };
+	}
+
+	const call = (
+		deps: GatewayDeps,
+		path: string,
+		extra: { method?: string; headers?: Record<string, string> } = {},
+	) =>
+		handleGatewayRequest(
+			deps,
+			new Request(`https://gateway.internal${path}`, {
+				method: extra.method ?? "GET",
+				headers: { authorization: "Bearer sk-sl_x", ...extra.headers },
+			}),
+		);
+
+	test("every webhooks request goes to the shared stack with its token", async () => {
+		const { deps, forwarded, upstreamFor } = setup();
+		await call(deps, "/api/webhooks/wh_1/deliveries?limit=5");
+		await call(deps, "/api/webhooks", { method: "POST" });
+		expect(upstreamFor).toEqual([STACK, STACK]);
+		expect(forwarded.map((f) => f.url)).toEqual([
+			"http://127.0.0.1:29998/api/webhooks/wh_1/deliveries?limit=5",
+			"http://127.0.0.1:29998/api/webhooks",
+		]);
+		expect(forwarded[0]?.headers.get("authorization")).toBe(
+			"Bearer stack-token",
+		);
+	});
+
+	test("the account and tier headers come from the key, never the caller", async () => {
+		const { deps, forwarded } = setup({
+			introspect: introspectAs({ account_tier: "production" }),
+		});
+		await call(deps, "/api/webhooks", {
+			headers: {
+				"x-secondlayer-account-id": "someone-else",
+				"x-secondlayer-account-tier": "production_xl",
+			},
+		});
+		expect(forwarded[0]?.headers.get("x-secondlayer-account-id")).toBe(
+			"acct_1",
+		);
+		expect(forwarded[0]?.headers.get("x-secondlayer-account-tier")).toBe(
+			"production",
+		);
+	});
+
+	test("subgraph requests stay on the customer's own stack without scope headers", async () => {
+		const { deps, forwarded, upstreamFor } = setup({
+			resolveTenant: async () => "running",
+		});
+		await call(deps, "/api/subgraphs", {
+			headers: {
+				"x-secondlayer-account-id": "someone-else",
+				"x-secondlayer-account-tier": "production",
+			},
+		});
+		expect(upstreamFor).toEqual(["acct_1"]);
+		expect(forwarded[0]?.headers.has("x-secondlayer-account-id")).toBe(false);
+		expect(forwarded[0]?.headers.has("x-secondlayer-account-tier")).toBe(false);
+	});
+
+	test("an account with no stack reads its real, empty list and provisions nothing", async () => {
+		const { deps, forwarded, provisioned } = setup();
+		const res = await call(deps, "/api/webhooks");
+		expect(res.status).toBe(200);
+		expect(forwarded).toHaveLength(1);
+		expect(provisioned).toEqual([]);
+	});
+
+	test("a webhook write never provisions the customer's own stack", async () => {
+		const { deps, provisioned } = setup();
+		const res = await call(deps, "/api/webhooks", { method: "POST" });
+		expect(res.status).toBe(200);
+		expect(provisioned).toEqual([]);
+	});
+
+	test.each([
+		[{ credits_ok: false }, "insufficient_credits"],
+		[{ credits_ok: false, credits_stop_reason: "cap" }, "spend_cap_reached"],
+		[
+			{ credits_ok: false, credits_stop_reason: "key_cap" },
+			"key_spend_cap_reached",
+		],
+	])("the customer's credit gate still applies: %o", async (body, error) => {
+		const { deps, forwarded } = setup({ introspect: introspectAs(body) });
+		const res = await call(deps, "/api/webhooks", { method: "POST" });
+		expect(res.status).toBe(402);
+		expect(((await res.json()) as { error: string }).error).toBe(error);
+		expect(forwarded).toHaveLength(0);
+	});
+
+	test("a read-scoped key lists but cannot write", async () => {
+		const { deps, forwarded } = setup({
+			introspect: introspectAs({ scopes: ["read"] }),
+		});
+		expect((await call(deps, "/api/webhooks")).status).toBe(200);
+		const res = await call(deps, "/api/webhooks", { method: "POST" });
+		expect(res.status).toBe(403);
+		expect(((await res.json()) as { error: string }).error).toBe(
+			"key_scope_denied",
+		);
+		expect(forwarded).toHaveLength(1);
+	});
+
+	test("an MCP read-only credential lists webhooks on the shared stack but cannot write", async () => {
+		const { deps, forwarded } = setup({
+			introspect: introspectAs({ read_only: true }),
+		});
+		const list = await call(deps, "/api/webhooks", {
+			headers: { "x-secondlayer-mcp-proof": "proof" },
+		});
+		expect(list.status).toBe(200);
+		expect(forwarded[0]?.headers.get("x-secondlayer-account-id")).toBe(
+			"acct_1",
+		);
+		expect(forwarded[0]?.headers.has("x-secondlayer-mcp-proof")).toBe(false);
+		for (const method of ["POST", "PATCH", "DELETE"]) {
+			const res = await call(deps, "/api/webhooks/wh_1", {
+				method,
+				headers: { "x-secondlayer-mcp-proof": "proof" },
+			});
+			expect(res.status).toBe(403);
+			expect(((await res.json()) as { error: string }).error).toBe(
+				"read_only_credential",
+			);
+		}
+		expect(forwarded).toHaveLength(1);
+	});
+
+	test("a stopped shared stack is started, never answered as asleep", async () => {
+		const { deps, started } = setup({
+			resolveTenant: async () => "stopped",
+			stopReason: async () => "idle",
+		});
+		const res = await call(deps, "/api/webhooks");
+		expect(res.status).toBe(503);
+		expect(((await res.json()) as { error: string }).error).toBe("starting");
+		expect(started).toEqual([STACK]);
+	});
+
+	test("unset, webhooks stay on each account's own stack exactly as before", async () => {
+		const { deps, forwarded, upstreamFor, provisioned } = setup({
+			mainnetWebhookAccountId: undefined,
+			resolveTenant: async () => "running",
+		});
+		await call(deps, "/api/webhooks", {
+			headers: { "x-secondlayer-account-id": "someone-else" },
+		});
+		expect(upstreamFor).toEqual(["acct_1"]);
+		expect(forwarded[0]?.headers.has("x-secondlayer-account-id")).toBe(false);
+		expect(forwarded[0]?.headers.has("x-secondlayer-account-tier")).toBe(false);
+
+		const fresh = setup({ mainnetWebhookAccountId: undefined });
+		const read = await call(fresh.deps, "/api/webhooks");
+		expect(await read.json()).toEqual({ data: [] });
+		expect(fresh.forwarded).toHaveLength(0);
+		await call(fresh.deps, "/api/webhooks", { method: "POST" });
+		expect(fresh.provisioned).toEqual(["acct_1"]);
+		expect(provisioned).toEqual([]);
+	});
+});
+
 describe("subgraph read counting", () => {
 	const ACCOUNT = crypto.randomUUID();
 	const KEY_ID = crypto.randomUUID();

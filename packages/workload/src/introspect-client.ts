@@ -23,6 +23,7 @@ export type IntrospectResult =
 			canWrite: boolean;
 			readOnly: boolean;
 			readsPerMin: number;
+			accountTier: string;
 	  }
 	| { ok: false; docsKey?: true };
 
@@ -202,6 +203,7 @@ export class IntrospectClient {
 				(!Array.isArray(body.scopes) || body.scopes.includes("write")),
 			readOnly,
 			readsPerMin: accountTierLimits(body.account_tier).gatewayReadsPerMin,
+			accountTier: body.account_tier ?? "standard",
 		};
 	}
 }

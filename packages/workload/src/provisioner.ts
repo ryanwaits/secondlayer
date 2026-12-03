@@ -336,6 +336,11 @@ export interface ProvisionerConfig {
 	 *  gateway's short-lived tenant cache never routes on a stale state. */
 	onTenantChanged?: (accountId: string) => void;
 	testnetStack?: TestnetStackConfig;
+	/** The one shared mainnet webhook stack's internal account
+	 *  (`MAINNET_WEBHOOK_STACK_ACCOUNT_ID`). Set, every customer's webhooks live
+	 *  on it and no other tenant runs `webhook-service`. Unset, webhooks stay on
+	 *  each account's own stack. */
+	mainnetWebhookStackAccountId?: string;
 }
 
 export interface TestnetStackConfig {
@@ -371,14 +376,58 @@ export function isTestnetStackAccount(
 	return cfg.testnetStack?.accountId === accountId;
 }
 
+export function mainnetWebhookStackFromEnv(
+	env: Record<string, string | undefined>,
+): string | undefined {
+	return env.MAINNET_WEBHOOK_STACK_ACCOUNT_ID?.trim() || undefined;
+}
+
+export type SharedStackConfig = Pick<
+	ProvisionerConfig,
+	"testnetStack" | "mainnetWebhookStackAccountId"
+>;
+
+export function isMainnetWebhookStackAccount(
+	cfg: SharedStackConfig,
+	accountId: string,
+): boolean {
+	return cfg.mainnetWebhookStackAccountId === accountId;
+}
+
+/** A stack many accounts' webhooks share: never idle-stopped, never runs
+ *  customer subgraphs, never reported as one account's webhooks. */
+export function isSharedStackAccount(
+	cfg: SharedStackConfig,
+	accountId: string,
+): boolean {
+	return (
+		isTestnetStackAccount(cfg, accountId) ||
+		isMainnetWebhookStackAccount(cfg, accountId)
+	);
+}
+
+/** Whether this tenant's stack runs `webhook-service`. Once the mainnet shared
+ *  stack is configured it is the only mainnet stack that does. */
+export function runsWebhookService(
+	cfg: SharedStackConfig,
+	accountId: string,
+): boolean {
+	return (
+		!cfg.mainnetWebhookStackAccountId || isSharedStackAccount(cfg, accountId)
+	);
+}
+
 /** Env that turns on a shared stack's per-account webhook rules and, for the
  *  testnet stack, points it at the testnet API. `{}` for every other tenant,
  *  so their rendered `.env` is unchanged. Spread in BOTH writers of a tenant
  *  `.env`: `up()` and `ensureTenantEnv`. */
 export function sharedStackEnvOverride(
-	cfg: Pick<ProvisionerConfig, "testnetStack">,
+	cfg: SharedStackConfig,
 	accountId: string,
 ): Record<string, string> {
+	if (isMainnetWebhookStackAccount(cfg, accountId)) {
+		return { SHARED_WEBHOOK_STACK: "true" };
+	}
 	const stack = cfg.testnetStack;
 	if (!stack || stack.accountId !== accountId) return {};
 	return {
@@ -393,12 +442,12 @@ export function sharedStackEnvOverride(
  *  stack booted without it would serve every account's webhooks to any caller,
  *  so the env is checked before it is written, not trusted. */
 export function assertSharedFlag(
-	cfg: Pick<ProvisionerConfig, "testnetStack">,
+	cfg: SharedStackConfig,
 	accountId: string,
 	env: Record<string, string>,
 ): void {
 	if (
-		isTestnetStackAccount(cfg, accountId) &&
+		isSharedStackAccount(cfg, accountId) &&
 		env.SHARED_WEBHOOK_STACK !== "true"
 	) {
 		throw new Error(
@@ -1279,9 +1328,9 @@ export async function pollCredits(cfg: ProvisionerConfig): Promise<void> {
 			if (tenant.state === "running" && !status.ok) {
 				await stop(cfg, tenant.account_id, status.reason ?? "credits");
 			} else if (tenant.state === "running") {
-				// The shared testnet stack starts with no webhooks and must answer
-				// the first create, so it is never idle-stopped.
-				if (isTestnetStackAccount(cfg, tenant.account_id)) continue;
+				// A shared stack starts with no webhooks and must answer the first
+				// create, so it is never idle-stopped.
+				if (isSharedStackAccount(cfg, tenant.account_id)) continue;
 				const startedAt = tenant.started_at?.getTime() ?? 0;
 				if (Date.now() - startedAt < IDLE_GRACE_MS) continue;
 				const count = await workloadCount(cfg, acct8For(tenant.account_id));
