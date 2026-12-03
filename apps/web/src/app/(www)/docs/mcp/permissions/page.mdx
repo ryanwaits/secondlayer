@@ -7,7 +7,7 @@ An agent reads with browser sign-in or a key, and deploys subgraphs only on the 
 | Index, Streams, Contracts | Hosted: `SECONDLAYER_API_KEY`. Self-host: open on loopback | — |
 | Proofs | Free, no key | — |
 | Account (`account_whoami`, `billing_status`) | Hosted: sign-in or `SECONDLAYER_API_KEY` | — |
-| Subgraphs, Webhooks | Hosted: `SECONDLAYER_API_KEY`. Self-host: open on loopback | `subgraphs_deploy` only. Hosted: `SECONDLAYER_API_KEY`. Self-host: `INSTANCE_TOKEN` |
+| Subgraphs, Webhooks | Hosted: sign-in or `SECONDLAYER_API_KEY`. Self-host: open on loopback | `subgraphs_deploy` only, on the local server. Hosted: `SECONDLAYER_API_KEY`. Self-host: `INSTANCE_TOKEN` |
 
 A token sent on a loopback read that did not need it is ignored, never rejected.
 
@@ -18,7 +18,7 @@ A token sent on a loopback read that did not need it is ignored, never rejected.
 
 export const agent = `
 - subgraphs_deploy: run subgraphs_test first, then dryRun to preview the DDL.
-- Subgraph tools: list, status, query, test, deploy. Webhook tools: list, deliveries. Webhook writes are CLI --json.
+- Subgraph tools: list, status, query, test, deploy. Webhook tools: list, deliveries. Hosted (sign-in or key) serves list, status, query and both webhook tools, read-only; test and deploy are local. Webhook writes are CLI --json.
 - An app signed in over OAuth cannot create, rotate or revoke keys.
 `;
 

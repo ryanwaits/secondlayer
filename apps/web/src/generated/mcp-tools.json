@@ -10,19 +10,19 @@
 			"name": "subgraphs_list",
 			"group": "subgraphs",
 			"description": "List all deployed subgraphs. Returns summary fields only; read rows with subgraphs_query.",
-			"remote": false
+			"remote": true
 		},
 		{
 			"name": "subgraphs_query",
 			"group": "subgraphs",
 			"description": "Query rows from a subgraph table (max 200 rows), reading the open /v1 surface — { rows, next_cursor, tip } envelope, cursor-paginated (no offset). Filters support operators: \"amount.gte\": \"1000\", \"sender.neq\": \"SP...\", \"name.like\": \"%token%\". Available operators: eq, neq, gt, gte, lt, lte, like. Every page with rows returns next_cursor (null only when empty): pass it back as `cursor` to read the next page. To TAIL new rows (no streaming over MCP), poll with cursor = next_cursor ?? the cursor you sent. Fetch one row by id with {\"_id\": \"<id>\"}. The same rows are readable over HTTP at GET /v1/subgraphs/<name>/<table>; hand that URL to third parties.",
-			"remote": false
+			"remote": true
 		},
 		{
 			"name": "subgraphs_status",
 			"group": "subgraphs",
 			"description": "Get full details of a subgraph including schema, health (incl. health.emptyMapping when processed events wrote 0 rows), and table columns.",
-			"remote": false
+			"remote": true
 		},
 		{
 			"name": "subgraphs_test",
@@ -34,13 +34,13 @@
 			"name": "webhooks_deliveries",
 			"group": "webhooks",
 			"description": "List recent delivery attempts for a webhook — status code, attempt count, error, duration, timestamps. Read it to confirm a webhook landed and to see the receiver's response when it didn't.",
-			"remote": false
+			"remote": true
 		},
 		{
 			"name": "webhooks_list",
 			"group": "webhooks",
 			"description": "List all webhooks for the current account. Returns summary fields (no secrets).",
-			"remote": false
+			"remote": true
 		},
 		{
 			"name": "batch_query",

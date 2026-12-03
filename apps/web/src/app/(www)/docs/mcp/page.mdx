@@ -10,7 +10,7 @@ Add the hosted server, then sign in once in the browser when the first call open
 claude mcp add --transport http secondlayer https://api.secondlayer.tools/mcp
 ```
 
-Reads it makes use your credits, like reads made with a key. The hosted server carries 13 read-only tools; run the [local server](/docs/mcp/local) to test and deploy subgraphs or read webhooks. Everything else, such as creating or replaying webhooks, is `secondlayer <noun> ... --json` in the CLI. Pair it with the [Skill](/docs/skills), which teaches the rules for building on it.
+Reads it makes use your credits, like reads made with a key. The hosted server carries 18 read-only tools, subgraph and webhook reads included; run the [local server](/docs/mcp/local) to test and deploy subgraphs. Everything else, such as creating or replaying webhooks, is `secondlayer <noun> ... --json` in the CLI. Pair it with the [Skill](/docs/skills), which teaches the rules for building on it.
 
 ## Next
 
@@ -22,7 +22,7 @@ Reads it makes use your credits, like reads made with a key. The hosted server c
 </CardGrid>
 
 export const agent = `
-- Hosted: 'claude mcp add --transport http secondlayer https://api.secondlayer.tools/mcp'. initialize and tools/list need no sign-in; a tool call without one is a 401 naming the OAuth metadata, and the person signs in once in the browser. Clients without OAuth send 'Authorization: Bearer sk-sl_*'. 13 read-only tools: Index, Streams tip, Contracts, Proofs, account_whoami, billing_status. Tools listed "Local only" need the stdio server. Webhook writes are CLI --json.
+- Hosted: 'claude mcp add --transport http secondlayer https://api.secondlayer.tools/mcp'. initialize and tools/list need no sign-in; a tool call without one is a 401 naming the OAuth metadata, and the person signs in once in the browser. Clients without OAuth send 'Authorization: Bearer sk-sl_*'. 18 read-only tools: Index, Streams tip, Contracts, Proofs, subgraphs_list, subgraphs_status, subgraphs_query, webhooks_list, webhooks_deliveries, account_whoami, billing_status. Hosted reads never start a stopped stack. Tools listed "Local only" need the stdio server. Webhook writes are CLI --json.
 - Read 'secondlayer://context' first: /docs/mcp/tools.
 `;
 

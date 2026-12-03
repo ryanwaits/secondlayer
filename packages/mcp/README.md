@@ -11,16 +11,18 @@ OpenAPI, and as `secondlayer <noun> ... --json` in the CLI. There is no
 
 ## Hosted
 
-No install: the hosted API serves 13 read-only tools over Streamable HTTP, with
-a browser sign-in: Index, Streams tip, contracts, proofs, `account_whoami` and
-`billing_status`.
+No install: the hosted API serves 18 read-only tools over Streamable HTTP, with
+a browser sign-in: Index, Streams tip, contracts, proofs, subgraph reads
+(`subgraphs_list`, `subgraphs_status`, `subgraphs_query`), webhook reads
+(`webhooks_list`, `webhooks_deliveries`), `account_whoami` and `billing_status`.
 
 ```bash
 claude mcp add --transport http secondlayer https://api.secondlayer.tools/mcp
 ```
 
-Clients without OAuth send `Authorization: Bearer <sk-sl_ key>`. Subgraph and
-webhook tools are local only. See
+Clients without OAuth send `Authorization: Bearer <sk-sl_ key>`. Hosted reads
+never start a stopped stack. `subgraphs_test` and `subgraphs_deploy` are local
+only. See
 [/docs/mcp](https://www.secondlayer.tools/docs/mcp#connect).
 
 ## Install

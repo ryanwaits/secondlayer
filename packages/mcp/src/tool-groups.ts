@@ -46,13 +46,13 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 		group: "subgraphs",
 		register: (s, d = ENV_TOOL_DEPS) =>
 			registerSubgraphTools(s, d.clientProvider),
-		hosted: false,
+		hosted: ["subgraphs_list", "subgraphs_status", "subgraphs_query"],
 	},
 	{
 		group: "webhooks",
 		register: (s, d = ENV_TOOL_DEPS) =>
 			registerWebhookTools(s, d.clientProvider),
-		hosted: false,
+		hosted: ["webhooks_list", "webhooks_deliveries"],
 	},
 	{
 		group: "index",

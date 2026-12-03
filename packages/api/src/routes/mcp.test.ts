@@ -1,7 +1,24 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	test,
+} from "bun:test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { createApiRequest, createServer } from "@secondlayer/mcp";
+import { SecondLayer } from "@secondlayer/sdk";
+import { MCP_PROOF_HEADER, verifyMcpProof } from "../auth/mcp-proof.ts";
+import { isMcpRequest } from "../auth/oauth/audience.ts";
 import { _resetRateLimitStoreForTests } from "../auth/rate-limit-store.ts";
 import { OAUTH_READABLE_PATHS, createApiApp } from "../create-app.ts";
-import { allowedInnerPath } from "./mcp.ts";
+import { createMcpFetch, innerRoute } from "./mcp.ts";
+
+const allowedInnerPath = (path: string, method: string) =>
+	innerRoute(path, method) !== null;
 
 describe("/mcp rate limit", () => {
 	let prevMode: string | undefined;
@@ -91,5 +108,210 @@ describe("hosted /mcp inner paths", () => {
 
 	test("proofs ride the /v1 read planes", () => {
 		expect(allowedInnerPath("/v1/proofs/writes/9137005", "GET")).toBe(true);
+	});
+});
+
+describe("hosted /mcp workload reads", () => {
+	const ORIGIN = "https://api.mcp.test";
+	const OAUTH_TOKEN = "oat-sl_mcp-route-token";
+	const KEY = "sk-sl_mcp-route-key";
+	let previousHostKey: string | undefined;
+
+	beforeAll(() => {
+		previousHostKey = process.env.WORKLOAD_HOST_KEY;
+		process.env.WORKLOAD_HOST_KEY = "mcp-route-test-host-key";
+	});
+
+	afterAll(() => {
+		if (previousHostKey === undefined) delete process.env.WORKLOAD_HOST_KEY;
+		else process.env.WORKLOAD_HOST_KEY = previousHostKey;
+	});
+
+	type Sent = { url: string; method: string; headers: Headers };
+
+	function harness(
+		token: string,
+		answer: () => Response = () => Response.json({ data: [] }),
+	) {
+		const network: Sent[] = [];
+		const dispatched: Request[] = [];
+		const mcpFetch = createMcpFetch({
+			origin: ORIGIN,
+			token,
+			callerIp: "203.0.113.9",
+			dispatch: async (req) => {
+				dispatched.push(req);
+				return Response.json({ ok: true });
+			},
+			network: (async (input: string | URL | Request, init?: RequestInit) => {
+				network.push({
+					url: String(input),
+					method: init?.method ?? "GET",
+					headers: new Headers(init?.headers),
+				});
+				return answer();
+			}) as typeof fetch,
+		});
+		return { mcpFetch, network, dispatched };
+	}
+
+	async function hostedClient(token: string, mcpFetch: typeof fetch) {
+		const sdk = new SecondLayer({
+			apiKey: token,
+			baseUrl: ORIGIN,
+			origin: "mcp",
+			fetchImpl: mcpFetch,
+			etagCache: false,
+		});
+		const server = createServer({
+			hosted: true,
+			clientProvider: () => sdk,
+			apiRequest: createApiRequest({
+				baseUrl: ORIGIN,
+				apiKey: token,
+				fetchImpl: mcpFetch,
+			}),
+		});
+		const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+		await server.connect(serverSide);
+		const client = new Client({ name: "mcp-route-test", version: "0.0.0" });
+		await client.connect(clientSide);
+		return client;
+	}
+
+	test("subgraph and webhook GETs route to the workload gateway; nothing else does", () => {
+		for (const path of [
+			"/api/subgraphs",
+			"/api/subgraphs/swaps",
+			"/v1/subgraphs/swaps/trades",
+			"/v1/subgraphs/swaps/trades/count",
+			"/api/webhooks",
+			"/api/webhooks/wh_1/deliveries",
+		]) {
+			expect(innerRoute(path, "GET"), path).toBe("workload");
+			for (const method of ["POST", "PUT", "PATCH", "DELETE", "HEAD"]) {
+				expect(innerRoute(path, method), `${method} ${path}`).toBeNull();
+			}
+		}
+		for (const path of [
+			"/v1/subgraphs/swaps/trades/stream",
+			"/testnet/api/webhooks",
+			"/api/subgraphsx",
+		]) {
+			expect(innerRoute(path, "GET"), path).toBeNull();
+		}
+		expect(innerRoute("/v1/index/blocks", "GET")).toBe("in-process");
+	});
+
+	test("hosted tools/list serves the subgraph and webhook reads and no writes", async () => {
+		const { mcpFetch } = harness(KEY);
+		const client = await hostedClient(KEY, mcpFetch);
+		const names = (await client.listTools()).tools.map((t) => t.name);
+		for (const name of [
+			"subgraphs_list",
+			"subgraphs_status",
+			"subgraphs_query",
+			"webhooks_list",
+			"webhooks_deliveries",
+		]) {
+			expect(names, name).toContain(name);
+		}
+		expect(names).not.toContain("subgraphs_deploy");
+		expect(names).not.toContain("subgraphs_test");
+		expect(names.length).toBeLessThanOrEqual(20);
+		await client.close();
+	});
+
+	test("an OAuth subgraphs_list goes to the public origin with a fresh proof for that token", async () => {
+		const { mcpFetch, network, dispatched } = harness(OAUTH_TOKEN);
+		const client = await hostedClient(OAUTH_TOKEN, mcpFetch);
+		const result = await client.callTool({
+			name: "subgraphs_list",
+			arguments: {},
+		});
+		expect(result.isError).toBeFalsy();
+		expect(network).toHaveLength(1);
+		const sent = network[0] as Sent;
+		expect(sent.url).toBe(`${ORIGIN}/api/subgraphs`);
+		expect(sent.method).toBe("GET");
+		expect(sent.headers.get("authorization")).toBe(`Bearer ${OAUTH_TOKEN}`);
+		expect(
+			verifyMcpProof(OAUTH_TOKEN, sent.headers.get(MCP_PROOF_HEADER)),
+		).toBe(true);
+		expect(dispatched).toHaveLength(0);
+		await client.close();
+	});
+
+	test("an account key read carries no proof", async () => {
+		const { mcpFetch, network } = harness(KEY);
+		const client = await hostedClient(KEY, mcpFetch);
+		await client.callTool({
+			name: "webhooks_deliveries",
+			arguments: { id: "11111111-1111-4111-8111-111111111111" },
+		});
+		expect(network).toHaveLength(1);
+		const sent = network[0] as Sent;
+		expect(sent.url).toStartWith(
+			`${ORIGIN}/api/webhooks/11111111-1111-4111-8111-111111111111/deliveries`,
+		);
+		expect(sent.headers.get("authorization")).toBe(`Bearer ${KEY}`);
+		expect(sent.headers.get(MCP_PROOF_HEADER)).toBeNull();
+		await client.close();
+	});
+
+	test("a caller-supplied proof is dropped, never relayed", async () => {
+		const forged = `${Math.floor(Date.now() / 1000)}.${"f".repeat(64)}`;
+		for (const token of [KEY, OAUTH_TOKEN]) {
+			const { mcpFetch, network } = harness(token);
+			await mcpFetch(`${ORIGIN}/api/webhooks`, {
+				headers: { [MCP_PROOF_HEADER]: forged, authorization: "Bearer other" },
+			});
+			const sent = network[0] as Sent;
+			expect(sent.headers.get(MCP_PROOF_HEADER), token).not.toBe(forged);
+			expect(sent.headers.get("authorization"), token).toBe(`Bearer ${token}`);
+		}
+	});
+
+	test("a read never asks the gateway to wake a stack", async () => {
+		const { mcpFetch, network } = harness(OAUTH_TOKEN);
+		await mcpFetch(`${ORIGIN}/api/webhooks/wh_1/deliveries?wake=1&limit=5`);
+		const sent = new URL((network[0] as Sent).url);
+		expect(sent.searchParams.has("wake")).toBe(false);
+		expect(sent.searchParams.get("limit")).toBe("5");
+	});
+
+	test("a proof header in the gateway's answer never reaches the tool", async () => {
+		const { mcpFetch } = harness(OAUTH_TOKEN, () =>
+			Response.json({ data: [] }, { headers: { [MCP_PROOF_HEADER]: "echo" } }),
+		);
+		const res = await mcpFetch(`${ORIGIN}/api/subgraphs`);
+		expect(res.headers.get(MCP_PROOF_HEADER)).toBeNull();
+		expect(await res.json()).toEqual({ data: [] });
+	});
+
+	test("writes, streams and other origins are refused without leaving the api", async () => {
+		const { mcpFetch, network, dispatched } = harness(OAUTH_TOKEN);
+		const refused = [
+			mcpFetch(`${ORIGIN}/v1/subgraphs`, { method: "POST", body: "{}" }),
+			mcpFetch(`${ORIGIN}/api/subgraphs`, { method: "POST", body: "{}" }),
+			mcpFetch(`${ORIGIN}/api/webhooks/wh_1`, { method: "DELETE" }),
+			mcpFetch(`${ORIGIN}/v1/subgraphs/swaps/trades/stream`),
+			mcpFetch("https://evil.example/api/subgraphs"),
+		];
+		for (const res of await Promise.all(refused)) {
+			expect(res.status).toBe(403);
+		}
+		expect(network).toHaveLength(0);
+		expect(dispatched).toHaveLength(0);
+	});
+
+	test("other reads stay in process, marked, with the caller's IP", async () => {
+		const { mcpFetch, network, dispatched } = harness(OAUTH_TOKEN);
+		await mcpFetch(`${ORIGIN}/v1/index/blocks`);
+		expect(network).toHaveLength(0);
+		const inner = dispatched[0] as Request;
+		expect(isMcpRequest(inner)).toBe(true);
+		expect(inner.headers.get("x-forwarded-for")).toBe("203.0.113.9");
+		expect(inner.headers.get(MCP_PROOF_HEADER)).toBeNull();
 	});
 });

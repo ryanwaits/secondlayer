@@ -20,6 +20,10 @@ A new account key takes a scope, `read-only`, `builder` or `admin`, and an optio
 
 ## MCP — December 2026
 
+### Hosted MCP reads your subgraphs and webhooks
+
+Hosted MCP now serves `subgraphs_list`, `subgraphs_status`, `subgraphs_query`, `webhooks_list` and `webhooks_deliveries`, with browser sign-in or a key. They only read: a stopped stack stays stopped, and subgraph table reads use your credits like reads made with a key. Test and deploy subgraphs with the [local server](/docs/mcp/local).
+
 ### Twenty tools, and hosted MCP reads your credits and proofs
 
 The MCP server now carries 20 tools, down from 56: Index, Streams, contracts, proofs, your subgraphs and webhooks, and your account. Create, update and delete actions moved to the CLI, where every command takes `--json`. Hosted MCP adds `billing_status` for your balance and usage, and `proofs_inspect` for a block's proven state writes. Verify a block itself with `secondlayer verify block <height>`.

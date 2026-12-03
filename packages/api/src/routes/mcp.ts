@@ -10,6 +10,7 @@ import { type Context, Hono } from "hono";
 import { getClientIp } from "../auth/http.ts";
 import { liveKeyWhere } from "../auth/key-state.ts";
 import { hashToken } from "../auth/keys.ts";
+import { MCP_PROOF_HEADER, signMcpProof } from "../auth/mcp-proof.ts";
 import { markMcpRequest } from "../auth/oauth/audience.ts";
 import { issuerOrigin, mcpChallenge } from "../auth/oauth/config.ts";
 import { isStreamingPath } from "./batch.ts";
@@ -24,7 +25,8 @@ import { isStreamingPath } from "./batch.ts";
  * app in process, with the caller's IP, so auth, rate limits, the credits
  * gate and metering apply exactly as on a direct read. Those in-process
  * requests are the only ones marked (auth/oauth/audience.ts), so an OAuth
- * token works there and nowhere else.
+ * token works there and, for subgraph and webhook GETs sent to the workload
+ * gateway with an api-signed MCP proof (auth/mcp-proof.ts), nowhere else.
  *
  * No bearer: `initialize`, `tools/list`, `ping` and notifications are
  * answered, so anyone (or an agent choosing a server) sees what it does before
@@ -41,14 +43,84 @@ const READ_ONLY_BILLING_PATHS = new Set([
 	"/api/billing/usage",
 ]);
 
-export function allowedInnerPath(path: string, method: string): boolean {
-	if (isStreamingPath(path)) return false;
-	return (
+const WORKLOAD_READ_PREFIXES = [
+	"/api/subgraphs",
+	"/v1/subgraphs",
+	"/api/webhooks",
+] as const;
+
+export type InnerRoute = "in-process" | "workload" | null;
+
+export function innerRoute(path: string, method: string): InnerRoute {
+	if (isStreamingPath(path)) return null;
+	if (
+		WORKLOAD_READ_PREFIXES.some(
+			(prefix) => path === prefix || path.startsWith(`${prefix}/`),
+		)
+	)
+		return method === "GET" ? "workload" : null;
+	if (
 		path.startsWith("/v1/") ||
 		path === "/api/accounts/me" ||
 		path === "/public/streams/signing-key" ||
 		(method === "GET" && READ_ONLY_BILLING_PATHS.has(path))
+	)
+		return "in-process";
+	return null;
+}
+
+const notReachable = () =>
+	Response.json(
+		{ error: "Not reachable from the hosted MCP.", code: "FORBIDDEN" },
+		{ status: 403 },
 	);
+
+export interface McpFetchOptions {
+	origin: string;
+	token: string;
+	callerIp: string;
+	dispatch: (req: Request) => Promise<Response>;
+	network?: typeof fetch;
+}
+
+export function createMcpFetch(options: McpFetchOptions): typeof fetch {
+	const publicOrigin = new URL(options.origin).origin;
+	const network = options.network ?? fetch;
+	return (async (input: string | URL | Request, init?: RequestInit) => {
+		const url = new URL(input instanceof Request ? input.url : String(input));
+		const method = (
+			init?.method ?? (input instanceof Request ? input.method : "GET")
+		).toUpperCase();
+		const route =
+			url.origin === publicOrigin ? innerRoute(url.pathname, method) : null;
+		if (!route) return notReachable();
+		const headers = new Headers(init?.headers);
+		headers.delete(MCP_PROOF_HEADER);
+		if (route === "workload") {
+			url.searchParams.delete("wake");
+			headers.set("authorization", `Bearer ${options.token}`);
+			const proof = options.token.startsWith(OAUTH_ACCESS_PREFIX)
+				? signMcpProof(options.token)
+				: null;
+			if (proof) headers.set(MCP_PROOF_HEADER, proof);
+			const res = await network(url.toString(), {
+				method: "GET",
+				headers,
+				signal: init?.signal,
+			});
+			const resHeaders = new Headers(res.headers);
+			resHeaders.delete(MCP_PROOF_HEADER);
+			return new Response(res.body, {
+				status: res.status,
+				statusText: res.statusText,
+				headers: resHeaders,
+			});
+		}
+		headers.set("x-forwarded-for", options.callerIp);
+		const inner = new Request(url.toString(), { ...init, headers });
+		markMcpRequest(inner);
+		return options.dispatch(inner);
+	}) as typeof fetch;
 }
 
 const bearerOf = (c: Context) =>
@@ -168,30 +240,12 @@ export function createMcpRouter(
 		}
 
 		const origin = issuerOrigin();
-		const callerIp = getClientIp(c);
-		const inProcess = (async (
-			input: string | URL | Request,
-			init?: RequestInit,
-		) => {
-			const url = new URL(input instanceof Request ? input.url : String(input));
-			const method = (
-				init?.method ?? (input instanceof Request ? input.method : "GET")
-			).toUpperCase();
-			if (
-				url.origin !== new URL(origin).origin ||
-				!allowedInnerPath(url.pathname, method)
-			)
-				return Response.json(
-					{ error: "Not reachable from the hosted MCP.", code: "FORBIDDEN" },
-					{ status: 403 },
-				);
-			const headers = new Headers(init?.headers);
-			// Rate limits and logs key on the real caller, not this dispatcher.
-			headers.set("x-forwarded-for", callerIp);
-			const inner = new Request(url.toString(), { ...init, headers });
-			markMcpRequest(inner);
-			return dispatch(inner);
-		}) as typeof fetch;
+		const inProcess = createMcpFetch({
+			origin,
+			token,
+			callerIp: getClientIp(c),
+			dispatch,
+		});
 
 		const client = new SecondLayer({
 			apiKey: token,

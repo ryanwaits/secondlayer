@@ -22,12 +22,13 @@ Any client that speaks Streamable HTTP connects with the URL alone.
 
 - `initialize` and `tools/list` need no sign-in; a tool call without one is a `401` naming the OAuth metadata.
 - Reads use your credits, like reads made with a key.
+- Subgraph and webhook reads never start a stopped stack. Start it with any write, or a read with `wake=1` using a key.
 - Tools marked "Local only" on [Tools](/docs/mcp/tools) are not on the hosted server: use the [local server](/docs/mcp/local).
 - What an app can do, and how to revoke it: [Sign-in and Permissions](/docs/mcp/permissions).
 
 export const agent = `
 - Remote URL: https://api.secondlayer.tools/mcp (Streamable HTTP, type 'http'). OAuth by default; a client without OAuth sends 'Authorization: Bearer sk-sl_*'.
-- The hosted server has 13 read-only tools (Index, Streams tip, Contracts, Proofs, account_whoami, billing_status). Subgraph deploys need the stdio server (/docs/mcp/local); webhook management is the CLI with --json.
+- The hosted server has 18 read-only tools (Index, Streams tip, Contracts, Proofs, subgraphs_list, subgraphs_status, subgraphs_query, webhooks_list, webhooks_deliveries, account_whoami, billing_status). Reads never start a stopped stack. Subgraph tests and deploys need the stdio server (/docs/mcp/local); webhook management is the CLI with --json.
 `;
 
 export const metadata = {

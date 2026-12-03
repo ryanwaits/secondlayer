@@ -17,8 +17,11 @@ Or, in any client that speaks Streamable HTTP:
 - The first call gets a 401 naming the OAuth metadata; the client registers
   itself and the person signs in and allows it once in the browser.
 - Clients without OAuth send `Authorization: Bearer <sk-sl_ key>`.
-- 13 read-only tools: Index, Streams tip, Contracts, Proofs, `account_whoami`,
-  `billing_status`. Subgraph and webhook tools need the stdio server below.
+- 18 read-only tools: Index, Streams tip, Contracts, Proofs, `subgraphs_list`,
+  `subgraphs_status`, `subgraphs_query`, `webhooks_list`,
+  `webhooks_deliveries`, `account_whoami`, `billing_status`. Hosted reads never
+  start a stopped stack. `subgraphs_test` and `subgraphs_deploy` need the stdio
+  server below.
   Reads are metered to the account's credits.
 - An app never mints, rotates or revokes keys. Revoke it under Apps on
   secondlayer.tools/account/keys.
