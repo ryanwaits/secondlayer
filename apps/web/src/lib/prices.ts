@@ -37,6 +37,11 @@ export const STACK_FLOOR_USD_PER_MONTH = {
 	subgraphs: 10,
 } as const;
 
+export const CONTRACT_STATE_PLAN_USD_PER_MONTH = 999;
+export const CONTRACT_STATE_PLAN_USD_PER_YEAR = 9_990;
+export const CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH = 100;
+export const CONTRACT_STATE_PLAN_MONEY_LINE_USD = 1_000_000;
+
 export function stackMemoryFloorGb(hasSubgraphs: boolean): number {
 	const floor =
 		STACK_FLOOR_USD_PER_MONTH[hasSubgraphs ? "subgraphs" : "webhooks"];

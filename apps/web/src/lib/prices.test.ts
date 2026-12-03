@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { STORAGE_USD_PER_GB_MONTH, estimateMonth } from "./prices";
+import { CONTRACT_STATE_PLAN_CREDIT_USD_MICROS_PER_MONTH } from "../../../../packages/platform/src/billing/prices";
+import {
+	CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH,
+	STORAGE_USD_PER_GB_MONTH,
+	estimateMonth,
+} from "./prices";
 
 const stopped = {
 	rows: 0,
@@ -18,5 +23,13 @@ describe("estimateMonth for a stopped stack", () => {
 		expect(e.memoryUsd).toBe(0);
 		expect(e.webhooksUsd).toBe(0);
 		expect(e.totalUsd).toBe(STORAGE_USD_PER_GB_MONTH);
+	});
+});
+
+describe("Contract state plan", () => {
+	test("the Contract state plan credit equals the platform grant", () => {
+		expect(Number(CONTRACT_STATE_PLAN_CREDIT_USD_MICROS_PER_MONTH) / 1e6).toBe(
+			CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH,
+		);
 	});
 });

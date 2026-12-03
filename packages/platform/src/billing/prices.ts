@@ -89,6 +89,8 @@ export const MAX_METER_BATCH = 500;
 
 export const USD_MICROS_PER_CENT = 10_000n;
 
+export const CONTRACT_STATE_PLAN_CREDIT_USD_MICROS_PER_MONTH = 100_000_000n;
+
 export function isOverMonthlyCreditCap(
 	spentUsdMicros: bigint,
 	monthlyCapCents: number | null,
