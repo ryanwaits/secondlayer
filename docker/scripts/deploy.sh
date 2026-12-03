@@ -143,11 +143,11 @@ fi
 [ -n "$_DEPLOY_SHA_OVERRIDE" ] && DEPLOY_SHA="$_DEPLOY_SHA_OVERRIDE"
 unset _DEPLOY_IMAGE_OWNER_OVERRIDE _DEPLOY_IMAGE_TAG_OVERRIDE _DEPLOY_SHA_OVERRIDE
 
-APP_SERVICES="api indexer decoder worker caddy"
+APP_SERVICES="api indexer decoder caddy"
 # api recreates separately (rolling, replica-by-replica behind Caddy) so its
 # cached read plane never goes fully dark on a code-only deploy. Everything else
 # recreates in bulk.
-APP_SERVICES_NO_API="indexer decoder worker caddy"
+APP_SERVICES_NO_API="indexer decoder caddy"
 DEPLOY_IMAGE_OWNER="${DEPLOY_IMAGE_OWNER:-secondlayer-labs}"
 DEPLOY_IMAGE_TAG="${DEPLOY_IMAGE_TAG:-${DEPLOY_SHA:-latest}}"
 DEPLOY_STATE_DIR="${DEPLOY_STATE_DIR:-/opt/secondlayer/data/deploy}"
@@ -161,7 +161,7 @@ export DEPLOY_IMAGE_OWNER DEPLOY_IMAGE_TAG DEPLOY_SEQUENCE
 
 # Services that hold locks on tables migrations mutate. Indexer and decoder
 # write L1/L2 tables, so migrations must complete before they restart on new code.
-MIGRATION_LOCK_HOLDERS="api indexer decoder worker"
+MIGRATION_LOCK_HOLDERS="api indexer decoder"
 
 ARCHIVE_PUBLISH_UNIT="secondlayer-archive-publish.service"
 ARCHIVE_PUBLISH_WAIT_TIMEOUT_SECONDS="${ARCHIVE_PUBLISH_WAIT_TIMEOUT_SECONDS:-21600}"
@@ -209,7 +209,7 @@ echo "Deploy image tag: ${DEPLOY_IMAGE_TAG}"
 # image for this SHA, fail while the current deployment is still running.
 # Skip the pull entirely when every required image is already cached locally
 # (no-op re-deploys, rollbacks to a recent SHA, CI pre-pull from build-images).
-_pull_services=(api indexer decoder worker migrate)
+_pull_services=(api indexer decoder migrate)
 _expected_images=$($COMPOSE config --images "${_pull_services[@]}" 2>/dev/null | sort -u)
 _missing_images=()
 while IFS= read -r _img; do
@@ -448,15 +448,12 @@ check_health indexer http://localhost:3700/health &
 _pid_indexer=$!
 check_container_health decoder &
 _pid_decoder=$!
-check_container_health worker &
-_pid_worker=$!
 
 _health_failed=0
 wait "$_pid_api" || _health_failed=1
 wait "$_pid_indexer" || _health_failed=1
 wait "$_pid_decoder" || _health_failed=1
-wait "$_pid_worker" || _health_failed=1
-unset _pid_api _pid_indexer _pid_decoder _pid_worker
+unset _pid_api _pid_indexer _pid_decoder
 if [ "$_health_failed" != "0" ]; then
   echo "ERROR: one or more services failed health check"
   exit 1

@@ -17,7 +17,7 @@
  *            exactly what the classifier sees. A human adds
  *            "kind": "<FeedbackKind>" to labels; then
  *            bun scripts/ops/classifier-compare.ts \
- *              --questions packages/worker/src/jobs/feedback-classify-core.ts#FEEDBACK_QUESTIONS \
+ *              --questions packages/api/src/jobs/feedback-classify-core.ts#FEEDBACK_QUESTIONS \
  *              --input feedback-label.jsonl --providers jev,kev,clef
  *
  * Env: TARGET_DATABASE_URL or DATABASE_URL (required).
@@ -32,7 +32,7 @@ import {
 	type FeedbackTicketInput,
 	ROUTES,
 	buildFeedbackState,
-} from "../../packages/worker/src/jobs/feedback-classify-core.ts";
+} from "../../packages/api/src/jobs/feedback-classify-core.ts";
 
 export type Args = {
 	route: string | null;

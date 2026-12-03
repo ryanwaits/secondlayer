@@ -5,7 +5,7 @@ name: OSS Images
 #   `secondlayer devnet`. Deploy owns `:<sha>` for prod, so no SHA tags here.
 # - Git tags matching `v*` add semver + SHA tags and the signed release.
 # - Manual runs via workflow_dispatch.
-# Images: ghcr.io/<owner>/secondlayer-{api,indexer,worker,decoder,subgraph-processor,webhook-processor,runtime,bitcoin}
+# Images: ghcr.io/<owner>/secondlayer-{api,indexer,decoder,subgraph-processor,webhook-processor,runtime,bitcoin}
 
 on:
   push:
@@ -46,7 +46,6 @@ jobs:
           [
             api,
             indexer,
-            worker,
             decoder,
             subgraph-processor,
             webhook-processor,

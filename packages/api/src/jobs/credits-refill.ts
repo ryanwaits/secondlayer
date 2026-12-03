@@ -26,8 +26,8 @@ import { getDb } from "@secondlayer/shared/db";
 import { renderEmail, sendEmail } from "@secondlayer/shared/email";
 import { getInstanceMode } from "@secondlayer/shared/mode";
 import type Stripe from "stripe";
+import { getStripeOrNull } from "../lib/stripe.ts";
 import { scheduleCron } from "./cron-schedule.ts";
-import { getStripe } from "./stripe.ts";
 
 const CREDITS_LINK = "https://secondlayer.tools/account/credits";
 
@@ -128,7 +128,7 @@ async function turnOffRefill(
 }
 
 export async function runDueRefills(deps: RefillDeps = {}): Promise<number> {
-	const stripe = deps.stripe !== undefined ? deps.stripe : getStripe();
+	const stripe = deps.stripe !== undefined ? deps.stripe : getStripeOrNull();
 	if (!stripe) {
 		logger.info("Credits refill skipped — Stripe not configured");
 		return 0;

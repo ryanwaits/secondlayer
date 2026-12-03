@@ -4,7 +4,7 @@
 
 | Host | Role | Compose dir | Notes |
 |---|---|---|---|
-| app-server | API, indexer, decoder, worker, Caddy, Postgres | `docker/prod/docker-compose.yml` + `docker-compose.hetzner.yml` | AX52. Chain DB moved to db-server at the v2 cutover (2026-11-22). Runs the hourly sampled block proof check (`secondlayer-witness-check.timer`). |
+| app-server | API, indexer, decoder, Caddy, Postgres | `docker/prod/docker-compose.yml` + `docker-compose.hetzner.yml` | AX52. Chain DB moved to db-server at the v2 cutover (2026-11-22). Runs the hourly sampled block proof check (`secondlayer-witness-check.timer`). |
 | node-server | stacks-node, bitcoind | `docker/hosts/node-server/` | AX162-S. |
 | workload-host | One hosted stack per account (Caddy + `packages/workload` gateway) | `docker/workload-host/` | Runbook: `docs/internal/runbook/workload-host.md`. |
 | db-server | Stacks Postgres on its own host, reached by app-server over WireGuard | `docker/hosts/db-server/docker-compose.yml` | AX162-1. Chain DB since the v2 cutover (2026-11-22). |
@@ -27,11 +27,10 @@ Compose project lives at `/opt/secondlayer/docker/prod` on app-server.
 |---|---|
 | (none) | **Chain DB** is Postgres on db-server, reached via `SOURCE_DATABASE_URL` and backed up by WAL-G on db-server. Query from the app-server host: `cd /opt/secondlayer/docker; set -a; . ./.env; set +a; psql "$SOURCE_DATABASE_URL"` (never print the env file). |
 | `secondlayer-postgres-platform-1` | **Control-plane DB** (`secondlayer_platform`) — accounts, api_keys, subgraph registry + tenant schemas, sessions. Bind mount `/opt/secondlayer/data/postgres-platform`. |
-| `secondlayer-api-<N>` ×2 | The two API replicas behind Caddy (`api.secondlayer.tools`). `<N>` is Compose's instance counter and **increments every rolling deploy** (e.g. 94/95 → 98/99). Always exactly two; the suffix means nothing. |
+| `secondlayer-api-<N>` ×2 | The two API replicas behind Caddy (`api.secondlayer.tools`). `<N>` is Compose's instance counter and **increments every rolling deploy** (e.g. 94/95 → 98/99). Always exactly two; the suffix means nothing. One replica, elected by a Postgres advisory lock, also runs the crons (credits refill, spend-cap and balance alerts, feedback classify, retention purges). |
 | `secondlayer-caddy-1` | Load balancer + TLS in front of the api replicas. |
 | `secondlayer-indexer-1` | Chain ingestion (event-observer receiver) + Streams bulk/R2 exports. |
 | `secondlayer-decoder-1` | Decodes raw events → `decoded_events` (the Index plane). Backfills via `packages/indexer/src/decode/BACKFILL.md`. |
-| `secondlayer-worker-1` | Crons: credits refill, spend-cap alerts. |
 | `secondlayer-redis-1` | Rate limits. |
 | `secondlayer-walg-backup-platform-1` | Same for the control-plane DB (`/opt/secondlayer/data/wal_archive_platform` → `s3://secondlayer-db-backups/pg-platform`). |
 | `secondlayer-agent` | Log watcher → Slack alerts (the thing that pages you). No DB of its own. |

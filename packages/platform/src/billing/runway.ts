@@ -1,6 +1,6 @@
 /**
  * Runway + level math (Design's Definitions section), shared by the
- * balance-alert cron (`packages/worker/src/jobs/balance-alert.ts`) and
+ * balance-alert cron (`packages/api/src/jobs/balance-alert.ts`) and
  * mirrored — pure, no DB — in `apps/web/src/lib/usage.ts` for the credits
  * page. Kept here too so the cron never has to import web code to agree
  * with what the page shows.

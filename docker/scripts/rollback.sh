@@ -26,7 +26,7 @@ fi
 
 # api is rolled replica by replica (lib/api-pool.sh), like deploy.sh. caddy
 # isn't pinned to the deploy tag, so rollback leaves it running.
-APP_SERVICES_NO_API="indexer decoder worker"
+APP_SERVICES_NO_API="indexer decoder"
 DEPLOY_STATE_DIR="${DEPLOY_STATE_DIR:-/opt/secondlayer/data/deploy}"
 CURRENT_PATH="${DEPLOY_STATE_DIR}/current"
 PREVIOUS_PATH="${DEPLOY_STATE_DIR}/previous"
@@ -71,7 +71,7 @@ echo "Rollback is image-only. Migrations will not run."
 
 # Optional single-service rollback. Pin ONE dedicated-image service to
 # ROLLBACK_IMAGE_TAG via its per-service tag var and recreate only it — the
-# independent-rollback payoff of the per-service images. api/indexer/worker
+# independent-rollback payoff of the per-service images. api/indexer
 # share images via DEPLOY_IMAGE_TAG and are not targetable here.
 ROLLBACK_SERVICE="${ROLLBACK_SERVICE:-}"
 if [ -n "$ROLLBACK_SERVICE" ]; then
@@ -102,7 +102,7 @@ if [ -n "$ROLLBACK_SERVICE" ]; then
 fi
 
 # Pull exact images before changing any running containers.
-$COMPOSE pull api indexer decoder worker migrate
+$COMPOSE pull api indexer decoder migrate
 
 # Recreate only runtime services. --no-deps prevents compose from starting the
 # migrate dependency (and recreating every api replica at once) as part of

@@ -29,6 +29,9 @@ export const OBSERVER_APPLY_LOCK_KEY = 770_2029;
 /** Transaction-scoped advisory lock key for observer-journal appends: one
  *  receipt commits at a time, so `sequence` order is commit order. */
 export const OBSERVER_APPEND_LOCK_KEY = 770_2031;
+/** Advisory lock key for the hosted api's background jobs (billing ticks and
+ *  retention purges): one api replica runs them at a time. */
+export const PLATFORM_JOBS_LOCK_KEY = 770_2032;
 
 export type StopFn = () => void | Promise<void>;
 

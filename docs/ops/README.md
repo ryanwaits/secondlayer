@@ -6,7 +6,7 @@ See [Hosts](PRODUCTION.md#hosts) for every host. The two hosts this file's comma
 
 | Server | Hardware | SSH | Services |
 |--------|----------|-----|----------|
-| App server | AX52 | `ssh app-server` | indexer, API, Postgres, Caddy, worker, agent |
+| App server | AX52 | `ssh app-server` | indexer, API, Postgres, Caddy, agent |
 | Node server | AX162-S | `ssh node-server` | bitcoind, stacks-node |
 
 The node server pushes Stacks block events to the app server indexer on port 3700. App server runs `postgres:17-alpine`.
@@ -48,7 +48,7 @@ bash /opt/secondlayer/docker/scripts/bootstrap.sh
 `bootstrap.sh` phases:
 1. Provisions Docker, UFW (22/80/443), fail2ban, systemd service
 2. Pre-flight: checks `.env`, disk space (>200GB required)
-3. Starts: postgres → migrate → api, indexer, worker, provisioner
+3. Starts: postgres → migrate → api, indexer, provisioner
 4. Starts caddy
 
 Flags:
@@ -271,9 +271,6 @@ $COMPOSE up -d --build indexer
 
 # Config/env change only (no rebuild)
 $COMPOSE up -d --force-recreate indexer
-
-# Scale workers
-$COMPOSE up -d --scale worker=3
 
 # Node server: update stacks-node (edit docker-compose.yml image tag first)
 ssh node-server
@@ -631,12 +628,6 @@ Containers can't resolve external hosts. Ubuntu's systemd-resolved binds 127.0.0
 echo '{"dns":["8.8.8.8","1.1.1.1"]}' > /etc/docker/daemon.json
 systemctl restart docker
 docker run --rm alpine nslookup google.com  # verify
-```
-
-### High queue depth
-
-```bash
-$COMPOSE up -d --scale worker=3
 ```
 
 ### "Unknown payload type: N"

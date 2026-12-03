@@ -130,7 +130,6 @@ jobs:
         service:
           - api
           - indexer
-          - worker
           - decoder
         # Thin targets (FROM api / FROM indexer) reuse the base image's build
         # cache scope so they don't rebuild the whole chain.

@@ -3,7 +3,7 @@ import { onControlPlane } from "../src/db/migration-role.ts";
 
 /**
  * Per-account preferences + debounce state for the balance-runway email
- * alerts (`packages/worker/src/jobs/balance-alert.ts`). One row per
+ * alerts (`packages/api/src/jobs/balance-alert.ts`). One row per
  * account; a missing row means both alerts are on (the column defaults).
  * `sent_*_at` debounces each alert to once per crossing — cleared together
  * when the runway climbs back over 7 days (a top-up re-arms them).

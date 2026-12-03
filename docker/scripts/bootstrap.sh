@@ -6,7 +6,7 @@
 # Phases:
 #   0. Provision (system packages, Docker, UFW, fail2ban, systemd)
 #   1. Pre-flight checks
-#   2. Core services (postgres-platform, migrate, api, indexer, worker)
+#   2. Core services (postgres-platform, migrate, api, indexer)
 #   3. Caddy
 #   4. Print status
 #
@@ -199,7 +199,7 @@ $COMPOSE up -d postgres-platform
 wait_healthy postgres-platform
 
 $COMPOSE up migrate
-$COMPOSE up -d api indexer worker
+$COMPOSE up -d api indexer
 
 wait_healthy api
 wait_healthy indexer

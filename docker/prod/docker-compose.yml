@@ -111,6 +111,16 @@ services:
       POSTHOG_PROJECT_TOKEN: ${POSTHOG_PROJECT_TOKEN:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # Feedback-ticket classifier (shared classify), run by the background
+      # jobs one api replica leads. Unset → offline rules: undecided tickets
+      # route to human with no model answers stored.
+      CLASSIFIER: ${CLASSIFIER:-}
+      CLASSIFIER_MODEL: ${CLASSIFIER_MODEL:-}
+      AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
+      KEV_URL: ${KEV_URL:-}
+      KEV_API_KEY: ${KEV_API_KEY:-}
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
       # Shared bearer for the first-party workload host's internal routes
       # (/internal/meters, /internal/keys/introspect, /internal/keys/tenant,
       # /internal/accounts/credits — see workloadHostKeyMatches() in
@@ -333,54 +343,6 @@ services:
       timeout: 15s
       start_period: 60s
       retries: 3
-    restart: unless-stopped
-
-  # Worker service — scheduled background jobs (storage measurement + tenant
-  # trial/health crons in platform mode).
-  worker:
-    image: ghcr.io/${DEPLOY_IMAGE_OWNER:-secondlayer-labs}/secondlayer-worker:${DEPLOY_IMAGE_TAG:-latest}
-    build:
-      context: ../..
-      dockerfile: docker/Dockerfile
-      target: worker
-    environment:
-      INSTANCE_MODE: ${INSTANCE_MODE:-platform}
-      # Overridable so split prod can BLANK it (`DATABASE_URL=` in .env) — then a
-      # missing SOURCE_/TARGET_ var fails loud via DEFAULT_URL instead of silently
-      # collapsing back to one DB. The LISTEN/NOTIFY listener is split-aware (binds
-      # SOURCE/TARGET per channel via queue/listener.ts), so blanking is safe.
-      # `-` (not `:-`) keeps an explicit empty value; unset → single-DB default.
-      DATABASE_URL: ${DATABASE_URL:-}
-      # Source/target split (see docs/ops/SCHEMA_SPLIT.md): unset → both resolve to
-      # DATABASE_URL (single DB, no behavior change). Set at cutover.
-      SOURCE_DATABASE_URL: ${SOURCE_DATABASE_URL:-}
-      TARGET_DATABASE_URL: ${TARGET_DATABASE_URL:-}
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
-      LOG_LEVEL: ${LOG_LEVEL:-info}
-      NODE_ENV: production
-      STACKS_NETWORK: ${STACKS_NETWORK:-mainnet}
-      NETWORKS: ${NETWORKS:-mainnet}
-      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
-      SECONDLAYER_SECRETS_KEY: ${SECONDLAYER_SECRETS_KEY:?set SECONDLAYER_SECRETS_KEY}
-      # The spend-cap and balance-alert crons send email — same passthrough
-      # the api service uses. Unset RESEND_API_KEY → every alert job skips
-      # sending and logs a warning, never throws.
-      RESEND_API_KEY: ${RESEND_API_KEY:-}
-      EMAIL_FROM: ${EMAIL_FROM:-secondlayer <noreply@secondlayer.tools>}
-      # Feedback-ticket classifier (shared classify). Unset → offline rules:
-      # undecided tickets route to human with no model answers stored.
-      CLASSIFIER: ${CLASSIFIER:-}
-      CLASSIFIER_MODEL: ${CLASSIFIER_MODEL:-}
-      AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
-      KEV_URL: ${KEV_URL:-}
-      KEV_API_KEY: ${KEV_API_KEY:-}
-      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
-      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-      postgres-platform:
-        condition: service_healthy
     restart: unless-stopped
 
 volumes:

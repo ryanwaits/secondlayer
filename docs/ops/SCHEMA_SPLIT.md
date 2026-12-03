@@ -39,7 +39,7 @@ them on SOURCE avoids cross-DB reads.
 
 ## TARGET (control plane)
 
-Written by `api`, `worker`, `subgraph-processor`.
+Written by `api`, `subgraph-processor`.
 
 - Accounts/auth/billing: `instances`, `accounts`, `api_keys`, `sessions`, `magic_links`, `cli_device_logins`,
   `oauth_clients`, `oauth_requests`, `oauth_codes`, `oauth_grants`,

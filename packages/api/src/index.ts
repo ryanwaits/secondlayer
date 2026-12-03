@@ -10,6 +10,7 @@ import {
 	resolveInstanceToken,
 	resolveListenHost,
 } from "./instance-bind.ts";
+import { startPlatformJobs } from "./jobs/start-jobs.ts";
 import { startSubgraphCache, stopSubgraphCache } from "./routes/subgraphs.ts";
 import { startStreamsTipInvalidationListener } from "./streams/tip.ts";
 
@@ -102,6 +103,8 @@ const server = Bun.serve({
 	idleTimeout: 90,
 });
 
+const stopPlatformJobs = mode === "platform" ? startPlatformJobs() : null;
+
 let stopping = false;
 const shutdown = async () => {
 	if (stopping) return;
@@ -113,7 +116,7 @@ const shutdown = async () => {
 	// long-poll) into a 500 on each deploy. Long-polls are told to answer now,
 	// otherwise they would hold stop() open past the container's grace period.
 	drainLongPolls();
-	await server.stop();
+	await Promise.all([server.stop(), stopPlatformJobs?.()]);
 	await stopSubgraphCache();
 	await closeDb();
 	logger.info("API service stopped");

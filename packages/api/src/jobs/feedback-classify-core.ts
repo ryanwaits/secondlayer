@@ -158,7 +158,7 @@ export const CHAIN_EVIDENCE_MIN = 0.5;
  *   1. bun scripts/ops/feedback-queue.ts --status classified --since 30 --jsonl > feedback-label.jsonl
  *   2. a human fills labels.kind on >= 50 lines
  *   3. bun scripts/ops/classifier-compare.ts --questions
- *      packages/worker/src/jobs/feedback-classify-core.ts#FEEDBACK_QUESTIONS
+ *      packages/api/src/jobs/feedback-classify-core.ts#FEEDBACK_QUESTIONS
  *      --input feedback-label.jsonl --providers jev,kev,clef
  *   4. go if kind agreement >= 0.85 at the provider's KIND_CONFIDENCE_MIN.
  * Flip in its own commit quoting the numbers (and update the
