@@ -531,10 +531,10 @@ export default function PricingPage() {
 								a: (
 									<>
 										Every charge stops. Reads past your free {FREE_ROWS_LABEL}{" "}
-										answer <code>402 spend_cap_reached</code>, and your stack
-										stops within minutes, so webhooks pause and subgraphs stop
-										indexing until the next month or until you raise the cap.
-										That&apos;s the tradeoff of a hard cap.
+										answer <code>402 spend_cap_reached</code>, webhooks hold
+										their deliveries and your stack stops within minutes, so
+										subgraphs stop indexing until the next month or until you
+										raise the cap. That&apos;s the tradeoff of a hard cap.
 									</>
 								),
 							},

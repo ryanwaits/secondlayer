@@ -451,7 +451,7 @@ export default function WebhooksPage() {
 							},
 							{
 								q: "Do I pay for retries?",
-								a: `No. You pay ${usd(WEBHOOK_USD_PER_M)} per 1M events delivered, plus your hosted stack while it runs. Retries, and the rows we read to match your triggers, are never billed.`,
+								a: `No. You pay ${usd(WEBHOOK_USD_PER_M)} per 1M events delivered, with no stack and no minimum. Retries, and the rows we read to match your triggers, are never billed.`,
 							},
 							{
 								q: "How do I know a delivery came from you?",

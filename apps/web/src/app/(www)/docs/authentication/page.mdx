@@ -117,10 +117,10 @@ Set the cap and the alerts on [your credits page](https://www.secondlayer.tools/
 | Cap | Counts the credits you spend this month |
 | No cap set | The prepaid balance is the only limit |
 | 80% of the cap | An email, once a month |
-| The cap | Reads past your free 1M rows answer `402`, archive fetches stop, and the stack stops within minutes: webhooks stop delivering, subgraphs stop indexing, until next month |
+| The cap | Reads past your free 1M rows answer `402`, archive fetches stop, webhook deliveries are held, and the stack stops within minutes so subgraphs stop indexing, until next month |
 | A zero balance | The same stop, with webhook events held; it starts again on top-up |
 
-Raise the cap and reads resume; the stack is back within 5 minutes. A hard cap is the tradeoff: past it, your server stops hearing about the chain.
+Raise the cap and reads resume; deliveries and the stack are back within 5 minutes. A hard cap is the tradeoff: past it, your server stops hearing about the chain.
 
 ### Balance Alerts
 
@@ -165,7 +165,7 @@ secondlayer credits balance
 
 export const agent = `
 - Hosted: set SECONDLAYER_API_URL=https://api.secondlayer.tools and SECONDLAYER_API_KEY (sk-sl_*), sent as a Bearer token. Never put it in INSTANCE_TOKEN.
-- 402 insufficient_credits: empty balance. 402 spend_cap_reached: monthly cap hit. Both stop the hosted stack.
+- 402 insufficient_credits: empty balance. 402 spend_cap_reached: monthly cap hit. Both hold webhook deliveries and stop the hosted stack.
 - 402 key_spend_cap_reached: this key's own monthly cap hit; other keys keep working. 403 on a write: the key is read-only (scope).
 - Webhooks need no stack and have no minimum. A stopped stack answers subgraph reads empty until a write or ?wake=1.
 - Rotating a key revokes the old secret at once (401 KEY_REVOKED).

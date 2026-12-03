@@ -51,8 +51,8 @@ const INTRO = `# Secondlayer: instant data for apps on Bitcoin
   15 minutes) and bills storage only. A write starts it again, and so does a
   read with ?wake=1. Subgraph reads on a stopped stack answer empty.
 - The monthly spend cap covers every charge. At the cap, reads past the free
-  rows answer 402 spend_cap_reached, the stack stops and webhooks stop
-  delivering until the next month or a raised cap.
+  rows answer 402 spend_cap_reached, webhook deliveries are held and the stack
+  stops until the next month or a raised cap.
 - Reads of your own subgraph tables cost $10 per 1M after the first 100,000
   each month, whatever the page size. A stream counts once each time it sends
   new rows. Reads from the dashboard are free.
