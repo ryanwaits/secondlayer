@@ -22,6 +22,10 @@ A handler that throws now fails the test with `HANDLER_ERROR` and the message, i
 
 ## Hosted — December 2026
 
+### The dashboard drops insights, push and the app shell
+
+The hosted dashboard no longer shows insights, sends push notifications, or installs as a phone app. Account pages use the same responsive layout at every width. The updates newsletter is retired, and the `secondlayer` skill no longer includes `dash`.
+
 ### A stopped stack bills storage
 
 A stopped hosted stack keeps its tables, so it now bills storage (GB-day) for them while the memory charge still stops. Subgraph reads made after `secondlayer login` now meter like reads made with an account key. A hosted stack at your spend cap now answers `402` with `spend_cap_reached`.

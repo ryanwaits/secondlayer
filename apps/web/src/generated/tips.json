@@ -9078,6 +9078,69 @@
 			"route": "/docs/sdk",
 			"anchor": "t-FactoryScope"
 		},
+		"fetchSubgraphTestEvents": {
+			"kind": "method",
+			"summary": "Read the Index rows each subgraph source would match.",
+			"sig": "fetchSubgraphTestEvents(input: FetchSubgraphTestEventsInput): Promise<FetchSubgraphTestEventsResult>",
+			"route": "/docs/sdk",
+			"anchor": "m-fetchSubgraphTestEvents"
+		},
+		"FetchSubgraphTestEventsInput": {
+			"kind": "type",
+			"summary": "Input for fetchSubgraphTestEvents.",
+			"fields": [
+				{
+					"name": "index",
+					"type": "TestIndexClient"
+				},
+				{
+					"name": "sources",
+					"type": "Record<string, SubgraphTestSource>"
+				},
+				{
+					"name": "fromHeight",
+					"type": "number"
+				},
+				{
+					"name": "toHeight",
+					"type": "number"
+				},
+				{
+					"name": "limit",
+					"type": "number"
+				},
+				{
+					"name": "recent",
+					"type": "number"
+				},
+				{
+					"name": "onFetch",
+					"type": "(source: string, label: string) => void"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-FetchSubgraphTestEventsInput"
+		},
+		"FetchSubgraphTestEventsResult": {
+			"kind": "type",
+			"summary": "Events per source in chain order, plus the sources that were skipped.",
+			"fields": [
+				{
+					"name": "events",
+					"type": "Record<string, IndexTestRow[]>"
+				},
+				{
+					"name": "skipped",
+					"type": "SkippedSource[]"
+				},
+				{
+					"name": "sourcesTested",
+					"type": "number"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-FetchSubgraphTestEventsResult"
+		},
 		"filterFieldsByType": {
 			"kind": "method",
 			"summary": "Lists the fields each source filter type accepts.",
@@ -9187,6 +9250,34 @@
 			"sig": "generateSubgraphSQL(def: SubgraphDefinition, schemaNameOverride?: string): GeneratedSQL",
 			"route": "/docs/sdk",
 			"anchor": "m-generateSubgraphSQL"
+		},
+		"HandlerError": {
+			"kind": "type",
+			"summary": "A handler exception captured during a test or probe run.",
+			"fields": [
+				{
+					"name": "source",
+					"type": "string"
+				},
+				{
+					"name": "txId",
+					"type": "string"
+				},
+				{
+					"name": "blockHeight",
+					"type": "number"
+				},
+				{
+					"name": "error",
+					"type": "string"
+				},
+				{
+					"name": "stack",
+					"type": "string"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-HandlerError"
 		},
 		"HandlerFinding": {
 			"kind": "type",
@@ -9341,6 +9432,13 @@
 			"route": "/docs/sdk",
 			"anchor": "t-IndexEventRow"
 		},
+		"indexEventTypeFor": {
+			"kind": "method",
+			"summary": "Index event type for a source, or null when unlistable.",
+			"sig": "indexEventTypeFor(filter: { type: string }): …",
+			"route": "/docs/sdk",
+			"anchor": "m-indexEventTypeFor"
+		},
 		"InferColumnType": {
 			"kind": "type",
 			"summary": "Infer TS type for a single column definition, respecting nullable",
@@ -9404,6 +9502,13 @@
 			"sig": "loadDeterministicDefinition(handlerCode: string): Promise<SubgraphDefinition>",
 			"route": "/docs/sdk",
 			"anchor": "m-loadDeterministicDefinition"
+		},
+		"new SourceReadError": {
+			"kind": "method",
+			"summary": "A source read failed; cause is the SDK error.",
+			"sig": "new SourceReadError(source: string, cause: unknown)",
+			"route": "/docs/sdk",
+			"anchor": "m-SourceReadError"
 		},
 		"NftTransferFilter": {
 			"kind": "type",
@@ -9638,6 +9743,14 @@
 				{
 					"name": "firstEventKeys",
 					"type": "string[]"
+				},
+				{
+					"name": "code",
+					"type": "\"HANDLER_ERROR\""
+				},
+				{
+					"name": "errors",
+					"type": "HandlerError[]"
 				}
 			],
 			"route": "/docs/sdk",
@@ -9792,6 +9905,36 @@
 			],
 			"route": "/docs/sdk",
 			"anchor": "t-RunSubgraphTestInput"
+		},
+		"SkippedSource": {
+			"kind": "type",
+			"summary": "A source the fetcher did not read, with the reason.",
+			"fields": [
+				{
+					"name": "source",
+					"type": "string"
+				},
+				{
+					"name": "reason",
+					"type": "string"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-SkippedSource"
+		},
+		"skipReason": {
+			"kind": "method",
+			"summary": "Why a source cannot be read from Index.",
+			"sig": "skipReason(name: string, filter: { type: string }): string",
+			"route": "/docs/sdk",
+			"anchor": "m-skipReason"
+		},
+		"SourceReadError": {
+			"kind": "method",
+			"summary": "A source read failed; cause is the SDK error.",
+			"sig": "new SourceReadError(source: string, cause: unknown)",
+			"route": "/docs/sdk",
+			"anchor": "m-SourceReadError"
 		},
 		"SparseProbeTarget": {
 			"kind": "type",
@@ -10024,7 +10167,7 @@
 					"type": "EventTrace[]"
 				}
 			],
-			"more": 1,
+			"more": 2,
 			"route": "/docs/sdk",
 			"anchor": "t-SubgraphTestResult"
 		},
@@ -10140,6 +10283,22 @@
 			"route": "/docs/sdk",
 			"anchor": "t-TableDiff"
 		},
+		"TestIndexClient": {
+			"kind": "type",
+			"summary": "The slice of the Index SDK client the fetcher calls.",
+			"fields": [
+				{
+					"name": "events",
+					"type": "…"
+				},
+				{
+					"name": "contractCalls",
+					"type": "…"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-TestIndexClient"
+		},
 		"TestSubgraphContext": {
 			"kind": "type",
 			"summary": "An in-memory subgraph context for tests.",
@@ -10157,6 +10316,10 @@
 					"type": "…"
 				},
 				{
+					"name": "setBlock",
+					"type": "…"
+				},
+				{
 					"name": "pendingInsertsSince",
 					"type": "…"
 				},
@@ -10171,13 +10334,9 @@
 				{
 					"name": "block",
 					"type": "…"
-				},
-				{
-					"name": "client",
-					"type": "ErasedChainReadClient"
 				}
 			],
-			"more": 7,
+			"more": 8,
 			"route": "/docs/sdk",
 			"anchor": "t-TestSubgraphContext"
 		},
@@ -10191,7 +10350,7 @@
 		"toHandlerPayload": {
 			"kind": "method",
 			"summary": "Map an Index event row onto the payload shape a handler expects.",
-			"sig": "toHandlerPayload(_filter: { type: string } | undefined, row: IndexEventRow): Record<string, unknown>",
+			"sig": "toHandlerPayload(filter: …, row: IndexEventRow): Record<string, unknown>",
 			"route": "/docs/sdk",
 			"anchor": "m-toHandlerPayload"
 		},
@@ -12541,46 +12700,6 @@
 				"summary": "Moves dead events back to pending with their attempt counts reset, at live priority.",
 				"route": "/docs/api-reference",
 				"anchor": "requeue-dead-webhook-events"
-			}
-		},
-		{
-			"path": "/api/insights",
-			"method": "GET",
-			"tip": {
-				"kind": "endpoint",
-				"summary": "Ranked findings about this instance's webhooks and subgraphs: losing events first, then about to fail, then costing money, then recently recovered.",
-				"route": "/docs/api-reference",
-				"anchor": "list-insights"
-			}
-		},
-		{
-			"path": "/api/insights/{id}/dismiss",
-			"method": "POST",
-			"tip": {
-				"kind": "endpoint",
-				"summary": "Hides this incident.",
-				"route": "/docs/api-reference",
-				"anchor": "dismiss-insight"
-			}
-		},
-		{
-			"path": "/api/insights/{id}/snooze",
-			"method": "POST",
-			"tip": {
-				"kind": "endpoint",
-				"summary": "Hides this insight until the time you give, at most 7 days ahead.",
-				"route": "/docs/api-reference",
-				"anchor": "snooze-insight"
-			}
-		},
-		{
-			"path": "/api/insights/{id}/expected",
-			"method": "POST",
-			"tip": {
-				"kind": "endpoint",
-				"summary": "Mutes this rule for this resource, including future incidents, until you remove the mute.",
-				"route": "/docs/api-reference",
-				"anchor": "mark-insight-expected"
 			}
 		},
 		{

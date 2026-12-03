@@ -789,41 +789,6 @@
 				"anchor": "requeue-dead-webhook-events",
 				"method": "POST",
 				"title": "Requeue dead events in bulk"
-			},
-			{
-				"anchor": "list-insights",
-				"method": "GET",
-				"title": "List insights"
-			},
-			{
-				"anchor": "dismiss-insight",
-				"method": "POST",
-				"title": "Dismiss an insight"
-			},
-			{
-				"anchor": "undismiss-insight",
-				"method": "DELETE",
-				"title": "Undo dismissing an insight"
-			},
-			{
-				"anchor": "snooze-insight",
-				"method": "POST",
-				"title": "Snooze an insight until a time"
-			},
-			{
-				"anchor": "unsnooze-insight",
-				"method": "DELETE",
-				"title": "Remove an insight's snooze"
-			},
-			{
-				"anchor": "mark-insight-expected",
-				"method": "POST",
-				"title": "Mark an insight expected"
-			},
-			{
-				"anchor": "unmark-insight-expected",
-				"method": "DELETE",
-				"title": "Unmark an insight as expected"
 			}
 		]
 	},
