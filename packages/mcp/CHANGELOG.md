@@ -1,5 +1,21 @@
 # @secondlayer/mcp
 
+## 12.1.0
+
+### Minor Changes
+
+- 72c3f1c: The hosted MCP server (`api.secondlayer.tools/mcp`) now serves `subgraphs_list`, `subgraphs_status`, `subgraphs_query`, `webhooks_list` and `webhooks_deliveries`, read-only, with browser sign-in or an account key. Hosted reads never start a stopped stack. `subgraphs_test` and `subgraphs_deploy` stay on the local server.
+
+### Patch Changes
+
+- Updated dependencies [b908b4a]
+- Updated dependencies [142e82c]
+- Updated dependencies [e8bd9bf]
+- Updated dependencies [1fe93fb]
+  - @secondlayer/shared@23.0.0
+  - @secondlayer/subgraphs@8.4.0
+  - @secondlayer/sdk@20.6.1
+
 ## 12.0.2
 
 ### Patch Changes

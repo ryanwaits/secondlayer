@@ -1,5 +1,16 @@
 # @secondlayer/shared
 
+## 23.0.0
+
+### Major Changes
+
+- b908b4a: `INSTANCE_MODE` is strictly `oss` or `platform`. The `archive` alias is gone and resolves to `oss` like any other unknown value. `getDeclaredInstanceMode`, `DeclaredInstanceMode` and `isMeteredReads` are removed (and the `METERED_READS` override with them); use `getInstanceMode` and `isPlatformMode`.
+
+### Minor Changes
+
+- 142e82c: `resealSecret(envelope, fromKeyHex, toKeyHex)` moves a sealed secret from one `SECONDLAYER_SECRETS_KEY` to another without returning the plaintext.
+- e8bd9bf: `SHARED_WEBHOOK_STACK=true` replaces `TESTNET_WEBHOOK_STACK`. New `isSharedWebhookStack()`; `isTestnetWebhookStack()` is now a shared stack whose `STACKS_NETWORK` is `testnet`, and `isWebhookAccountScoped()` covers every shared stack.
+
 ## 22.1.0
 
 ### Minor Changes

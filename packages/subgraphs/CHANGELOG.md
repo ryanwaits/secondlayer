@@ -1,5 +1,18 @@
 # @secondlayer/subgraphs
 
+## 8.4.0
+
+### Minor Changes
+
+- 1fe93fb: On a shared webhook stack (`SHARED_WEBHOOK_STACK=true`) the emitter meters each delivery to the webhook's own account and applies per-account limits from the host: an account out of credits or at its spend cap is held, and every other account gets at most its tier's deliveries in flight and per second. `recordDelivery` takes the account id.
+
+### Patch Changes
+
+- Updated dependencies [b908b4a]
+- Updated dependencies [142e82c]
+- Updated dependencies [e8bd9bf]
+  - @secondlayer/shared@23.0.0
+
 ## 8.3.0
 
 ### Minor Changes

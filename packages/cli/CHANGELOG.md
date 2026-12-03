@@ -1,5 +1,17 @@
 # @secondlayer/cli
 
+## 24.4.1
+
+### Patch Changes
+
+- Updated dependencies [b908b4a]
+- Updated dependencies [142e82c]
+- Updated dependencies [e8bd9bf]
+- Updated dependencies [1fe93fb]
+  - @secondlayer/shared@23.0.0
+  - @secondlayer/subgraphs@8.4.0
+  - @secondlayer/sdk@20.6.1
+
 ## 24.4.0
 
 ### Minor Changes
