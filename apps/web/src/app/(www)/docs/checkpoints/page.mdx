@@ -31,7 +31,7 @@ await index.events.consume({
 
 <Pick name="event" default="ft_transfer" />
 
-- `fromCursor` is `null` on the first run, and `fromHeight: 0` backfills as far as your instance holds. Older history is [restored from the archive](tip "History older than your instance holds, fetched from the signed archive with prepaid credits."), metered.
+- `fromCursor` is `null` on the first run, and `fromHeight: 0` backfills as far as your instance holds. Older history is [restored from the archive](tip "History older than your instance holds, fetched from the signed archive at no charge."), free.
 - A reorg rewinds the cursor to the fork point and fires `onReorg`. Delete inclusive of the fork block: [Reorgs](/docs/reorgs).
 - Fold running balances in a sink's `onRollback`: [Sinks](/docs/sinks#rollback-is-height-stamped).
 - Where to run it: [Deploy](/docs/deploy).

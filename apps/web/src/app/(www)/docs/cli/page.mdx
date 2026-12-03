@@ -86,7 +86,7 @@ secondlayer observer --mode indexer
 | `verify block <height\|index_block_hash>` | Proves one block from the checkpoint built into the CLI. Flags `--node`, `--checkpoint`, `--rows`, `--json`; exit `0` proven, `1` broken link, `2` could not check. [Verify](/docs/verification#check-a-block) |
 | `verify subgraph <name> --replay` | Recomputes a `state` subgraph from proven blocks and compares served rows; `--from`/`--to` narrow it. [Check rows](/docs/subgraphs#check-rows) |
 
-A node that fails to deliver a block leaves a gap on `signer-shared`: `secondlayer repair` fetches it with [credits](/docs/authentication#archive-fetches). The stanza: [Connect your node](/docs/self-host#connect-your-node).
+A node that fails to deliver a block leaves a gap on `signer-shared`: `secondlayer repair` fetches it from the [archive](/docs/archive), free. The stanza: [Connect your node](/docs/self-host#connect-your-node).
 
 ## Scaffold from a contract
 

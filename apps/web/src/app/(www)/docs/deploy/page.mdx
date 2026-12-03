@@ -127,7 +127,7 @@ WantedBy=multi-user.target
 | Setting | Rule |
 | --- | --- |
 | `DATABASE_URL` | The consumer's own Postgres, separate from the instance's. Keep it in the same region or compose file: one transaction per batch, so round-trip latency sets the backfill ceiling. Use a managed instance to skip owning backups |
-| `fromHeight: 0` | Reaches as far back as your instance holds. Extending it below its bootstrap floor is metered [credits](/docs/authentication#archive-fetches); history it already has costs nothing |
+| `fromHeight: 0` | Reaches as far back as your instance holds. Extending it below its bootstrap floor is a free [archive](/docs/archive) backfill; history it already has costs nothing |
 
 export const agent = `
 - A consume() loop needs: a Dockerfile, a /health route bound to PORT, and a SIGTERM handler. Pick the matching recipe (Railway, Render, Fly, Docker, systemd).

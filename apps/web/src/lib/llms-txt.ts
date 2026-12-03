@@ -56,7 +56,7 @@ const INTRO = `# Secondlayer: instant data for apps on Bitcoin
 - Reads of your own subgraph tables cost $10 per 1M after the first 100,000
   each month, whatever the page size. A stream counts once each time it sends
   new rows. Reads from the dashboard are free.
-- Self-host is unmetered. Only archive restore and backfill off our R2 is metered.
+- Self-host is unmetered. Archive restore and backfill are free; state writes need the Contract state plan.
 
 ## Hosted subgraphs
 - Hostable sources: event filters (including the five contract state types) and
