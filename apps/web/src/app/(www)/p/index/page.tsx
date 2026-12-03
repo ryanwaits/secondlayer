@@ -464,8 +464,8 @@ export default async function IndexPage() {
 						<Eyebrow noun="Decoded datasets" />
 						<h2>Data you can't get anywhere else on Stacks</h2>
 						<p className="lede">
-							Same rows, same price as any other event. Each one says exactly
-							what it covers.
+							Metered like any other event while you build. Each one says
+							exactly what it covers.
 						</p>
 					</div>
 					<div className="decodes">

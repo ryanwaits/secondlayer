@@ -205,7 +205,9 @@ export function HomeView() {
 					<div className="sec-head">
 						<Eyebrow noun="Datasets" />
 						<h2>Data you can't get anywhere else on Stacks.</h2>
-						<p className="lede">Same rows, same price as everything else.</p>
+						<p className="lede">
+							Metered like every other row while you build.
+						</p>
 					</div>
 					<div className="next-cols">
 						<div className="next-col">
