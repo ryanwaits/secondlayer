@@ -1,5 +1,12 @@
 # @secondlayer/indexer
 
+## 1.17.19
+
+### Patch Changes
+
+- Updated dependencies [3637efd]
+  - @secondlayer/shared@22.0.0
+
 ## 1.17.18
 
 ### Patch Changes

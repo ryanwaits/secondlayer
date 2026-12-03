@@ -1,5 +1,14 @@
 # @secondlayer/mcp
 
+## 12.0.1
+
+### Patch Changes
+
+- Updated dependencies [3637efd]
+  - @secondlayer/shared@22.0.0
+  - @secondlayer/sdk@20.5.6
+  - @secondlayer/subgraphs@8.2.1
+
 ## 12.0.0
 
 ### Major Changes

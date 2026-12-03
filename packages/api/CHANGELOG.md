@@ -1,5 +1,17 @@
 # @secondlayer/api
 
+## 1.64.39
+
+### Patch Changes
+
+- Updated dependencies [3637efd]
+  - @secondlayer/shared@22.0.0
+  - @secondlayer/sdk@20.5.6
+  - @secondlayer/subgraphs@8.2.1
+  - @secondlayer/indexer@1.17.19
+  - @secondlayer/mcp@12.0.1
+  - @secondlayer/platform@0.10.45
+
 ## 1.64.38
 
 ### Patch Changes

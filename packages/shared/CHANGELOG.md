@@ -1,5 +1,11 @@
 # @secondlayer/shared
 
+## 22.0.0
+
+### Major Changes
+
+- 3637efd: Removed the `./insights`, `./insights/thresholds` and `./schemas/insights` exports from `@secondlayer/shared`. The webhook doctor thresholds now live at `@secondlayer/shared/webhooks/thresholds`. The subgraphs runtime no longer runs the insights loop.
+
 ## 21.0.4
 
 ### Patch Changes

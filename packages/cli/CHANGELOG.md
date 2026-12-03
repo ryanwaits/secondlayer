@@ -1,5 +1,15 @@
 # @secondlayer/cli
 
+## 24.3.1
+
+### Patch Changes
+
+- 3637efd: The `secondlayer` skill drops `dash` and the generated reference prose. It points at the docs pages and package `AGENTS.md` files instead.
+- Updated dependencies [3637efd]
+  - @secondlayer/shared@22.0.0
+  - @secondlayer/sdk@20.5.6
+  - @secondlayer/subgraphs@8.2.1
+
 ## 24.3.0
 
 ### Minor Changes
