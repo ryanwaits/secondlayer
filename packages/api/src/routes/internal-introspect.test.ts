@@ -1,8 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { creditCredits } from "@secondlayer/platform/db/queries/account-credits";
+import {
+	OAUTH_ACCESS_PREFIX,
+	hashOauthSecret,
+	registerOauthClient,
+} from "@secondlayer/platform/db/queries/oauth";
 import { getDb } from "@secondlayer/shared/db";
 import { Hono } from "hono";
 import { generateApiKey, generateSessionToken } from "../auth/keys.ts";
+import { signMcpProof } from "../auth/mcp-proof.ts";
 import { errorHandler } from "../middleware/error.ts";
 import introspectRouter from "./internal-introspect.ts";
 
@@ -24,6 +30,10 @@ afterAll(async () => {
 	for (const id of seededAccountIds) {
 		await db.deleteFrom("accounts").where("id", "=", id).execute();
 	}
+	await db
+		.deleteFrom("oauth_clients")
+		.where("name", "=", "Introspect test")
+		.execute();
 });
 
 function app() {
@@ -39,19 +49,75 @@ interface IntrospectBody {
 	credits_ok: boolean;
 	credits_stop_reason: string | null;
 	scopes: string[];
+	read_only: boolean;
+	account_id: string;
+	account_tier: string;
+	error?: string;
 }
 
-async function introspect(key: string) {
+async function introspect(key: string, mcpProof?: string | null) {
 	const res = await app().request("/internal/keys/introspect", {
 		method: "POST",
 		headers: {
 			authorization: `Bearer ${HOST_KEY}`,
 			"content-type": "application/json",
 		},
-		body: JSON.stringify({ key }),
+		body: JSON.stringify(
+			mcpProof === undefined ? { key } : { key, mcp_proof: mcpProof },
+		),
 	});
 	return { status: res.status, body: (await res.json()) as IntrospectBody };
 }
+
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+async function seedOauthToken(
+	opts: {
+		funded?: boolean;
+		accountTier?: "standard" | "production";
+		expired?: boolean;
+	} = {},
+) {
+	const account = await db
+		.insertInto("accounts")
+		.values({
+			email: `introspect-${crypto.randomUUID()}@test.local`,
+			account_tier: opts.accountTier ?? "standard",
+		})
+		.returning("id")
+		.executeTakeFirstOrThrow();
+	seededAccountIds.push(account.id);
+	if (opts.funded ?? true) await creditCredits(db, account.id, 5_000_000n);
+	const client = await registerOauthClient(db, {
+		name: "Introspect test",
+		redirectUris: ["http://127.0.0.1:53682/callback"],
+		ip: null,
+	});
+	const grant = await db
+		.insertInto("oauth_grants")
+		.values({
+			account_id: account.id,
+			client_id: client.id,
+			scope: "mcp",
+			resource: "https://api.secondlayer.tools/mcp",
+		})
+		.returning("id")
+		.executeTakeFirstOrThrow();
+	const token = `${OAUTH_ACCESS_PREFIX}${crypto.randomUUID()}`;
+	await db
+		.insertInto("oauth_tokens")
+		.values({
+			token_hash: hashOauthSecret(token),
+			grant_id: grant.id,
+			kind: "access",
+			expires_at: new Date(Date.now() + (opts.expired ? -1 : 1) * 3_600_000),
+		})
+		.execute();
+	return { token, accountId: account.id };
+}
+
+const proofFor = (token: string, at = nowSeconds()) =>
+	signMcpProof(token, at) ?? "";
 
 async function seedSession(kind: "web" | "cli", funded: boolean) {
 	const account = await db
@@ -207,6 +273,73 @@ describe.skipIf(!HAS_DB)("POST /internal/keys/introspect", () => {
 		const { body } = await introspect(await seedSession("cli", false));
 		expect(body.credits_ok).toBe(false);
 		expect(body.credits_stop_reason).toBe("credits");
+	});
+
+	test("a key is never read-only by proof and ignores one", async () => {
+		const { raw } = await seedKey({});
+		const { status, body } = await introspect(raw, proofFor(raw));
+		expect(status).toBe(200);
+		expect(body.read_only).toBe(false);
+		expect(body.scopes).toEqual(["read", "write", "keys"]);
+	});
+
+	test("an OAuth token with a fresh MCP proof resolves read-only and metered", async () => {
+		const { token, accountId } = await seedOauthToken({
+			accountTier: "production",
+		});
+		const { status, body } = await introspect(token, proofFor(token));
+		expect(status).toBe(200);
+		expect(body).toMatchObject({
+			account_id: accountId,
+			credits_ok: true,
+			credits_stop_reason: null,
+			api_key_id: null,
+			meter_reads: true,
+			read_only: true,
+			scopes: ["read"],
+			account_tier: "production",
+		});
+	});
+
+	test("an OAuth token keeps its account's credits stop reason", async () => {
+		const { token } = await seedOauthToken({ funded: false });
+		const { body } = await introspect(token, proofFor(token));
+		expect(body.credits_ok).toBe(false);
+		expect(body.credits_stop_reason).toBe("credits");
+	});
+
+	test("an OAuth token without a proof is refused", async () => {
+		const { token } = await seedOauthToken();
+		for (const proof of [undefined, null, ""]) {
+			const { status, body } = await introspect(token, proof);
+			expect(status, String(proof)).toBe(401);
+			expect(body.error).toBe("invalid_key");
+		}
+	});
+
+	test("an OAuth token with a stale or future proof is refused", async () => {
+		const { token } = await seedOauthToken();
+		for (const at of [nowSeconds() - 61, nowSeconds() + 120]) {
+			expect((await introspect(token, proofFor(token, at))).status).toBe(401);
+		}
+	});
+
+	test("an OAuth token with a tampered proof is refused", async () => {
+		const { token } = await seedOauthToken();
+		const proof = proofFor(token);
+		const tampered = `${proof.slice(0, -1)}${proof.endsWith("0") ? "1" : "0"}`;
+		expect((await introspect(token, tampered)).status).toBe(401);
+	});
+
+	test("a proof minted for one OAuth token is refused with another", async () => {
+		const a = await seedOauthToken();
+		const b = await seedOauthToken();
+		expect((await introspect(b.token, proofFor(a.token))).status).toBe(401);
+	});
+
+	test("an expired OAuth token is refused even with a valid proof", async () => {
+		const { token } = await seedOauthToken({ expired: true });
+		expect((await introspect(token, proofFor(token))).status).toBe(401);
 	});
 
 	test("a sessions row rejects an unknown kind", async () => {

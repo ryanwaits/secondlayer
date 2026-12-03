@@ -13,6 +13,10 @@
  */
 
 import { getCreditsStatus } from "@secondlayer/platform/db/queries/account-credits";
+import {
+	OAUTH_ACCESS_PREFIX,
+	resolveOauthAccessToken,
+} from "@secondlayer/platform/db/queries/oauth";
 import { type ApiKeyScope, getDb } from "@secondlayer/shared/db";
 import {
 	KEY_SCOPE_PRESETS,
@@ -26,6 +30,7 @@ import {
 import { Hono } from "hono";
 import { liveKeyWhere } from "../auth/key-state.ts";
 import { hashToken } from "../auth/keys.ts";
+import { verifyMcpProof } from "../auth/mcp-proof.ts";
 import { lookupSession } from "../auth/session.ts";
 import { InvalidJSONError } from "../middleware/error.ts";
 import { bearerToken, workloadHostKeyMatches } from "./internal-meters.ts";
@@ -44,16 +49,21 @@ app.post("/", async (c) => {
 	const body = await c.req.json().catch(() => {
 		throw new InvalidJSONError();
 	});
-	const presented =
+	const fields =
 		typeof body === "object" && body !== null
-			? (body as Record<string, unknown>).key
-			: undefined;
+			? (body as Record<string, unknown>)
+			: {};
+	const presented = fields.key;
 	if (
 		typeof presented !== "string" ||
-		!(presented.startsWith("sk-sl_") || presented.startsWith("ss-sl_"))
+		!(
+			presented.startsWith("sk-sl_") ||
+			presented.startsWith("ss-sl_") ||
+			presented.startsWith(OAUTH_ACCESS_PREFIX)
+		)
 	) {
 		throw new ValidationError(
-			'body must be { key: "sk-sl_..." or "ss-sl_..." }',
+			'body must be { key: "sk-sl_..." or "ss-sl_..." } or { key: "oat-sl_...", mcp_proof: "..." }',
 		);
 	}
 
@@ -63,8 +73,21 @@ app.post("/", async (c) => {
 	let meterReads: boolean;
 	let scopes: readonly ApiKeyScope[] = KEY_SCOPE_PRESETS.admin;
 	let keyCapCents: number | null = null;
+	let readOnly = false;
 
-	if (presented.startsWith("ss-sl_")) {
+	if (presented.startsWith(OAUTH_ACCESS_PREFIX)) {
+		if (!verifyMcpProof(presented, fields.mcp_proof)) {
+			return c.json({ error: "invalid_key" }, 401);
+		}
+		const grant = await resolveOauthAccessToken(db, presented);
+		if (!grant) {
+			return c.json({ error: "invalid_key" }, 401);
+		}
+		accountId = grant.accountId;
+		meterReads = true;
+		scopes = KEY_SCOPE_PRESETS["read-only"];
+		readOnly = true;
+	} else if (presented.startsWith("ss-sl_")) {
 		const lookup = await lookupSession(db, hashToken(presented));
 		if (lookup.status !== "ok") {
 			return c.json({ error: "invalid_key" }, 401);
@@ -125,6 +148,7 @@ app.post("/", async (c) => {
 				? "key_cap"
 				: null,
 		scopes,
+		read_only: readOnly,
 		account_tier: owner?.account_tier ?? "standard",
 	});
 });
