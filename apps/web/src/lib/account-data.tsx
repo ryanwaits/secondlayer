@@ -19,9 +19,6 @@ import {
 } from "./usage";
 import { clearWebhooksData } from "./webhooks-store";
 
-export const PACKS_USD = [10, 25, 50, 100] as const;
-export type PackUsd = (typeof PACKS_USD)[number];
-
 export function isTopupUsd(n: number): boolean {
 	return Number.isInteger(n) && n >= TOPUP_MIN_USD && n <= TOPUP_MAX_USD;
 }

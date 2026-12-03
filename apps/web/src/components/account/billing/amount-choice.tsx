@@ -1,9 +1,11 @@
 "use client";
 
-import { PACKS_USD, isTopupUsd } from "@/lib/account-data";
+import { isTopupUsd } from "@/lib/account-data";
+import { CREDIT_PACKS_USD } from "@/lib/prices";
 import { useId, useState } from "react";
 
-const isPack = (n: number) => (PACKS_USD as readonly number[]).includes(n);
+const isPack = (n: number) =>
+	(CREDIT_PACKS_USD as readonly number[]).includes(n);
 
 export function otherCellOn(draft: string | null, value: number): boolean {
 	if (draft === null) return !isPack(value);
@@ -39,7 +41,7 @@ export function AmountChoice({
 			<legend className="choice-legend">Amount</legend>
 			<div className="choice-wrap">
 				<div className="choice-row">
-					{PACKS_USD.map((usd) => (
+					{CREDIT_PACKS_USD.map((usd) => (
 						<label key={usd} className="choice-cell">
 							<input
 								type="radio"
