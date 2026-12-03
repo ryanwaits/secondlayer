@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { ArchiveDataset } from "@secondlayer/shared/archive/datasets";
 import { getDb } from "@secondlayer/shared/db";
 import { Hono, type MiddlewareHandler } from "hono";
+import { generateApiKey } from "../auth/keys.ts";
 import { createApiApp } from "../create-app.ts";
 import { errorHandler } from "../middleware/error.ts";
 import {
@@ -449,6 +450,41 @@ describe.skipIf(!HAS_DB)("mounted archive routes", () => {
 		const res = await mountedFetch();
 		expect(res.status).toBe(200);
 		const body = (await res.json()) as { urls: Array<{ url: string }> };
+		expect(body.urls).toHaveLength(1);
+	});
+
+	test("a read-scope key on a contract_state account fetches state_writes", async () => {
+		const owner = await db
+			.insertInto("accounts")
+			.values({
+				email: `archive-read-key-${crypto.randomUUID()}@example.test`,
+				ghost: false,
+				plan: "contract_state",
+			})
+			.returning("id")
+			.executeTakeFirstOrThrow();
+		accountIds.push(owner.id);
+		const accountId = owner.id;
+		const minted = generateApiKey();
+		await db
+			.insertInto("api_keys")
+			.values({
+				key_hash: minted.hash,
+				key_prefix: minted.prefix,
+				ip_address: "127.0.0.1",
+				account_id: accountId,
+				product: "account",
+				tier: "free",
+				scopes: ["read"],
+			})
+			.execute();
+
+		const res = await mountedFetch({ authorization: `Bearer ${minted.raw}` }, [
+			partitionPath("state_writes", 0, 50_000, "8000000000000001"),
+		]);
+
+		expect(res.status).toBe(200);
+		const body = (await res.json()) as { urls: unknown[] };
 		expect(body.urls).toHaveLength(1);
 	});
 

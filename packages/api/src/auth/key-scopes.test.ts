@@ -19,8 +19,8 @@ describe("requiredKeyScope", () => {
 		expect(requiredKeyScope("POST", "/api/keysmith")).toBe("write");
 	});
 
-	test("an archive fetch spends credits, so it is a write", () => {
-		expect(requiredKeyScope("POST", "/api/archive/fetch")).toBe("write");
+	test("an archive fetch is free, so it is a read", () => {
+		expect(requiredKeyScope("POST", "/api/archive/fetch")).toBe("read");
 		expect(requiredKeyScope("POST", "/api/archive/quote")).toBe("read");
 	});
 

@@ -208,8 +208,9 @@ describe("requireAuth key scopes", () => {
 		expect(await call(["read"], "PATCH", "/api/accounts/me")).toBe(403);
 	});
 
-	test("a read-only key may still quote an archive fetch and send feedback", async () => {
+	test("a read-only key may still fetch and quote an archive fetch and send feedback", async () => {
 		expect(await call(["read"], "POST", "/api/archive/quote")).toBe(200);
+		expect(await call(["read"], "POST", "/api/archive/fetch")).toBe(200);
 		expect(await call(["read"], "POST", "/v1/feedback")).toBe(200);
 	});
 

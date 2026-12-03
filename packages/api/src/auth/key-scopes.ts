@@ -2,7 +2,11 @@ import type { ApiKeyScope } from "@secondlayer/shared/db";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-const READ_WRITES = new Set(["/api/archive/quote", "/v1/feedback"]);
+const READ_WRITES = new Set([
+	"/api/archive/quote",
+	"/api/archive/fetch",
+	"/v1/feedback",
+]);
 
 const KEY_MANAGEMENT = /^\/api\/keys(\/|$)/;
 
