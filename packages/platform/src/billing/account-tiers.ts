@@ -1,4 +1,5 @@
-import type { AccountTier } from "@secondlayer/shared/db";
+import type { AccountPlan, AccountTier } from "@secondlayer/shared/db";
+import { PLAN_PRICE_LOOKUP_KEYS } from "./prices.ts";
 
 export const STACK_MEMORY_PROFILES = ["standard", "large", "xl"] as const;
 export type StackMemoryProfile = (typeof STACK_MEMORY_PROFILES)[number];
@@ -60,4 +61,46 @@ export function isStackMemoryProfile(
 	value: unknown,
 ): value is StackMemoryProfile {
 	return (STACK_MEMORY_PROFILES as readonly unknown[]).includes(value);
+}
+
+export function effectiveAccountTier(row: {
+	account_tier: AccountTier;
+	plan: AccountPlan;
+}): AccountTier {
+	if (row.account_tier === "production_xl") return "production_xl";
+	if (row.account_tier === "production" || row.plan !== "build") {
+		return "production";
+	}
+	return "standard";
+}
+
+export function hasContractStatePlan(row: { plan: AccountPlan }): boolean {
+	return row.plan === "contract_state";
+}
+
+export function planForPriceLookupKey(
+	lookupKey: string | null | undefined,
+): AccountPlan | null {
+	for (const plan of ["production", "contract_state"] as const) {
+		const keys: readonly string[] = Object.values(PLAN_PRICE_LOOKUP_KEYS[plan]);
+		if (lookupKey && keys.includes(lookupKey)) return plan;
+	}
+	return null;
+}
+
+export function planForSubscriptionStatus(
+	status: string,
+	paidPlan: Exclude<AccountPlan, "build">,
+): AccountPlan | null {
+	if (status === "active" || status === "trialing" || status === "past_due") {
+		return paidPlan;
+	}
+	if (
+		status === "canceled" ||
+		status === "unpaid" ||
+		status === "incomplete_expired"
+	) {
+		return "build";
+	}
+	return null;
 }

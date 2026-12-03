@@ -1,4 +1,7 @@
-import { accountTierLimits } from "@secondlayer/platform/billing/account-tiers";
+import {
+	accountTierLimits,
+	effectiveAccountTier,
+} from "@secondlayer/platform/billing/account-tiers";
 import {
 	getCreditsStatus,
 	refillStackGraceUntil,
@@ -62,10 +65,10 @@ app.post("/", async (c) => {
 		(
 			await db
 				.selectFrom("accounts")
-				.select(["id", "account_tier"])
+				.select(["id", "account_tier", "plan"])
 				.where("id", "in", ids)
 				.execute()
-		).map((row) => [row.id, row.account_tier]),
+		).map((row) => [row.id, effectiveAccountTier(row)]),
 	);
 	const results = await Promise.all(
 		ids.map(async (id) => {

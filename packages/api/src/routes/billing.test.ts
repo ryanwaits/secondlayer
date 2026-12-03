@@ -19,10 +19,12 @@ import { errorHandler } from "../middleware/error.ts";
 import billingRouter, {
 	type StripeClient,
 	createCreditsCheckoutSession,
+	createPlanSession,
 	ensureStripeCustomer,
 	isCreditPack,
 	isTopupUsd,
 	parseCapsInput,
+	parsePlanInput,
 	parseRefillInput,
 	isResourceMissing,
 	rowsAllowance,
@@ -932,6 +934,168 @@ describe.skipIf(!HAS_DB)("createCreditsCheckoutSession", () => {
 	});
 });
 
+describe("parsePlanInput", () => {
+	test("accepts each paid plan on each interval", () => {
+		for (const plan of ["production", "contract_state"] as const) {
+			for (const interval of ["month", "year"] as const) {
+				expect(parsePlanInput({ plan, interval })).toEqual({
+					ok: true,
+					plan,
+					interval,
+				});
+			}
+		}
+	});
+
+	test("refuses anything else", () => {
+		expect(parsePlanInput(null)).toEqual({ ok: false });
+		expect(parsePlanInput({ plan: "build", interval: "month" })).toEqual({
+			ok: false,
+		});
+	});
+});
+
+describe.skipIf(!HAS_DB)("createPlanSession", () => {
+	function planStripe(opts: { prices: Array<{ id: string }> }) {
+		const calls = {
+			priceLookups: [] as Stripe.PriceListParams[],
+			checkout: [] as Stripe.Checkout.SessionCreateParams[],
+			portal: [] as Stripe.BillingPortal.SessionCreateParams[],
+		};
+		const stripe = {
+			customers: { retrieve: async (id: string) => ({ id }) },
+			prices: {
+				list: async (params: Stripe.PriceListParams) => {
+					calls.priceLookups.push(params);
+					return { data: opts.prices };
+				},
+			},
+			checkout: {
+				sessions: {
+					create: async (params: Stripe.Checkout.SessionCreateParams) => {
+						calls.checkout.push(params);
+						return { url: "https://checkout.stripe.test/plan" };
+					},
+				},
+			},
+			billingPortal: {
+				sessions: {
+					create: async (params: Stripe.BillingPortal.SessionCreateParams) => {
+						calls.portal.push(params);
+						return { url: "https://billing.stripe.test/portal" };
+					},
+				},
+			},
+		} as unknown as StripeClient;
+		return { stripe, calls };
+	}
+
+	const urls = {
+		successUrl: "https://example.test/ok",
+		cancelUrl: "https://example.test/no",
+		returnUrl: "https://example.test/back",
+	};
+
+	test("starts a card-only subscription checkout on the plan's lookup key", async () => {
+		const account = await makeAccount(
+			`plan-checkout-${Date.now()}@test.invalid`,
+			"cus_plan_checkout",
+		);
+		const { stripe, calls } = planStripe({ prices: [{ id: "price_stub" }] });
+		const result = await createPlanSession({
+			stripe,
+			db,
+			account,
+			plan: "contract_state",
+			interval: "year",
+			...urls,
+		});
+		expect(result).toEqual({
+			ok: true,
+			url: "https://checkout.stripe.test/plan",
+		});
+		expect(calls.priceLookups[0]?.lookup_keys).toEqual([
+			"secondlayer_contract_state_yearly",
+		]);
+		const [checkout] = calls.checkout;
+		expect(checkout?.mode).toBe("subscription");
+		expect(checkout?.payment_method_types).toEqual(["card"]);
+		expect(checkout?.line_items).toEqual([
+			{ price: "price_stub", quantity: 1 },
+		]);
+		expect(checkout?.subscription_data?.metadata).toEqual({
+			secondlayer_account_id: account.id,
+			kind: "contract_state_plan",
+		});
+		expect(calls.portal).toHaveLength(0);
+	});
+
+	test("a production purchase tags the subscription with the production kind", async () => {
+		const account = await makeAccount(
+			`plan-production-${Date.now()}@test.invalid`,
+			"cus_plan_production",
+		);
+		const { stripe, calls } = planStripe({ prices: [{ id: "price_stub" }] });
+		await createPlanSession({
+			stripe,
+			db,
+			account,
+			plan: "production",
+			interval: "month",
+			...urls,
+		});
+		expect(calls.priceLookups[0]?.lookup_keys).toEqual([
+			"secondlayer_production_monthly",
+		]);
+		expect(calls.checkout[0]?.subscription_data?.metadata?.kind).toBe(
+			"production_plan",
+		);
+	});
+
+	test("an account with a plan subscription gets the billing portal", async () => {
+		const account = await makeAccount(
+			`plan-portal-${Date.now()}@test.invalid`,
+			"cus_plan_portal",
+		);
+		const { stripe, calls } = planStripe({ prices: [{ id: "price_stub" }] });
+		const result = await createPlanSession({
+			stripe,
+			db,
+			account: { ...account, plan_subscription_id: "sub_existing" },
+			plan: "production",
+			interval: "month",
+			...urls,
+		});
+		expect(result).toEqual({
+			ok: true,
+			url: "https://billing.stripe.test/portal",
+		});
+		expect(calls.portal).toEqual([
+			{ customer: "cus_plan_portal", return_url: urls.returnUrl },
+		]);
+		expect(calls.checkout).toHaveLength(0);
+	});
+
+	test("a missing price reports plan_price_missing", async () => {
+		const account = await makeAccount(
+			`plan-missing-${Date.now()}@test.invalid`,
+			"cus_plan_missing",
+		);
+		const { stripe, calls } = planStripe({ prices: [] });
+		expect(
+			await createPlanSession({
+				stripe,
+				db,
+				account,
+				plan: "production",
+				interval: "year",
+				...urls,
+			}),
+		).toEqual({ ok: false, error: "plan_price_missing" });
+		expect(calls.checkout).toHaveLength(0);
+	});
+});
+
 describe("billing writes are signed-in session only", () => {
 	const ACCOUNT = "00000000-0000-4000-8000-000000000432";
 
@@ -950,6 +1114,7 @@ describe("billing writes are signed-in session only", () => {
 
 	const writes = [
 		["POST", "/refill", { belowUsd: 5, packUsd: 25 }],
+		["POST", "/plan", { plan: "production", interval: "month" }],
 		["PATCH", "/caps", { monthlyCapCents: 100 }],
 	] as const;
 
@@ -992,6 +1157,17 @@ describe("billing writes are signed-in session only", () => {
 			{ belowUsd: 1001, packUsd: 100 },
 		]) {
 			expect((await writeAs("/refill", "POST", body)).status).toBe(400);
+		}
+	});
+
+	test("a plan purchase refuses an unknown plan or interval", async () => {
+		for (const body of [
+			{},
+			{ plan: "build", interval: "month" },
+			{ plan: "production", interval: "week" },
+			{ plan: "production_xl", interval: "year" },
+		]) {
+			expect((await writeAs("/plan", "POST", body)).status).toBe(400);
 		}
 	});
 

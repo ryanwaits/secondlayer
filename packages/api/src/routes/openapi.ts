@@ -146,6 +146,7 @@ export const OPERATION_IDS: Record<string, string> = {
 	"POST /api/archive/quote": "quoteArchiveFetch",
 	"POST /api/archive/fetch": "fetchArchivePartitions",
 	"POST /api/billing/refill": "refillCredits",
+	"POST /api/billing/plan": "startPlanSubscription",
 	"GET /api/billing/status": "getBillingStatus",
 	"POST /api/public/credits/checkout": "createCreditsCheckout",
 	"POST /v1/feedback": "submitFeedback",
@@ -1641,6 +1642,12 @@ function platformMeterPaths(): Record<string, unknown> {
 									description:
 										"Linked Stripe customer id, or `null` if none yet.",
 								},
+								plan: {
+									type: "string",
+									enum: ["build", "production", "contract_state"],
+									description:
+										"The account's plan. `build` is the free plan; the paid plans come from a subscription.",
+								},
 								creditsUsdMicros: {
 									type: "string",
 									description: "Current prepaid balance in USD micros.",
@@ -1666,6 +1673,7 @@ function platformMeterPaths(): Record<string, unknown> {
 							},
 							example: {
 								stripeCustomerId: "cus_example123",
+								plan: "build",
 								creditsUsdMicros: "10000000",
 								creditsSpentThisMonthUsdMicros: "250000",
 								refill: {
@@ -1680,6 +1688,54 @@ function platformMeterPaths(): Record<string, unknown> {
 					),
 					"401": jsonError(ERROR_401),
 					"404": jsonError(ERROR_404),
+				},
+			},
+		},
+		"/api/billing/plan": {
+			post: {
+				tags: ["credits"],
+				summary: "Start or manage a plan subscription",
+				"x-nav-title": "Plan",
+				description:
+					"Needs a signed-in session, not an account API key (403): a plan renews on the account's card. Returns a Stripe Checkout URL for a new subscription, or a Billing Portal URL when the account already has one, where it switches plan, changes interval or cancels. The plan changes when Stripe confirms the subscription, not on this call. Production is $299 a month or $2,990 a year; Contract state is $999 a month or $9,990 a year and includes everything in Production.",
+				security: WRITE_SECURITY,
+				requestBody: jsonBody({
+					type: "object",
+					required: ["plan", "interval"],
+					properties: {
+						plan: {
+							type: "string",
+							enum: ["production", "contract_state"],
+							description: "The plan to subscribe to.",
+						},
+						interval: {
+							type: "string",
+							enum: ["month", "year"],
+							description: "Billing interval. A year costs ten months.",
+						},
+					},
+					example: { plan: "production", interval: "month" },
+				}),
+				responses: {
+					"200": json200(
+						{
+							type: "object",
+							properties: {
+								url: {
+									type: ["string", "null"],
+									description:
+										"Stripe Checkout or Billing Portal URL to send the user to.",
+								},
+							},
+							example: { url: "https://checkout.stripe.com/c/pay/cs_live_..." },
+						},
+						"Stripe session URL",
+					),
+					"400": jsonError(ERROR_400),
+					"401": jsonError(ERROR_401),
+					"503": jsonError(
+						"Billing is not configured, or the plan price is missing in Stripe",
+					),
 				},
 			},
 		},

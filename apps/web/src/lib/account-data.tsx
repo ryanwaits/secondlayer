@@ -4,7 +4,7 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 import { notifyAll } from "./epoch";
 import type { NewKeyInput } from "./key-access";
 import { TOPUP_MAX_USD, TOPUP_MIN_USD } from "./prices";
-import type { Refill, RefillSetting } from "./refill";
+import type { PlanName, Refill, RefillSetting } from "./refill";
 import { clearRequestCache, shared } from "./request-cache";
 import type { RowsResponse } from "./rows";
 import { clearSubgraphsData } from "./subgraphs-store";
@@ -28,6 +28,7 @@ export type Billing = {
 	spentThisMonthUsdMicros: string;
 	refill?: Refill | null;
 	cardOnFile?: boolean;
+	plan?: PlanName;
 };
 
 export type BalanceAlerts = { notify7d: boolean; notify2d: boolean };
@@ -627,4 +628,25 @@ export function formatAge(iso: string, now: number = Date.now()): string {
 		if (n >= 1) return `${n} ${unit}${n === 1 ? "" : "s"} ago`;
 	}
 	return "just now";
+}
+
+export type PlanChoice = {
+	plan: "production" | "contract_state";
+	interval: "month" | "year";
+};
+
+export async function startPlan(choice?: PlanChoice): Promise<void> {
+	const res = await fetch("/api/billing/plan", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(choice ?? { plan: "production", interval: "month" }),
+	});
+	const data = (await res.json().catch(() => ({}))) as {
+		url?: string;
+		error?: string;
+	};
+	if (!res.ok || !data.url) {
+		throw new Error(data.error ?? "Couldn't open the plan page");
+	}
+	window.location.href = data.url;
 }

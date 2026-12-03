@@ -93,6 +93,25 @@ export const USD_MICROS_PER_CENT = 10_000n;
 
 export const CONTRACT_STATE_PLAN_CREDIT_USD_MICROS_PER_MONTH = 100_000_000n;
 
+export const PRODUCTION_PLAN_USD_PER_MONTH = 299;
+export const PRODUCTION_PLAN_USD_PER_YEAR = 2_990;
+export const CONTRACT_STATE_PLAN_USD_PER_MONTH = 999;
+export const CONTRACT_STATE_PLAN_USD_PER_YEAR = 9_990;
+
+export const PLAN_INTERVALS = ["month", "year"] as const;
+export type PlanInterval = (typeof PLAN_INTERVALS)[number];
+
+export const PLAN_PRICE_LOOKUP_KEYS = {
+	production: {
+		month: "secondlayer_production_monthly",
+		year: "secondlayer_production_yearly",
+	},
+	contract_state: {
+		month: "secondlayer_contract_state_monthly",
+		year: "secondlayer_contract_state_yearly",
+	},
+} as const;
+
 export function isOverMonthlyCreditCap(
 	spentUsdMicros: bigint,
 	monthlyCapCents: number | null,

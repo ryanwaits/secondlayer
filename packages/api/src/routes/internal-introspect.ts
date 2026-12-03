@@ -12,6 +12,7 @@
  * never say a credential is good when `/api/*` would refuse it.
  */
 
+import { effectiveAccountTier } from "@secondlayer/platform/billing/account-tiers";
 import { getCreditsStatus } from "@secondlayer/platform/db/queries/account-credits";
 import {
 	OAUTH_ACCESS_PREFIX,
@@ -122,7 +123,7 @@ app.post("/", async (c) => {
 	// stack, same as the ghost write-guard in requireAuth().
 	const owner = await db
 		.selectFrom("accounts")
-		.select(["ghost", "account_tier"])
+		.select(["ghost", "account_tier", "plan"])
 		.where("id", "=", accountId)
 		.executeTakeFirst();
 	if (owner?.ghost) {
@@ -149,7 +150,7 @@ app.post("/", async (c) => {
 				: null,
 		scopes,
 		read_only: readOnly,
-		account_tier: owner?.account_tier ?? "standard",
+		account_tier: owner ? effectiveAccountTier(owner) : "standard",
 	});
 });
 

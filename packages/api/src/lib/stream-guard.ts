@@ -1,4 +1,7 @@
-import { accountTierLimits } from "@secondlayer/platform/billing/account-tiers";
+import {
+	accountTierLimits,
+	effectiveAccountTier,
+} from "@secondlayer/platform/billing/account-tiers";
 import { getDb } from "@secondlayer/shared/db";
 import { isPlatformMode } from "@secondlayer/shared/mode";
 import { keyLiveness } from "../auth/key-state.ts";
@@ -27,10 +30,10 @@ export async function streamConnectionLimit(
 ): Promise<number> {
 	const row = await getDb()
 		.selectFrom("accounts")
-		.select("account_tier")
+		.select(["account_tier", "plan"])
 		.where("id", "=", accountId)
 		.executeTakeFirst();
-	return accountTierLimits(row?.account_tier).streamConnections;
+	return accountTierLimits(row && effectiveAccountTier(row)).streamConnections;
 }
 
 export type StreamTiming = {

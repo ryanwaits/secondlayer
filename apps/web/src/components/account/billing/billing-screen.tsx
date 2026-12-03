@@ -58,6 +58,7 @@ import {
 import { ByUnitTable } from "./by-unit-table";
 import { CreditsAddedTable } from "./credits-added";
 import { LimitsAndEmails } from "./limits-and-emails";
+import { PlanCard } from "./plan-card";
 
 const MICROS = 1_000_000;
 
@@ -209,6 +210,7 @@ export function BillingBody({
 					1M rows free this month.
 				</StatusSentence>
 				<CreditsBand urgent={false}>{addCredits}</CreditsBand>
+				{billing ? <PlanCard plan={billing.plan ?? "build"} /> : null}
 				<div className="bl-cols">
 					<ByUnitTable usage={usage} monthName={monthName} />
 					<div className="bl-col">
@@ -262,6 +264,7 @@ export function BillingBody({
 			</section>
 
 			<CreditsBand urgent={urgent}>{addCredits}</CreditsBand>
+			{billing ? <PlanCard plan={billing.plan ?? "build"} /> : null}
 
 			<div className="bl-cols">
 				<ByUnitTable usage={usage} monthName={monthName} />

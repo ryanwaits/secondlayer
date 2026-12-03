@@ -21,12 +21,16 @@ afterAll(async () => {
 	}
 });
 
-async function account(tier: "standard" | "production"): Promise<string> {
+async function account(
+	tier: "standard" | "production",
+	plan: "build" | "production" | "contract_state" = "build",
+): Promise<string> {
 	const row = await db
 		.insertInto("accounts")
 		.values({
 			email: `streams-${crypto.randomUUID()}@test.local`,
 			account_tier: tier,
+			plan,
 		})
 		.returning("id")
 		.executeTakeFirstOrThrow();
@@ -53,5 +57,11 @@ describe.skipIf(!HAS_DB)("stream connections per account tier", () => {
 
 	test("a production account holds 25 live streams", async () => {
 		expect(await openUntilBusy(await account("production"))).toBe(25);
+	});
+
+	test("a contract state plan account holds 25 live streams", async () => {
+		expect(
+			await openUntilBusy(await account("standard", "contract_state")),
+		).toBe(25);
 	});
 });

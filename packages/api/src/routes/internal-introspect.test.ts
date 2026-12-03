@@ -146,12 +146,14 @@ async function seedKey(opts: {
 	monthlyCapCents?: number | null;
 	spentUsdMicros?: bigint;
 	accountTier?: "standard" | "production" | "production_xl";
+	plan?: "build" | "production" | "contract_state";
 }) {
 	const account = await db
 		.insertInto("accounts")
 		.values({
 			email: `introspect-${crypto.randomUUID()}@test.local`,
 			account_tier: opts.accountTier ?? "standard",
+			plan: opts.plan ?? "build",
 		})
 		.returning("id")
 		.executeTakeFirstOrThrow();
@@ -237,6 +239,27 @@ describe.skipIf(!HAS_DB)("POST /internal/keys/introspect", () => {
 			(await introspect((await seedKey({ accountTier: "production" })).raw))
 				.body,
 		).toMatchObject({ account_tier: "production" });
+	});
+
+	test("a paid plan reports the production tier and the xl override survives it", async () => {
+		expect(
+			(await introspect((await seedKey({ plan: "contract_state" })).raw)).body,
+		).toMatchObject({ account_tier: "production" });
+		expect(
+			(await introspect((await seedKey({ plan: "production" })).raw)).body,
+		).toMatchObject({ account_tier: "production" });
+		expect(
+			(
+				await introspect(
+					(
+						await seedKey({
+							plan: "contract_state",
+							accountTier: "production_xl",
+						})
+					).raw,
+				)
+			).body,
+		).toMatchObject({ account_tier: "production_xl" });
 	});
 
 	test("the database refuses an unknown account tier", async () => {

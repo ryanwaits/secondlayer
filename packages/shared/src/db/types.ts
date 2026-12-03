@@ -377,8 +377,9 @@ export interface InstancesTable {
 	created_at: Generated<Date>;
 }
 
-/** Mirrored by the CHECK on `accounts.account_tier`. Set by ops only, by hand:
- *  `UPDATE accounts SET account_tier = 'production' WHERE id = '<uuid>';`.
+/** Mirrored by the CHECK on `accounts.account_tier`. An ops override on top of
+ *  the paid plan (`accounts.plan`), set by hand:
+ *  `UPDATE accounts SET account_tier = 'production_xl' WHERE id = '<uuid>';`.
  *  `production` lifts gateway reads to 3,000/min, Streams to 25 connections
  *  and the hosted stack to the `large` memory profile; `production_xl` also
  *  takes the `xl` memory profile. The stack takes a new memory profile at its
@@ -389,6 +390,11 @@ export const ACCOUNT_TIERS = [
 	"production_xl",
 ] as const;
 export type AccountTier = (typeof ACCOUNT_TIERS)[number];
+
+/** Mirrored by the CHECK on `accounts.plan`. Set by the Stripe subscription
+ *  webhook. */
+export const ACCOUNT_PLANS = ["build", "production", "contract_state"] as const;
+export type AccountPlan = (typeof ACCOUNT_PLANS)[number];
 
 export interface AccountsTable {
 	id: Generated<string>;
@@ -408,6 +414,9 @@ export interface AccountsTable {
 	/** Opt-out toggle for the subgraph reindex-completion email. Defaults true. */
 	notify_reindex_complete: Generated<boolean>;
 	account_tier: Generated<AccountTier>;
+	plan: Generated<AccountPlan>;
+	plan_subscription_id: string | null;
+	plan_updated_at: Date | null;
 	created_at: Generated<Date>;
 }
 

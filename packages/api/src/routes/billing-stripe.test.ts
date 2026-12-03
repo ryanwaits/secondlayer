@@ -1009,3 +1009,344 @@ describe.skipIf(!HAS_DB)("Contract state plan refunds and disputes", () => {
 		expect(await balanceOf(accountId)).toBe(25_000_000n);
 	});
 });
+
+const PRODUCTION_PLAN_MONTHLY = "secondlayer_production_monthly";
+const CONTRACT_STATE_PLAN_MONTHLY = "secondlayer_contract_state_monthly";
+
+function makeSubscriptionEvent(opts: {
+	type: "created" | "updated" | "deleted";
+	accountId: string;
+	subscriptionId: string;
+	lookupKey: string;
+	status: string;
+	created: number;
+	kind?: string;
+	eventId?: string;
+}): Stripe.Event {
+	return {
+		id: opts.eventId ?? `evt_plan_sub_${crypto.randomUUID()}`,
+		type: `customer.subscription.${opts.type}`,
+		created: opts.created,
+		data: {
+			object: {
+				id: opts.subscriptionId,
+				status: opts.status,
+				metadata: {
+					kind: opts.kind ?? "production_plan",
+					secondlayer_account_id: opts.accountId,
+				},
+				items: { data: [{ price: { lookup_key: opts.lookupKey } }] },
+			} as unknown as Stripe.Subscription,
+		},
+	} as Stripe.Event;
+}
+
+async function planRow(accountId: string) {
+	return db
+		.selectFrom("accounts")
+		.select(["plan", "plan_subscription_id", "plan_updated_at"])
+		.where("id", "=", accountId)
+		.executeTakeFirstOrThrow();
+}
+
+const T0 = 1_780_000_000;
+
+describe.skipIf(!HAS_DB)("plan subscriptions", () => {
+	test("a new active production subscription sets the production plan", async () => {
+		const accountId = await planAccount("sub-create");
+		expect(
+			await processStripeEvent(
+				db,
+				makeSubscriptionEvent({
+					type: "created",
+					accountId,
+					subscriptionId: "sub_a",
+					lookupKey: PRODUCTION_PLAN_MONTHLY,
+					status: "active",
+					created: T0,
+				}),
+			),
+		).toBe("processed");
+		const row = await planRow(accountId);
+		expect(row.plan).toBe("production");
+		expect(row.plan_subscription_id).toBe("sub_a");
+		expect(row.plan_updated_at?.getTime()).toBe(T0 * 1000);
+	});
+
+	test("switching the subscription to the contract state price moves the plan", async () => {
+		const accountId = await planAccount("sub-switch");
+		await processStripeEvent(
+			db,
+			makeSubscriptionEvent({
+				type: "created",
+				accountId,
+				subscriptionId: "sub_b",
+				lookupKey: PRODUCTION_PLAN_MONTHLY,
+				status: "active",
+				created: T0,
+			}),
+		);
+		await processStripeEvent(
+			db,
+			makeSubscriptionEvent({
+				type: "updated",
+				accountId,
+				subscriptionId: "sub_b",
+				lookupKey: CONTRACT_STATE_PLAN_MONTHLY,
+				status: "active",
+				created: T0 + 10,
+			}),
+		);
+		expect((await planRow(accountId)).plan).toBe("contract_state");
+	});
+
+	test("a past due subscription keeps its plan", async () => {
+		const accountId = await planAccount("sub-past-due");
+		for (const [status, created] of [
+			["active", T0],
+			["past_due", T0 + 10],
+		] as const) {
+			await processStripeEvent(
+				db,
+				makeSubscriptionEvent({
+					type: "updated",
+					accountId,
+					subscriptionId: "sub_c",
+					lookupKey: PRODUCTION_PLAN_MONTHLY,
+					status,
+					created,
+				}),
+			);
+		}
+		expect((await planRow(accountId)).plan).toBe("production");
+	});
+
+	test("a deleted subscription returns the account to build", async () => {
+		const accountId = await planAccount("sub-delete");
+		await processStripeEvent(
+			db,
+			makeSubscriptionEvent({
+				type: "created",
+				accountId,
+				subscriptionId: "sub_d",
+				lookupKey: PRODUCTION_PLAN_MONTHLY,
+				status: "active",
+				created: T0,
+			}),
+		);
+		await processStripeEvent(
+			db,
+			makeSubscriptionEvent({
+				type: "deleted",
+				accountId,
+				subscriptionId: "sub_d",
+				lookupKey: PRODUCTION_PLAN_MONTHLY,
+				status: "canceled",
+				created: T0 + 10,
+			}),
+		);
+		const row = await planRow(accountId);
+		expect(row.plan).toBe("build");
+		expect(row.plan_subscription_id).toBeNull();
+	});
+
+	test("an older event delivered after a newer one changes nothing", async () => {
+		const accountId = await planAccount("sub-order");
+		await processStripeEvent(
+			db,
+			makeSubscriptionEvent({
+				type: "updated",
+				accountId,
+				subscriptionId: "sub_e",
+				lookupKey: CONTRACT_STATE_PLAN_MONTHLY,
+				status: "active",
+				created: T0 + 100,
+			}),
+		);
+		await processStripeEvent(
+			db,
+			makeSubscriptionEvent({
+				type: "updated",
+				accountId,
+				subscriptionId: "sub_e",
+				lookupKey: PRODUCTION_PLAN_MONTHLY,
+				status: "active",
+				created: T0 + 50,
+			}),
+		);
+		expect((await planRow(accountId)).plan).toBe("contract_state");
+	});
+
+	test("a deleted event for another subscription changes nothing", async () => {
+		const accountId = await planAccount("sub-other");
+		await processStripeEvent(
+			db,
+			makeSubscriptionEvent({
+				type: "created",
+				accountId,
+				subscriptionId: "sub_current",
+				lookupKey: PRODUCTION_PLAN_MONTHLY,
+				status: "active",
+				created: T0,
+			}),
+		);
+		await processStripeEvent(
+			db,
+			makeSubscriptionEvent({
+				type: "deleted",
+				accountId,
+				subscriptionId: "sub_old",
+				lookupKey: PRODUCTION_PLAN_MONTHLY,
+				status: "canceled",
+				created: T0 + 10,
+			}),
+		);
+		const row = await planRow(accountId);
+		expect(row.plan).toBe("production");
+		expect(row.plan_subscription_id).toBe("sub_current");
+	});
+
+	test("an incomplete subscription changes nothing", async () => {
+		const accountId = await planAccount("sub-incomplete");
+		await processStripeEvent(
+			db,
+			makeSubscriptionEvent({
+				type: "created",
+				accountId,
+				subscriptionId: "sub_f",
+				lookupKey: PRODUCTION_PLAN_MONTHLY,
+				status: "incomplete",
+				created: T0,
+			}),
+		);
+		expect((await planRow(accountId)).plan).toBe("build");
+	});
+
+	test("a subscription without a plan kind or price is ignored", async () => {
+		const accountId = await planAccount("sub-legacy");
+		await processStripeEvent(
+			db,
+			makeSubscriptionEvent({
+				type: "created",
+				accountId,
+				subscriptionId: "sub_legacy",
+				lookupKey: "secondlayer_launch_monthly",
+				status: "active",
+				created: T0,
+				kind: "legacy",
+			}),
+		);
+		expect((await planRow(accountId)).plan).toBe("build");
+	});
+
+	test("a redelivered subscription event is a duplicate", async () => {
+		const accountId = await planAccount("sub-dup");
+		const event = makeSubscriptionEvent({
+			type: "created",
+			accountId,
+			subscriptionId: "sub_g",
+			lookupKey: PRODUCTION_PLAN_MONTHLY,
+			status: "active",
+			created: T0,
+		});
+		expect(await processStripeEvent(db, event)).toBe("processed");
+		expect(await processStripeEvent(db, event)).toBe("duplicate");
+	});
+
+	test("a Sentinel-tagged subscription never sets a plan", async () => {
+		const accountId = await planAccount("sub-sentinel");
+		const event = makeSubscriptionEvent({
+			type: "created",
+			accountId,
+			subscriptionId: "sub_s",
+			lookupKey: PRODUCTION_PLAN_MONTHLY,
+			status: "active",
+			created: T0,
+		});
+		(
+			event.data.object as unknown as { metadata: Record<string, string> }
+		).metadata.product = "sentinel";
+		expect(await processStripeEvent(db, event)).toBe("ignored");
+		expect((await planRow(accountId)).plan).toBe("build");
+	});
+});
+
+describe.skipIf(!HAS_DB)("plan invoices after a portal switch", () => {
+	function switchedInvoice(accountId: string, price: string | object) {
+		const event = makePlanInvoiceEvent(
+			`evt_plan_sw_${crypto.randomUUID()}`,
+			`in_${crypto.randomUUID()}`,
+			{ kind: "production_plan", secondlayer_account_id: accountId },
+		);
+		const invoice = event.data.object as unknown as {
+			lines: { data: Array<Record<string, unknown>> };
+		};
+		invoice.lines.data[0] = {
+			...invoice.lines.data[0],
+			pricing: { price_details: { price, product: "prod_x" } },
+		};
+		return event;
+	}
+
+	test("a production kind subscription on the contract state price grants usage credit", async () => {
+		const accountId = await planAccount("switch-expanded");
+		await processStripeEvent(
+			db,
+			switchedInvoice(accountId, { lookup_key: CONTRACT_STATE_PLAN_MONTHLY }),
+			paymentIntentIs(`pi_plan_${crypto.randomUUID()}`),
+		);
+		expect(await balanceOf(accountId)).toBe(PLAN_MONTH_MICROS);
+	});
+
+	test("an unexpanded price id is resolved to its lookup key", async () => {
+		const accountId = await planAccount("switch-id");
+		const resolved: string[] = [];
+		await processStripeEvent(
+			db,
+			switchedInvoice(accountId, "price_stub"),
+			paymentIntentIs(`pi_plan_${crypto.randomUUID()}`),
+			async (priceId) => {
+				resolved.push(priceId);
+				return CONTRACT_STATE_PLAN_MONTHLY;
+			},
+		);
+		expect(resolved).toEqual(["price_stub"]);
+		expect(await balanceOf(accountId)).toBe(PLAN_MONTH_MICROS);
+	});
+
+	test("a contract state kind subscription on a production price grants nothing", async () => {
+		const accountId = await planAccount("switch-down");
+		const event = makePlanInvoiceEvent(
+			`evt_plan_sw_${crypto.randomUUID()}`,
+			`in_${crypto.randomUUID()}`,
+			planMetadata(accountId),
+		);
+		(
+			event.data.object as unknown as {
+				lines: { data: Array<Record<string, unknown>> };
+			}
+		).lines.data[0].pricing = {
+			price_details: { price: { lookup_key: PRODUCTION_PLAN_MONTHLY } },
+		};
+		await processStripeEvent(
+			db,
+			event,
+			paymentIntentIs(`pi_plan_${crypto.randomUUID()}`),
+		);
+		expect(await balanceOf(accountId)).toBeUndefined();
+	});
+
+	test("a production plan invoice grants nothing", async () => {
+		const accountId = await planAccount("production-invoice");
+		await processStripeEvent(
+			db,
+			makePlanInvoiceEvent(
+				`evt_plan_pr_${crypto.randomUUID()}`,
+				`in_${crypto.randomUUID()}`,
+				{ kind: "production_plan", secondlayer_account_id: accountId },
+			),
+			paymentIntentIs(`pi_plan_${crypto.randomUUID()}`),
+		);
+		expect(await balanceOf(accountId)).toBeUndefined();
+	});
+});

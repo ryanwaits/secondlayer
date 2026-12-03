@@ -8604,6 +8604,41 @@ button.dash-row {
 	color: var(--on-hi);
 }
 /* What you paid for | credits added, then limits. */
+.bl-plan-list {
+	display: grid;
+	border-block: 1px solid var(--line);
+}
+.bl-plan-list .bl-plan-row + .bl-plan-row {
+	border-top: 1px solid var(--line);
+}
+.bl-plan-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 12px 28px;
+	padding-block: 16px;
+}
+.bl-plan-copy {
+	display: grid;
+	gap: 4px;
+	min-width: 0;
+	font-size: 14px;
+	color: var(--sub);
+}
+.bl-plan-copy b {
+	font-weight: 500;
+	color: var(--text-main);
+}
+.bl-plan-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.bl-plan-current {
+	font: 400 13px / 1.4 var(--font-mono-stack);
+	color: var(--text-main);
+}
 .bl-cols {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

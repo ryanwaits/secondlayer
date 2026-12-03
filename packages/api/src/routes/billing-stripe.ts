@@ -12,9 +12,14 @@
  * transaction opens. Every credit and clawback is keyed on the payment
  * intent, so one payment moves the balance once.
  *
- * Any other event type, including other invoices and subscription lifecycle
- * events (customer.subscription.*), is acked 2xx with just the idempotency
- * marker, so Stripe never retries events we deliberately don't handle.
+ * `customer.subscription.created|updated|deleted` for a plan subscription
+ * (`kind = "production_plan"` or `"contract_state_plan"`) set `accounts.plan`.
+ * The plan comes from the subscription's price lookup key, so a portal switch
+ * between plans moves it; an event older than the one that last set the plan
+ * changes nothing.
+ *
+ * Any other event type is acked 2xx with just the idempotency marker, so
+ * Stripe never retries events we deliberately don't handle.
  *
  * The Stripe account is shared with Sentinel, which bills on its own
  * subscriptions and tags its objects `metadata.product = "sentinel"`. Those
@@ -27,6 +32,10 @@
  * with the SDK, which re-parses internally.
  */
 
+import {
+	planForPriceLookupKey,
+	planForSubscriptionStatus,
+} from "@secondlayer/platform/billing/account-tiers";
 import {
 	grantCredits,
 	recordRefund,
@@ -48,10 +57,10 @@ import {
 	lastCumulativeCents,
 } from "@secondlayer/platform/db/queries/usage-ledger";
 import { logger } from "@secondlayer/shared";
-import type { Database } from "@secondlayer/shared/db";
+import type { AccountPlan, Database } from "@secondlayer/shared/db";
 import { getDb } from "@secondlayer/shared/db";
 import { Hono } from "hono";
-import type { Kysely } from "kysely";
+import type { ExpressionBuilder, Kysely } from "kysely";
 import type Stripe from "stripe";
 import { trackProductEvent } from "../lib/product-events.ts";
 import {
@@ -101,6 +110,7 @@ app.post("/", async (c) => {
 			getDb(),
 			event,
 			invoicePaymentIntentLookup(stripe),
+			priceLookupKeyResolver(stripe),
 		);
 	} catch (err) {
 		// The transaction rolled back — marker NOT persisted. Return 500 so
@@ -141,8 +151,11 @@ export type PaymentIntentForInvoice = (
 	invoiceId: string,
 ) => Promise<string | null>;
 
+export type LookupKeyForPrice = (priceId: string) => Promise<string | null>;
+
 const SENTINEL_PRODUCT = "sentinel";
 const CONTRACT_STATE_PLAN_KIND = "contract_state_plan";
+const PRODUCTION_PLAN_KIND = "production_plan";
 const YEARLY_PERIOD_MIN_DAYS = 45;
 const SECONDS_PER_DAY = 86_400;
 
@@ -157,6 +170,20 @@ function invoicePaymentIntentLookup(stripe: Stripe): PaymentIntentForInvoice {
 }
 
 const noPaymentIntent: PaymentIntentForInvoice = async () => null;
+
+function priceLookupKeyResolver(stripe: Stripe): LookupKeyForPrice {
+	return async (priceId) => (await stripe.prices.retrieve(priceId)).lookup_key;
+}
+
+const noLookupKey: LookupKeyForPrice = async () => null;
+
+function planForMetadataKind(
+	kind: string | undefined,
+): Exclude<AccountPlan, "build"> | null {
+	if (kind === PRODUCTION_PLAN_KIND) return "production";
+	if (kind === CONTRACT_STATE_PLAN_KIND) return "contract_state";
+	return null;
+}
 
 type MetadataCarrier = {
 	metadata?: Record<string, string> | null;
@@ -186,11 +213,17 @@ export async function processStripeEvent(
 	db: Kysely<Database>,
 	event: Stripe.Event,
 	paymentIntentForInvoice: PaymentIntentForInvoice = noPaymentIntent,
+	lookupKeyForPrice: LookupKeyForPrice = noLookupKey,
 ): Promise<StripeWebhookOutcome> {
 	if (isSentinelEvent(event)) return "ignored";
-	const planPaymentIntentId = isPaidPlanInvoice(event)
-		? await paymentIntentForInvoice(event.data.object.id)
+	const invoice = event.type === "invoice.paid" ? event.data.object : null;
+	const contractStateInvoice = invoice
+		? await contractStatePlanInvoice(invoice, lookupKeyForPrice)
 		: null;
+	const planPaymentIntentId =
+		invoice && contractStateInvoice
+			? await paymentIntentForInvoice(invoice.id)
+			: null;
 	return db.transaction().execute(async (trx) => {
 		const inserted = await trx
 			.insertInto("processed_stripe_events")
@@ -222,8 +255,15 @@ export async function processStripeEvent(
 				trx,
 				event.data.object as Stripe.Invoice,
 				event.id,
+				contractStateInvoice,
 				planPaymentIntentId,
 			);
+		} else if (
+			event.type === "customer.subscription.created" ||
+			event.type === "customer.subscription.updated" ||
+			event.type === "customer.subscription.deleted"
+		) {
+			await onSubscriptionChanged(trx, event, event.data.object);
 		} else if (event.type === "charge.refunded") {
 			await onChargeRefunded(trx, event.data.object as Stripe.Charge, event.id);
 		} else if (event.type === "charge.dispute.created") {
@@ -374,27 +414,43 @@ function planInvoiceMetadata(
 	const metadata =
 		carrier.parent?.subscription_details?.metadata ??
 		carrier.subscription_details?.metadata;
-	return metadata?.kind === CONTRACT_STATE_PLAN_KIND ? metadata : null;
+	return planForMetadataKind(metadata?.kind) ? (metadata ?? null) : null;
 }
 
-function isPaidPlanInvoice(
-	event: Stripe.Event,
-): event is Stripe.InvoicePaidEvent {
-	if (event.type !== "invoice.paid") return false;
-	const metadata = planInvoiceMetadata(event.data.object);
-	return (
-		Boolean(metadata?.secondlayer_account_id) &&
-		event.data.object.amount_paid > 0
-	);
+async function invoiceLinePlan(
+	invoice: Stripe.Invoice,
+	lookupKeyForPrice: LookupKeyForPrice,
+): Promise<AccountPlan | null> {
+	const price = invoice.lines?.data?.[0]?.pricing?.price_details?.price;
+	if (!price) return null;
+	const lookupKey =
+		typeof price === "string"
+			? await lookupKeyForPrice(price)
+			: price.lookup_key;
+	return planForPriceLookupKey(lookupKey);
+}
+
+async function contractStatePlanInvoice(
+	invoice: Stripe.Invoice,
+	lookupKeyForPrice: LookupKeyForPrice,
+): Promise<Record<string, string> | null> {
+	const metadata = planInvoiceMetadata(invoice);
+	if (!metadata?.secondlayer_account_id || invoice.amount_paid <= 0) {
+		return null;
+	}
+	const plan =
+		(await invoiceLinePlan(invoice, lookupKeyForPrice)) ??
+		planForMetadataKind(metadata.kind);
+	return plan === "contract_state" ? metadata : null;
 }
 
 async function onInvoicePaid(
 	db: Kysely<Database>,
 	invoice: Stripe.Invoice,
 	eventId: string,
+	metadata: Record<string, string> | null,
 	paymentIntentId: string | null,
 ): Promise<void> {
-	const metadata = planInvoiceMetadata(invoice);
 	if (!metadata) return;
 	const accountId = metadata.secondlayer_account_id;
 	if (!accountId) {
@@ -419,6 +475,61 @@ async function onInvoicePaid(
 		accountId,
 		months,
 		balanceUsdMicros: balance.toString(),
+	});
+}
+
+function subscriptionPaidPlan(
+	subscription: Stripe.Subscription,
+): Exclude<AccountPlan, "build"> | null {
+	for (const item of subscription.items?.data ?? []) {
+		const plan = planForPriceLookupKey(item.price?.lookup_key);
+		if (plan === "production" || plan === "contract_state") return plan;
+	}
+	return planForMetadataKind(subscription.metadata?.kind);
+}
+
+async function onSubscriptionChanged(
+	db: Kysely<Database>,
+	event: Stripe.Event,
+	subscription: Stripe.Subscription,
+): Promise<void> {
+	const accountId = subscription.metadata?.secondlayer_account_id;
+	const paidPlan = subscriptionPaidPlan(subscription);
+	if (!paidPlan) return;
+	if (!accountId) {
+		logger.warn("plan subscription: no account_id in subscription metadata", {
+			eventId: event.id,
+			subscriptionId: subscription.id,
+		});
+		return;
+	}
+	const plan =
+		event.type === "customer.subscription.deleted"
+			? "build"
+			: planForSubscriptionStatus(subscription.status, paidPlan);
+	if (!plan) return;
+	const at = new Date(event.created * 1000);
+	const newerThanLastEvent = (eb: ExpressionBuilder<Database, "accounts">) =>
+		eb.or([eb("plan_updated_at", "is", null), eb("plan_updated_at", "<", at)]);
+	const updated = await db
+		.updateTable("accounts")
+		.set({
+			plan,
+			plan_subscription_id: plan === "build" ? null : subscription.id,
+			plan_updated_at: at,
+		})
+		.where("id", "=", accountId)
+		.where(newerThanLastEvent)
+		.$if(plan === "build", (qb) =>
+			qb.where("plan_subscription_id", "=", subscription.id),
+		)
+		.executeTakeFirst();
+	logger.info("Plan subscription event applied", {
+		eventId: event.id,
+		accountId,
+		subscriptionId: subscription.id,
+		plan,
+		applied: (updated.numUpdatedRows ?? 0n) > 0n,
 	});
 }
 

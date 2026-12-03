@@ -52,8 +52,11 @@ export function refillSummary(
 	return `Buys $${setting.packUsd} when the balance drops under $${setting.belowUsd}. Checked every 2 minutes.`;
 }
 
+export type PlanName = "build" | "production" | "contract_state";
+
 export type BillingStatusResponse = {
 	stripeCustomerId: string | null;
+	plan?: PlanName;
 	creditsUsdMicros: string;
 	creditsSpentThisMonthUsdMicros: string;
 	refill?: Refill;
@@ -64,8 +67,10 @@ export function billingFromStatus(status: BillingStatusResponse): {
 	spentThisMonthUsdMicros: string;
 	refill: Refill | null;
 	cardOnFile: boolean;
+	plan: PlanName;
 } {
 	return {
+		plan: status.plan ?? "build",
 		creditsUsdMicros: status.creditsUsdMicros,
 		spentThisMonthUsdMicros: status.creditsSpentThisMonthUsdMicros,
 		refill: status.refill ?? null,

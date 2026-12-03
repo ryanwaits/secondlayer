@@ -1,4 +1,9 @@
-import { ROWS_DELIVERED_MONTHLY_ALLOWANCE } from "@secondlayer/platform/billing/prices";
+import {
+	PLAN_INTERVALS,
+	PLAN_PRICE_LOOKUP_KEYS,
+	type PlanInterval,
+	ROWS_DELIVERED_MONTHLY_ALLOWANCE,
+} from "@secondlayer/platform/billing/prices";
 import {
 	getBalanceAlerts,
 	upsertBalanceAlerts,
@@ -317,6 +322,134 @@ export async function createCreditsCheckoutSession(opts: {
 	return session.url;
 }
 
+export const PAID_PLANS = ["production", "contract_state"] as const;
+export type PaidPlan = (typeof PAID_PLANS)[number];
+
+const PLAN_SUBSCRIPTION_KINDS: Record<PaidPlan, string> = {
+	production: "production_plan",
+	contract_state: "contract_state_plan",
+};
+
+export function parsePlanInput(
+	body: unknown,
+): { ok: true; plan: PaidPlan; interval: PlanInterval } | { ok: false } {
+	const { plan, interval } = (body ?? {}) as {
+		plan?: unknown;
+		interval?: unknown;
+	};
+	if (
+		!(PAID_PLANS as readonly unknown[]).includes(plan) ||
+		!(PLAN_INTERVALS as readonly unknown[]).includes(interval)
+	) {
+		return { ok: false };
+	}
+	return {
+		ok: true,
+		plan: plan as PaidPlan,
+		interval: interval as PlanInterval,
+	};
+}
+
+export type PlanSessionResult =
+	| { ok: true; url: string | null }
+	| { ok: false; error: "plan_price_missing" };
+
+export async function createPlanSession(opts: {
+	stripe: StripeClient;
+	db: ReturnType<typeof getDb>;
+	account: AccountRow;
+	plan: PaidPlan;
+	interval: PlanInterval;
+	successUrl: string;
+	cancelUrl: string;
+	returnUrl: string;
+}): Promise<PlanSessionResult> {
+	const customer = await ensureStripeCustomer(
+		opts.stripe,
+		opts.db,
+		opts.account,
+	);
+	if (opts.account.plan_subscription_id) {
+		const portal = await opts.stripe.billingPortal.sessions.create({
+			customer,
+			return_url: opts.returnUrl,
+		});
+		return { ok: true, url: portal.url };
+	}
+	const lookupKey = PLAN_PRICE_LOOKUP_KEYS[opts.plan][opts.interval];
+	const { data } = await opts.stripe.prices.list({
+		lookup_keys: [lookupKey],
+		active: true,
+		limit: 1,
+	});
+	const price = data[0];
+	if (!price) return { ok: false, error: "plan_price_missing" };
+	const metadata = {
+		secondlayer_account_id: opts.account.id,
+		kind: PLAN_SUBSCRIPTION_KINDS[opts.plan],
+	};
+	const session = await opts.stripe.checkout.sessions.create({
+		mode: "subscription",
+		payment_method_types: ["card"],
+		customer,
+		line_items: [{ price: price.id, quantity: 1 }],
+		success_url: opts.successUrl,
+		cancel_url: opts.cancelUrl,
+		metadata,
+		subscription_data: { metadata },
+	});
+	return { ok: true, url: session.url };
+}
+
+/**
+ * POST /api/billing/plan   body: { plan: "production" | "contract_state", interval: "month" | "year" }
+ *
+ * Starts a plan subscription: a Stripe Checkout Session in `mode: "subscription"`.
+ * An account that already has a plan subscription gets a Billing Portal
+ * session instead, where it switches plan, changes interval or cancels. The
+ * plan itself is set by the `customer.subscription.*` webhooks, never here.
+ */
+app.post("/plan", sessionOnly(), async (c) => {
+	const accountId = getAccountId(c);
+	if (!accountId) return c.json({ error: "Unauthorized" }, 401);
+
+	const body = await c.req.json().catch(() => {
+		throw new InvalidJSONError();
+	});
+	const parsed = parsePlanInput(body);
+	if (!parsed.ok) {
+		return c.json(
+			{
+				error: `plan must be one of ${PAID_PLANS.join(", ")} and interval one of ${PLAN_INTERVALS.join(", ")}`,
+			},
+			400,
+		);
+	}
+
+	const stripe = getStripeOrNull();
+	if (!stripe) {
+		logger.info("Plan checkout called but Stripe not configured");
+		return c.json({ error: "billing_not_configured" }, 503);
+	}
+
+	const db = getDb();
+	const account = await getAccountById(db, accountId);
+	if (!account) return c.json({ error: "Account not found" }, 404);
+
+	const result = await createPlanSession({
+		stripe,
+		db,
+		account,
+		plan: parsed.plan,
+		interval: parsed.interval,
+		successUrl: `${dashboardBaseUrl()}/account/credits?plan=success`,
+		cancelUrl: `${dashboardBaseUrl()}/account/credits?plan=cancelled`,
+		returnUrl: `${dashboardBaseUrl()}/account/credits`,
+	});
+	if (!result.ok) return c.json({ error: result.error }, 503);
+	return c.json({ url: result.url });
+});
+
 /**
  * POST /api/billing/topup   body: { amount: whole dollars, 5–1000 }
  *
@@ -386,6 +519,7 @@ app.get("/status", async (c) => {
 
 	return c.json({
 		stripeCustomerId: account.stripe_customer_id ?? null,
+		plan: account.plan,
 		creditsUsdMicros: credits.toString(),
 		creditsSpentThisMonthUsdMicros: spent.toString(),
 		refill: {
