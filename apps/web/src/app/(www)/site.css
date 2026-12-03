@@ -3553,21 +3553,55 @@
 	}
 }
 @media (max-width: 600px) {
-	.site.pricing th,
-	.site.pricing td {
-		padding: 10px 12px;
-	}
 	.site.pricing .cmp {
+		table-layout: fixed;
 		font-size: 13px;
+	}
+	.site.pricing .cmp th,
+	.site.pricing .cmp td {
+		padding: 8px 6px;
+	}
+	.site.pricing .cmp thead th:first-child {
+		width: 40%;
+	}
+	.site.pricing .cmp thead th:not(:first-child),
+	.site.pricing .cmp td {
+		text-align: center;
+	}
+	.site.pricing .cmp svg.ck {
+		margin-inline: auto;
+	}
+	.site.pricing .cmp tr.grp th {
+		text-align: left;
+	}
+	.site.pricing .rates,
+	.site.pricing .rates tbody,
+	.site.pricing .rates tr,
+	.site.pricing .rates th,
+	.site.pricing .rates td {
+		display: block;
+	}
+	.site.pricing .rates tr {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 4px 12px;
+		padding: 12px;
+		border-bottom: 1px solid var(--line);
+	}
+	.site.pricing .rates tbody tr:last-child {
+		border-bottom: 0;
+	}
+	.site.pricing .rates th,
+	.site.pricing .rates td {
+		padding: 0;
+		border: 0;
+	}
+	.site.pricing .rates td:nth-child(3) {
+		grid-column: 1 / -1;
+		font-size: 14px;
 	}
 	.site.pricing .plan {
 		padding: 22px;
-	}
-	.site.pricing .rates {
-		min-width: 520px;
-	}
-	.site.pricing .cmp {
-		min-width: 520px;
 	}
 }
 .site.verify .tblwrap.proofs {
