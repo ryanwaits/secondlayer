@@ -43,8 +43,10 @@ if ! flock -w "$ROLLBACK_LOCK_TIMEOUT_SECONDS" 9; then
 	echo "ERROR: a deploy still holds ${DB_MAINTENANCE_LOCK_FILE} after ${ROLLBACK_LOCK_TIMEOUT_SECONDS}s. Rerun the rollback when it finishes, or stop the secondlayer-deploy-* unit first."
 	exit 75
 fi
-exec 8>"${DATA_DIR:-/opt/secondlayer/data}/deploy.lock"
+DEPLOY_LOCK_FILE="${DATA_DIR:-/opt/secondlayer/data}/deploy.lock"
+exec 8>"$DEPLOY_LOCK_FILE"
 flock -n 8 || true
+trap 'touch "$DEPLOY_LOCK_FILE" 2>/dev/null || true' EXIT
 
 if [ -z "$ROLLBACK_IMAGE_TAG" ]; then
 	if [ ! -s "$PREVIOUS_PATH" ]; then

@@ -52,16 +52,32 @@ UPSTREAM_ESCALATE_SECONDS=3600
 
 # deploy.sh holds this flock while it restarts services. WARN pages wait while
 # it is held, for at most DEPLOY_QUIET_SECONDS from the deploy's start, so a
-# restart blip stays quiet and a hung deploy still pages. CRITICAL never waits.
+# restart blip stays quiet and a hung deploy still pages. deploy.sh restamps
+# the lock's mtime on exit, so WARN also waits DEPLOY_SETTLE_SECONDS after a
+# deploy ends while Caddy and the api come back. CRITICAL never waits.
 DEPLOY_LOCK_FILE="${DEPLOY_LOCK_FILE:-${DATA_DIR:-/opt/secondlayer/data}/deploy.lock}"
 DEPLOY_QUIET_SECONDS=1200
+DEPLOY_SETTLE_SECONDS=120
+
+# An unreachable status endpoint (curl 000) is retried before it counts: a
+# check that lands on a Caddy restart paged RED at 2026-12-03T17:45Z.
+STATUS_ATTEMPTS=3
+STATUS_RETRY_DELAY="${HEALTH_STATUS_RETRY_DELAY:-10}"
+
+deploy_lock_age() {
+  echo $(( $(date +%s) - $(stat -c %Y "$DEPLOY_LOCK_FILE" 2>/dev/null || echo 0) ))
+}
 
 deploy_in_progress() {
   [ -f "$DEPLOY_LOCK_FILE" ] || return 1
-  local age=$(( $(date +%s) - $(stat -c %Y "$DEPLOY_LOCK_FILE" 2>/dev/null || echo 0) ))
-  [ "$age" -lt "$DEPLOY_QUIET_SECONDS" ] || return 1
+  [ "$(deploy_lock_age)" -lt "$DEPLOY_QUIET_SECONDS" ] || return 1
   flock -n "$DEPLOY_LOCK_FILE" true 2>/dev/null
   [ $? -eq 1 ]
+}
+
+deploy_settling() {
+  [ -f "$DEPLOY_LOCK_FILE" ] || return 1
+  [ "$(deploy_lock_age)" -lt "$DEPLOY_SETTLE_SECONDS" ]
 }
 
 INDEXER_CONTAINER="${INDEXER_CONTAINER:-secondlayer-indexer-1}"
@@ -92,7 +108,12 @@ keys=()
 force=""
 
 status_body=$(mktemp)
-http_code=$(curl -s -o "$status_body" -w "%{http_code}" --max-time 15 "$STATUS_URL" || echo "000")
+for attempt in $(seq 1 "$STATUS_ATTEMPTS"); do
+  http_code=$(curl -s -o "$status_body" -w "%{http_code}" --max-time 15 "$STATUS_URL" || true)
+  [ -n "$http_code" ] || http_code="000"
+  [ "$http_code" = "000" ] && [ "$attempt" -lt "$STATUS_ATTEMPTS" ] || break
+  sleep "$STATUS_RETRY_DELAY"
+done
 if [ "$http_code" != "200" ]; then
   problems+=("status endpoint $STATUS_URL returned $http_code")
   keys+=("status")
@@ -153,8 +174,8 @@ if [ ${#problems[@]} -eq 0 ]; then
     rm -f "$WARN_STATE_FILE"
     post_slack "✅ secondlayer prod recovered — status 200, all containers healthy" --recovery
   fi
-elif deploy_in_progress; then
-  echo "$(date -u +%FT%TZ) deploy in progress, not paging: $(printf '%s | ' "${problems[@]}")"
+elif deploy_in_progress || deploy_settling; then
+  echo "$(date -u +%FT%TZ) deploy in progress or just finished, not paging: $(printf '%s | ' "${problems[@]}")"
 else
   warn_exit=1
   msg="🔴 secondlayer prod health: $(printf '%s | ' "${problems[@]}")"

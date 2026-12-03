@@ -258,9 +258,13 @@ fi
 
 # Held until this process exits: health-alert.sh mutes its WARN pages while
 # services restart (opening the file also stamps its mtime, which bounds the
-# mute). The kernel drops the lock if the deploy dies.
-exec 8>"${DATA_DIR:-/opt/secondlayer/data}/deploy.lock"
+# mute). The kernel drops the lock if the deploy dies. The exit trap restamps
+# the mtime so health-alert.sh also stays quiet while Caddy and the api settle
+# just after the deploy ends.
+DEPLOY_LOCK_FILE="${DATA_DIR:-/opt/secondlayer/data}/deploy.lock"
+exec 8>"$DEPLOY_LOCK_FILE"
 flock -n 8 || true
+trap 'touch "$DEPLOY_LOCK_FILE" 2>/dev/null || true' EXIT
 
 # An unchanged indexer (same layers, same config, no migration) is left
 # running: recreating it restarts identical code for nothing.
