@@ -1,5 +1,11 @@
 # @secondlayer/shared
 
+## 21.0.4
+
+### Patch Changes
+
+- 3cd24df: Sessions record whether they came from the CLI or the dashboard, so hosted subgraph reads made through a CLI login are metered.
+
 ## 21.0.3
 
 ### Patch Changes

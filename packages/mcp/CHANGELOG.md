@@ -1,5 +1,23 @@
 # @secondlayer/mcp
 
+## 12.0.0
+
+### Major Changes
+
+- e8be2d1: The server registers 20 tools at most. Removed: `subgraphs_spec`, `subgraphs_scaffold`, `subgraphs_reindex`, `subgraphs_backfill`, `subgraphs_stop`, `subgraphs_gaps`, `subgraphs_operations`, `subgraphs_delete`; every webhook tool except `webhooks_list` and `webhooks_deliveries`; the archive, instance and codegen tools; `credits_balance`; `account_create_key`, `account_list_keys`, `account_rotate_key`; `index_discover`, `index_ft_transfers`, `index_nft_transfers`, `index_contract_calls`, `index_blocks`, `index_transactions`, `index_rune`; `streams_dumps`. Use `secondlayer <noun> ... --json` or REST for these. New: `proofs_inspect` and `billing_status`. The hosted `/mcp` server serves `billing_status` and `proofs_inspect`.
+
+### Minor Changes
+
+- ec33088: `subgraphs_test` reads state-write and nested-call sources, accepts `recent` in place of a block range, and returns handler errors and determinism.
+
+### Patch Changes
+
+- Updated dependencies [3cd24df]
+- Updated dependencies [ec33088]
+- Updated dependencies [c4ef41d]
+  - @secondlayer/shared@21.0.4
+  - @secondlayer/subgraphs@8.2.0
+
 ## 11.8.4
 
 ### Patch Changes

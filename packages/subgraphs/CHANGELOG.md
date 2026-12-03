@@ -1,5 +1,19 @@
 # @secondlayer/subgraphs
 
+## 8.2.0
+
+### Minor Changes
+
+- ec33088: Test runs report handler exceptions as HANDLER_ERROR instead of EMPTY_MAPPING, decode state writes and nested calls like the runtime, and follow each row's block. `@secondlayer/subgraphs/testing` exports `fetchSubgraphTestEvents` to read the Index rows a test needs.
+
+### Patch Changes
+
+- c4ef41d: Ships `AGENTS.md` with the package.
+- Updated dependencies [3cd24df]
+- Updated dependencies [c4ef41d]
+  - @secondlayer/shared@21.0.4
+  - @secondlayer/verify@0.6.8
+
 ## 8.1.25
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @secondlayer/verify
 
+## 0.6.8
+
+### Patch Changes
+
+- c4ef41d: Ships `AGENTS.md` with the package.
+
 ## 0.6.7
 
 ### Patch Changes

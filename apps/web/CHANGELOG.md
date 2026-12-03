@@ -1,5 +1,13 @@
 # @secondlayer/web
 
+## 0.14.44
+
+### Patch Changes
+
+- a4b0bee: Docs navigation no longer crashes when leaving a page whose sample has a picker in its code bar.
+- Updated dependencies [c4ef41d]
+  - @secondlayer/verify@0.6.8
+
 ## 0.14.43
 
 ### Patch Changes

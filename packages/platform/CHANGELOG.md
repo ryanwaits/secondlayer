@@ -1,5 +1,12 @@
 # @secondlayer/platform
 
+## 0.10.44
+
+### Patch Changes
+
+- Updated dependencies [3cd24df]
+  - @secondlayer/shared@21.0.4
+
 ## 0.10.43
 
 ### Patch Changes

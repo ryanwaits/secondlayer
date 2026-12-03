@@ -2,6 +2,24 @@
 
 Notable changes to Secondlayer and its SDKs. Entries dated before August 2026 describe the hosted service as it worked then (per-row read metering, API keys, `402` past the free window); it was withdrawn in August 2026 and has since returned, with hosted Index, Streams, subgraphs and webhooks at `api.secondlayer.tools` on an account key and prepaid [credits](/docs/authentication), while on a self-hosted instance reads stay yours and unmetered and archive bootstrap, backfill and reindex draw [credits](/docs/authentication#archive-fetches).
 
+## MCP — December 2026
+
+### Twenty tools, and hosted MCP reads your credits and proofs
+
+The MCP server now carries 20 tools, down from 56: Index, Streams, contracts, proofs, your subgraphs and webhooks, and your account. Create, update and delete actions moved to the CLI, where every command takes `--json`. Hosted MCP adds `billing_status` for your balance and usage, and `proofs_inspect` for a block's proven state writes. Verify a block itself with `secondlayer verify block <height>`.
+
+## CLI — December 2026
+
+### `--json` on every subgraph command
+
+`subgraphs deploy`, `status`, `test`, `preview`, `create`, `reindex`, `backfill`, `stop`, `delete` and `webhooks create` print JSON on stdout with `--json`. `subgraphs test --recent 25` tests against the latest matching blocks without a block range. `webhooks test --post` no longer needs a signing secret.
+
+## Subgraphs — December 2026
+
+### Tests report the error your handler threw
+
+A handler that throws now fails the test with `HANDLER_ERROR` and the message, instead of an empty-mapping hint. Tests decode `var_set`, `map_*` and `nested_contract_call` values the way the runtime does, and `ctx.block` follows each row. `@secondlayer/subgraphs/testing` exports `fetchSubgraphTestEvents` to read the rows a test needs.
+
 ## Hosted — December 2026
 
 ### A stopped stack bills storage

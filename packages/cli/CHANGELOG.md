@@ -1,5 +1,21 @@
 # @secondlayer/cli
 
+## 24.3.0
+
+### Minor Changes
+
+- 2ac6a9d: `subgraphs deploy`, `status`, `test`, `preview`, `create`, `reindex`, `backfill`, `stop`, `delete` and `webhooks create` take `--json`. `subgraphs test` takes `--recent <n>`, reports handler errors and determinism, and tests state sources without a block range. `webhooks test --post` no longer needs a signing secret, `context` reads `SECONDLAYER_API_KEY`, and install and type-check use your package manager.
+
+### Patch Changes
+
+- Updated dependencies [3cd24df]
+- Updated dependencies [ec33088]
+- Updated dependencies [c4ef41d]
+- Updated dependencies [c4ef41d]
+  - @secondlayer/shared@21.0.4
+  - @secondlayer/subgraphs@8.2.0
+  - @secondlayer/verify@0.6.8
+
 ## 24.2.5
 
 ### Patch Changes
