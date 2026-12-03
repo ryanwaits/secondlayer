@@ -38,7 +38,7 @@ The client reads `SECONDLAYER_API_URL` for the host. Leave `apiKey` out and the 
 | `sl.contracts` | Contracts by trait (SIP-009/010/013) | [Index](/docs/api-reference#index-api) |
 | `sl.subgraphs` | Your app-specific tables, plus open `/v1` reads (`rows`) | [Subgraphs](/docs/api-reference#subgraphs-api) |
 | `sl.webhooks` | Chain webhooks and their deliveries | [Webhooks](/docs/api-reference#webhooks-api) |
-| `sl.archive` | Signed history manifests: verify, quote, fetch | [Archive](/docs/archive) |
+| `sl.archive` | Signed history manifests: verify, fetch | [Archive](/docs/archive) |
 | `sl.instance` | Status and diagnosis | [Instance](/docs/api-reference#instance-api) |
 
 Function-first packages close this page: [Subgraphs](#subgraphs-package), [Verify](#verify-package), [Filters](#filters-package). A checkpointed loop is [Checkpoints](/docs/checkpoints).
@@ -115,7 +115,7 @@ export const agent = `
 - Subgraph rows: sl.subgraphs.rows(name, table, opts) returns { rows, next_cursor, tip }; typed client: sl.subgraphs.typed(def). sl.batch sends up to 10 public reads as one POST /v1/batch; sl.context is on the client itself.
 - Verify webhook signatures with verifyWebhookSignature (a helper, not a sl.webhooks method) before processing. Transaction proof: fetch '/v1/index/transactions/<tx_id>/proof', run verifyTransactionProof server-side, re-check with fetchRewardSet({ nodeUrl, cycle }) from your own node.
 - Feeds come as list, walk and (some) consume: prefer consume and save the cursor in the same transaction as your rows.
-- sl.archive: quote before fetch; fetch and credits need a hosted account key.
+- sl.archive: fetch needs no key for blocks, transactions and events; state_writes and credits need a hosted account key.
 - Signatures below are generated from the shipped package; compare the user's @secondlayer/sdk version with the one stated on each surface.
 `;
 

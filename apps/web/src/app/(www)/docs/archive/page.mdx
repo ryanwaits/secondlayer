@@ -2,7 +2,7 @@
 
 Signed chain history. Check yours against it, repair what diverges, or boot a fresh instance from it.
 
-Verification is free and always will be; fetches draw [credits](/docs/authentication#archive-fetches). A best-effort public utility, not a hosted service.
+Verification and fetches are free and need no account, except `state_writes`, which needs the [Contract state plan](/docs/authentication#archive-fetches). A best-effort public utility, not a hosted service.
 
 ## Ask Your Agent
 
@@ -42,7 +42,6 @@ Bootstrap refuses a database that already holds blocks: use `repair` there.
 | Plan a repair | `secondlayer repair --against <archive>` |
 | Write the repair | `secondlayer repair --against <archive> --apply` |
 | Restore a fresh instance | `secondlayer bootstrap --against <archive>` |
-| Price a hosted fetch | `secondlayer archive quote --against <archive>` |
 | Check from your instance's API | `POST /v1/archive/verify` |
 | Read the archive tip | `secondlayer archive latest` |
 | Read the node attestation | `GET attestations/<digest>/node.json` |
@@ -140,13 +139,14 @@ const result = await sl.archive.verify({
 | `diverged` | Divergence found |
 | `unanchored` | Unreachable or a failed signature: a `200`, never `clean` |
 
-### Credits
+### Access
 
-| Detail | |
+| Dataset | Needs |
 | --- | --- |
-| Metered | Bootstrap, backfill and reindex, per partition bundle, quoted before any charge |
-| Quote | `secondlayer archive quote --against <archive>`; `--from-block`/`--to-block` narrow it, `--flow repair` prices a repair; exits `2` when your balance falls short |
-| Buy | <Cmd>secondlayer credits buy</Cmd>; prices and packs: [Archive Fetches](/docs/authentication#archive-fetches) |
+| `blocks`, `transactions`, `events` | Nothing: no login, no charge, limited per IP |
+| `state_writes` | A login on the Contract state plan |
+
+Without the plan, `bootstrap` and `repair` print one line, skip `state_writes` and treat it as not published. Update older CLIs with <Cmd>npm i -g @secondlayer/cli@latest</Cmd>; before 24.5 they stop with `402`. Plans: [Archive Fetches](/docs/authentication#archive-fetches).
 
 ### What the archive is
 
@@ -163,7 +163,7 @@ Immutable, digest-addressed Parquet on R2, one partition per 50,000 blocks.
 | --- | --- |
 | `latest.json` | Signed pointer at the current snapshot. Start here. |
 | `snapshots/<digest>.json` | Signed manifest: coverage, counts, per-object digests, finality rule, audit. |
-| `blocks/`, `transactions/`, `events/`, `state_writes/` | Range-partitioned Parquet, digest in the filename. Served only through the fetch gate (presigned URLs, see [Credits](#credits)); every other object here is public. |
+| `blocks/`, `transactions/`, `events/`, `state_writes/` | Range-partitioned Parquet, digest in the filename. Served only through presigned URLs (presigned URLs, see [Access](#access)); every other object here is public. |
 | `digests/<range>-<sha16>.parquet` | Per-height sidecar: one row per height with the block digest and rolled-up transaction and event digests. |
 | `attestations/<digest>/node.json` | Signed independent node audit. `coverage` is the attested window; `stats` is exact; `mismatches[]` is a capped sample. |
 | `status.json` | Short-cache operational state: `fresh`, `lagging`, `stale`, `gap`, `failed-audit`, `source-unavailable`. `source.decoder_head` is the running Index decoder; `archive.coverage_to_block` is the last signed publish; `next_publish_at` is when the next one starts (UTC). |
@@ -177,7 +177,7 @@ One per range: `db-reconstructive`, `node-attested` or `observer-attested` ([wha
 
 export const agent = `
 - Verify: 'secondlayer verify raw --against <latest.json>'; exit 0 clean, 1 diverged, 2 unanchored. Repair is a dry run until --apply, and never deletes local heights the archive lacks.
-- Data partitions answer 403 on archive.secondlayer.tools; bootstrap and repair fetch them through the metered gate. A non-empty database refuses bootstrap.
+- Data partitions answer 403 on archive.secondlayer.tools; bootstrap and repair fetch them through presigned URLs, free for blocks, transactions and events; state_writes need the Contract state plan. A non-empty database refuses bootstrap.
 `;
 
 export const metadata = {

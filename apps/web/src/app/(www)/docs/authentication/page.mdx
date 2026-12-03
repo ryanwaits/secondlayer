@@ -117,7 +117,7 @@ Set the cap and the alerts on [your credits page](https://www.secondlayer.tools/
 | Cap | Counts the credits you spend this month |
 | No cap set | The prepaid balance is the only limit |
 | 80% of the cap | An email, once a month |
-| The cap | Reads past your free 1M rows answer `402`, archive fetches stop, webhook deliveries are held, and the stack stops within minutes so subgraphs stop indexing, until next month |
+| The cap | Reads past your free 1M rows answer `402`, webhook deliveries are held, and the stack stops within minutes so subgraphs stop indexing, until next month |
 | A zero balance | The same stop, with webhook events held; it starts again on top-up |
 
 Raise the cap and reads resume; deliveries and the stack are back within 5 minutes. A hard cap is the tradeoff: past it, your server stops hearing about the chain.
@@ -133,12 +133,12 @@ A top-up that puts runway back over 7 days re-arms both.
 
 ## Archive Fetches
 
-Bootstrap, backfill and reindex from the [signed public archive](/docs/archive) draw credits per bundle. Verification is free.
+Bootstrap, backfill and repair from the [signed public archive](/docs/archive) are free and need no key. Requests are limited per IP.
 
-| Partition | Price |
+| Partition | Access |
 | --- | --- |
-| `blocks`, `transactions` | $0.05 |
-| `events`, `state_writes` | $0.15 |
+| `blocks`, `transactions`, `events` | Free, no account |
+| `state_writes` | Account on the Contract state plan; others answer `402 contract_state_plan_required` |
 
 ```bash
 secondlayer credits buy --email you@example.com --pack 25
@@ -148,7 +148,6 @@ secondlayer credits balance
 | Detail | |
 | --- | --- |
 | Packs | $10, $25, $50, $100, $250 or $500, on the same balance as rows and your stack |
-| Quote | `bootstrap` and `repair` quote against your balance before charging; your first six repair bundles each month are free |
 | Delivery | Short-lived presigned URLs, digest-checked before any row is written |
 | Checkout | `credits buy` opens a one-time card checkout against [archive.secondlayer.tools](https://archive.secondlayer.tools) |
 | Login | Account commands use `SECONDLAYER_API_KEY` when set, else your `secondlayer login` session |
