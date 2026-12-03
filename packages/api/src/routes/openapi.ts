@@ -716,7 +716,7 @@ function platformSpec(): typeof OPENAPI_SPEC {
 			{
 				name: "archive",
 				description:
-					"Signed canonical archive fetch gate. Quote is free; fetch charges prepaid credits and returns presigned GET URLs.",
+					"Signed canonical archive fetch. Free and keyless for blocks, transactions and events; state writes need the Contract state plan.",
 			},
 			{
 				name: "credits",
@@ -1491,7 +1491,7 @@ function platformMeterPaths(): Record<string, unknown> {
 			},
 		},
 		example: {
-			paths: ["v1/mainnet/streams/008650000-008659999.jsonl.zst"],
+			paths: ["blocks/0-99999-0123456789abcdef.parquet"],
 			flow: "bootstrap",
 		},
 	});
@@ -1499,11 +1499,11 @@ function platformMeterPaths(): Record<string, unknown> {
 		"/api/archive/quote": {
 			post: {
 				tags: ["archive"],
-				summary: "Quote a gated archive fetch",
+				summary: "Quote an archive fetch",
 				"x-nav-title": "Quote a fetch",
 				description:
-					"Free, idempotent price preview. Never debits. Bearer is an account API key (`sk-sl_*`).",
-				security: WRITE_SECURITY,
+					"Compatibility route for CLI 24.4 and earlier. Archive data is free, so every price is 0 and `sufficient` is true. Paths that name `state_writes` need the Contract state plan.",
+				security: READ_SECURITY,
 				requestBody: archiveBody,
 				responses: {
 					"200": json200(
@@ -1516,51 +1516,43 @@ function platformMeterPaths(): Record<string, unknown> {
 								},
 								bundles: {
 									type: "number",
-									description: "Equivalent bundle count priced.",
+									description: "Equivalent bundle count.",
 								},
-								usd_micros: {
-									type: "integer",
-									description: "Net charge in USD micros after free allowance.",
-								},
-								usd: {
-									type: "string",
-									description: "Formatted USD string for `usd_micros`.",
-								},
+								usd_micros: { type: "integer", description: "Always 0." },
+								usd: { type: "string", description: "Always `0.00`." },
 								free_allowance_applied_micros: {
 									type: "integer",
-									description:
-										"Discount in USD micros covered by the monthly free allowance.",
+									description: "Always 0.",
 								},
 								allowance_remaining_bundles: {
 									type: "integer",
-									description:
-										"Free bundles remaining on the account after this fetch.",
+									description: "Always 0.",
 								},
 								balance_usd_micros: {
 									type: "integer",
-									description: "Current prepaid balance in USD micros.",
+									description: "Always 0.",
 								},
 								sufficient: {
 									type: "boolean",
-									description:
-										"Whether current balance plus allowance covers this fetch.",
+									description: "Always true.",
 								},
 							},
 							example: {
 								partitions: 1,
-								bundles: 1,
+								bundles: 0.25,
 								usd_micros: 0,
 								usd: "0.00",
-								free_allowance_applied_micros: 10000,
-								allowance_remaining_bundles: 9,
-								balance_usd_micros: 10000000,
+								free_allowance_applied_micros: 0,
+								allowance_remaining_bundles: 0,
+								balance_usd_micros: 0,
 								sufficient: true,
 							},
 						},
-						"Price quote for the requested partitions",
+						"Zero-price quote for the requested partitions",
 					),
 					"400": jsonError(ERROR_400),
 					"401": jsonError(ERROR_401),
+					"402": jsonError("State writes need the Contract state plan"),
 					"503": jsonError("Archive gate is not configured"),
 				},
 			},
@@ -1568,11 +1560,11 @@ function platformMeterPaths(): Record<string, unknown> {
 		"/api/archive/fetch": {
 			post: {
 				tags: ["archive"],
-				summary: "Charge and presign archive partitions",
+				summary: "Presign archive partitions",
 				"x-nav-title": "Fetch partitions",
 				description:
-					"Charges prepaid credits and returns presigned GET URLs. Max 64 paths per call; the SDK pages internally.",
-				security: WRITE_SECURITY,
+					"Returns presigned GET URLs. Blocks, transactions and events need no key and cost nothing, limited per IP. Partitions of `state_writes` need an account key on the Contract state plan, else the request answers 402 `contract_state_plan_required`. Max 64 paths per call; the SDK pages internally.",
+				security: READ_SECURITY,
 				requestBody: archiveBody,
 				responses: {
 					"200": json200(
@@ -1588,38 +1580,27 @@ function platformMeterPaths(): Record<string, unknown> {
 											path: { type: "string" },
 											url: { type: "string" },
 											expires_at: { type: "string", format: "date-time" },
-											charged_usd_micros: { type: "integer" },
 										},
 									},
-								},
-								charged_total_usd_micros: {
-									type: "integer",
-									description: "Total USD micros debited for this batch.",
-								},
-								balance_after_usd_micros: {
-									type: "integer",
-									description: "Remaining prepaid balance in USD micros.",
 								},
 							},
 							example: {
 								urls: [
 									{
-										path: "v1/mainnet/streams/008650000-008659999.jsonl.zst",
+										path: "blocks/0-99999-0123456789abcdef.parquet",
 										url: "https://archive.secondlayer.tools/presigned",
 										expires_at: "2026-11-02T13:00:00.000Z",
-										charged_usd_micros: 0,
 									},
 								],
-								charged_total_usd_micros: 0,
-								balance_after_usd_micros: 10000000,
 							},
 						},
-						"Presigned partition URLs and updated balance",
+						"Presigned partition URLs",
 					),
 					"400": jsonError(ERROR_400),
 					"401": jsonError(ERROR_401),
-					"402": jsonError("Insufficient archive credits"),
+					"402": jsonError("State writes need the Contract state plan"),
 					"413": jsonError("Batch exceeds 64 paths"),
+					"429": jsonError(ERROR_429),
 					"503": jsonError("Archive gate is not configured"),
 				},
 			},

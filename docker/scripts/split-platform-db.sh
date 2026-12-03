@@ -86,7 +86,6 @@ CONTROL_TABLES=(
   x402_payments
   x402_balances
   account_credits
-  archive_fetches
   usage_ledger
   usage_monthly_totals
   account_balance_alerts

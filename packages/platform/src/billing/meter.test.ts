@@ -536,7 +536,7 @@ describe.skipIf(!HAS_DB)("meter — fractional hosted-stack units", () => {
 	});
 });
 
-describe.skipIf(!HAS_DB)("meter — retired sentinel units and grants", () => {
+describe.skipIf(!HAS_DB)("meter — retired units and grants", () => {
 	test("every sentinel unit is retired and still prices history rows at its old rate", () => {
 		expect(PRICES["sentinel.run"]).toBe(1_500_000n);
 		expect(PRICES["sentinel.deep_audit"]).toBe(3_000_000n);
@@ -547,6 +547,17 @@ describe.skipIf(!HAS_DB)("meter — retired sentinel units and grants", () => {
 			"sentinel.deep_audit",
 			"sentinel.check_run",
 			"sentinel.monitored_event",
+		] as const) {
+			expect(RETIRED_METER_UNITS.has(unit)).toBe(true);
+		}
+	});
+
+	test("archive partition units are retired and still price history rows at their old rate", () => {
+		expect(PRICES["archive.partition"]).toBe(50_000n);
+		expect(PRICES["archive.partition.events"]).toBe(150_000n);
+		for (const unit of [
+			"archive.partition",
+			"archive.partition.events",
 		] as const) {
 			expect(RETIRED_METER_UNITS.has(unit)).toBe(true);
 		}

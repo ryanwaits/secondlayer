@@ -92,7 +92,6 @@ export const TABLE_TO_DB = {
 	subgraph_error_groups: "target",
 	subgraph_processing_stats: "target",
 	account_credits: "target",
-	archive_fetches: "target",
 	usage_ledger: "target",
 	usage_monthly_totals: "target",
 	account_balance_alerts: "target",

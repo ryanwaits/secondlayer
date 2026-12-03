@@ -78,8 +78,6 @@ const ACCOUNT_PATHS = [
 	"/api/accounts/*",
 	"/api/billing",
 	"/api/billing/*",
-	"/api/archive",
-	"/api/archive/*",
 	"/api/auth/logout",
 ];
 
@@ -225,10 +223,15 @@ export function createApiApp(mode: InstanceMode): Hono {
 		app.route("/api/node", nodeRouter);
 	}
 
+	const optionalResourceAuth: MiddlewareHandler = (c, next) =>
+		c.req.header("authorization") ? resourceAuth(c, next) : next();
+
 	if (mode === "platform") {
 		for (const path of ACCOUNT_PATHS) app.use(path, resourceAuth);
 		app.route("/api/accounts", accountsRouter);
 		app.route("/api/billing", billingRouter);
+		app.use("/api/archive/*", ipRateLimit(60, "archive"));
+		app.use("/api/archive/*", optionalResourceAuth);
 		app.route("/api/archive", archiveRouter);
 		app.use("/v1/feedback", requireJsonWrites());
 		app.use("/v1/feedback", resourceAuth);

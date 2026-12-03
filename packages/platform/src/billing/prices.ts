@@ -11,10 +11,13 @@ export type MeterUnit =
 	| "sentinel.check_run"
 	| "sentinel.monitored_event";
 
-/** Units that still price existing ledger rows but take no new charges: every
- *  `sentinel.*` unit. Sentinel no longer runs audits, and it bills on its own
- *  Stripe subscriptions rather than this ledger. `/internal/meters` refuses them. */
+/** Units that still price existing ledger rows but take no new charges: the
+ *  `archive.partition*` units (archive data is free) and every `sentinel.*`
+ *  unit (Sentinel bills on its own Stripe subscriptions). `/internal/meters`
+ *  refuses them. */
 export const RETIRED_METER_UNITS: ReadonlySet<MeterUnit> = new Set([
+	"archive.partition",
+	"archive.partition.events",
 	"sentinel.run",
 	"sentinel.deep_audit",
 	"sentinel.check_run",

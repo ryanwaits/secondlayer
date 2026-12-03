@@ -1098,7 +1098,6 @@ export interface Database {
 	sync_scopes: SyncScopesTable;
 	stage_registry: StageRegistryTable;
 	stage_failures: StageFailuresTable;
-	archive_fetches: ArchiveFetchesTable;
 	usage_ledger: UsageLedgerTable;
 	usage_monthly_totals: UsageMonthlyTotalsTable;
 	account_balance_alerts: AccountBalanceAlertsTable;
@@ -1175,25 +1174,6 @@ export interface AccountCreditsTable {
 export type AccountCredits = Selectable<AccountCreditsTable>;
 export type InsertAccountCredits = Insertable<AccountCreditsTable>;
 export type UpdateAccountCredits = Updateable<AccountCreditsTable>;
-
-/**
- * Archive fetch charge log. Append-only: one row per
- * priced attempt to fetch a partition object. `usd_micros` is 0 for
- * free rows (24h re-issue, monthly repair allowance).
- */
-export interface ArchiveFetchesTable {
-	id: Generated<string>;
-	account_id: string;
-	path: string;
-	dataset: string;
-	usd_micros: string | number | bigint;
-	via_allowance: Generated<boolean>;
-	charged_at: Generated<Date>;
-}
-
-export type ArchiveFetch = Selectable<ArchiveFetchesTable>;
-export type InsertArchiveFetch = Insertable<ArchiveFetchesTable>;
-export type UpdateArchiveFetch = Updateable<ArchiveFetchesTable>;
 
 /** Running `usage_ledger` quantity per account, unit and UTC month of
  *  `occurred_at` — kept in step by `claimLedgerEntry`. */

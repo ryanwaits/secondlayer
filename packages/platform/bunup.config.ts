@@ -9,7 +9,6 @@ const config: DefineConfigItem = defineConfig({
 		"src/db/queries/accounts.ts",
 		"src/db/queries/account-spend-caps.ts",
 		"src/db/queries/account-credits.ts",
-		"src/db/queries/archive-fetches.ts",
 		"src/db/queries/usage-ledger.ts",
 		"src/db/queries/hosted-stack-state.ts",
 		"src/db/queries/account-balance-alerts.ts",
