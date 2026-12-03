@@ -1,6 +1,10 @@
 import { docsNavPages } from "@/app/(www)/docs/nav";
 import { dataPath, liveDataTopics, liveDataUrl } from "./data-topics";
 import { SITE, markdownPath } from "./docs-agent";
+import {
+	CONTRACT_STATE_PLAN_USD_PER_MONTH,
+	PRODUCTION_PLAN_USD_PER_MONTH,
+} from "./prices";
 
 const INTRO = `# Secondlayer: instant data for apps on Bitcoin
 
@@ -33,7 +37,7 @@ const INTRO = `# Secondlayer: instant data for apps on Bitcoin
 - Webhooks: ${SITE}/p/webhooks. Your server, told first.
 - Contract state: ${SITE}/docs/contract-state. Know what changed in any Stacks contract, when, and who changed it, from block 1.
 - Verify: ${SITE}/verify. Check a block or transaction yourself.
-- Pricing: ${SITE}/pricing. 1M rows free per month.
+- Pricing: ${SITE}/pricing. Build is free with 1M rows a month. Production is $${PRODUCTION_PLAN_USD_PER_MONTH} a month. Contract state is $${CONTRACT_STATE_PLAN_USD_PER_MONTH} a month.
 
 ## Auth model
 - Hosted (api.secondlayer.tools): SECONDLAYER_API_KEY (sk-sl_*). The

@@ -218,10 +218,6 @@
 	align-items: center;
 	padding-block: clamp(36px, 6vw, 80px) clamp(48px, 7vw, 96px);
 }
-.site.pricing .hero {
-	/* The statement is taller than the copy; keep the H1 where other heroes start. */
-	align-items: start;
-}
 .site .hero > * {
 	min-width: 0;
 }
@@ -3236,359 +3232,343 @@
 }
 
 /* ── pricing page ──────────────────────────────────────────────────── */
-.site.pricing .stmt {
+.site.pricing .hero {
+	grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+	align-items: end;
+	gap: 40px;
+	padding-block: clamp(36px, 6vw, 72px) 32px;
+}
+.site.pricing .hero-side {
+	display: grid;
+	gap: 14px;
+	justify-items: end;
+}
+.site.pricing .seg {
+	display: inline-flex;
+	min-width: 0;
+	margin: 0;
+	padding: 3px;
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	background: var(--paper);
+}
+.site.pricing .seg button {
+	height: 36px;
+	padding: 0 16px;
+	border: 0;
+	border-radius: 999px;
+	background: none;
+	color: var(--sub);
+	font: 500 14px / 1 var(--font-sans-stack);
+	cursor: pointer;
+}
+.site.pricing .seg button[aria-pressed="true"] {
+	background: var(--ink);
+	color: var(--paper);
+}
+.site.pricing .seg button:focus-visible {
+	outline: 2px solid var(--pri);
+	outline-offset: 2px;
+}
+.site.pricing .save {
+	font: 12px / 1.3 var(--font-mono-stack);
+	color: var(--sub);
+}
+.site.pricing .save b {
+	padding: 1px 5px;
+	border-radius: 4px;
+	background: var(--hi);
+	color: var(--on-hi);
+	font-weight: 500;
+}
+.site.pricing .sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+.site.pricing .plans {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	background: var(--paper);
-	font-family: var(--font-mono-stack);
-	font-size: 12.5px;
-	font-variant-numeric: tabular-nums;
-	overflow: hidden;
+	scroll-margin-top: 72px;
 }
-.site.pricing .stmt-head {
+.site.pricing .plan {
 	display: flex;
-	justify-content: space-between;
-	gap: 12px;
-	padding: 14px 18px;
-	border-bottom: 1px solid var(--line);
-}
-.site.pricing .stmt-head b {
-	font-weight: 500;
-}
-.site.pricing .stmt-head span {
-	color: var(--sub);
-}
-.site.pricing .stmt-rows {
-	padding: 8px 18px;
-}
-.site.pricing .stmt-row {
-	display: grid;
-	grid-template-columns: 1fr auto;
-	gap: 4px 16px;
-	align-items: baseline;
-	padding: 9px 0;
-	border-bottom: 1px dashed var(--line);
-}
-.site.pricing .stmt-row:last-child {
-	border-bottom: 0;
-}
-.site.pricing .stmt-row .q {
-	grid-column: 1;
-	font-size: 11.5px;
-	color: var(--sub);
-}
-.site.pricing .stmt-row .amt {
-	grid-column: 2;
-	grid-row: 1 / span 2;
-	align-self: center;
-	text-align: right;
-}
-/* "free" pill: yellow highlight fill, never a status meaning */
-.site.pricing .free {
-	display: inline-flex;
-	align-items: center;
-	height: 20px;
-	padding: 0 7px;
-	border-radius: 999px;
-	background: var(--hi);
-	color: var(--on-hi);
-	font-size: 11px;
-}
-.site.pricing .stmt-total {
-	display: flex;
-	justify-content: space-between;
-	align-items: baseline;
-	gap: 12px;
-	padding: 14px 18px;
-	border-top: 1px solid var(--line);
-}
-.site.pricing .stmt-total b {
-	font: 500 26px / 1 var(--font-sans-stack);
-	letter-spacing: -0.03em;
-}
-.site.pricing .stmt-row .amt.muted {
-	color: var(--faint);
-}
-.site.pricing .stmt-foot {
-	padding: 0 18px 14px;
-	font-size: 12px;
-	color: var(--sub);
-}
-.site.pricing .stmt-foot a {
-	color: var(--pri);
-}
-
-.site.pricing .freegrid {
-	display: grid;
-	grid-template-columns: repeat(4, 1fr);
-	border-top: 1px solid var(--line);
-}
-.site.pricing .freegrid > div {
-	display: grid;
-	gap: 8px;
-	align-content: start;
-	min-width: 0;
-	padding: 22px 22px 26px 0;
-	border-bottom: 1px solid var(--line);
-}
-.site.pricing .freegrid > div:not(:nth-child(4n + 1)) {
-	padding-left: 22px;
+	flex-direction: column;
+	gap: 20px;
+	padding: 28px;
 	border-left: 1px solid var(--line);
 }
-.site.pricing .freegrid .v {
-	font-size: 22px;
-	font-weight: 500;
-	line-height: 1.15;
-	letter-spacing: -0.025em;
+.site.pricing .plan:first-child {
+	border-left: 0;
 }
-.site.pricing .freegrid p {
-	font-size: 14.5px;
+.site.pricing .plan h3 {
+	font-size: 18px;
+	font-weight: 500;
+}
+.site.pricing .plan.lead {
+	margin: -1px -1px -1px 0;
+	border-left: 0;
+	border-radius: 0 8px 8px 0;
+	background: var(--ink);
+	color: var(--paper);
+}
+.site.pricing .plan.lead h3,
+.site.pricing .plan.lead .amt {
+	color: var(--paper);
+}
+.site.pricing .plan.lead .who,
+.site.pricing .plan.lead .per,
+.site.pricing .plan.lead li {
+	color: color-mix(in srgb, var(--paper) 72%, var(--ink));
+}
+.site.pricing .plan.lead li b {
+	color: var(--paper);
+}
+.site.pricing .plan.lead .rule {
+	border-color: color-mix(in srgb, var(--paper) 18%, var(--ink));
+}
+.site.pricing .plan.lead .btn {
+	border-color: transparent;
+	background: var(--paper);
+	color: var(--ink);
+}
+.site.pricing .plan.lead svg.ck {
+	color: var(--hi);
+}
+@media (prefers-color-scheme: dark) {
+	.site.pricing .plan.lead svg.ck {
+		color: var(--on-hi);
+	}
+}
+.site.pricing .plan .top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+.site.pricing .chip {
+	padding: 5px 8px;
+	border-radius: 4px;
+	background: var(--hi);
+	color: var(--on-hi);
+	font: 500 12px / 1 var(--font-mono-stack);
+	white-space: nowrap;
+}
+.site.pricing .who {
+	min-height: 3em;
+	margin-top: 6px;
+	font-size: 15px;
 	color: var(--sub);
 }
-@media (max-width: 900px) {
-	.site.pricing .freegrid {
-		grid-template-columns: 1fr 1fr;
-	}
-	.site.pricing .freegrid > div:not(:nth-child(4n + 1)) {
-		padding-left: 0;
-		border-left: 0;
-	}
-	.site.pricing .freegrid > div:nth-child(even) {
-		padding-left: 22px;
-		border-left: 1px solid var(--line);
-	}
+.site.pricing .price {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 6px;
 }
-@media (max-width: 520px) {
-	.site.pricing .freegrid {
-		grid-template-columns: 1fr;
-	}
-	.site.pricing .freegrid > div,
-	.site.pricing .freegrid > div:nth-child(even) {
-		padding-left: 0;
-		padding-right: 0;
-		border-left: 0;
-	}
+.site.pricing .amt {
+	font-size: clamp(40px, 4.4vw, 52px);
+	font-weight: 500;
+	line-height: 1;
+	letter-spacing: -0.03em;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
 }
-
+.site.pricing .per {
+	font-size: 14px;
+	color: var(--sub);
+	white-space: nowrap;
+}
+.site.pricing .bill {
+	min-height: 1.4em;
+	margin-top: 8px;
+	font: 13px / 1.4 var(--font-mono-stack);
+	opacity: 0.7;
+}
+.site.pricing .rule {
+	margin: 0;
+	border: 0;
+	border-top: 1px solid var(--line);
+}
+.site.pricing .plan ul {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 15px;
+}
+.site.pricing .plan li {
+	display: grid;
+	grid-template-columns: 18px minmax(0, 1fr);
+	gap: 10px;
+	color: var(--sub);
+}
+.site.pricing .plan li b {
+	font-weight: 500;
+	color: var(--ink);
+}
+.site.pricing svg.ck {
+	width: 16px;
+	height: 16px;
+	margin-top: 3px;
+	color: var(--ok);
+}
+.site.pricing .plan .btn {
+	width: 100%;
+	margin-top: auto;
+}
+.site.pricing .plan-error {
+	font-size: 13px;
+	color: var(--alarm);
+}
+.site.pricing .custom {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 24px;
+	margin-top: 16px;
+	padding: 22px 28px;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+}
+.site.pricing .custom h3 {
+	font-size: 18px;
+	font-weight: 500;
+}
+.site.pricing .custom p {
+	margin-top: 4px;
+	font-size: 15px;
+	color: var(--sub);
+}
+.site.pricing .sec-head {
+	max-width: none;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	align-items: end;
+	gap: 24px;
+}
+.site.pricing .faq-grid .sec-head {
+	align-self: start;
+	grid-template-columns: minmax(0, 1fr);
+}
 .site.pricing .tblwrap {
 	overflow-x: auto;
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	background: var(--paper);
 }
-.site.pricing .meters-t {
+.site.pricing .tblwrap + .cap {
+	margin-top: 16px;
+}
+.site.pricing table {
 	width: 100%;
-	min-width: 760px;
 	border-collapse: collapse;
-	font-size: 14.5px;
-}
-.site.pricing .meters-t th {
-	padding: 12px 18px;
-	border-bottom: 1px solid var(--line);
-	font-family: var(--font-mono-stack);
-	font-size: 11px;
-	font-weight: 400;
-	letter-spacing: 0.06em;
-	text-align: left;
-	text-transform: uppercase;
-	color: var(--sub);
-	white-space: nowrap;
-}
-.site.pricing .meters-t td {
-	padding: 16px 18px;
-	border-bottom: 1px solid var(--line);
-	vertical-align: top;
-}
-.site.pricing .meters-t tr:last-child td {
-	border-bottom: 0;
-}
-.site.pricing .meters-t td:first-child {
-	font-weight: 500;
-	white-space: nowrap;
-}
-.site.pricing .meters-t .what {
-	max-width: 22rem;
-	color: var(--sub);
-}
-.site.pricing .meters-t .price {
-	font-family: var(--font-mono-stack);
-	font-size: 13.5px;
-	white-space: nowrap;
-}
-.site.pricing .meters-t .price small {
-	display: block;
-	margin-top: 3px;
-	font-size: 12px;
-	color: var(--sub);
-}
-.site.pricing .meters-t .note {
-	font-size: 13.5px;
-	color: var(--sub);
-}
-.site.pricing .meters-t .tag {
-	display: block;
-	margin-top: 3px;
-	font-family: var(--font-mono-stack);
-	font-size: 11px;
-	font-weight: 400;
-	color: var(--sub);
-}
-/* Phones: each meter stacks into one block (name, what it counts, price,
-   what else to know) instead of a four-column table scrolled sideways. */
-@media (max-width: 720px) {
-	.site.pricing .meters-t {
-		min-width: 0;
-	}
-	.site.pricing .meters-t thead {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
-		white-space: nowrap;
-	}
-	.site.pricing .meters-t tr {
-		display: grid;
-		gap: 8px;
-		padding: 16px 18px;
-		border-bottom: 1px solid var(--line);
-	}
-	.site.pricing .meters-t tr:last-child {
-		border-bottom: 0;
-	}
-	.site.pricing .meters-t td {
-		display: block;
-		padding: 0;
-		border-bottom: 0;
-	}
-	.site.pricing .meters-t .what {
-		max-width: none;
-	}
-	.site.pricing .meters-t .price,
-	.site.pricing .meters-t td:first-child {
-		white-space: normal;
-	}
-}
-
-.site.pricing .est {
-	display: grid;
-	grid-template-columns: 1.1fr 1fr;
-	border: 1px solid var(--line);
-	border-radius: 8px;
-	overflow: hidden;
-	background: var(--paper);
-}
-.site.pricing .est > * {
-	min-width: 0;
-}
-.site.pricing .est-in {
-	display: grid;
-	gap: 26px;
-	align-content: start;
-	padding: 26px;
-	border-right: 1px solid var(--line);
-}
-.site.pricing .ctl {
-	display: grid;
-	gap: 10px;
-}
-.site.pricing .ctl .top {
-	display: flex;
-	justify-content: space-between;
-	align-items: baseline;
-	gap: 12px;
-}
-.site.pricing .ctl label,
-.site.pricing .ctl .top > span {
 	font-size: 15px;
 }
-.site.pricing .ctl output {
-	font-family: var(--font-mono-stack);
-	font-size: 14px;
-	font-variant-numeric: tabular-nums;
+.site.pricing th,
+.site.pricing td {
+	padding: 14px 18px;
+	border-bottom: 1px solid var(--line);
+	text-align: left;
+	font-weight: 400;
+	vertical-align: top;
 }
-.site.pricing .ctl .hint {
-	font-size: 13px;
-	color: var(--sub);
+.site.pricing tbody tr:last-child > * {
+	border-bottom: 0;
 }
-.site.pricing .ctl input[type="range"] {
-	width: 100%;
-	margin: 0;
-	accent-color: var(--pri);
-}
-.site.pricing .ctl[aria-disabled="true"] {
-	opacity: 0.45;
-}
-.site.pricing .est-out {
-	display: grid;
-	gap: 14px;
-	align-content: start;
-	padding: 26px;
+.site.pricing .cmp thead th {
 	background: var(--soft);
+	font-size: 14px;
+	font-weight: 500;
 }
-.site.pricing .lines {
-	display: grid;
-	font-family: var(--font-mono-stack);
-	font-size: 13px;
+.site.pricing .cmp thead th.lead {
+	background: var(--ink);
+	color: var(--paper);
+}
+.site.pricing .cmp thead th:first-child {
+	width: 34%;
+}
+.site.pricing .cmp td {
 	font-variant-numeric: tabular-nums;
 }
-.site.pricing .line {
-	display: grid;
-	grid-template-columns: 1fr auto;
-	gap: 12px;
-	padding: 9px 0;
-	border-bottom: 1px dashed var(--line);
+.site.pricing .cmp td.lead {
+	background: color-mix(in srgb, var(--ink) 4%, var(--paper));
 }
-.site.pricing .line > span:first-child {
-	min-width: 0;
-	color: var(--sub);
+.site.pricing .cmp tr.grp th {
+	padding-block: 22px 8px;
+	font: 12px / 1 var(--font-mono-stack);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--faint);
 }
-.site.pricing .total {
-	display: flex;
-	justify-content: space-between;
-	align-items: baseline;
-	gap: 12px;
-	padding-top: 12px;
-	border-top: 1px solid var(--line);
+.site.pricing .cmp .no {
+	color: var(--faint);
 }
-.site.pricing .total b {
-	font: 500 clamp(32px, 4vw, 44px) / 1 var(--font-sans-stack);
-	letter-spacing: -0.035em;
+.site.pricing .cmp svg.ck {
+	display: block;
+	margin-top: 4px;
+}
+.site.pricing .rates td:nth-child(2) {
+	font-weight: 500;
 	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
 }
-.site.pricing .est-out .note {
-	font-size: 13px;
+.site.pricing .rates td:nth-child(3) {
 	color: var(--sub);
+}
+@media (max-width: 960px) {
+	.site.pricing .plans {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.site.pricing .plan {
+		border-left: 0;
+		border-top: 1px solid var(--line);
+	}
+	.site.pricing .plan:first-child {
+		border-top: 0;
+	}
+	.site.pricing .plan.lead {
+		margin: 0 -1px -1px;
+		border-radius: 0 0 8px 8px;
+	}
+	.site.pricing .who {
+		min-height: 0;
+	}
 }
 @media (max-width: 860px) {
-	.site.pricing .est {
-		grid-template-columns: 1fr;
+	.site.pricing .hero,
+	.site.pricing .sec-head,
+	.site.pricing .custom {
+		grid-template-columns: minmax(0, 1fr);
 	}
-	.site.pricing .est-in {
-		border-right: 0;
-		border-bottom: 1px solid var(--line);
+	.site.pricing .hero-side {
+		justify-items: start;
 	}
 }
-
-.site.pricing .band-slim {
-	padding-block: clamp(32px, 4vw, 48px);
-}
-.site.pricing .talk {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: space-between;
-	align-items: center;
-	gap: 16px;
-	padding: 20px 22px;
-	border: 1px solid var(--line);
-	border-radius: 8px;
-	background: var(--paper);
-}
-.site.pricing .talk p {
-	font-size: 15.5px;
-}
-.site.pricing .talk p span {
-	color: var(--sub);
+@media (max-width: 600px) {
+	.site.pricing th,
+	.site.pricing td {
+		padding: 10px 12px;
+	}
+	.site.pricing .cmp {
+		font-size: 13px;
+	}
+	.site.pricing .plan {
+		padding: 22px;
+	}
+	.site.pricing .rates {
+		min-width: 520px;
+	}
+	.site.pricing .cmp {
+		min-width: 520px;
+	}
 }
 .site.verify .tblwrap.proofs {
 	border: 1px solid var(--line);

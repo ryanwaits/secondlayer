@@ -4,6 +4,10 @@ Notable changes to Secondlayer and its SDKs. Entries dated before August 2026 de
 
 ## Pricing — December 2026
 
+### Plans are self-serve
+
+[Pricing](/pricing#plans) is now three plans: Build, Production and Contract state. Upgrade from the pricing page or the credits page, monthly or yearly with two months free. Production is $299 a month and raises reads to 3,000 a minute, Streams connections to 25 and the stack Postgres to 1 GB. The Contract state plan is $999 a month and adds contract state from block 1 and archive state writes. The row estimator is gone; usage bills on the same meters, listed on the pricing page.
+
 ### Archive blocks, transactions and events are free
 
 Bootstrap, backfill and repair fetch blocks, transactions and events from the [archive](/docs/archive) with no account and no charge, limited per IP. Partitions of `state_writes` need the [Contract state plan](/pricing#contract-state); other accounts get `402` with `contract_state_plan_required`. `secondlayer bootstrap` and `repair` skip them with one line, and `secondlayer archive quote` and `sl.archive.quote()` are gone. CLI 24.4 and earlier stop on the `402` when the archive publishes `state_writes`: update with `npm i -g @secondlayer/cli@latest`.

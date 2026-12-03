@@ -37,87 +37,27 @@ export const CONTRACT_STATE_PLAN_USD_PER_YEAR = 9_990;
 export const CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH = 100;
 export const CONTRACT_STATE_PLAN_MONEY_LINE_USD = 1_000_000;
 
-export function stackMemoryFloorGb(): number {
-	return STACK_FLOOR_USD_PER_MONTH / (HOURS_PER_MONTH * MEMORY_USD_PER_GB_HOUR);
+export interface TierLimits {
+	readsPerMinute: number;
+	streamConnections: number;
+	stackPostgresMb: number;
 }
 
-/** What runs hosted: webhooks alone need no stack; subgraphs run on a stack
- *  that bills memory and storage while it runs, and storage while stopped. */
-export type HostedSetup = "none" | "webhooks" | "subgraphs" | "stopped";
+export const BUILD_TIER_LIMITS: TierLimits = {
+	readsPerMinute: 600,
+	streamConnections: 3,
+	stackPostgresMb: 192,
+};
 
-export interface MonthInput {
-	rows: number;
-	hosted: HostedSetup;
-	memoryGb: number;
-	storageGb: number;
-	webhookEvents: number;
-	subgraphReads: number;
-}
+export const PRODUCTION_TIER_LIMITS: TierLimits = {
+	readsPerMinute: 3_000,
+	streamConnections: 25,
+	stackPostgresMb: 1_024,
+};
 
-export interface MonthEstimate {
-	billableRows: number;
-	volumeRows: number;
-	rowsUsd: number;
-	volumeUsd: number;
-	memoryUsd: number;
-	storageUsd: number;
-	webhooksUsd: number;
-	readsUsd: number;
-	totalUsd: number;
-}
+export const LARGEST_STACK_POSTGRES_MB = 4_096;
 
-/**
- * Mirrors `meter.ts`: rows past the free allowance bill at the base rate
- * until the month's row spend reaches `ROWS_VOLUME_BREAK_USD`, and at the
- * volume rate after it. Other meters never count toward the break.
- */
-export function estimateMonth(input: MonthInput): MonthEstimate {
-	const { rows, hosted, memoryGb, storageGb, webhookEvents, subgraphReads } =
-		input;
-	const running = hosted === "subgraphs";
-	const delivering = hosted === "webhooks" || hosted === "subgraphs";
-
-	const memoryUsd = running
-		? Math.max(
-				memoryGb * HOURS_PER_MONTH * MEMORY_USD_PER_GB_HOUR,
-				STACK_FLOOR_USD_PER_MONTH,
-			)
-		: 0;
-	const storageUsd =
-		running || hosted === "stopped" ? storageGb * STORAGE_USD_PER_GB_MONTH : 0;
-	const webhooksUsd = delivering
-		? (webhookEvents / 1e6) * WEBHOOK_USD_PER_M
-		: 0;
-	const readsUsd = running
-		? (Math.max(0, subgraphReads - FREE_SUBGRAPH_READS_PER_MONTH) / 1e6) *
-			SUBGRAPH_READ_USD_PER_M
-		: 0;
-	const fixedUsd = memoryUsd + storageUsd + webhooksUsd + readsUsd;
-
-	const billableRows = Math.max(0, rows - FREE_ROWS_PER_MONTH);
-	const baseUsd = Math.min(
-		(billableRows / 1e6) * ROW_USD_PER_M,
-		ROWS_VOLUME_BREAK_USD,
-	);
-	const volumeRows = Math.max(
-		0,
-		billableRows - (baseUsd / ROW_USD_PER_M) * 1e6,
-	);
-	const volumeUsd = (volumeRows / 1e6) * ROW_USD_PER_M_VOLUME;
-	const rowsUsd = baseUsd + volumeUsd;
-
-	return {
-		billableRows,
-		volumeRows,
-		rowsUsd,
-		volumeUsd,
-		memoryUsd,
-		storageUsd,
-		webhooksUsd,
-		readsUsd,
-		totalUsd: fixedUsd + rowsUsd,
-	};
-}
+export const REFILL_STACK_GRACE_HOURS = 24;
 
 export const FREE_ROWS_SHORT = `${FREE_ROWS_PER_MONTH / 1_000_000}M`;
 

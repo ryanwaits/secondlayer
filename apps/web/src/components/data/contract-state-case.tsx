@@ -33,7 +33,7 @@ export function ContractStateCase({ topic }: { topic: DataTopic }) {
 						prompt={WATCH_PROMPT}
 						label="Copy prompt to watch this contract"
 					/>
-					<ButtonLink href="/pricing#contract-state" variant="secondary">
+					<ButtonLink href="/pricing#plans" variant="secondary">
 						Contract state plan
 					</ButtonLink>
 				</div>
