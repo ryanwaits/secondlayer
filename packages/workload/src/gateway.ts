@@ -106,6 +106,8 @@ export function classifyRequest(
 
 const PROVISIONING_RETRY_AFTER_SECONDS = 30;
 
+const MCP_PROOF_HEADER = "x-secondlayer-mcp-proof";
+
 const UPSTREAM_RETRY_FIRST_DELAY_MS = 250;
 const UPSTREAM_RETRY_MAX_DELAY_MS = 1000;
 const UPSTREAM_RETRY_BUDGET_MS = 10_000;
@@ -222,6 +224,7 @@ async function route(
 	const bucket = classifyRequest(req.method, url.pathname);
 	const introspected = await deps.introspect.resolve(presentedKey, {
 		write: bucket !== "read",
+		mcpProof: req.headers.get(MCP_PROOF_HEADER),
 	});
 	if (!introspected.ok) {
 		if (introspected.docsKey) {
@@ -237,6 +240,18 @@ async function route(
 	}
 
 	ctx.accountId = introspected.accountId;
+
+	if (introspected.readOnly && req.method !== "GET" && req.method !== "HEAD") {
+		return Response.json(
+			{
+				error: "read_only_credential",
+				code: "READ_ONLY_CREDENTIAL",
+				message:
+					"The hosted MCP only reads subgraphs and webhooks. Use an account key to change them.",
+			},
+			{ status: 403 },
+		);
+	}
 
 	if (bucket !== "read" && !introspected.canWrite) {
 		return Response.json(
@@ -332,7 +347,7 @@ async function route(
 	if (state === "provisioning") {
 		// Idempotent: `up()` ignores an account it is already provisioning, and
 		// retries a row a failure or restart left behind.
-		deps.startProvisioning(stackAccountId);
+		if (!introspected.readOnly) deps.startProvisioning(stackAccountId);
 		return withRetryAfter(
 			Response.json(
 				{
@@ -344,6 +359,11 @@ async function route(
 			PROVISIONING_RETRY_AFTER_SECONDS,
 		);
 	}
+	if (state === "stopped" && introspected.readOnly) {
+		return (await deps.stopReason(stackAccountId)) === "idle"
+			? asleepRead(url.pathname, READ_ONLY_ASLEEP_MESSAGE)
+			: asleepResponse(READ_ONLY_ASLEEP_MESSAGE);
+	}
 	if (
 		state === "stopped" &&
 		bucket === "read" &&
@@ -351,7 +371,7 @@ async function route(
 		!url.searchParams.has("wake") &&
 		(await deps.stopReason(stackAccountId)) === "idle"
 	) {
-		return asleepRead(url.pathname);
+		return asleepRead(url.pathname, ASLEEP_MESSAGE);
 	}
 	if (state === "stopped") {
 		// Review fix 3b: introspect already confirmed creditsOk (checked
@@ -395,6 +415,7 @@ async function route(
 	// own INSTANCE_TOKEN (Design, step 4).
 	forwardHeaders.set("authorization", `Bearer ${upstream.instanceToken}`);
 	forwardHeaders.delete("host");
+	forwardHeaders.delete(MCP_PROOF_HEADER);
 	// The shared testnet stack scopes by this header, so a caller can never
 	// supply it: drop it everywhere, then set it from the introspected account.
 	forwardHeaders.delete("x-secondlayer-account-id");
@@ -540,25 +561,30 @@ function emptyRead(pathname: string): Response {
  *  no active webhooks, so subgraph reads answer as if empty, and the rest
  *  answer 503 `asleep` with no Retry-After. A write, or a read with `?wake`,
  *  starts it. */
-function asleepRead(pathname: string): Response {
+function asleepRead(pathname: string, message: string): Response {
 	if (
 		pathname.startsWith("/api/subgraphs") ||
 		pathname.startsWith("/v1/subgraphs")
 	) {
 		return emptyRead(pathname);
 	}
+	return asleepResponse(message);
+}
+
+function asleepResponse(message: string): Response {
 	return Response.json(
-		{
-			error: "asleep",
-			code: ASLEEP_CODE,
-			message:
-				"This stack stopped because nothing uses it, and reads don't restart it because a running stack bills. To start it, add wake=1 to this read or send any write.",
-		},
+		{ error: "asleep", code: ASLEEP_CODE, message },
 		{ status: 503 },
 	);
 }
 
 const ASLEEP_CODE = "STACK_ASLEEP";
+
+const ASLEEP_MESSAGE =
+	"This stack stopped because nothing uses it, and reads don't restart it because a running stack bills. To start it, add wake=1 to this read or send any write.";
+
+const READ_ONLY_ASLEEP_MESSAGE =
+	"This stack is stopped, and hosted MCP reads never start it because a running stack bills. To start it, send any write or a read with wake=1 using an account key.";
 
 function withRetryAfter(res: Response, seconds: number): Response {
 	res.headers.set("Retry-After", String(seconds));

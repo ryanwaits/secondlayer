@@ -1580,3 +1580,234 @@ describe("gateway reads per account tier", () => {
 		expect(await readsAllowed("production")).toBe(3_000);
 	});
 });
+
+describe("hosted MCP reads with an OAuth token", () => {
+	const TOKEN = "oat-sl_mcp-token";
+	const PROOF = `1800000000.${"a".repeat(64)}`;
+	const PROOF_HEADER = "x-secondlayer-mcp-proof";
+
+	function apiIntrospect(overrides: Record<string, unknown> = {}) {
+		const bodies: Record<string, unknown>[] = [];
+		const client = new IntrospectClient({
+			appServerUrl: "https://api.secondlayer.tools",
+			workloadHostKey: "wh-key",
+			fetchImpl: async (_url, init) => {
+				const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+				bodies.push(body);
+				if (body.mcp_proof !== PROOF) {
+					return Response.json({ error: "invalid_key" }, { status: 401 });
+				}
+				return Response.json({
+					account_id: "acct_mcp",
+					credits_ok: true,
+					api_key_id: null,
+					meter_reads: true,
+					credits_stop_reason: null,
+					scopes: ["read"],
+					read_only: true,
+					account_tier: "standard",
+					...overrides,
+				});
+			},
+		});
+		return { client, bodies };
+	}
+
+	function upstreamSpy() {
+		const calls: { url: string; headers: Headers }[] = [];
+		return {
+			calls,
+			fetchImpl: async (url: string | URL | Request, init?: RequestInit) => {
+				calls.push({ url: String(url), headers: new Headers(init?.headers) });
+				return Response.json({ rows: [] });
+			},
+		};
+	}
+
+	function mcpRequest(
+		opts: { method?: string; path?: string; proof?: string | null } = {},
+	): Request {
+		const headers: Record<string, string> = {
+			authorization: `Bearer ${TOKEN}`,
+		};
+		const proof = opts.proof === undefined ? PROOF : opts.proof;
+		if (proof !== null) headers[PROOF_HEADER] = proof;
+		return new Request(
+			`https://gateway.internal${opts.path ?? "/v1/subgraphs/swaps/trades"}`,
+			{ method: opts.method ?? "GET", headers },
+		);
+	}
+
+	test("a proven GET reaches the stack and counts as a metered read", async () => {
+		const introspect = apiIntrospect();
+		const upstream = upstreamSpy();
+		const counted: { accountId: string; apiKeyId: string | null; n: number }[] =
+			[];
+		const res = await handleGatewayRequest(
+			baseDeps({
+				introspect: introspect.client,
+				fetchImpl: upstream.fetchImpl,
+				countRead: (accountId, apiKeyId, n) =>
+					counted.push({ accountId, apiKeyId, n }),
+			}),
+			mcpRequest(),
+		);
+		expect(res.status).toBe(200);
+		expect(introspect.bodies).toEqual([{ key: TOKEN, mcp_proof: PROOF }]);
+		expect(counted).toEqual([{ accountId: "acct_mcp", apiKeyId: null, n: 1 }]);
+	});
+
+	test("the proof and the token never reach the stack or the response", async () => {
+		const upstream = upstreamSpy();
+		const res = await handleGatewayRequest(
+			baseDeps({
+				introspect: apiIntrospect().client,
+				fetchImpl: upstream.fetchImpl,
+			}),
+			mcpRequest(),
+		);
+		const sent = upstream.calls[0]?.headers;
+		expect(sent?.get(PROOF_HEADER)).toBeNull();
+		expect(sent?.get("authorization")).toBe("Bearer tenant-instance-token");
+		expect(res.headers.get(PROOF_HEADER)).toBeNull();
+		expect(await res.text()).not.toContain(PROOF);
+	});
+
+	test("every non-GET method is refused before the stack is reached", async () => {
+		for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+			const upstream = upstreamSpy();
+			const res = await handleGatewayRequest(
+				baseDeps({
+					introspect: apiIntrospect().client,
+					fetchImpl: upstream.fetchImpl,
+				}),
+				mcpRequest({ method, path: "/api/subgraphs" }),
+			);
+			expect(res.status, method).toBe(403);
+			expect(((await res.json()) as { code: string }).code, method).toBe(
+				"READ_ONLY_CREDENTIAL",
+			);
+			expect(upstream.calls, method).toHaveLength(0);
+		}
+	});
+
+	test("a read-only answer refuses writes even if the api forgot read_only", async () => {
+		const upstream = upstreamSpy();
+		const res = await handleGatewayRequest(
+			baseDeps({
+				introspect: apiIntrospect({ read_only: undefined }).client,
+				fetchImpl: upstream.fetchImpl,
+			}),
+			mcpRequest({ method: "POST", path: "/api/webhooks" }),
+		);
+		expect(res.status).toBe(403);
+		expect(((await res.json()) as { error: string }).error).toBe(
+			"key_scope_denied",
+		);
+		expect(upstream.calls).toHaveLength(0);
+	});
+
+	test("an OAuth token without a proof gets 401, as before", async () => {
+		const introspect = apiIntrospect();
+		const upstream = upstreamSpy();
+		const res = await handleGatewayRequest(
+			baseDeps({
+				introspect: introspect.client,
+				fetchImpl: upstream.fetchImpl,
+			}),
+			mcpRequest({ proof: null }),
+		);
+		expect(res.status).toBe(401);
+		expect(((await res.json()) as { error: string }).error).toBe(
+			"invalid_api_key",
+		);
+		expect(introspect.bodies).toEqual([{ key: TOKEN }]);
+		expect(upstream.calls).toHaveLength(0);
+	});
+
+	test("a proven answer is never reused for the same token without its proof", async () => {
+		const introspect = apiIntrospect();
+		const upstream = upstreamSpy();
+		const deps = baseDeps({
+			introspect: introspect.client,
+			fetchImpl: upstream.fetchImpl,
+		});
+		expect((await handleGatewayRequest(deps, mcpRequest())).status).toBe(200);
+		for (const proof of [null, `1800000000.${"b".repeat(64)}`]) {
+			const res = await handleGatewayRequest(deps, mcpRequest({ proof }));
+			expect(res.status, String(proof)).toBe(401);
+		}
+		expect(upstream.calls).toHaveLength(1);
+	});
+
+	test("an idle-stopped stack stays asleep even with ?wake", async () => {
+		let starts = 0;
+		const res = await handleGatewayRequest(
+			baseDeps({
+				introspect: apiIntrospect().client,
+				resolveTenant: async () => "stopped",
+				stopReason: async () => "idle",
+				startTenant: () => {
+					starts++;
+				},
+			}),
+			mcpRequest({ path: "/api/webhooks/wh_1/deliveries?wake=1" }),
+		);
+		expect(res.status).toBe(503);
+		const body = (await res.json()) as { code: string; message: string };
+		expect(body.code).toBe("STACK_ASLEEP");
+		expect(body.message).toContain("never start it");
+		expect(starts).toBe(0);
+	});
+
+	test("a stack stopped for another reason is not started by a read", async () => {
+		let starts = 0;
+		const res = await handleGatewayRequest(
+			baseDeps({
+				introspect: apiIntrospect().client,
+				resolveTenant: async () => "stopped",
+				stopReason: async () => "credits",
+				startTenant: () => {
+					starts++;
+				},
+			}),
+			mcpRequest({ path: "/api/subgraphs" }),
+		);
+		expect(res.status).toBe(503);
+		expect(((await res.json()) as { code: string }).code).toBe("STACK_ASLEEP");
+		expect(starts).toBe(0);
+	});
+
+	test("a read never provisions, whether or not a stack exists yet", async () => {
+		for (const tenant of [undefined, "provisioning"] as const) {
+			let provisions = 0;
+			await handleGatewayRequest(
+				baseDeps({
+					introspect: apiIntrospect().client,
+					resolveTenant: async () => tenant,
+					startProvisioning: () => {
+						provisions++;
+					},
+				}),
+				mcpRequest({ path: "/api/webhooks" }),
+			);
+			expect(provisions, String(tenant)).toBe(0);
+		}
+	});
+
+	test("an account out of credits gets the same 402 as its keys", async () => {
+		const res = await handleGatewayRequest(
+			baseDeps({
+				introspect: apiIntrospect({
+					credits_ok: false,
+					credits_stop_reason: "cap",
+				}).client,
+			}),
+			mcpRequest(),
+		);
+		expect(res.status).toBe(402);
+		expect(((await res.json()) as { error: string }).error).toBe(
+			"spend_cap_reached",
+		);
+	});
+});

@@ -21,6 +21,7 @@ export type IntrospectResult =
 			meterReads: boolean;
 			creditsStopReason: "credits" | "cap" | "key_cap" | null;
 			canWrite: boolean;
+			readOnly: boolean;
 			readsPerMin: number;
 	  }
 	| { ok: false; docsKey?: true };
@@ -66,10 +67,12 @@ export class IntrospectClient {
 	 *  refused on a write within seconds; reads keep the full TTL. */
 	async resolve(
 		presentedKey: string,
-		opts: { write?: boolean } = {},
+		opts: { write?: boolean; mcpProof?: string | null } = {},
 	): Promise<IntrospectResult> {
 		const now = this.cfg.now?.() ?? Date.now();
-		const cached = this.cache.get(presentedKey);
+		const mcpProof = opts.mcpProof || null;
+		const cacheKey = mcpProof ? `${presentedKey}\n${mcpProof}` : presentedKey;
+		const cached = this.cache.get(cacheKey);
 		const writeTtl = this.cfg.writeTtlMs ?? DEFAULT_WRITE_TTL_MS;
 		if (
 			cached &&
@@ -78,33 +81,35 @@ export class IntrospectClient {
 		) {
 			return cached.result;
 		}
-		if (cached && cached.expiresAt <= now) this.cache.delete(presentedKey);
+		if (cached && cached.expiresAt <= now) this.cache.delete(cacheKey);
 
 		// Coalesce concurrent lookups for the same key into one upstream call —
 		// a burst of requests on a cold cache must not fan out N introspect
 		// calls to app-server.
-		const existing = this.inflight.get(presentedKey);
+		const existing = this.inflight.get(cacheKey);
 		if (existing) return existing;
 
-		const promise = this.fetchAndCache(presentedKey, now);
-		this.inflight.set(presentedKey, promise);
+		const promise = this.fetchAndCache(presentedKey, mcpProof, cacheKey, now);
+		this.inflight.set(cacheKey, promise);
 		try {
 			return await promise;
 		} finally {
-			this.inflight.delete(presentedKey);
+			this.inflight.delete(cacheKey);
 		}
 	}
 
 	private async fetchAndCache(
 		presentedKey: string,
+		mcpProof: string | null,
+		cacheKey: string,
 		now: number,
 	): Promise<IntrospectResult> {
-		const result = await this.fetchUpstream(presentedKey);
+		const result = await this.fetchUpstream(presentedKey, mcpProof);
 		const ttl = result.ok
 			? (this.cfg.positiveTtlMs ?? DEFAULT_POSITIVE_TTL_MS)
 			: (this.cfg.negativeTtlMs ?? DEFAULT_NEGATIVE_TTL_MS);
 		this.makeRoom(now);
-		this.cache.set(presentedKey, {
+		this.cache.set(cacheKey, {
 			result,
 			cachedAt: now,
 			expiresAt: now + ttl,
@@ -125,7 +130,10 @@ export class IntrospectClient {
 		}
 	}
 
-	private async fetchUpstream(presentedKey: string): Promise<IntrospectResult> {
+	private async fetchUpstream(
+		presentedKey: string,
+		mcpProof: string | null,
+	): Promise<IntrospectResult> {
 		const doFetch = this.cfg.fetchImpl ?? fetch;
 		let res: Response;
 		try {
@@ -137,7 +145,11 @@ export class IntrospectClient {
 						"content-type": "application/json",
 						authorization: `Bearer ${this.cfg.workloadHostKey}`,
 					},
-					body: JSON.stringify({ key: presentedKey }),
+					body: JSON.stringify(
+						mcpProof
+							? { key: presentedKey, mcp_proof: mcpProof }
+							: { key: presentedKey },
+					),
 				},
 			);
 		} catch {
@@ -161,6 +173,7 @@ export class IntrospectClient {
 			meter_reads?: boolean;
 			credits_stop_reason?: string | null;
 			scopes?: unknown;
+			read_only?: unknown;
 			account_tier?: string;
 		} | null;
 		if (!body?.account_id || typeof body.credits_ok !== "boolean") {
@@ -168,6 +181,7 @@ export class IntrospectClient {
 		}
 		const apiKeyId =
 			typeof body.api_key_id === "string" ? body.api_key_id : null;
+		const readOnly = body.read_only === true;
 		return {
 			ok: true,
 			accountId: body.account_id,
@@ -183,7 +197,10 @@ export class IntrospectClient {
 				body.credits_stop_reason === "key_cap"
 					? body.credits_stop_reason
 					: null,
-			canWrite: !Array.isArray(body.scopes) || body.scopes.includes("write"),
+			canWrite:
+				!readOnly &&
+				(!Array.isArray(body.scopes) || body.scopes.includes("write")),
+			readOnly,
 			readsPerMin: accountTierLimits(body.account_tier).gatewayReadsPerMin,
 		};
 	}
