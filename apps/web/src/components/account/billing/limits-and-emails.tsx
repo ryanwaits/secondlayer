@@ -13,9 +13,9 @@ import {
 	useAccountData,
 } from "@/lib/account-data";
 import { dollars, parseCapInput } from "@/lib/billing-view";
+import { CREDIT_PACKS_USD } from "@/lib/prices";
 import {
 	REFILL_DEFAULT,
-	REFILL_PACKS_USD,
 	type RefillSetting,
 	parseRefillBelow,
 	refillBelowError,
@@ -225,7 +225,7 @@ function AutoRefill({ billing }: { billing: Billing | null }) {
 									apply(withRefillPack(setting, Number(e.target.value)))
 								}
 							>
-								{REFILL_PACKS_USD.map((usd) => (
+								{CREDIT_PACKS_USD.map((usd) => (
 									<option key={usd} value={usd}>
 										${usd}
 									</option>

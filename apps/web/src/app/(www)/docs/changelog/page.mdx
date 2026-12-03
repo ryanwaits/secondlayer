@@ -8,6 +8,12 @@ Notable changes to Secondlayer and its SDKs. Entries dated before August 2026 de
 
 A wallet, explorer or data product that shows people what changed in a contract, when, and who changed it, or a protocol holding more than $1,000,000 that runs on it, needs the [Contract state plan](/pricing#contract-state). It is $999 a month or $9,990 a year with $100 of usage included each month; building and testing stay on the same meters.
 
+## Keys — December 2026
+
+### Scoped and capped keys, auto-refill on the credits page
+
+A new account key takes a scope, `read-only`, `builder` or `admin`, and an optional monthly cap. A key past its cap gets `402` with `key_spend_cap_reached` on paid reads while your other keys keep working: `secondlayer keys create --scope read-only --cap 25`. Auto-refill is now set on the credits page, checks every 2 minutes and retries a declined card once. Credit packs add $250 and $500. **Make a lasting key** swaps a signed-out docs key for a read-only account key. See [Key Access](/docs/authentication#key-access).
+
 ## MCP — December 2026
 
 ### Twenty tools, and hosted MCP reads your credits and proofs

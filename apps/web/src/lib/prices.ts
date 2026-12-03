@@ -25,7 +25,7 @@ export const ARCHIVE_PARTITION_USD = 0.05;
 export const ARCHIVE_EVENTS_PARTITION_USD = 0.15;
 export const FREE_REPAIR_PARTITIONS_PER_MONTH = 24;
 
-export const CREDIT_PACKS_USD = [10, 25, 50, 100] as const;
+export const CREDIT_PACKS_USD = [10, 25, 50, 100, 250, 500] as const;
 
 export const TOPUP_MIN_USD = 5;
 export const TOPUP_MAX_USD = 1000;

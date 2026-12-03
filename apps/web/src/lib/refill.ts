@@ -6,8 +6,6 @@ export type Refill = {
 
 export type RefillSetting = { belowUsd: number; packUsd: number };
 
-export const REFILL_PACKS_USD = [10, 25, 50, 100, 250, 500] as const;
-
 export const REFILL_DEFAULT: RefillSetting = { belowUsd: 5, packUsd: 25 };
 
 const REFILL_BELOW_MAX_USD = 1000;
