@@ -296,9 +296,9 @@ export interface ProcessorReconciler {
 
 /**
  * Raises `has_subgraphs` before starting a processor and lowers it only
- * after the processor is gone, so the $5 webhook-only floor never applies
- * while a processor runs. A failed stop keeps the flag (and the $10 floor)
- * until a later tick succeeds. One reconcile per account at a time.
+ * after the processor is gone, so a stack never stops billing while a
+ * processor runs. A failed stop keeps the flag (and the billing) until a
+ * later tick succeeds. One reconcile per account at a time.
  */
 export function createProcessorReconciler(
 	cfg: ProvisionerConfig,

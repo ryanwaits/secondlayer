@@ -173,7 +173,7 @@ Context
 - A subgraph is one TypeScript file (\`defineSubgraph\`): sources pick the chain events, schema declares the tables and columns, handlers turn each event into rows. It runs on my hosted stack and serves each table over REST.
 - Hosted sources are event filters plus \`contract_call\` and \`contract_deploy\`. Set a start block.
 - Read the real shape before writing a handler: \`index_print_schema\` for prints, \`contracts_get_abi\` for calls. Never invent event.data fields. event.data is camelCase, columns are snake_case.
-- Hosted cost: a stack that runs subgraphs bills at least $${STACK_FLOOR_USD_PER_MONTH.subgraphs}/mo while it runs, plus storage. ${(FREE_ROWS_PER_MONTH / 1_000_000).toString()}M rows a month are free, then $${ROW_USD_PER_M} per 1M. Reading my own tables costs $${SUBGRAPH_READ_USD_PER_M} per 1M reads after the first ${FREE_SUBGRAPH_READS_PER_MONTH.toLocaleString("en-US")} each month.
+- Hosted cost: a stack that runs subgraphs bills at least $${STACK_FLOOR_USD_PER_MONTH}/mo while it runs, plus storage. ${(FREE_ROWS_PER_MONTH / 1_000_000).toString()}M rows a month are free, then $${ROW_USD_PER_M} per 1M. Reading my own tables costs $${SUBGRAPH_READ_USD_PER_M} per 1M reads after the first ${FREE_SUBGRAPH_READS_PER_MONTH.toLocaleString("en-US")} each month.
 
 Tools
 - MCP lookups: contracts_find, contracts_get_abi, index_print_schema, index_events
@@ -221,7 +221,7 @@ Context
 - A webhook is a name, an HTTPS receiver URL and a list of triggers. Each delivery is a Standard Webhooks signed POST, sent in the block the event lands.
 - Trigger types: ${CHAIN_TRIGGER_TYPES.join(", ")}. Each type takes a fixed set of filter fields: read them from the SDK's trigger types and never invent one.
 - A webhook starts at the chain tip and never backfills. For history, replay a block range on an existing webhook.
-- Hosted cost: $${WEBHOOK_USD_PER_M} per 1M webhook events. A webhook-only stack bills at least $${STACK_FLOOR_USD_PER_MONTH.webhooks}/mo while it runs.
+- Hosted cost: $${WEBHOOK_USD_PER_M} per 1M webhook events. Webhooks need no stack, so there is no minimum.
 
 Tools
 - MCP lookups: contracts_find, contracts_get_abi, index_print_schema, index_events

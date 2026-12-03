@@ -74,7 +74,7 @@ if (!valid) return new Response("bad signature", { status: 401 });
 | Rule | Detail |
 | --- | --- |
 | Key | `GET /api/webhooks/signing-key` ([API reference](/docs/api-reference#get-webhook-signing-key)), with your account key; fetch once, cache, rotate on the `keyid` header |
-| Not this one | Each hosted stack signs with its own key; `/public/streams/signing-key` verifies Streams responses |
+| Not this one | Webhooks sign with their own key; `/public/streams/signing-key` verifies Streams responses |
 | Dedupe | Key on `(tx_id, event_index, block_hash)`; a retry keeps its `webhook-id` |
 | Freshness | The signed timestamp isn't checked, so a captured delivery verifies later: keep the ids you handled |
 | Retries | Backoff, then the circuit opens so a downed endpoint can't block the queue |
@@ -314,7 +314,7 @@ Hosted, it meters the rows it scans like an Index read. sBTC settlement and Rune
 | `timeout_ms` | Capped at 30000 |
 | Rate limits | Per account: create/update/delete 30/min, `test` 10/min, `replay` 5/hour, reads 600/min |
 | Egress | Your webhook receiver and Secondlayer's read APIs only. A tenant's compose network can't reach another tenant or internal services |
-| Pricing | $10 per 1M delivered events (`webhook.event`), plus your hosted stack's memory and storage. Webhooks only: $5/mo minimum while your stack runs. With subgraphs: $10/mo minimum. Pause or delete every webhook and it stops within minutes. Retries are never billed, and the rows read to match your triggers don't bill as `rows.delivered` |
+| Pricing | $10 per 1M delivered events (`webhook.event`). No stack and no minimum. Retries are never billed, and the rows read to match your triggers don't bill as `rows.delivered` |
 | Isolation | One full stack per account, never a shared runtime. Your data never shares a database or process with anyone else's. The same stack runs your hosted subgraphs, with handlers in a gVisor sandbox |
 
 ### Testnet

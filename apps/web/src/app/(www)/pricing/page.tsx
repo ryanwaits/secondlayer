@@ -95,8 +95,7 @@ const VOLUME_BREAK_ROWS_LABEL = `${(FREE_ROWS_PER_MONTH + (ROWS_VOLUME_BREAK_USD
 const MEMORY_USD_PER_GB_MONTH = Math.round(
 	MEMORY_USD_PER_GB_HOUR * HOURS_PER_MONTH,
 );
-const FLOOR_WEBHOOKS = usd(STACK_FLOOR_USD_PER_MONTH.webhooks);
-const FLOOR_SUBGRAPHS = usd(STACK_FLOOR_USD_PER_MONTH.subgraphs);
+const STACK_FLOOR = usd(STACK_FLOOR_USD_PER_MONTH);
 
 const EXAMPLE = {
 	rows: 640_000,
@@ -196,8 +195,7 @@ const FREE_GRID: readonly {
 export default function PricingPage() {
 	const example = estimateMonth({
 		rows: EXAMPLE.rows,
-		running: false,
-		hasSubgraphs: false,
+		hosted: "none",
 		memoryGb: 0,
 		storageGb: 0,
 		webhookEvents: 0,
@@ -351,30 +349,28 @@ export default function PricingPage() {
 								<tr>
 									<td>
 										Stack memory
-										<span className="tag">Subgraphs · Webhooks</span>
+										<span className="tag">Subgraphs</span>
 									</td>
 									<td className="what">
-										Your hosted stack, which runs your webhooks and subgraphs,
-										averaged by the hour.
+										Your hosted stack, which runs your subgraphs, averaged by
+										the hour.
 									</td>
 									<td className="price">
 										~{usd(MEMORY_USD_PER_GB_MONTH)} / GB-month
 										<small>{usd(MEMORY_USD_PER_GB_HOUR)} / GB-hour</small>
 									</td>
 									<td className="note">
-										Webhooks only: {FLOOR_WEBHOOKS}/mo minimum while your stack
-										runs. With subgraphs: {FLOOR_SUBGRAPHS}/mo minimum. A
-										stopped stack bills storage only.
+										{STACK_FLOOR}/mo minimum while it runs. A stopped stack
+										bills storage only. Webhooks need no stack.
 									</td>
 								</tr>
 								<tr>
 									<td>
 										Stack storage
-										<span className="tag">Subgraphs · Webhooks</span>
+										<span className="tag">Subgraphs</span>
 									</td>
 									<td className="what">
-										The tables your stack keeps: webhooks, their delivery log,
-										and subgraph rows.
+										The subgraph tables your stack keeps.
 									</td>
 									<td className="price">
 										~{usd(STORAGE_USD_PER_GB_MONTH)} / GB-month
@@ -413,8 +409,8 @@ export default function PricingPage() {
 										{usd(WEBHOOK_USD_PER_M)} / 1M events
 									</td>
 									<td className="note">
-										Retries are free. The rows read to match your triggers are
-										ours, not yours.
+										No stack and no minimum. Retries are free. The rows read to
+										match your triggers are ours, not yours.
 									</td>
 								</tr>
 								<tr>
@@ -544,7 +540,7 @@ export default function PricingPage() {
 							},
 							{
 								q: "Why does the stack have a minimum?",
-								a: `A running stack holds memory whether it's busy or not. Webhooks only: ${FLOOR_WEBHOOKS}/mo minimum while your stack runs. With subgraphs: ${FLOOR_SUBGRAPHS}/mo minimum, since subgraphs add a process that runs your handlers. Pause or delete every webhook and subgraph and the stack stops within minutes, and so does the memory charge. Storage still bills for the tables it keeps. Hitting your spend cap stops it too. There's no charge per webhook.`,
+								a: `A running stack holds memory whether it's busy or not, since it runs your subgraph handlers: ${STACK_FLOOR}/mo minimum while it runs. Delete every subgraph and the stack stops within minutes, and so does the memory charge. Storage still bills for the tables it keeps. Hitting your spend cap stops it too. Webhooks need no stack: they bill delivered events only, with no minimum and no charge per webhook.`,
 							},
 							{
 								q: "Do subgraph reads cost?",

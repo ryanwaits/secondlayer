@@ -82,9 +82,9 @@ export function ByUnitTable({
 				</table>
 			</div>
 			<span className="bl-note">
-				Minimum ${STACK_FLOOR_USD_PER_MONTH.webhooks} a month for webhooks, $
-				{STACK_FLOOR_USD_PER_MONTH.subgraphs} with subgraphs, while they run.
-				All rates are on <a href="/pricing">Pricing</a>.
+				Minimum ${STACK_FLOOR_USD_PER_MONTH} a month while a stack with
+				subgraphs runs. Webhooks have no minimum. All rates are on{" "}
+				<a href="/pricing">Pricing</a>.
 			</span>
 		</section>
 	);

@@ -43,7 +43,8 @@ export const MEMORY_SAMPLE_INTERVAL_MS = 60_000;
  *  bills a tenant for the whole outage. */
 export const MEMORY_SAMPLE_CAP_MS = 5 * 60_000;
 
-/** Samples every running tenant's memory and adds the GB-hours for the time
+/** Samples every running tenant with subgraphs (webhook-only stacks bill
+ *  delivered events only) and adds the GB-hours for the time
  *  since THAT tenant's previous sample (capped), not a fixed interval: a late
  *  or slow tick charges what actually elapsed. `onRunning` gets the running
  *  tenant ids each tick (the meter socket sync). */
@@ -85,6 +86,7 @@ export function createMemorySampleTick(deps: {
 			}
 		}
 		for (const tenant of running) {
+			if (!tenant.has_subgraphs) continue;
 			const batch = bytesByAcct8;
 			const sampleBytes = batch
 				? async () => batch.get(tenant.acct8) ?? 0
@@ -100,7 +102,6 @@ export function createMemorySampleTick(deps: {
 					tenant.account_id,
 					sampleBytes,
 					elapsedMs / 1000,
-					tenant.has_subgraphs,
 				);
 				lastSampleAt.set(tenant.account_id, at);
 				deps.accumulator.add(
@@ -124,7 +125,8 @@ export interface StorageSampleTick {
 	drain: (timeoutMs: number) => Promise<boolean>;
 }
 
-/** Samples every running or stopped tenant that has no sample for today's UTC day, flushes
+/** Samples every running or stopped tenant with subgraphs that has no sample
+ *  for today's UTC day, flushes
  *  it, and records the day only once the platform accepted the row. A failed
  *  flush leaves the tenant due, so the next tick samples and sends it again
  *  under the same idempotency key. */
@@ -150,6 +152,7 @@ export function createStorageSampleTick(deps: {
 		}
 		const fresh: MeterBatchItem[] = [];
 		for (const tenant of due) {
+			if (!tenant.has_subgraphs) continue;
 			try {
 				const item = await sampleStorageGbDay(
 					tenant.account_id,

@@ -32,26 +32,24 @@ export const TOPUP_MAX_USD = 1000;
 
 export const HOURS_PER_MONTH = 730;
 
-export const STACK_FLOOR_USD_PER_MONTH = {
-	webhooks: 5,
-	subgraphs: 10,
-} as const;
+export const STACK_FLOOR_USD_PER_MONTH = 10;
 
 export const CONTRACT_STATE_PLAN_USD_PER_MONTH = 999;
 export const CONTRACT_STATE_PLAN_USD_PER_YEAR = 9_990;
 export const CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH = 100;
 export const CONTRACT_STATE_PLAN_MONEY_LINE_USD = 1_000_000;
 
-export function stackMemoryFloorGb(hasSubgraphs: boolean): number {
-	const floor =
-		STACK_FLOOR_USD_PER_MONTH[hasSubgraphs ? "subgraphs" : "webhooks"];
-	return floor / (HOURS_PER_MONTH * MEMORY_USD_PER_GB_HOUR);
+export function stackMemoryFloorGb(): number {
+	return STACK_FLOOR_USD_PER_MONTH / (HOURS_PER_MONTH * MEMORY_USD_PER_GB_HOUR);
 }
+
+/** What runs hosted: webhooks alone need no stack; subgraphs run on a stack
+ *  that bills memory and storage while it runs, and storage while stopped. */
+export type HostedSetup = "none" | "webhooks" | "subgraphs" | "stopped";
 
 export interface MonthInput {
 	rows: number;
-	running: boolean;
-	hasSubgraphs: boolean;
+	hosted: HostedSetup;
 	memoryGb: number;
 	storageGb: number;
 	webhookEvents: number;
@@ -76,29 +74,26 @@ export interface MonthEstimate {
  * volume rate after it. Other meters never count toward the break.
  */
 export function estimateMonth(input: MonthInput): MonthEstimate {
-	const {
-		rows,
-		running,
-		hasSubgraphs,
-		memoryGb,
-		storageGb,
-		webhookEvents,
-		subgraphReads,
-	} = input;
+	const { rows, hosted, memoryGb, storageGb, webhookEvents, subgraphReads } =
+		input;
+	const running = hosted === "subgraphs";
+	const delivering = hosted === "webhooks" || hosted === "subgraphs";
 
 	const memoryUsd = running
 		? Math.max(
 				memoryGb * HOURS_PER_MONTH * MEMORY_USD_PER_GB_HOUR,
-				STACK_FLOOR_USD_PER_MONTH[hasSubgraphs ? "subgraphs" : "webhooks"],
+				STACK_FLOOR_USD_PER_MONTH,
 			)
 		: 0;
-	const storageUsd = storageGb * STORAGE_USD_PER_GB_MONTH;
-	const webhooksUsd = running ? (webhookEvents / 1e6) * WEBHOOK_USD_PER_M : 0;
-	const readsUsd =
-		running && hasSubgraphs
-			? (Math.max(0, subgraphReads - FREE_SUBGRAPH_READS_PER_MONTH) / 1e6) *
-				SUBGRAPH_READ_USD_PER_M
-			: 0;
+	const storageUsd =
+		running || hosted === "stopped" ? storageGb * STORAGE_USD_PER_GB_MONTH : 0;
+	const webhooksUsd = delivering
+		? (webhookEvents / 1e6) * WEBHOOK_USD_PER_M
+		: 0;
+	const readsUsd = running
+		? (Math.max(0, subgraphReads - FREE_SUBGRAPH_READS_PER_MONTH) / 1e6) *
+			SUBGRAPH_READ_USD_PER_M
+		: 0;
 	const fixedUsd = memoryUsd + storageUsd + webhooksUsd + readsUsd;
 
 	const billableRows = Math.max(0, rows - FREE_ROWS_PER_MONTH);

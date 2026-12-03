@@ -2,19 +2,22 @@ import { describe, expect, test } from "bun:test";
 import {
 	CONTRACT_STATE_PLAN_CREDIT_USD_MICROS_PER_MONTH,
 	ROWS_VOLUME_BREAK_USD_MICROS,
+	STACK_FLOOR_USD_MICROS_PER_MONTH,
 } from "../../../../packages/platform/src/billing/prices";
 import {
 	CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH,
 	FREE_ROWS_PER_MONTH,
+	type MonthInput,
 	ROWS_VOLUME_BREAK_USD,
+	STACK_FLOOR_USD_PER_MONTH,
 	STORAGE_USD_PER_GB_MONTH,
+	WEBHOOK_USD_PER_M,
 	estimateMonth,
 } from "./prices";
 
-const stopped = {
+const stopped: MonthInput = {
 	rows: 0,
-	running: false,
-	hasSubgraphs: false,
+	hosted: "stopped",
 	memoryGb: 1,
 	storageGb: 1,
 	webhookEvents: 1e6,
@@ -28,6 +31,33 @@ describe("estimateMonth for a stopped stack", () => {
 		expect(e.memoryUsd).toBe(0);
 		expect(e.webhooksUsd).toBe(0);
 		expect(e.totalUsd).toBe(STORAGE_USD_PER_GB_MONTH);
+	});
+});
+
+describe("estimateMonth for webhooks without subgraphs", () => {
+	test("bills delivered events only: no memory, no storage, no minimum", () => {
+		const e = estimateMonth({ ...stopped, hosted: "webhooks" });
+		expect(e.memoryUsd).toBe(0);
+		expect(e.storageUsd).toBe(0);
+		expect(e.webhooksUsd).toBe(WEBHOOK_USD_PER_M);
+		expect(e.totalUsd).toBe(WEBHOOK_USD_PER_M);
+	});
+
+	test("an idle stack with subgraphs bills the minimum", () => {
+		const e = estimateMonth({
+			...stopped,
+			hosted: "subgraphs",
+			memoryGb: 0.1,
+			storageGb: 0,
+			webhookEvents: 0,
+		});
+		expect(e.memoryUsd).toBe(STACK_FLOOR_USD_PER_MONTH);
+	});
+
+	test("the stack minimum matches the platform", () => {
+		expect(STACK_FLOOR_USD_PER_MONTH * 1_000_000).toBe(
+			Number(STACK_FLOOR_USD_MICROS_PER_MONTH),
+		);
 	});
 });
 
@@ -68,8 +98,7 @@ describe("the row volume break", () => {
 	test("other meters do not move rows to the volume rate", () => {
 		const e = estimateMonth({
 			rows: FREE_ROWS_PER_MONTH + 10_000_000,
-			running: true,
-			hasSubgraphs: true,
+			hosted: "subgraphs",
 			memoryGb: 8,
 			storageGb: 100,
 			webhookEvents: 20e6,

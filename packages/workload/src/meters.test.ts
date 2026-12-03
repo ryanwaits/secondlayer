@@ -7,6 +7,8 @@ import {
 	stackMemoryFloorGb,
 } from "@secondlayer/platform/billing/prices";
 import { logger } from "@secondlayer/shared";
+import type { TenantRow } from "./control-db.ts";
+import { createMemorySampleTick } from "./loops.ts";
 import {
 	DrainWindow,
 	EventCounter,
@@ -209,7 +211,6 @@ describe("sampleMemoryGbHour / sampleStorageGbDay", () => {
 			"acct_1",
 			async () => 2 * 1024 ** 3,
 			60,
-			false,
 		);
 		expect(item.quantity).toBeCloseTo(2 / 60, 6);
 	});
@@ -220,42 +221,19 @@ describe("sampleMemoryGbHour / sampleStorageGbDay", () => {
 		expect(item?.quantity).toBeCloseTo(5, 6);
 	});
 
-	test("a webhook-only stack idling at 100 MB bills the $5/mo floor", async () => {
+	test("a stack idling at 100 MB bills the $10/mo floor", async () => {
 		const item = await sampleMemoryGbHour(
 			"acct_1",
 			async () => 100 * 1024 ** 2,
 			3600,
-			false,
 		);
-		expect(item.quantity).toBeCloseTo(stackMemoryFloorGb(false), 6);
-		// One hour at the floor: 6,849 µ$, which is $5.00 over 730 hours.
+		expect(item.quantity).toBeCloseTo(stackMemoryFloorGb(), 6);
+		// One hour at the floor: 13,699 µ$, which is $10.00 over 730 hours.
 		expect(Math.round(Number(PRICES["memory.gb_hour"]) * item.quantity)).toBe(
-			6_849,
+			13_699,
 		);
 		// observedQuantity carries the raw, unfloored sample (~0.098 GB-h).
 		expect(item.observedQuantity).toBeCloseTo(0.09765625, 6);
-	});
-
-	test("a stack with subgraphs idling at 100 MB bills the $10/mo floor", async () => {
-		const item = await sampleMemoryGbHour(
-			"acct_1",
-			async () => 100 * 1024 ** 2,
-			3600,
-			true,
-		);
-		expect(item.quantity).toBeCloseTo(stackMemoryFloorGb(true), 6);
-		expect(item.observedQuantity).toBeCloseTo(0.09765625, 6);
-	});
-
-	test("a webhook-only stack at 0.4 GB bills its real 0.4 GB", async () => {
-		const item = await sampleMemoryGbHour(
-			"acct_1",
-			async () => 0.4 * 1024 ** 3,
-			3600,
-			false,
-		);
-		expect(item.quantity).toBeCloseTo(0.4, 6);
-		expect(item.observedQuantity).toBeCloseTo(0.4, 6);
 	});
 
 	test("memory: a 2 GB sample bills the raw sample, above the floor", async () => {
@@ -263,7 +241,6 @@ describe("sampleMemoryGbHour / sampleStorageGbDay", () => {
 			"acct_1",
 			async () => 2 * 1024 ** 3,
 			3600,
-			false,
 		);
 		expect(item.quantity).toBeCloseTo(2, 6);
 		// Above the floor, observedQuantity equals the billed quantity.
@@ -1535,5 +1512,23 @@ describe("shared webhook stack meter sockets", () => {
 		expect(
 			deliveryLimitFor({ ok: false, reason: "credits" }, false, Date.now()),
 		).toMatchObject({ held: false });
+	});
+});
+
+describe("memory billing for webhook-only stacks", () => {
+	test("only a running stack with subgraphs bills memory", async () => {
+		const accumulator = new MemoryAccumulator();
+		const tick = createMemorySampleTick({
+			listRunning: async () =>
+				[
+					{ account_id: "with-subgraphs", acct8: "aaaa", has_subgraphs: true },
+					{ account_id: "webhooks-only", acct8: "bbbb", has_subgraphs: false },
+				] as TenantRow[],
+			sampleBytes: async () => 100 * 1024 ** 2,
+			accumulator,
+		});
+		await tick();
+		const items = accumulator.drain(new Date("2026-12-03T11:00:00Z"));
+		expect(items.map((item) => item.accountId)).toEqual(["with-subgraphs"]);
 	});
 });

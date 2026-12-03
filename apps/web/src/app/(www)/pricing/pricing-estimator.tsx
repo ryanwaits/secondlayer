@@ -3,6 +3,7 @@
 import { Choice } from "@/components/choice";
 import {
 	HOURS_PER_MONTH,
+	type HostedSetup,
 	MEMORY_USD_PER_GB_HOUR,
 	ROWS_VOLUME_BREAK_USD,
 	ROW_USD_PER_M_VOLUME,
@@ -13,13 +14,12 @@ import {
 } from "@/lib/prices";
 import { useState } from "react";
 
-const STACK_OPTIONS = [
+const HOSTED_OPTIONS: readonly { value: HostedSetup; label: string }[] = [
 	{ value: "webhooks", label: "Webhooks only" },
 	{ value: "subgraphs", label: "With subgraphs" },
-	{ value: "stopped", label: "Stopped" },
-	{ value: "none", label: "No stack" },
-] as const;
-type StackChoice = (typeof STACK_OPTIONS)[number]["value"];
+	{ value: "stopped", label: "Subgraphs stopped" },
+	{ value: "none", label: "Neither" },
+];
 const ROWS = [
 	0, 100e3, 250e3, 500e3, 1e6, 2e6, 5e6, 10e6, 20e6, 50e6, 100e6, 250e6, 500e6,
 	1e9,
@@ -75,7 +75,7 @@ function Slider({
 
 export function PricingEstimator() {
 	const [rows, setRows] = useState(6);
-	const [stack, setStack] = useState<StackChoice>("webhooks");
+	const [hosted, setHosted] = useState<HostedSetup>("webhooks");
 	const [memory, setMemory] = useState(0);
 	const [storage, setStorage] = useState(2);
 	const [hooks, setHooks] = useState(3);
@@ -83,21 +83,19 @@ export function PricingEstimator() {
 
 	const rowCount = ROWS[rows];
 	const memoryGb = MEMORY_GB[memory];
-	const hasStack = stack !== "none";
+	const running = hosted === "subgraphs";
+	const hasStack = running || hosted === "stopped";
+	const delivering = hosted === "webhooks" || running;
 	const storageGb = hasStack ? STORAGE_GB[storage] : 0;
 	const webhookEvents = WEBHOOK_EVENTS[hooks];
 	const subgraphReads = SUBGRAPH_READS[reads];
-	const running = stack === "webhooks" || stack === "subgraphs";
-	const hasSubgraphs = stack === "subgraphs";
-	const floorUsd =
-		STACK_FLOOR_USD_PER_MONTH[hasSubgraphs ? "subgraphs" : "webhooks"];
 	const atFloor =
-		memoryGb * HOURS_PER_MONTH * MEMORY_USD_PER_GB_HOUR < floorUsd;
+		memoryGb * HOURS_PER_MONTH * MEMORY_USD_PER_GB_HOUR <
+		STACK_FLOOR_USD_PER_MONTH;
 
 	const e = estimateMonth({
 		rows: rowCount,
-		running,
-		hasSubgraphs,
+		hosted,
 		memoryGb,
 		storageGb,
 		webhookEvents,
@@ -119,17 +117,17 @@ export function PricingEstimator() {
 				/>
 				<div className="ctl">
 					<div className="top">
-						<span id="est-stack">Hosted stack</span>
+						<span id="est-stack">Hosted</span>
 					</div>
 					<Choice
 						name="est-stack"
 						labelledBy="est-stack"
-						options={STACK_OPTIONS}
-						value={stack}
-						onChange={(v) => setStack(v as StackChoice)}
+						options={HOSTED_OPTIONS}
+						value={hosted}
+						onChange={(v) => setHosted(v as HostedSetup)}
 					/>
 					<span className="hint">
-						Needed for hosted webhooks and subgraphs.
+						Subgraphs run on a hosted stack. Webhooks need none.
 					</span>
 				</div>
 				<Slider
@@ -156,10 +154,10 @@ export function PricingEstimator() {
 					value={hooks}
 					max={WEBHOOK_EVENTS.length - 1}
 					display={count.format(webhookEvents)}
-					disabled={!running}
+					disabled={!delivering}
 					onChange={setHooks}
 				/>
-				{hasSubgraphs ? (
+				{running ? (
 					<Slider
 						id="est-reads"
 						label="Subgraph reads per month"
@@ -196,12 +194,12 @@ export function PricingEstimator() {
 					</div>
 					<div className="line">
 						<span>
-							{stack === "none"
+							{!hasStack
 								? "Stack memory · no stack"
-								: stack === "stopped"
+								: hosted === "stopped"
 									? "Stack memory · stopped"
 									: atFloor
-										? `Stack memory · ${usd(floorUsd)}/mo minimum`
+										? `Stack memory · ${usd(STACK_FLOOR_USD_PER_MONTH)}/mo minimum`
 										: `Stack memory · ${memoryGb} GB`}
 						</span>
 						<span>{usdExact(e.memoryUsd)}</span>
@@ -214,7 +212,7 @@ export function PricingEstimator() {
 						<span>Webhook events</span>
 						<span>{usdExact(e.webhooksUsd)}</span>
 					</div>
-					{hasSubgraphs ? (
+					{running ? (
 						<div className="line">
 							<span>Subgraph reads</span>
 							<span>{usdExact(e.readsUsd)}</span>

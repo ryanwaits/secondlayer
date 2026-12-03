@@ -42,7 +42,7 @@
 # automatically instead of drifting until an operator bumps this by hand.
 #
 # `subgraph-processor` is in the `subgraphs` profile: a webhook-only tenant
-# never runs it (≈50 MiB less, and a $5/mo floor instead of $10). The
+# never runs it (≈50 MiB less, and no memory or storage billing). The
 # provisioner passes `COMPOSE_PROFILES=subgraphs` on every compose call for a
 # tenant whose control-db row says `has_subgraphs` (written only by the
 # reconcile in `packages/workload/src/processor-watch.ts`, from the tenant's
@@ -79,7 +79,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?tenant secret required}
       POSTGRES_DB: secondlayer
     # Sized for one account's webhooks + subgraph tables; shared_buffers kept
-    # small so a webhook-only stack idles inside its $5/mo memory floor.
+    # small so a stack idles inside its memory floor.
     # 30 connections covers api + webhook-service + subgraph-processor at
     # DATABASE_POOL_MAX=5 each, their LISTEN connections, and migrate.
     command: ["postgres", "-c", "shared_buffers=16MB", "-c", "max_connections=30"]

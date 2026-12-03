@@ -83,7 +83,7 @@ export interface TenantRow {
 	/** Does this tenant run subgraphs. Derived, never set by a user: only the
 	 *  reconcile in `processor-watch.ts` writes it, from the tenant's own
 	 *  subgraph count. Picks the compose profile (`subgraph-processor` runs
-	 *  only when true) and the memory floor (`stackMemoryFloorGb`). */
+	 *  only when true) and whether memory and storage bill at all. */
 	has_subgraphs: boolean;
 	memory_profile: StackMemoryProfile;
 	last_storage_sample_day: Date | null;
@@ -172,9 +172,9 @@ export async function ensureControlSchema(db: postgres.Sql): Promise<void> {
 	await db`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS stop_reason TEXT`;
 	await db`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ`;
 	// Rows from before this column all run a processor, so they start `true`
-	// (the $10 floor) and the reconcile removes the processor before flipping
-	// them: a stack never bills the $5 floor while a processor runs. New rows
-	// start `false`.
+	// (billed) and the reconcile removes the processor before flipping them:
+	// a stack never stops billing while a processor runs. New rows start
+	// `false`.
 	await db`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS has_subgraphs BOOLEAN NOT NULL DEFAULT true`;
 	await db`ALTER TABLE tenants ALTER COLUMN has_subgraphs SET DEFAULT false`;
 	// Tenants created before subgraph hosting have no network index: adding the

@@ -40,20 +40,18 @@ export const PRICES: Record<MeterUnit, bigint> = {
 
 export const HOURS_PER_MONTH = 730;
 
-/** Monthly minimum for a running hosted stack, in USD-micros (founder
- *  2026-10-15). Set in dollars: a webhook-only stack runs no
- *  `subgraph-processor`, so it costs half. The workload host bills it as a
- *  memory floor (`stackMemoryFloorGb`), so a rate change moves the GB floor,
- *  never the dollar floor. */
-export const STACK_FLOOR_USD_MICROS_PER_MONTH = {
-	webhooks: 5_000_000n,
-	subgraphs: 10_000_000n,
-} as const;
+/** Monthly minimum for a running hosted stack, in USD-micros. Only accounts
+ *  with subgraphs run a stack of their own: webhooks run on a shared stack and
+ *  bill delivered events only (founder 2026-12-03). The workload host bills
+ *  the minimum as a memory floor (`stackMemoryFloorGb`), so a rate change moves
+ *  the GB floor, never the dollar floor. */
+export const STACK_FLOOR_USD_MICROS_PER_MONTH = 10_000_000n;
 
-export function stackMemoryFloorGb(hasSubgraphs: boolean): number {
-	const floor =
-		STACK_FLOOR_USD_MICROS_PER_MONTH[hasSubgraphs ? "subgraphs" : "webhooks"];
-	return Number(floor) / (HOURS_PER_MONTH * Number(PRICES["memory.gb_hour"]));
+export function stackMemoryFloorGb(): number {
+	return (
+		Number(STACK_FLOOR_USD_MICROS_PER_MONTH) /
+		(HOURS_PER_MONTH * Number(PRICES["memory.gb_hour"]))
+	);
 }
 
 export const CREDIT_USD_MICROS_PER_ROW: bigint = PRICES["rows.delivered"];

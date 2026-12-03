@@ -496,22 +496,20 @@ export interface MemorySample {
  *  `sampleCgroupBytes` is injected so tests never shell out to `docker
  *  stats`; the real implementation lives in `index.ts` (needs the compose
  *  project name → container list mapping). `quantity` is floored at the
- *  stack's dollar minimum expressed in GB (`stackMemoryFloorGb`, founder
- *  2026-10-15: $5/mo webhook-only, $10/mo with subgraphs), so a running
- *  stack always bills at least that, even idling near 0. Only running
- *  tenants are sampled (`listRunningTenants`), so a stopped stack is never
- *  floored. `observedQuantity` carries the raw, unfloored sample for the
+ *  stack's dollar minimum expressed in GB (`stackMemoryFloorGb`), so a
+ *  running stack always bills at least that, even idling near 0. Only running
+ *  tenants with subgraphs are sampled, so a stopped or webhook-only stack is
+ *  never floored. `observedQuantity` carries the raw, unfloored sample for the
  *  credits page's memory chart. Samples go into a `MemoryAccumulator`,
  *  which owns the idempotency key and date of what actually gets flushed. */
 export async function sampleMemoryGbHour(
 	accountId: string,
 	sampleCgroupBytes: (accountId: string) => Promise<number>,
 	intervalSeconds: number,
-	hasSubgraphs: boolean,
 ): Promise<MemorySample> {
 	const bytes = await sampleCgroupBytes(accountId);
 	const rawGb = bytes / 1024 ** 3;
-	const gb = Math.max(rawGb, stackMemoryFloorGb(hasSubgraphs));
+	const gb = Math.max(rawGb, stackMemoryFloorGb());
 	return {
 		quantity: gb * (intervalSeconds / 3600),
 		observedQuantity: rawGb * (intervalSeconds / 3600),

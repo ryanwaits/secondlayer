@@ -43,16 +43,15 @@ const INTRO = `# Secondlayer: instant data for apps on Bitcoin
 ## Billing (hosted)
 - 1M rows free per month, then $5 per 1M ($2 per 1M past $250 of rows in a month). Block headers
   are free.
-- A hosted stack (runs your subgraphs and webhooks, so webhook-only accounts
-  have one too) bills memory plus storage. Webhooks only: $5/mo minimum while
-  your stack runs. With subgraphs: $10/mo minimum. Webhook events are $10 per
-  1M.
-- With no active webhooks and no subgraphs the stack stops itself within
-  minutes (never in its first 15 minutes) and bills storage only. A write starts it
-  again, and so does a read with ?wake=1. Any other webhook read answers 503
-  STACK_ASLEEP, and subgraph reads answer empty.
+- Webhooks need no stack: they bill delivered events only, $10 per 1M, with no
+  minimum. A new account's first webhook answers right away.
+- A hosted stack runs your subgraphs and bills memory plus storage, $10/mo
+  minimum while it runs.
+- With no subgraphs the stack stops itself within minutes (never in its first
+  15 minutes) and bills storage only. A write starts it again, and so does a
+  read with ?wake=1. Subgraph reads on a stopped stack answer empty.
 - The monthly spend cap covers every charge. At the cap, reads past the free
-  rows answer 402 spend_cap_reached and the stack stops, so webhooks stop
+  rows answer 402 spend_cap_reached, the stack stops and webhooks stop
   delivering until the next month or a raised cap.
 - Reads of your own subgraph tables cost $10 per 1M after the first 100,000
   each month, whatever the page size. A stream counts once each time it sends

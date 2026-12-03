@@ -94,7 +94,7 @@ const TILES: readonly { icon: ReactNode; title: string; body: ReactNode }[] = [
 			</TileIcon>
 		),
 		title: "Idle is free",
-		body: `A stopped stack bills only the storage it keeps. The first ${FREE_SUBGRAPH_READS_PER_MONTH.toLocaleString("en-US")} reads of your subgraph tables each month are free.`,
+		body: `Webhooks bill delivered events only, and a stopped stack bills only the storage it keeps. The first ${FREE_SUBGRAPH_READS_PER_MONTH.toLocaleString("en-US")} reads of your subgraph tables each month are free.`,
 	},
 	{
 		icon: (

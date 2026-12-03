@@ -126,7 +126,7 @@ export function stackCell(
 				perDay: "$0.00",
 				gb: null,
 				points: [],
-				caption: "Starts with your first webhook.",
+				caption: "Starts with your first subgraph.",
 			};
 		case "stopped_no_credits":
 			return {

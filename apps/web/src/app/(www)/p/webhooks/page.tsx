@@ -203,8 +203,7 @@ export default function WebhooksPage() {
 							</ButtonLink>
 						</div>
 						<p className="cap">
-							{usd(WEBHOOK_USD_PER_M)} per 1M events · plus your stack,{" "}
-							{usd(STACK_FLOOR_USD_PER_MONTH.webhooks)}/mo minimum
+							{usd(WEBHOOK_USD_PER_M)} per 1M events · no minimum
 						</p>
 						<div className="odo">
 							<span className="odo-n">27 triggers</span>
@@ -310,7 +309,7 @@ export default function WebhooksPage() {
 							{
 								label: "Volume meter",
 								value: `${usd(WEBHOOK_USD_PER_M)} / 1M events`,
-								body: `Counted when an event is delivered. Your webhooks run on your hosted stack, which bills memory plus storage. Webhooks only: ${usd(STACK_FLOOR_USD_PER_MONTH.webhooks)}/mo minimum while your stack runs. Pause or delete every webhook and it stops within minutes.`,
+								body: "Counted when an event is delivered. Webhooks need no stack of your own, so there is no minimum and nothing to start. Your first webhook answers right away.",
 							},
 							{
 								label: "Never billed",

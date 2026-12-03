@@ -87,7 +87,7 @@ Reads, live or history, are priced the same.
 | Example month | |
 | --- | --- |
 | 3.2M rows read | 1M free + 2.2M × $5/M = $11.00 |
-| Hosted stack running webhooks only, at its minimum | $5.00 |
+| 500,000 webhook events | 0.5M × $10/M = $5.00 |
 | **Total** | **$16.00** |
 
 The SDK sends `If-None-Match` for you and caches the last 64 pages. A stream counts once each time it sends new rows.
@@ -100,18 +100,13 @@ The SDK sends `If-None-Match` for you and caches the last 64 pages. A stream cou
 
 ### Hosted Stack
 
-Your stack runs your webhooks and subgraphs, and bills while it runs.
-
-| Stack | Minimum while it runs |
-| --- | --- |
-| Webhooks only | $5/mo |
-| With subgraphs | $10/mo |
+Your stack runs your subgraphs and bills while it runs, $10/mo minimum. Webhooks need no stack: they bill delivered events only, with no minimum.
 
 | Rule | Behavior |
 | --- | --- |
-| Stops | Within minutes of no active webhooks and no subgraphs; never in its first 15 minutes |
+| Stops | Within minutes of no subgraphs; never in its first 15 minutes |
 | Restarts | On a write through the API; your tables are kept |
-| Reads while stopped | Webhooks answer `503 STACK_ASLEEP` until you add `?wake=1`; subgraphs answer empty |
+| Reads while stopped | Subgraphs answer empty until you add `?wake=1` |
 
 ## Spend Cap
 
@@ -172,7 +167,7 @@ export const agent = `
 - Hosted: set SECONDLAYER_API_URL=https://api.secondlayer.tools and SECONDLAYER_API_KEY (sk-sl_*), sent as a Bearer token. Never put it in INSTANCE_TOKEN.
 - 402 insufficient_credits: empty balance. 402 spend_cap_reached: monthly cap hit. Both stop the hosted stack.
 - 402 key_spend_cap_reached: this key's own monthly cap hit; other keys keep working. 403 on a write: the key is read-only (scope).
-- A stopped stack answers webhook reads 503 STACK_ASLEEP until a write or ?wake=1.
+- Webhooks need no stack and have no minimum. A stopped stack answers subgraph reads empty until a write or ?wake=1.
 - Rotating a key revokes the old secret at once (401 KEY_REVOKED).
 `;
 

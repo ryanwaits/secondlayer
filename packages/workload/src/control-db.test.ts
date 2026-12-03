@@ -7,6 +7,7 @@ import {
 	insertProvisioningTenant,
 	listTenantsDueStorageSample,
 	markStorageSampled,
+	setTenantHasSubgraphs,
 } from "./control-db.ts";
 import { createStorageSampleTick } from "./loops.ts";
 import { forceTenantState } from "./tenant-fixture.ts";
@@ -20,10 +21,14 @@ describe.skipIf(!HAS_DB)("storage sampling covers stopped tenants", () => {
 	const seeded: string[] = [];
 	const now = new Date("2026-12-02T12:00:00Z");
 
-	async function seed(state: "running" | "stopped" | "destroyed") {
+	async function seed(
+		state: "running" | "stopped" | "destroyed",
+		hasSubgraphs = true,
+	) {
 		const accountId = crypto.randomUUID();
 		await insertProvisioningTenant(db, accountId, acct8For(accountId));
 		await forceTenantState(db, accountId, state);
+		await setTenantHasSubgraphs(db, accountId, hasSubgraphs);
 		seeded.push(accountId);
 		return accountId;
 	}
@@ -58,9 +63,10 @@ describe.skipIf(!HAS_DB)("storage sampling covers stopped tenants", () => {
 		expect(due).not.toContain(stopped);
 	});
 
-	test("the tick bills a stopped tenant and skips one whose database is unreachable", async () => {
+	test("the tick bills a stopped tenant with subgraphs and skips a webhook-only one or one whose database is unreachable", async () => {
 		const reachable = await seed("stopped");
 		const unreachable = await seed("stopped");
+		const webhookOnly = await seed("stopped", false);
 		const flushed: string[] = [];
 		const tick = createStorageSampleTick({
 			db,
@@ -75,6 +81,7 @@ describe.skipIf(!HAS_DB)("storage sampling covers stopped tenants", () => {
 		await tick.tick();
 		expect(flushed).toContain(reachable);
 		expect(flushed).not.toContain(unreachable);
+		expect(flushed).not.toContain(webhookOnly);
 		const due = (await listTenantsDueStorageSample(db, now)).map(
 			(t) => t.account_id,
 		);

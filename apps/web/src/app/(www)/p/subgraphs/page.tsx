@@ -260,8 +260,8 @@ export default function SubgraphsPage() {
 							},
 							{
 								k: "Hosted stack",
-								v: `${usd(STACK_FLOOR_USD_PER_MONTH.subgraphs)}/mo minimum`,
-								p: `Memory plus storage, ${usd(STACK_FLOOR_USD_PER_MONTH.subgraphs)}/mo minimum while it runs. Delete every subgraph and pause every webhook, and it stops within minutes.`,
+								v: `${usd(STACK_FLOOR_USD_PER_MONTH)}/mo minimum`,
+								p: `Memory plus storage, ${usd(STACK_FLOOR_USD_PER_MONTH)}/mo minimum while it runs. Delete every subgraph and it stops within minutes.`,
 							},
 						].map((m) => (
 							<div className="meter" key={m.k}>
@@ -490,7 +490,7 @@ export default function SubgraphsPage() {
 							},
 							{
 								q: "How is a hosted subgraph billed?",
-								a: `Indexing bills the event and transaction rows it reads, at ${usd(ROW_USD_PER_M)} per 1M past the free ${FREE_ROWS_SHORT} each month. The stack bills memory plus storage, ${usd(STACK_FLOOR_USD_PER_MONTH.subgraphs)}/mo minimum while it runs (webhooks only: ${usd(STACK_FLOOR_USD_PER_MONTH.webhooks)}/mo), and stops on its own once you have no subgraphs or active webhooks. Reads cost ${usd(SUBGRAPH_READ_USD_PER_M)} per 1M after the first ${FREE_SUBGRAPH_READS_PER_MONTH.toLocaleString("en-US")} each month, whatever the page size.`,
+								a: `Indexing bills the event and transaction rows it reads, at ${usd(ROW_USD_PER_M)} per 1M past the free ${FREE_ROWS_SHORT} each month. The stack bills memory plus storage, ${usd(STACK_FLOOR_USD_PER_MONTH)}/mo minimum while it runs, and stops on its own once you have no subgraphs. Webhooks need no stack. Reads cost ${usd(SUBGRAPH_READ_USD_PER_M)} per 1M after the first ${FREE_SUBGRAPH_READS_PER_MONTH.toLocaleString("en-US")} each month, whatever the page size.`,
 							},
 							{
 								q: "Can I get a webhook when a row changes?",
