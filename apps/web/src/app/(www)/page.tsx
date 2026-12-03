@@ -6,10 +6,13 @@ import {
 	Highlight,
 	StatusDot,
 } from "@/components/site";
+import { AgentHandoff } from "@/components/site/agent-handoff";
 import { RowsTable } from "@/components/site/assets";
 import { BrandName } from "@/components/site/brand-name";
 import { ChainLink } from "@/components/site/chain-link";
+import mcpTools from "@/generated/mcp-tools.json";
 import { socialMeta } from "@/lib/og";
+import { FREE_ROWS_SHORT, FREE_SUBGRAPH_READS_PER_MONTH } from "@/lib/prices";
 import { PRODUCTS } from "@/lib/site";
 import { getPublishedPosts } from "@/lib/writing";
 import type { Metadata } from "next";
@@ -91,7 +94,7 @@ const TILES: readonly { icon: ReactNode; title: string; body: ReactNode }[] = [
 			</TileIcon>
 		),
 		title: "Idle is free",
-		body: "A stopped stack bills only the storage it keeps. The first 100,000 reads of your subgraph tables each month are free.",
+		body: `A stopped stack bills only the storage it keeps. The first ${FREE_SUBGRAPH_READS_PER_MONTH.toLocaleString("en-US")} reads of your subgraph tables each month are free.`,
 	},
 	{
 		icon: (
@@ -116,7 +119,7 @@ const TILES: readonly { icon: ReactNode; title: string; body: ReactNode }[] = [
 			</TileIcon>
 		),
 		title: "Scriptable end to end",
-		body: "CLI · SDK · 50 MCP tools · a skill. Every error carries a request id you can report.",
+		body: `CLI · SDK · ${mcpTools.tools.length} MCP tools · a skill. Every error carries a request id you can report.`,
 	},
 ];
 
@@ -158,7 +161,10 @@ export function HomeView() {
 										Read the docs
 									</ButtonLink>
 								</div>
-								<span className="cap">1M rows free every month</span>
+								<span className="cap">
+									{FREE_ROWS_SHORT} rows free every month
+								</span>
+								<AgentHandoff />
 							</div>
 						</div>
 					</div>

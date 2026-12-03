@@ -760,40 +760,9 @@
 	}
 }
 
-/* ── self-host slot ────────────────────────────────────────────────── */
+/* ── self-host link ──────────────────────────────────────────────── */
 .site .selfhost {
-	display: grid;
-	grid-template-columns: 300px 1fr;
-	gap: 48px;
-	align-items: start;
-}
-.site .selfhost > * {
-	min-width: 0;
-}
-.site .selfhost p {
-	font-size: 16px;
-	color: var(--sub);
-	max-width: 40rem;
-}
-.site .selfhost .refs {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 18px;
-	margin-top: 18px;
-	font-family: var(--font-mono-stack);
-	font-size: 13px;
-}
-.site .selfhost .refs a {
-	border-bottom: 1px solid var(--line);
-}
-.site .selfhost .refs a:hover {
-	border-color: var(--ink);
-}
-@media (max-width: 820px) {
-	.site .selfhost {
-		grid-template-columns: 1fr;
-		gap: 16px;
-	}
+	padding-bottom: 56px;
 }
 
 /* ── FAQ ───────────────────────────────────────────────────────────── */
@@ -1172,6 +1141,22 @@
 }
 .site.home .hero-cta .btns {
 	margin-top: 0;
+}
+.site .handoff a,
+.site .handoff button {
+	color: inherit;
+	font: inherit;
+	border-bottom: 1px solid var(--line);
+}
+.site .handoff button {
+	background: none;
+	padding: 0;
+	cursor: pointer;
+}
+.site .handoff a:hover,
+.site .handoff button:hover {
+	color: var(--ink);
+	border-color: var(--ink);
 }
 
 /* spine */

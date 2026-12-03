@@ -126,6 +126,10 @@ export function estimateMonth(input: MonthInput): MonthEstimate {
 	};
 }
 
+export const FREE_ROWS_SHORT = `${FREE_ROWS_PER_MONTH / 1_000_000}M`;
+
+export const ROWS_RATE_LINE = `${usd(ROW_USD_PER_M)} per 1M, then ${usd(ROW_USD_PER_M_VOLUME)} per 1M past ${usd(ROWS_VOLUME_BREAK_USD)} of rows in a month`;
+
 export function usd(n: number): string {
 	if (Number.isInteger(n)) return `$${n}`;
 	const cents = n * 100;

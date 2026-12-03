@@ -44,7 +44,7 @@ const HTML_REDIRECTS: readonly DocsRedirect[] = [
 	["/docs/custom-sinks", "/docs/sinks"],
 	["/docs/sinks/custom", "/docs/sinks#write-your-own-sink"],
 	["/docs/introduction", "/docs"],
-	["/docs/how-it-fits", "/docs#pick-a-product"],
+	["/docs/how-it-fits", "/docs#what-are-you-building"],
 	["/docs/quickstart", "/docs#quick-start"],
 	["/docs/self-host/upgrade", "/docs/self-host#upgrade"],
 	["/docs/self-host/production", "/docs/self-host"],

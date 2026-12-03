@@ -1,10 +1,19 @@
 "use client";
 
 import { AmountPicker } from "@/components/amount-picker";
+import {
+	ARCHIVE_EVENTS_PARTITION_USD,
+	ARCHIVE_PARTITION_USD,
+	CREDIT_PACKS_USD,
+	TOPUP_MAX_USD,
+	TOPUP_MIN_USD,
+	usd,
+} from "@/lib/prices";
 import { PUBLIC_API_URL } from "@/lib/public-api";
+import Link from "next/link";
 import { useState } from "react";
 
-const PACKS = [10, 25, 50, 100] as const;
+const PACKS = CREDIT_PACKS_USD;
 const PACK_OPTIONS = PACKS.map((p) => ({ value: String(p), label: `$${p}` }));
 
 export function ArchiveCredits() {
@@ -14,8 +23,12 @@ export function ArchiveCredits() {
 	const [error, setError] = useState<string | null>(null);
 
 	const isPack = (PACKS as readonly number[]).includes(amount);
-	const blockTxPartitions = isPack ? Math.floor((amount * 100) / 5) : null;
-	const eventPartitions = isPack ? Math.floor((amount * 100) / 15) : null;
+	const blockTxPartitions = isPack
+		? Math.floor(amount / ARCHIVE_PARTITION_USD)
+		: null;
+	const eventPartitions = isPack
+		? Math.floor(amount / ARCHIVE_EVENTS_PARTITION_USD)
+		: null;
 
 	async function checkout() {
 		setBusy(true);
@@ -118,8 +131,10 @@ export function ArchiveCredits() {
 					</div>
 					{!isPack ? (
 						<p className="note">
-							Packs are ${PACKS.join(" / $")} today. Custom amounts arrive with
-							accounts.
+							Packs are ${PACKS.join(" / $")}. Signed in, any whole-dollar
+							amount from {usd(TOPUP_MIN_USD)} to $
+							{TOPUP_MAX_USD.toLocaleString("en-US")} is on{" "}
+							<Link href="/account/credits">your credits page</Link>.
 						</p>
 					) : (
 						<p className="note">

@@ -9,17 +9,20 @@ import {
 	Meters,
 	Props,
 	RestOfPlatform,
-	SelfHostSlot,
+	SelfHostLink,
 	Split,
 	StatusDot,
 } from "@/components/site";
 import { WebhooksHero } from "@/components/site/assets";
 import { HistoryIcon, KeyIcon, ListXIcon } from "@/components/site/icons";
 import { socialMeta } from "@/lib/og";
-import { GITHUB_URL } from "@/lib/site";
+import {
+	STACK_FLOOR_USD_PER_MONTH,
+	WEBHOOK_USD_PER_M,
+	usd,
+} from "@/lib/prices";
 import { PRODUCTS } from "@/lib/site";
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 const LEDE =
@@ -200,7 +203,8 @@ export default function WebhooksPage() {
 							</ButtonLink>
 						</div>
 						<p className="cap">
-							$10 per 1M events · plus your stack, $5/mo minimum
+							{usd(WEBHOOK_USD_PER_M)} per 1M events · plus your stack,{" "}
+							{usd(STACK_FLOOR_USD_PER_MONTH.webhooks)}/mo minimum
 						</p>
 						<div className="odo">
 							<span className="odo-n">27 triggers</span>
@@ -305,8 +309,8 @@ export default function WebhooksPage() {
 						items={[
 							{
 								label: "Volume meter",
-								value: "$10 / 1M events",
-								body: "Counted when an event is delivered. Your webhooks run on your hosted stack, which bills memory plus storage. Webhooks only: $5/mo minimum while your stack runs. Pause or delete every webhook and it stops within minutes.",
+								value: `${usd(WEBHOOK_USD_PER_M)} / 1M events`,
+								body: `Counted when an event is delivered. Your webhooks run on your hosted stack, which bills memory plus storage. Webhooks only: ${usd(STACK_FLOOR_USD_PER_MONTH.webhooks)}/mo minimum while your stack runs. Pause or delete every webhook and it stops within minutes.`,
 							},
 							{
 								label: "Never billed",
@@ -412,20 +416,7 @@ export default function WebhooksPage() {
 				</div>
 			</div>
 
-			<SelfHostSlot
-				refs={
-					<>
-						<Link href="/docs/self-host">docs/self-host</Link>
-						<a href={GITHUB_URL}>GitHub</a>
-					</>
-				}
-			>
-				Hosted webhooks run on{" "}
-				<span className="mono">api.secondlayer.tools</span>, one isolated stack
-				per account. On your own box the same CLI, SDK and delivery semantics
-				apply, with your limits instead of ours, and Runes triggers already work
-				there.
-			</SelfHostSlot>
+			<SelfHostLink />
 
 			<div className="band">
 				<div className="shell faq-grid">
@@ -461,7 +452,7 @@ export default function WebhooksPage() {
 							},
 							{
 								q: "Do I pay for retries?",
-								a: "No. You pay $10 per 1M events delivered, plus your hosted stack while it runs. Retries, and the rows we read to match your triggers, are never billed.",
+								a: `No. You pay ${usd(WEBHOOK_USD_PER_M)} per 1M events delivered, plus your hosted stack while it runs. Retries, and the rows we read to match your triggers, are never billed.`,
 							},
 							{
 								q: "How do I know a delivery came from you?",

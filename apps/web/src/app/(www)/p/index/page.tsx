@@ -1,5 +1,4 @@
 import { Code } from "@/components/code/code";
-import { CodeTabs } from "@/components/code/code-tabs";
 import {
 	ButtonLink,
 	CloseBand,
@@ -13,7 +12,7 @@ import {
 	Ownership,
 	Props,
 	RestOfPlatform,
-	SelfHostSlot,
+	SelfHostLink,
 	Split,
 	StatusDot,
 } from "@/components/site";
@@ -27,7 +26,13 @@ import {
 	manifestRows,
 } from "@/lib/chain-stats";
 import { socialMeta } from "@/lib/og";
-import { GITHUB_URL } from "@/lib/site";
+import {
+	FREE_REPAIR_PARTITIONS_PER_MONTH,
+	FREE_ROWS_SHORT,
+	ROWS_RATE_LINE,
+	ROW_USD_PER_M,
+	usd,
+} from "@/lib/prices";
 import { PRODUCTS } from "@/lib/site";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -95,42 +100,6 @@ await secondlayer.index.events.consume({
   signal: shutdown.signal,
 });`;
 
-const HOSTS = [
-	{
-		title: "railway.json",
-		lang: "json",
-		code: `{
-  "deploy": { "healthcheckPath": "/health" }
-}`,
-	},
-	{
-		title: "render.yaml",
-		lang: "yaml",
-		code: `# a web service: background workers get no health check and no PORT
-services:
-  - type: web
-    name: sbtc-transfers
-    healthCheckPath: /health`,
-	},
-	{
-		title: "fly.toml",
-		lang: "toml",
-		code: `# scale-to-zero would suspend an outbound-only loop
-[http_service]
-  auto_stop_machines = false
-  min_machines_running = 1`,
-	},
-	{
-		title: "compose.yml",
-		lang: "yaml",
-		code: `services:
-  indexer:
-    build: .
-    restart: unless-stopped
-    stop_grace_period: 60s # the last batch commits`,
-	},
-] as const;
-
 const EXPLORE = `$ secondlayer index ft-transfers \\
     --contract-id SM3V…sbtc-token --limit 1
 {
@@ -156,7 +125,7 @@ const verifyAll = (
 $ secondlayer repair --apply \\
     --against https://archive.secondlayer.tools/latest.json
   planned     3 partitions · events
-  allowance   15 of 18 free partitions left this month
+  allowance   ${FREE_REPAIR_PARTITIONS_PER_MONTH - 3} of ${FREE_REPAIR_PARTITIONS_PER_MONTH} free partitions left this month
   ✓ charged $0.00`;
 
 const EVENT_TYPES = [
@@ -331,11 +300,6 @@ export default async function IndexPage() {
 										),
 									)}
 								</div>
-								<CodeTabs variant="figure">
-									{HOSTS.map((host) => (
-										<Code key={host.title} {...host} />
-									))}
-								</CodeTabs>
 								<Link className="more" href="/docs/deploy">
 									Deploy guide →
 								</Link>
@@ -392,12 +356,12 @@ export default async function IndexPage() {
 						items={[
 							{
 								label: "Volume meter",
-								value: "$5 / 1M rows",
-								body: "Rows delivered, dropping to $2 per 1M past $250 of rows in a month. Filters cut the bill along with the output.",
+								value: `${usd(ROW_USD_PER_M)} / 1M rows`,
+								body: `Rows delivered, ${ROWS_RATE_LINE}. Filters cut the bill along with the output.`,
 							},
 							{
 								label: "Free every month",
-								value: "1M rows",
+								value: `${FREE_ROWS_SHORT} rows`,
 								body: "Plus block headers and every verify, on any account. Reading the index stores nothing, so there is no capacity charge.",
 							},
 						]}
@@ -530,21 +494,7 @@ export default async function IndexPage() {
 				</div>
 			</div>
 
-			<SelfHostSlot
-				refs={
-					<>
-						<Link href="/docs/self-host">docs/self-host</Link>
-						<a href={GITHUB_URL}>GitHub</a>
-					</>
-				}
-			>
-				Hosted is <span className="mono">api.secondlayer.tools</span>. Point{" "}
-				<span className="mono">SECONDLAYER_API_URL</span> at your own instance
-				and the same CLI, SDK and <span className="mono">/v1</span> routes
-				answer. Reads over loopback need no key.{" "}
-				<span className="mono">bootstrap</span> stands a fresh box up from the
-				same signed partitions instead of replaying the chain.
-			</SelfHostSlot>
+			<SelfHostLink />
 
 			<div className="band">
 				<div className="shell faq-grid">
@@ -574,7 +524,7 @@ export default async function IndexPage() {
 							},
 							{
 								q: "How is it billed?",
-								a: "By rows delivered. $5 per 1M, then $2 per 1M past $250 of rows in a month. The first 1M rows each month are free, and so are block headers and verification. No seats, no plans.",
+								a: `By rows delivered. ${ROWS_RATE_LINE}. The first ${FREE_ROWS_SHORT} rows each month are free, and so are block headers and verification. No seats, no plans.`,
 							},
 							{
 								q: "Should I use the index or a subgraph?",

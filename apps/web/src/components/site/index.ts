@@ -11,7 +11,7 @@ export { ArchiveFreshness } from "./archive-freshness";
 export { Odometer } from "./odometer";
 export { Props } from "./props";
 export { RestOfPlatform } from "./rest-of-platform";
-export { SelfHostSlot } from "./self-host-slot";
+export { SelfHostLink } from "./self-host-link";
 export { Split } from "./split";
 export { StatusDot } from "./status-dot";
 export { Ownership } from "./ownership";

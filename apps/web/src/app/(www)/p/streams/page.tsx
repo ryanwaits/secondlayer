@@ -9,7 +9,7 @@ import {
 	LiveEventsOdometer,
 	Meters,
 	Props,
-	SelfHostSlot,
+	SelfHostLink,
 	Split,
 	StatusDot,
 } from "@/components/site";
@@ -17,7 +17,12 @@ import { StreamsHero } from "@/components/site/assets";
 import { BranchIcon, PlayIcon, TerminalIcon } from "@/components/site/icons";
 import { getLiveEvents, getSignedCounts } from "@/lib/chain-stats";
 import { socialMeta } from "@/lib/og";
-import { GITHUB_URL } from "@/lib/site";
+import {
+	FREE_ROWS_SHORT,
+	ROWS_RATE_LINE,
+	ROW_USD_PER_M,
+	usd,
+} from "@/lib/prices";
 import { PRODUCTS } from "@/lib/site";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -291,8 +296,8 @@ export default async function StreamsPage() {
 							},
 							{
 								label: "Volume meter",
-								value: "$5 / 1M rows",
-								body: "Rows delivered, dropping to $2 per 1M past $250 of rows in a month. The first 1M each month are free. Filters cut the bill along with the output.",
+								value: `${usd(ROW_USD_PER_M)} / 1M rows`,
+								body: `Rows delivered, ${ROWS_RATE_LINE}. The first ${FREE_ROWS_SHORT} each month are free. Filters cut the bill along with the output.`,
 							},
 						]}
 					/>
@@ -383,20 +388,7 @@ export default async function StreamsPage() {
 				</div>
 			</div>
 
-			<SelfHostSlot
-				refs={
-					<>
-						<Link href="/docs/self-host">docs/self-host</Link>
-						<a href={GITHUB_URL}>GitHub</a>
-					</>
-				}
-			>
-				Hosted is <span className="mono">api.secondlayer.tools</span>. Point{" "}
-				<span className="mono">SECONDLAYER_API_URL</span> at your own instance
-				and the same CLI, SDK and <span className="mono">/v1/streams</span>{" "}
-				routes answer. Reads over loopback need no key, so a local consumer pays
-				nothing per row.
-			</SelfHostSlot>
+			<SelfHostLink />
 
 			<div className="band">
 				<div className="shell faq-grid">

@@ -8,13 +8,20 @@ import {
 	Highlight,
 	Props,
 	RestOfPlatform,
-	SelfHostSlot,
+	SelfHostLink,
 	Split,
 } from "@/components/site";
 import { SubgraphsHero } from "@/components/site/assets";
 import { BoxIcon, FileXIcon, UndoIcon } from "@/components/site/icons";
 import { socialMeta } from "@/lib/og";
-import { GITHUB_URL } from "@/lib/site";
+import {
+	FREE_ROWS_SHORT,
+	FREE_SUBGRAPH_READS_PER_MONTH,
+	ROW_USD_PER_M,
+	STACK_FLOOR_USD_PER_MONTH,
+	SUBGRAPH_READ_USD_PER_M,
+	usd,
+} from "@/lib/prices";
 import { PRODUCTS } from "@/lib/site";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -243,18 +250,18 @@ export default function SubgraphsPage() {
 						{[
 							{
 								k: "Reading your tables",
-								v: "$10 / 1M reads",
-								p: "Per read, not per row, whatever the page size. The first 100,000 each month are free, and a stream counts once each time it sends new rows.",
+								v: `${usd(SUBGRAPH_READ_USD_PER_M)} / 1M reads`,
+								p: `Per read, not per row, whatever the page size. The first ${FREE_SUBGRAPH_READS_PER_MONTH.toLocaleString("en-US")} each month are free, and a stream counts once each time it sends new rows.`,
 							},
 							{
 								k: "Indexing",
-								v: "$5 / 1M rows",
-								p: "Event and transaction rows the subgraph reads to fill itself. The first 1M each month are free, so set a start block.",
+								v: `${usd(ROW_USD_PER_M)} / 1M rows`,
+								p: `Event and transaction rows the subgraph reads to fill itself. The first ${FREE_ROWS_SHORT} each month are free, so set a start block.`,
 							},
 							{
 								k: "Hosted stack",
-								v: "$10/mo minimum",
-								p: "Memory plus storage, $10/mo minimum while it runs. Delete every subgraph and pause every webhook, and it stops within minutes.",
+								v: `${usd(STACK_FLOOR_USD_PER_MONTH.subgraphs)}/mo minimum`,
+								p: `Memory plus storage, ${usd(STACK_FLOOR_USD_PER_MONTH.subgraphs)}/mo minimum while it runs. Delete every subgraph and pause every webhook, and it stops within minutes.`,
 							},
 						].map((m) => (
 							<div className="meter" key={m.k}>
@@ -451,20 +458,7 @@ export default function SubgraphsPage() {
 				</div>
 			</div>
 
-			<SelfHostSlot
-				refs={
-					<>
-						<Link href="/docs/self-host">docs/self-host</Link>
-						<a href={GITHUB_URL}>GitHub</a>
-					</>
-				}
-			>
-				Hosted is <span className="mono">api.secondlayer.tools</span>. Point{" "}
-				<span className="mono">SECONDLAYER_API_URL</span> at your own instance
-				and the same <span className="mono">subgraphs deploy</span> writes to
-				your Postgres. Codegen for Prisma, Drizzle or Kysely reads those tables
-				directly.
-			</SelfHostSlot>
+			<SelfHostLink />
 
 			<div className="band">
 				<div className="shell faq-grid">
@@ -496,7 +490,7 @@ export default function SubgraphsPage() {
 							},
 							{
 								q: "How is a hosted subgraph billed?",
-								a: "Indexing bills the event and transaction rows it reads, at $5 per 1M past the free 1M each month. The stack bills memory plus storage, $10/mo minimum while it runs (webhooks only: $5/mo), and stops on its own once you have no subgraphs or active webhooks. Reads cost $10 per 1M after the first 100,000 each month, whatever the page size.",
+								a: `Indexing bills the event and transaction rows it reads, at ${usd(ROW_USD_PER_M)} per 1M past the free ${FREE_ROWS_SHORT} each month. The stack bills memory plus storage, ${usd(STACK_FLOOR_USD_PER_MONTH.subgraphs)}/mo minimum while it runs (webhooks only: ${usd(STACK_FLOOR_USD_PER_MONTH.webhooks)}/mo), and stops on its own once you have no subgraphs or active webhooks. Reads cost ${usd(SUBGRAPH_READ_USD_PER_M)} per 1M after the first ${FREE_SUBGRAPH_READS_PER_MONTH.toLocaleString("en-US")} each month, whatever the page size.`,
 							},
 							{
 								q: "Can I get a webhook when a row changes?",

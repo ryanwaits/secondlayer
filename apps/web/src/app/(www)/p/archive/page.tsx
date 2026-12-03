@@ -10,7 +10,7 @@ import {
 	Odometer,
 	Props,
 	RestOfPlatform,
-	SelfHostSlot,
+	SelfHostLink,
 	Split,
 } from "@/components/site";
 import { ArchiveHero } from "@/components/site/assets";
@@ -23,10 +23,14 @@ import {
 	manifestRows,
 } from "@/lib/chain-stats";
 import { socialMeta } from "@/lib/og";
-import { GITHUB_URL } from "@/lib/site";
+import {
+	ARCHIVE_EVENTS_PARTITION_USD,
+	ARCHIVE_PARTITION_USD,
+	FREE_REPAIR_PARTITIONS_PER_MONTH,
+	usd,
+} from "@/lib/prices";
 import { PRODUCTS } from "@/lib/site";
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArchiveCredits } from "./archive-credits";
 
@@ -54,7 +58,7 @@ const verifyAndRepair = (
 $ secondlayer repair --apply \\
     --against https://archive.secondlayer.tools/latest.json
   planned     1 partition · events
-  allowance   17 of 18 free partitions left this month
+  allowance   ${FREE_REPAIR_PARTITIONS_PER_MONTH - 1} of ${FREE_REPAIR_PARTITIONS_PER_MONTH} free partitions left this month
   ✓ repaired · re-verified · charged $0.00`;
 
 const JOBS: readonly {
@@ -97,9 +101,9 @@ const JOBS: readonly {
 ];
 
 const FETCH: Record<string, string> = {
-	events: "$0.15 / partition",
-	transactions: "$0.05 / partition",
-	blocks: "$0.05 / partition",
+	events: `${usd(ARCHIVE_EVENTS_PARTITION_USD)} / partition`,
+	transactions: `${usd(ARCHIVE_PARTITION_USD)} / partition`,
+	blocks: `${usd(ARCHIVE_PARTITION_USD)} / partition`,
 };
 
 const FILES: readonly { path: string; body: string }[] = [
@@ -414,7 +418,7 @@ export default async function ArchivePage() {
 								},
 								{
 									label: "Free every month",
-									value: "18 partitions",
+									value: `${FREE_REPAIR_PARTITIONS_PER_MONTH} partitions`,
 									body: "Of repair, on any account. Bootstrap and backfill are metered from the first partition.",
 								},
 							]}
@@ -454,21 +458,7 @@ export default async function ArchivePage() {
 				</div>
 			</div>
 
-			<SelfHostSlot
-				title="How a new box starts"
-				refs={
-					<>
-						<Link href="/docs/archive">docs/archive</Link>
-						<Link href="/docs/self-host">docs/self-host</Link>
-						<a href={GITHUB_URL}>GitHub</a>
-					</>
-				}
-			>
-				The archive is how a self-hosted instance skips weeks of replay.{" "}
-				<span className="mono">secondlayer bootstrap</span> fills an empty
-				instance; after that your node feeds it and verify keeps checking it
-				against each new signed publish.
-			</SelfHostSlot>
+			<SelfHostLink />
 
 			<div className="band">
 				<div className="shell faq-grid">
@@ -500,9 +490,10 @@ export default async function ArchivePage() {
 								q: "What does a repair cost?",
 								a: (
 									<>
-										The first 18 partitions each month are free. After that,
-										$0.05 per block or transaction partition and $0.15 per event
-										partition.{" "}
+										The first {FREE_REPAIR_PARTITIONS_PER_MONTH} partitions each
+										month are free. After that, {usd(ARCHIVE_PARTITION_USD)} per
+										block or transaction partition and{" "}
+										{usd(ARCHIVE_EVENTS_PARTITION_USD)} per event partition.{" "}
 										<code>secondlayer archive quote --flow repair</code> prices
 										it before anything runs.
 									</>
