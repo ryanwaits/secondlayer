@@ -10,6 +10,10 @@ import { socialMeta } from "@/lib/og";
 import {
 	ARCHIVE_EVENTS_PARTITION_USD,
 	ARCHIVE_PARTITION_USD,
+	CONTRACT_STATE_PLAN_MONEY_LINE_USD,
+	CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH,
+	CONTRACT_STATE_PLAN_USD_PER_MONTH,
+	CONTRACT_STATE_PLAN_USD_PER_YEAR,
 	CREDIT_PACKS_USD,
 	FREE_REPAIR_PARTITIONS_PER_MONTH,
 	FREE_ROWS_PER_MONTH,
@@ -66,6 +70,12 @@ const PRICING_JSON_LD = {
 				unitText: "rows",
 			},
 		},
+		{
+			"@type": "Offer",
+			name: "Contract state plan",
+			price: String(CONTRACT_STATE_PLAN_USD_PER_MONTH),
+			priceCurrency: "USD",
+		},
 	],
 };
 
@@ -83,6 +93,32 @@ const EXAMPLE = {
 } as const;
 
 const count = new Intl.NumberFormat("en-US");
+const dollars = (n: number) => `$${count.format(n)}`;
+
+const PLAN_MONTH = dollars(CONTRACT_STATE_PLAN_USD_PER_MONTH);
+const PLAN_YEAR = dollars(CONTRACT_STATE_PLAN_USD_PER_YEAR);
+const PLAN_CREDIT = dollars(CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH);
+const PLAN_WHO = `A wallet, explorer or data product that shows people what changed in a contract, when, and who changed it. A protocol holding more than ${dollars(CONTRACT_STATE_PLAN_MONEY_LINE_USD)} that runs on it.`;
+
+const PLAN_GRID: readonly { key: string; title: ReactNode; body: ReactNode }[] =
+	[
+		{
+			key: "price",
+			title: <Highlight>{PLAN_MONTH} a month</Highlight>,
+			body: `or ${PLAN_YEAR} a year`,
+		},
+		{ key: "who", title: "Who needs it", body: PLAN_WHO },
+		{
+			key: "covers",
+			title: "What it covers",
+			body: `What changed in any Stacks contract, when, and who changed it, from block 1. Across Index, Streams, Subgraphs and Webhooks. Includes ${PLAN_CREDIT} of usage each month; more bills on the meters above.`,
+		},
+		{
+			key: "not",
+			title: "Who doesn't",
+			body: "Building, testing and self-host.",
+		},
+	];
 
 const FREE_GRID: readonly {
 	key: string;
@@ -174,7 +210,7 @@ export default function PricingPage() {
 							</ButtonLink>
 						</div>
 						<p className="cap">
-							No plans, no seats. Prepaid, with a monthly cap you set.
+							No seats. Prepaid, with a monthly cap you set.
 						</p>
 					</div>
 
@@ -295,7 +331,9 @@ export default function PricingPage() {
 									</td>
 									<td className="note">
 										First {FREE_ROWS_LABEL} free each month. Decoded datasets
-										(PoX-5, sBTC, Runes) cost the same as any row.
+										(PoX-5, sBTC, Runes) and contract state cost the same as any
+										row. A shipped product on contract state also needs the{" "}
+										<a href="#contract-state">plan below</a>.
 									</td>
 								</tr>
 								<tr>
@@ -389,6 +427,36 @@ export default function PricingPage() {
 								</tr>
 							</tbody>
 						</table>
+					</div>
+				</div>
+			</div>
+
+			<div className="band" id="contract-state">
+				<div className="shell">
+					<div className="sec-head">
+						<Eyebrow noun="Plan" />
+						<h2>Contract state in a shipped product</h2>
+						<p className="lede">
+							Building on contract state is metered like any other rows.
+							Shipping a product on it is one flat plan.
+						</p>
+					</div>
+					<div className="freegrid">
+						{PLAN_GRID.map((f) => (
+							<div key={f.key}>
+								<span className="v">{f.title}</span>
+								<p>{f.body}</p>
+							</div>
+						))}
+					</div>
+					<div className="talk" style={{ marginTop: 24 }}>
+						<p>You tell us when you ship.</p>
+						<ButtonLink
+							href="/contact?from=/pricing-contract-state"
+							variant="secondary"
+						>
+							Talk to us
+						</ButtonLink>
 					</div>
 				</div>
 			</div>
@@ -488,6 +556,14 @@ export default function PricingPage() {
 										subgraph files run unchanged on either side.
 									</>
 								),
+							},
+							{
+								q: "Who needs the Contract state plan?",
+								a: `A wallet, explorer or data product that shows people what changed in a contract, when, and who changed it, or a protocol holding more than ${dollars(CONTRACT_STATE_PLAN_MONEY_LINE_USD)} that runs on it. It is ${PLAN_MONTH} a month or ${PLAN_YEAR} a year and includes ${PLAN_CREDIT} of usage each month. Building and testing don't need it.`,
+							},
+							{
+								q: "Does the plan change self-host?",
+								a: "No. Self-host stays free under MIT. You run the node that records contract state yourself.",
 							},
 						]}
 					/>
