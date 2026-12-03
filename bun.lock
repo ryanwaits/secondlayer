@@ -29,7 +29,7 @@
     },
     "apps/web": {
       "name": "@secondlayer/web",
-      "version": "0.14.45",
+      "version": "0.14.46",
       "dependencies": {
         "@mdx-js/loader": "^3.1.1",
         "@mdx-js/react": "^3.1.1",
@@ -63,7 +63,7 @@
     },
     "packages/api": {
       "name": "@secondlayer/api",
-      "version": "1.64.39",
+      "version": "1.64.40",
       "dependencies": {
         "@aws-sdk/client-s3": "^3.1042.0",
         "@aws-sdk/s3-request-presigner": "3.1042.0",
@@ -103,7 +103,7 @@
     },
     "packages/cli": {
       "name": "@secondlayer/cli",
-      "version": "24.3.1",
+      "version": "24.4.0",
       "bin": {
         "secondlayer": "./dist/cli.js",
         "sl": "./dist/cli.js",
@@ -157,7 +157,7 @@
     },
     "packages/mcp": {
       "name": "@secondlayer/mcp",
-      "version": "12.0.1",
+      "version": "12.0.2",
       "bin": {
         "mcp": "./dist/bin.js",
         "secondlayer-mcp": "./dist/bin.js",
@@ -179,7 +179,7 @@
     },
     "packages/platform": {
       "name": "@secondlayer/platform",
-      "version": "0.10.45",
+      "version": "0.10.46",
       "dependencies": {
         "@secondlayer/shared": "workspace:*",
         "kysely": "0.28.17",
@@ -193,7 +193,7 @@
     },
     "packages/sdk": {
       "name": "@secondlayer/sdk",
-      "version": "20.5.6",
+      "version": "20.6.0",
       "dependencies": {
         "@secondlayer/shared": "^22.0.0",
         "@secondlayer/stacks": "^7.2.3",
@@ -220,7 +220,7 @@
     },
     "packages/shared": {
       "name": "@secondlayer/shared",
-      "version": "22.0.0",
+      "version": "22.1.0",
       "dependencies": {
         "@secondlayer/stacks": "^7.2.3",
         "kysely": "0.28.17",
@@ -270,7 +270,7 @@
     },
     "packages/subgraphs": {
       "name": "@secondlayer/subgraphs",
-      "version": "8.2.1",
+      "version": "8.3.0",
       "dependencies": {
         "@secondlayer/shared": "^22.0.0",
         "@secondlayer/stacks": "^7.2.3",
@@ -300,7 +300,7 @@
     },
     "packages/workload": {
       "name": "@secondlayer/workload",
-      "version": "0.2.63",
+      "version": "0.2.64",
       "dependencies": {
         "@secondlayer/platform": "workspace:*",
         "@secondlayer/shared": "^22.0.0",

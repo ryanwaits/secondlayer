@@ -1,5 +1,22 @@
 # @secondlayer/sdk
 
+## 20.6.0
+
+### Minor Changes
+
+- 29a7a3d: `POST /v1/webhooks/simulate` runs chain triggers over up to 1,000 past blocks with the live matcher and returns the `chain.<type>.apply` envelopes they would have produced, without creating a webhook or sending anything. `sl.webhooks.simulate()` and `secondlayer webhooks simulate --trigger <json> [--from <h> --to <h> | --recent <n>] [--limit <n>] [--json]` call it. `@secondlayer/subgraphs/runtime/simulate` exports the matcher run, and `@secondlayer/shared/schemas/webhooks` exports the request schema and result types.
+
+### Patch Changes
+
+- 243a4f9: Credit packs now include $250 and $500, for `secondlayer credits buy --pack` and `secondlayer credits refill --pack`. Auto-refill checks every 2 minutes and retries a declined card once before turning off.
+- Updated dependencies [c309cbf]
+- Updated dependencies [1155626]
+- Updated dependencies [962f4a3]
+- Updated dependencies [e1652ee]
+- Updated dependencies [29a7a3d]
+  - @secondlayer/shared@22.1.0
+  - @secondlayer/subgraphs@8.3.0
+
 ## 20.5.6
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @secondlayer/subgraphs
 
+## 8.3.0
+
+### Minor Changes
+
+- 1155626: `@secondlayer/bundler` and `@secondlayer/scaffold` now ship inside `@secondlayer/subgraphs` as the `./bundler` and `./scaffold` subpaths, with the same exports. The standalone packages are no longer published. `secondlayer subgraphs scaffold --functions` now uses the shared scaffold, so registry-shaped ABIs are normalized before they are emitted.
+- 29a7a3d: `POST /v1/webhooks/simulate` runs chain triggers over up to 1,000 past blocks with the live matcher and returns the `chain.<type>.apply` envelopes they would have produced, without creating a webhook or sending anything. `sl.webhooks.simulate()` and `secondlayer webhooks simulate --trigger <json> [--from <h> --to <h> | --recent <n>] [--limit <n>] [--json]` call it. `@secondlayer/subgraphs/runtime/simulate` exports the matcher run, and `@secondlayer/shared/schemas/webhooks` exports the request schema and result types.
+
+### Patch Changes
+
+- Updated dependencies [c309cbf]
+- Updated dependencies [962f4a3]
+- Updated dependencies [e1652ee]
+- Updated dependencies [29a7a3d]
+  - @secondlayer/shared@22.1.0
+
 ## 8.2.1
 
 ### Patch Changes

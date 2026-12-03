@@ -1,5 +1,26 @@
 # @secondlayer/cli
 
+## 24.4.0
+
+### Minor Changes
+
+- e1652ee: Account keys carry a scope (`read-only`, `builder` or `admin`) and an optional monthly spend cap. `secondlayer keys create --scope read-only --cap 25` makes one, and `keys list` shows both. A key past its own cap answers `402 key_spend_cap_reached`, which `BillingPausedError` now recognizes; other keys on the account keep working.
+- 29a7a3d: `POST /v1/webhooks/simulate` runs chain triggers over up to 1,000 past blocks with the live matcher and returns the `chain.<type>.apply` envelopes they would have produced, without creating a webhook or sending anything. `sl.webhooks.simulate()` and `secondlayer webhooks simulate --trigger <json> [--from <h> --to <h> | --recent <n>] [--limit <n>] [--json]` call it. `@secondlayer/subgraphs/runtime/simulate` exports the matcher run, and `@secondlayer/shared/schemas/webhooks` exports the request schema and result types.
+
+### Patch Changes
+
+- 1155626: `@secondlayer/bundler` and `@secondlayer/scaffold` now ship inside `@secondlayer/subgraphs` as the `./bundler` and `./scaffold` subpaths, with the same exports. The standalone packages are no longer published. `secondlayer subgraphs scaffold --functions` now uses the shared scaffold, so registry-shaped ABIs are normalized before they are emitted.
+- 243a4f9: Credit packs now include $250 and $500, for `secondlayer credits buy --pack` and `secondlayer credits refill --pack`. Auto-refill checks every 2 minutes and retries a declined card once before turning off.
+- Updated dependencies [c309cbf]
+- Updated dependencies [1155626]
+- Updated dependencies [962f4a3]
+- Updated dependencies [243a4f9]
+- Updated dependencies [e1652ee]
+- Updated dependencies [29a7a3d]
+  - @secondlayer/shared@22.1.0
+  - @secondlayer/subgraphs@8.3.0
+  - @secondlayer/sdk@20.6.0
+
 ## 24.3.1
 
 ### Patch Changes

@@ -1,5 +1,17 @@
 # @secondlayer/shared
 
+## 22.1.0
+
+### Minor Changes
+
+- 29a7a3d: `POST /v1/webhooks/simulate` runs chain triggers over up to 1,000 past blocks with the live matcher and returns the `chain.<type>.apply` envelopes they would have produced, without creating a webhook or sending anything. `sl.webhooks.simulate()` and `secondlayer webhooks simulate --trigger <json> [--from <h> --to <h> | --recent <n>] [--limit <n>] [--json]` call it. `@secondlayer/subgraphs/runtime/simulate` exports the matcher run, and `@secondlayer/shared/schemas/webhooks` exports the request schema and result types.
+
+### Patch Changes
+
+- c309cbf: Adds `ACCOUNT_TIERS` and the `accounts.account_tier` column (`standard`, `production`, `production_xl`), set by ops.
+- 962f4a3: Added `PLATFORM_JOBS_LOCK_KEY` to `@secondlayer/shared/leader`, the advisory lock that elects the one hosted api replica running background jobs.
+- e1652ee: Account keys carry a scope (`read-only`, `builder` or `admin`) and an optional monthly spend cap. `secondlayer keys create --scope read-only --cap 25` makes one, and `keys list` shows both. A key past its own cap answers `402 key_spend_cap_reached`, which `BillingPausedError` now recognizes; other keys on the account keep working.
+
 ## 22.0.0
 
 ### Major Changes

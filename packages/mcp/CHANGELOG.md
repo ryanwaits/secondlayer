@@ -1,5 +1,20 @@
 # @secondlayer/mcp
 
+## 12.0.2
+
+### Patch Changes
+
+- 1155626: `@secondlayer/bundler` and `@secondlayer/scaffold` now ship inside `@secondlayer/subgraphs` as the `./bundler` and `./scaffold` subpaths, with the same exports. The standalone packages are no longer published. `secondlayer subgraphs scaffold --functions` now uses the shared scaffold, so registry-shaped ABIs are normalized before they are emitted.
+- Updated dependencies [c309cbf]
+- Updated dependencies [1155626]
+- Updated dependencies [962f4a3]
+- Updated dependencies [243a4f9]
+- Updated dependencies [e1652ee]
+- Updated dependencies [29a7a3d]
+  - @secondlayer/shared@22.1.0
+  - @secondlayer/subgraphs@8.3.0
+  - @secondlayer/sdk@20.6.0
+
 ## 12.0.1
 
 ### Patch Changes
