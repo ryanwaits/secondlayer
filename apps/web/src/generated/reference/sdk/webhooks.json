@@ -457,8 +457,8 @@
 		{
 			"id": "simulate",
 			"path": "sl.webhooks.simulate",
-			"summary": "Run triggers over past blocks and see what a webhook would have received.",
-			"description": "Run triggers over past blocks and see what a webhook would have received.\n\nUses the live matcher and returns `chain.{type}.apply` envelopes as `samples` (up to `limit`, max 50) with `matched_count`. Pass `from_height` and `to_height`, or `recent_blocks`; the span is capped at 1,000 blocks and defaults to the newest 100. Nothing is created or sent. Hosted, it meters the rows it scans like an Index read. sBTC settlement and Runes triggers are refused.",
+			"summary": "See what a webhook with these triggers would have received.",
+			"description": "See what a webhook with these triggers would have received.\n\nUses the live matcher and returns `chain.{type}.apply` envelopes as `samples` (up to `limit`, max 50) with `matched_count`. Pass `from_height` and `to_height`, or `recent_blocks`; the span is capped at 1,000 blocks and defaults to the newest 100. Nothing is created or sent. Hosted, it meters the rows it scans like an Index read. sBTC settlement and Runes triggers are refused.",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
 				"line": 244
@@ -1116,7 +1116,7 @@
 		},
 		{
 			"name": "SimulateWebhookResult",
-			"summary": "",
+			"summary": "What a set of triggers matched over a past block range.",
 			"fields": [
 				{
 					"name": "from_height",

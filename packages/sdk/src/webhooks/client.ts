@@ -237,7 +237,7 @@ export class Webhooks extends BaseClient {
 	}
 
 	/**
-	 * Run triggers over past blocks and see what a webhook would have received.
+	 * See what a webhook with these triggers would have received.
 	 *
 	 * Uses the live matcher and returns `chain.{type}.apply` envelopes as `samples` (up to `limit`, max 50) with `matched_count`. Pass `from_height` and `to_height`, or `recent_blocks`; the span is capped at 1,000 blocks and defaults to the newest 100. Nothing is created or sent. Hosted, it meters the rows it scans like an Index read. sBTC settlement and Runes triggers are refused.
 	 */

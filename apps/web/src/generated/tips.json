@@ -5246,6 +5246,38 @@
 			"route": "/docs/sdk",
 			"anchor": "t-webhooks-SimulateWebhookRequest"
 		},
+		"SimulateWebhookResult": {
+			"kind": "type",
+			"summary": "What a set of triggers matched over a past block range.",
+			"fields": [
+				{
+					"name": "from_height",
+					"type": "number"
+				},
+				{
+					"name": "to_height",
+					"type": "number"
+				},
+				{
+					"name": "scanned_blocks",
+					"type": "number"
+				},
+				{
+					"name": "scanned_rows",
+					"type": "number"
+				},
+				{
+					"name": "matched_count",
+					"type": "number"
+				},
+				{
+					"name": "samples",
+					"type": "SimulateWebhookSample[]"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-SimulateWebhookResult"
+		},
 		"SimulateWebhookSample": {
 			"kind": "type",
 			"summary": "One envelope a webhook with these triggers would have received.",
@@ -6084,7 +6116,7 @@
 		},
 		"sl.webhooks.simulate": {
 			"kind": "method",
-			"summary": "Run triggers over past blocks and see what a webhook would have received.",
+			"summary": "See what a webhook with these triggers would have received.",
 			"sig": "sl.webhooks.simulate(input: SimulateWebhookRequest): Promise<SimulateWebhookResult>",
 			"route": "/docs/sdk",
 			"anchor": "m-webhooks-simulate"
@@ -8233,7 +8265,7 @@
 		},
 		"Webhooks.simulate": {
 			"kind": "method",
-			"summary": "Run triggers over past blocks and see what a webhook would have received.",
+			"summary": "See what a webhook with these triggers would have received.",
 			"sig": "sl.webhooks.simulate(input: SimulateWebhookRequest): Promise<SimulateWebhookResult>",
 			"route": "/docs/sdk",
 			"anchor": "m-webhooks-simulate"

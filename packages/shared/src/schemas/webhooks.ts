@@ -799,6 +799,7 @@ export interface SimulateWebhookSample {
 	payload: ChainApplyEnvelope;
 }
 
+/** What a set of triggers matched over a past block range. */
 export interface SimulateWebhookResult {
 	from_height: number;
 	to_height: number;

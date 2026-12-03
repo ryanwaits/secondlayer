@@ -8,6 +8,7 @@ import {
 } from "bun:test";
 import type { Block, Event, Transaction } from "@secondlayer/shared/db";
 import { getDb } from "@secondlayer/shared/db";
+import type { SimulateWebhookResult } from "@secondlayer/shared/schemas/webhooks";
 import type { SimulateSources } from "@secondlayer/subgraphs/runtime/simulate";
 import { Hono } from "hono";
 import { _resetRateLimitStoreForTests } from "../auth/rate-limit-store.ts";
@@ -167,7 +168,7 @@ describe("POST /v1/webhooks/simulate on a self-hosted instance", () => {
 			limit: 2,
 		});
 		expect(res.status).toBe(200);
-		const body = await res.json();
+		const body = (await res.json()) as SimulateWebhookResult;
 		expect(sources.reads).toEqual([[TIP - 2, TIP]]);
 		expect(body).toMatchObject({
 			from_height: TIP - 2,
