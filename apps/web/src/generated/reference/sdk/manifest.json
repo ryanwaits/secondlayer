@@ -31,7 +31,7 @@
 			"slug": "archive",
 			"title": "Archive",
 			"root": "sl.archive",
-			"methodCount": 11
+			"methodCount": 10
 		},
 		{
 			"slug": "contracts",
@@ -104,7 +104,7 @@
 			"signature": "createArchiveClient(options?: CreateArchiveClientOptions): ArchiveClient",
 			"source": {
 				"file": "packages/sdk/src/archive/client.ts",
-				"line": 92
+				"line": 63
 			}
 		},
 		{
@@ -190,7 +190,7 @@
 		},
 		{
 			"name": "resolveAccountKey",
-			"summary": "Resolve the hosted account key for archive quote/fetch/credits.",
+			"summary": "Resolve the hosted account key for archive fetch and credits.",
 			"signature": "resolveAccountKey(accountKey?: string): string | undefined",
 			"source": {
 				"file": "packages/sdk/src/base.ts",
@@ -316,9 +316,9 @@
 			"status": 401
 		},
 		{
-			"name": "InsufficientArchiveCreditsError",
+			"name": "ContractStatePlanRequiredError",
 			"parent": "SecondLayerError",
-			"summary": "Thrown on a 402 from archive fetch — prepaid credits do not cover the quote."
+			"summary": "Thrown on a 402 from archive fetch: `state_writes` partitions need the Contract state plan."
 		},
 		{
 			"name": "RateLimitError",
@@ -352,7 +352,6 @@
 		"ArchiveLoadOptions": "/docs/sdk-reference/archive#t-ArchiveLoadOptions",
 		"ArchiveManifest": "/docs/sdk-reference/archive#t-ArchiveManifest",
 		"ArchivePartition": "/docs/sdk-reference/archive#t-ArchivePartition",
-		"ArchiveQuote": "/docs/sdk-reference/archive#t-ArchiveQuote",
 		"ArchiveState": "/docs/sdk-reference/archive#t-ArchiveState",
 		"ArchiveStatus": "/docs/sdk-reference/archive#t-ArchiveStatus",
 		"ArchiveVerifyInput": "/docs/sdk-reference/archive#t-ArchiveVerifyInput",
@@ -596,7 +595,6 @@
 		"SecondLayerArchive.latest": "/docs/sdk-reference/archive#m-latest",
 		"SecondLayerArchive.load": "/docs/sdk-reference/archive#m-load",
 		"SecondLayerArchive.partitions": "/docs/sdk-reference/archive#m-partitions",
-		"SecondLayerArchive.quote": "/docs/sdk-reference/archive#m-quote",
 		"SecondLayerArchive.status": "/docs/sdk-reference/archive#m-status",
 		"SecondLayerArchive.verify": "/docs/sdk-reference/archive#m-verify",
 		"SimulateWebhookRequest": "/docs/sdk-reference/webhooks#t-SimulateWebhookRequest",
@@ -610,7 +608,6 @@
 		"sl.archive.latest": "/docs/sdk-reference/archive#m-latest",
 		"sl.archive.load": "/docs/sdk-reference/archive#m-load",
 		"sl.archive.partitions": "/docs/sdk-reference/archive#m-partitions",
-		"sl.archive.quote": "/docs/sdk-reference/archive#m-quote",
 		"sl.archive.status": "/docs/sdk-reference/archive#m-status",
 		"sl.archive.verify": "/docs/sdk-reference/archive#m-verify",
 		"sl.batch": "/docs/sdk-reference/client#m-batch",

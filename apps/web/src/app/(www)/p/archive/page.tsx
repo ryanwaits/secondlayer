@@ -6,7 +6,6 @@ import {
 	Eyebrow,
 	Faq,
 	Highlight,
-	Meters,
 	Odometer,
 	Props,
 	RestOfPlatform,
@@ -23,16 +22,9 @@ import {
 	manifestRows,
 } from "@/lib/chain-stats";
 import { socialMeta } from "@/lib/og";
-import {
-	ARCHIVE_EVENTS_PARTITION_USD,
-	ARCHIVE_PARTITION_USD,
-	FREE_REPAIR_PARTITIONS_PER_MONTH,
-	usd,
-} from "@/lib/prices";
 import { PRODUCTS } from "@/lib/site";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { ArchiveCredits } from "./archive-credits";
 
 const LEDE =
 	"Every block since genesis, signed. Check a running database against it, repair only what breaks, or stand up a new box in hours.";
@@ -58,37 +50,31 @@ const verifyAndRepair = (
 $ secondlayer repair --apply \\
     --against https://archive.secondlayer.tools/latest.json
   planned     1 partition · events
-  allowance   ${FREE_REPAIR_PARTITIONS_PER_MONTH - 1} of ${FREE_REPAIR_PARTITIONS_PER_MONTH} free partitions left this month
-  ✓ repaired · re-verified · charged $0.00`;
+  ✓ repaired · re-verified`;
 
 const JOBS: readonly {
 	id?: string;
-	tag: "free" | "metered";
 	title: string;
 	body: ReactNode;
 	cmd: string;
 }[] = [
 	{
 		id: "verify-cmd",
-		tag: "free",
 		title: "Verify an instance",
 		body: "Digest-check every range of your data against the manifest, read-only.",
 		cmd: "secondlayer verify all",
 	},
 	{
-		tag: "metered",
 		title: "Bootstrap a fresh box",
 		body: "Genesis to tip arrives as verified partitions instead of a replay.",
 		cmd: "secondlayer bootstrap",
 	},
 	{
-		tag: "metered",
 		title: "Backfill history",
 		body: "Fill the range behind your node's reach, then follow it forward for free.",
 		cmd: "secondlayer bootstrap \\\n  --to-block <n>",
 	},
 	{
-		tag: "metered",
 		title: "Repair gaps",
 		body: (
 			<>
@@ -99,12 +85,6 @@ const JOBS: readonly {
 		cmd: "secondlayer repair --apply",
 	},
 ];
-
-const FETCH: Record<string, string> = {
-	events: `${usd(ARCHIVE_EVENTS_PARTITION_USD)} / partition`,
-	transactions: `${usd(ARCHIVE_PARTITION_USD)} / partition`,
-	blocks: `${usd(ARCHIVE_PARTITION_USD)} / partition`,
-};
 
 const FILES: readonly { path: string; body: string }[] = [
 	{
@@ -226,16 +206,13 @@ export default async function ArchivePage() {
 						<Eyebrow noun="Four jobs" />
 						<h2>One signed set, four ways to use it</h2>
 						<p className="lede">
-							Verify is free. The three that fetch partitions are quoted against
-							your balance before anything is charged.
+							All four are free and need no account. Fetches are limited per IP.
 						</p>
 					</div>
 					<div className="jobs">
 						{JOBS.map((j) => (
 							<div className="job" id={j.id} key={j.title}>
-								<span className={j.tag === "free" ? "tagp free" : "tagp"}>
-									{j.tag}
-								</span>
+								<span className="tagp free">free</span>
 								<h3>{j.title}</h3>
 								<p>{j.body}</p>
 								<code>{j.cmd}</code>
@@ -326,7 +303,7 @@ export default async function ArchivePage() {
 										<th className="num">Rows</th>
 										<th>Share of the set</th>
 										<th>Coverage</th>
-										<th className="num">Fetch</th>
+										<th className="num">Cost</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -343,7 +320,7 @@ export default async function ArchivePage() {
 												</div>
 											</td>
 											<td className="mono">{r.coverage}</td>
-											<td className="num">{FETCH[r.dataset]}</td>
+											<td className="num">free</td>
 										</tr>
 									))}
 								</tbody>
@@ -399,35 +376,6 @@ export default async function ArchivePage() {
 				</div>
 			</div>
 
-			<div className="band band-soft">
-				<div className="shell credits">
-					<div className="copy">
-						<Eyebrow noun="Credits" />
-						<h2>Prepay for the runs that fetch</h2>
-						<p className="lede">
-							Bootstrap, backfill and repair draw from your account balance.
-							Every run is quoted first, and a short balance stops it before
-							anything is charged.
-						</p>
-						<Meters
-							items={[
-								{
-									label: "Always free",
-									value: "$0",
-									body: "Verify, deep verify and reading the manifest. No account needed.",
-								},
-								{
-									label: "Free every month",
-									value: `${FREE_REPAIR_PARTITIONS_PER_MONTH} partitions`,
-									body: "Of repair, on any account. Bootstrap and backfill are metered from the first partition.",
-								},
-							]}
-						/>
-					</div>
-					<ArchiveCredits />
-				</div>
-			</div>
-
 			<div className="band">
 				<div className="shell">
 					<div className="sec-head">
@@ -468,13 +416,13 @@ export default async function ArchivePage() {
 					<Faq
 						items={[
 							{
-								q: "Do I need an account to verify?",
+								q: "Do I need an account?",
 								a: (
 									<>
 										No. <code>secondlayer verify</code> reads your database and
-										the public manifest. Nothing is uploaded and nothing is
-										charged. An account key is only needed for runs that fetch
-										partitions.
+										the public manifest, and nothing is uploaded. Bootstrap,
+										backfill and repair fetch blocks, transactions and events
+										with no account and no charge.
 									</>
 								),
 							},
@@ -487,15 +435,12 @@ export default async function ArchivePage() {
 								a: "It means the archive rebuilds the database as our indexer wrote it. You still trust that indexer's reading of the chain. Ranges with a node attestation say so in the manifest, and block-level proofs live on the Verify page.",
 							},
 							{
-								q: "What does a repair cost?",
+								q: "What does the archive cost?",
 								a: (
 									<>
-										The first {FREE_REPAIR_PARTITIONS_PER_MONTH} partitions each
-										month are free. After that, {usd(ARCHIVE_PARTITION_USD)} per
-										block or transaction partition and{" "}
-										{usd(ARCHIVE_EVENTS_PARTITION_USD)} per event partition.{" "}
-										<code>secondlayer archive quote --flow repair</code> prices
-										it before anything runs.
+										Nothing for blocks, transactions and events. Partitions of
+										state writes need the Contract state plan; without it{" "}
+										<code>secondlayer bootstrap</code> skips them and says so.
 									</>
 								),
 							},

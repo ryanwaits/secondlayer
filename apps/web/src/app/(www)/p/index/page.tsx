@@ -27,7 +27,6 @@ import {
 } from "@/lib/chain-stats";
 import { socialMeta } from "@/lib/og";
 import {
-	FREE_REPAIR_PARTITIONS_PER_MONTH,
 	FREE_ROWS_SHORT,
 	ROWS_RATE_LINE,
 	ROW_USD_PER_M,
@@ -125,8 +124,7 @@ const verifyAll = (
 $ secondlayer repair --apply \\
     --against https://archive.secondlayer.tools/latest.json
   planned     3 partitions · events
-  allowance   ${FREE_REPAIR_PARTITIONS_PER_MONTH - 3} of ${FREE_REPAIR_PARTITIONS_PER_MONTH} free partitions left this month
-  ✓ charged $0.00`;
+  ✓ repaired · re-verified`;
 
 const EVENT_TYPES = [
 	"stx_transfer",

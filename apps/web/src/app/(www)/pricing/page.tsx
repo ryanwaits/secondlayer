@@ -8,14 +8,10 @@ import {
 } from "@/components/site";
 import { socialMeta } from "@/lib/og";
 import {
-	ARCHIVE_EVENTS_PARTITION_USD,
-	ARCHIVE_PARTITION_USD,
 	CONTRACT_STATE_PLAN_MONEY_LINE_USD,
 	CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH,
 	CONTRACT_STATE_PLAN_USD_PER_MONTH,
 	CONTRACT_STATE_PLAN_USD_PER_YEAR,
-	CREDIT_PACKS_USD,
-	FREE_REPAIR_PARTITIONS_PER_MONTH,
 	FREE_ROWS_PER_MONTH,
 	FREE_SUBGRAPH_READS_PER_MONTH,
 	HOURS_PER_MONTH,
@@ -420,17 +416,10 @@ export default function PricingPage() {
 									<td className="what">
 										Signed partitions fetched for bootstrap, backfill or repair.
 									</td>
-									<td className="price">
-										{usd(ARCHIVE_PARTITION_USD)} blocks or transactions
-										<small>
-											{usd(ARCHIVE_EVENTS_PARTITION_USD)} events · per partition
-										</small>
-									</td>
+									<td className="price">Free</td>
 									<td className="note">
-										Every fetch is quoted before it's charged. First{" "}
-										{FREE_REPAIR_PARTITIONS_PER_MONTH} repair partitions each
-										month are free. Credit packs{" "}
-										{CREDIT_PACKS_USD.map(usd).join(", ")}.
+										Blocks, transactions and events need no account. State
+										writes need the Contract state plan.
 									</td>
 								</tr>
 							</tbody>
@@ -553,9 +542,7 @@ export default function PricingPage() {
 										Yes. Proofs, <code>verify block</code> and archive
 										verification never touch your balance. Proofs are
 										rate-limited to keep them up for everyone. Repairing a
-										broken range is the paid part, and the first{" "}
-										{FREE_REPAIR_PARTITIONS_PER_MONTH} partitions each month are
-										free.
+										broken range is free too, with no account.
 									</>
 								),
 							},

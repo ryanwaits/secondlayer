@@ -1,6 +1,4 @@
 import {
-	ARCHIVE_EVENTS_PARTITION_USD,
-	ARCHIVE_PARTITION_USD,
 	MEMORY_USD_PER_GB_HOUR,
 	ROW_USD_PER_M,
 	SENTINEL_AUDIT_USD,
@@ -220,10 +218,6 @@ export function rateLabel(unit: string, quantity: string): string {
 			return `${usd(SENTINEL_AUDIT_USD)}/audit`;
 		case "sentinel.monitored_event":
 			return `${usd(SENTINEL_MONITORED_EVENT_USD_PER_M)}/1M`;
-		case "archive.partition":
-			return `${usd(ARCHIVE_PARTITION_USD)}/partition`;
-		case "archive.partition.events":
-			return `${usd(ARCHIVE_EVENTS_PARTITION_USD)}/partition`;
 		case "rows.delivered":
 			return Number(quantity) > ROWS_ALLOWANCE
 				? `${usd(ROW_USD_PER_M)}/1M`

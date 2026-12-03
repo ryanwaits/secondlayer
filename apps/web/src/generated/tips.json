@@ -24,19 +24,11 @@
 		},
 		"ArchiveFetchResult": {
 			"kind": "type",
-			"summary": "Download links for archive partitions and what they cost.",
+			"summary": "Download links for archive partitions.",
 			"fields": [
 				{
 					"name": "urls",
 					"type": "ArchiveFetchItem[]"
-				},
-				{
-					"name": "chargedTotalUsdMicros",
-					"type": "number"
-				},
-				{
-					"name": "balanceAfterUsdMicros",
-					"type": "number"
 				}
 			],
 			"route": "/docs/sdk",
@@ -44,7 +36,7 @@
 		},
 		"ArchiveFlow": {
 			"kind": "type",
-			"summary": "Whether an archive purchase is a bootstrap or a repair.",
+			"summary": "Whether an archive fetch is a bootstrap or a repair.",
 			"route": "/docs/sdk",
 			"anchor": "t-archive-ArchiveFlow"
 		},
@@ -95,46 +87,6 @@
 			],
 			"route": "/docs/sdk",
 			"anchor": "t-archive-ArchivePartition"
-		},
-		"ArchiveQuote": {
-			"kind": "type",
-			"summary": "The price of an archive request, after any free allowance.",
-			"fields": [
-				{
-					"name": "partitions",
-					"type": "number"
-				},
-				{
-					"name": "bundles",
-					"type": "number"
-				},
-				{
-					"name": "usdMicros",
-					"type": "number"
-				},
-				{
-					"name": "usd",
-					"type": "string"
-				},
-				{
-					"name": "freeAllowanceAppliedMicros",
-					"type": "number"
-				},
-				{
-					"name": "allowanceRemainingBundles",
-					"type": "number"
-				},
-				{
-					"name": "balanceUsdMicros",
-					"type": "number"
-				},
-				{
-					"name": "sufficient",
-					"type": "boolean"
-				}
-			],
-			"route": "/docs/sdk",
-			"anchor": "t-archive-ArchiveQuote"
 		},
 		"ArchiveStatus": {
 			"kind": "type",
@@ -5197,13 +5149,6 @@
 			"route": "/docs/sdk",
 			"anchor": "m-archive-partitions"
 		},
-		"SecondLayerArchive.quote": {
-			"kind": "method",
-			"summary": "Price a fetch against your balance before you pay for it.",
-			"sig": "sl.archive.quote(input: { paths: string[]; flow: ArchiveFlow }): Promise<ArchiveQuote>",
-			"route": "/docs/sdk",
-			"anchor": "m-archive-quote"
-		},
 		"SecondLayerArchive.status": {
 			"kind": "method",
 			"summary": "Get the archive's current operational state.",
@@ -5357,13 +5302,6 @@
 			"sig": "sl.archive.partitions(ref: LoadedArchive, filter?: …): ArchivePartition[]",
 			"route": "/docs/sdk",
 			"anchor": "m-archive-partitions"
-		},
-		"sl.archive.quote": {
-			"kind": "method",
-			"summary": "Price a fetch against your balance before you pay for it.",
-			"sig": "sl.archive.quote(input: { paths: string[]; flow: ArchiveFlow }): Promise<ArchiveQuote>",
-			"route": "/docs/sdk",
-			"anchor": "m-archive-quote"
 		},
 		"sl.archive.status": {
 			"kind": "method",
