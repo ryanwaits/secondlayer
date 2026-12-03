@@ -31,7 +31,7 @@ bun add @secondlayer/mcp
 
 ## Auth
 
-On local OSS loopback, reads (`index_*`, `contracts_find`) work with no key; past loopback they need `INSTANCE_TOKEN`. On hosted (`api.secondlayer.tools`), every tool requires `SECONDLAYER_API_KEY` (`sk-sl_*`), except `proofs_verify_block`, which is free. `streams_tip` is key-mandatory (keyless 401). Subgraph tools need an `INSTANCE_TOKEN` past loopback, and so does `GET /v1/subgraphs/<name>/<table>` over HTTP (`{ rows, next_cursor, tip }` cursor envelope); on loopback it is open. Deploy needs a key, and the key follows the host: on `https://api.secondlayer.tools` the server uses `SECONDLAYER_API_KEY` (`sk-sl_*`) automatically; anywhere else it uses `INSTANCE_TOKEN` from `secondlayer init`. On the hosted API, subgraph sources are limited to event filters and `contract_call`/`contract_deploy` (`422 SOURCE_NOT_HOSTABLE` otherwise); set `startBlock`. Read `secondlayer://context` first: it reports auth state and read-auth tiers.
+On local OSS loopback, reads (`index_*`, `contracts_find`) work with no key; past loopback they need `INSTANCE_TOKEN`. On hosted (`api.secondlayer.tools`), every tool requires `SECONDLAYER_API_KEY` (`sk-sl_*`), except `proofs_inspect`, which is free. `streams_tip` is key-mandatory (keyless 401). Subgraph tools need an `INSTANCE_TOKEN` past loopback, and so does `GET /v1/subgraphs/<name>/<table>` over HTTP (`{ rows, next_cursor, tip }` cursor envelope); on loopback it is open. Deploy needs a key, and the key follows the host: on `https://api.secondlayer.tools` the server uses `SECONDLAYER_API_KEY` (`sk-sl_*`) automatically; anywhere else it uses `INSTANCE_TOKEN` from `secondlayer init`. On the hosted API, subgraph sources are limited to event filters and `contract_call`/`contract_deploy` (`422 SOURCE_NOT_HOSTABLE` otherwise); set `startBlock`. Read `secondlayer://context` first: it reports auth state and read-auth tiers.
 
 ## Quick Start — Stdio (IDE)
 
@@ -81,12 +81,12 @@ bunx -p @secondlayer/mcp secondlayer-mcp-http
 | **Webhooks** (2) | `webhooks_list`, `webhooks_deliveries` |
 | **Streams** (1) | `streams_tip` |
 | **Contracts** (2) | `contracts_find`, `contracts_get_abi` |
-| **Proofs** (1) | `proofs_verify_block` |
+| **Proofs** (1) | `proofs_inspect` |
 | **Account** (2) | `account_whoami`, `billing_status` (only when pointed at `https://api.secondlayer.tools`) |
 
 Verify a deploy with `subgraphs_test` before and `subgraphs_status` after.
 
-`proofs_verify_block` lists a block's proven state writes and the `/v1/proofs`
+`proofs_inspect` lists a block's proven state writes and the `/v1/proofs`
 routes. It does not run the check: use `secondlayer verify block <height>` or
 `@secondlayer/verify`.
 

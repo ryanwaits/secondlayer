@@ -59,7 +59,7 @@ describe("billing_status", () => {
 	});
 });
 
-describe("proofs_verify_block", () => {
+describe("proofs_inspect", () => {
 	it("returns the block's state writes and the proof routes", async () => {
 		const request = (async (_method: string, path: string) => {
 			expect(path).toBe("/v1/proofs/writes/9137005");
@@ -68,7 +68,7 @@ describe("proofs_verify_block", () => {
 		const client = await connect(registerProofTools, request);
 		const body = textOf(
 			await client.callTool({
-				name: "proofs_verify_block",
+				name: "proofs_inspect",
 				arguments: { height: 9137005 },
 			}),
 		);
@@ -88,7 +88,7 @@ describe("proofs_verify_block", () => {
 		const client = await connect(registerProofTools, request);
 		const body = textOf(
 			await client.callTool({
-				name: "proofs_verify_block",
+				name: "proofs_inspect",
 				arguments: { height: 1 },
 			}),
 		);

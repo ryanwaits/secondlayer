@@ -187,8 +187,6 @@ export function createApiApp(mode: InstanceMode): Hono {
 		c.json({ error: "Not Found", code: "NOT_FOUND", path: c.req.path }, 404),
 	);
 
-	// The hosted MCP's `account_whoami` and `billing_status` read these
-	// routes with the app's OAuth token; no other account route takes one.
 	const resourceAuth: MiddlewareHandler =
 		mode === "oss"
 			? instanceTokenAuth()

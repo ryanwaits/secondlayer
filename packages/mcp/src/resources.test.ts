@@ -309,7 +309,7 @@ const GOLDEN_PATH_TOOLS = [
 	"index_rune_balances",
 	"index_runes",
 	"index_state_writes",
-	"proofs_verify_block",
+	"proofs_inspect",
 	"streams_tip",
 	"subgraphs_deploy",
 	"subgraphs_list",

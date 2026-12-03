@@ -74,7 +74,7 @@ describe("createServer account tools", () => {
 		const names = await createServerToolNames({});
 		expect(names).not.toContain("account_whoami");
 		expect(names).not.toContain("billing_status");
-		expect(names).toContain("proofs_verify_block");
+		expect(names).toContain("proofs_inspect");
 	});
 
 	it("registers account tools when pointed at the hosted archive", async () => {

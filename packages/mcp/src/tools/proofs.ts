@@ -17,8 +17,8 @@ export function registerProofTools(
 ) {
 	defineTool<{ height: number }>(
 		server,
-		"proofs_verify_block",
-		"Proof inventory for one Stacks block: the state writes the block committed (checked against its MARF witness) and the free /v1/proofs routes that serve every byte. This tool does not run the verification. To prove the block yourself, run `secondlayer verify block <height>` or `verifyBlock` from @secondlayer/verify.",
+		"proofs_inspect",
+		"Proof inventory for one Stacks block: the state writes the block committed (not checked here) and the free /v1/proofs routes that serve every byte. This tool does not run the verification. To prove the block yourself, run `secondlayer verify block <height>` or `verifyBlock` from @secondlayer/verify.",
 		{
 			height: z.number().int().nonnegative().describe("Stacks block height"),
 		},

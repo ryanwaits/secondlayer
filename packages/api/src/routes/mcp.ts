@@ -41,10 +41,6 @@ const READ_ONLY_BILLING_PATHS = new Set([
 	"/api/billing/usage",
 ]);
 
-/** In-process paths a hosted tool may reach: the read planes, the Streams
- *  signing key, the account identity for `account_whoami` and the read-only
- *  billing state for `billing_status`. Never key or grant management, never
- *  `/mcp` itself. */
 export function allowedInnerPath(path: string, method: string): boolean {
 	if (isStreamingPath(path)) return false;
 	return (

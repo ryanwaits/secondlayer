@@ -90,7 +90,7 @@ Contracts:
 
 Proofs:
 
-- `proofs_verify_block` — a block's proven state writes and the `/v1/proofs` routes; run `secondlayer verify block <height>` to check it
+- `proofs_inspect` — a block's proven state writes and the `/v1/proofs` routes; run `secondlayer verify block <height>` to check it
 
 Account (`api.secondlayer.tools`, `SECONDLAYER_API_KEY`):
 
