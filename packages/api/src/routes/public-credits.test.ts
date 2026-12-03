@@ -12,7 +12,7 @@ describe("public-credits routes", () => {
 		const app = createPublicCreditsApp({ getStripe: () => null });
 		const res = await app.request("/packs");
 		expect(res.status).toBe(200);
-		expect(await res.json()).toEqual({ packs: [10, 25, 50, 100] });
+		expect(await res.json()).toEqual({ packs: [10, 25, 50, 100, 250, 500] });
 	});
 
 	test("POST /checkout rejects invalid email and invalid pack amounts", async () => {

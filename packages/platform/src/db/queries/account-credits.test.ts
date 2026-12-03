@@ -18,6 +18,7 @@ import {
 	getMonthlyCreditsSpend,
 	recordCreditsSpend,
 	setCreditRefill,
+	setRefillDeclined,
 } from "./account-credits.ts";
 import { upsertCaps } from "./account-spend-caps.ts";
 
@@ -268,18 +269,46 @@ describe.skipIf(!HAS_DB)("claimRefill", () => {
 			now.toISOString(),
 		);
 		expect(
-			await claimRefill(db, accountId, new Date(now.getTime() + 59 * 60_000)),
+			await claimRefill(db, accountId, new Date(now.getTime() + 9 * 60_000)),
 		).toBeNull();
 	});
 
-	test("a claim after the one-hour cooldown wins again", async () => {
+	test("a claim after the 10-minute cooldown wins again", async () => {
 		await armRefill(1_000_000n, 5_000_000n);
 		const now = new Date("2026-11-07T12:00:00.000Z");
 		await claimRefill(db, accountId, now);
-		const later = new Date(now.getTime() + 61 * 60_000);
+		const later = new Date(now.getTime() + 11 * 60_000);
 		expect((await claimRefill(db, accountId, later))?.toISOString()).toBe(
 			later.toISOString(),
 		);
+	});
+
+	test("after a decline, the retry waits 15 minutes instead of the cooldown", async () => {
+		await armRefill(1_000_000n, 5_000_000n);
+		const now = new Date("2026-11-07T12:00:00.000Z");
+		await claimRefill(db, accountId, now);
+		await setRefillDeclined(db, accountId, now);
+		expect(
+			await claimRefill(db, accountId, new Date(now.getTime() + 11 * 60_000)),
+		).toBeNull();
+		expect(
+			await claimRefill(db, accountId, new Date(now.getTime() + 16 * 60_000)),
+		).not.toBeNull();
+	});
+
+	test("setting auto-refill again clears a decline", async () => {
+		await armRefill(1_000_000n, 5_000_000n);
+		await setRefillDeclined(db, accountId, new Date());
+		await setCreditRefill(db, accountId, {
+			belowUsdMicros: 5_000_000n,
+			packUsd: 25,
+		});
+		const row = await db
+			.selectFrom("account_credits")
+			.select("refill_declined_at")
+			.where("account_id", "=", accountId)
+			.executeTakeFirstOrThrow();
+		expect(row.refill_declined_at).toBeNull();
 	});
 
 	test("concurrent claims: exactly one wins", async () => {

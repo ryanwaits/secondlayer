@@ -152,12 +152,12 @@ secondlayer credits balance
 
 | Detail | |
 | --- | --- |
-| Packs | $10, $25, $50 or $100, on the same balance as rows and your stack |
+| Packs | $10, $25, $50, $100, $250 or $500, on the same balance as rows and your stack |
 | Quote | `bootstrap` and `repair` quote against your balance before charging; your first six repair bundles each month are free |
 | Delivery | Short-lived presigned URLs, digest-checked before any row is written |
 | Checkout | `credits buy` opens a one-time card checkout against [archive.secondlayer.tools](https://archive.secondlayer.tools) |
 | Login | Account commands use `SECONDLAYER_API_KEY` when set, else your `secondlayer login` session |
-| Auto-refill | Off until you set it from a login session: `secondlayer credits refill --below 5 --pack 25` |
+| Auto-refill | Off until you set it on [your credits page](https://www.secondlayer.tools/account/credits) or from a login session: `secondlayer credits refill --below 5 --pack 25`. Checked every 2 minutes; a declined card is retried once 15 minutes later, then auto-refill turns off |
 
 ### Webhook Signing Secrets
 

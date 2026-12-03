@@ -375,6 +375,7 @@ export function BillingScreen({ ret }: { ret: TopupReturn | null }) {
 			}
 			settings={
 				<LimitsAndEmails
+					billing={billing}
 					capUsd={capUsd}
 					onCapChange={changeCap}
 					spentUsd={

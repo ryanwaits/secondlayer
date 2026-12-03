@@ -48,7 +48,7 @@ import { InvalidJSONError } from "../middleware/error.ts";
 const app = new Hono();
 
 /** Prepaid archive-credit packs (USD). Min $10 — card fees make sub-$10 lossy. */
-export const CREDIT_PACKS_USD = [10, 25, 50, 100] as const;
+export const CREDIT_PACKS_USD = [10, 25, 50, 100, 250, 500] as const;
 export type CreditPackUsd = (typeof CREDIT_PACKS_USD)[number];
 
 export function isCreditPack(n: number): n is CreditPackUsd {

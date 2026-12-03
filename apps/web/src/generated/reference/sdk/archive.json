@@ -253,7 +253,7 @@
 			"id": "credits.checkout",
 			"path": "sl.archive.credits.checkout",
 			"summary": "Start a card checkout for a credit pack.",
-			"description": "Start a card checkout for a credit pack.\n\n`pack` is the dollar amount: 10, 25, 50, or 100. Resolves to the checkout `url`. Needs no account key.",
+			"description": "Start a card checkout for a credit pack.\n\n`pack` is the dollar amount: 10, 25, 50, 100, 250 or 500. Resolves to the checkout `url`. Needs no account key.",
 			"source": {
 				"file": "packages/sdk/src/archive/types.ts",
 				"line": 167

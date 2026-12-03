@@ -973,8 +973,16 @@ export function BillingDemo({ state }: { state: BillingDemoState }) {
 	const credits =
 		state === "normal" ? "28060000" : state === "low" ? "800000" : "0";
 	const billing = fresh
-		? { creditsUsdMicros: "0", spentThisMonthUsdMicros: "0" }
-		: { creditsUsdMicros: credits, spentThisMonthUsdMicros: "11340000" };
+		? { creditsUsdMicros: "0", spentThisMonthUsdMicros: "0", cardOnFile: false }
+		: {
+				creditsUsdMicros: credits,
+				spentThisMonthUsdMicros: "11340000",
+				cardOnFile: true,
+				refill:
+					state === "normal"
+						? { belowUsd: 5, packUsd: 25, lastAt: "2026-10-20T08:00:00.000Z" }
+						: null,
+			};
 	const burn = fresh
 		? null
 		: { rateDayUsdMicros: stopped ? "0" : "146145", windowHours: 24 };
@@ -1042,6 +1050,7 @@ export function BillingDemo({ state }: { state: BillingDemoState }) {
 			}
 			settings={
 				<LimitsAndEmails
+					billing={billing}
 					capUsd={capUsd}
 					onCapChange={setCapUsd}
 					spentUsd={Number(billing.spentThisMonthUsdMicros) / 1_000_000}

@@ -8693,7 +8693,8 @@ button.dash-row {
 .bl-field:hover {
 	border-color: var(--sub);
 }
-.bl-field:has(input:focus) {
+.bl-field:has(input:focus),
+.bl-field:has(select:focus) {
 	border-color: var(--pri);
 	box-shadow: inset 0 0 0 1px var(--pri);
 }
@@ -8706,6 +8707,17 @@ button.dash-row {
 	font: inherit;
 	color: var(--ink);
 	outline: none;
+}
+.bl-field select {
+	width: 100%;
+	min-width: 0;
+	border: 0;
+	padding: 0;
+	background: none;
+	font: inherit;
+	color: var(--ink);
+	outline: none;
+	cursor: pointer;
 }
 .bl-field input::placeholder {
 	color: var(--sub);

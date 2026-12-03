@@ -1144,6 +1144,8 @@ export interface AccountCreditsTable {
 	refill_pack_usd: number | null;
 	refill_last_at: Date | null;
 	refill_pending_intent_id: string | null;
+	/** First decline of the current refill attempt; the one retry waits on it. */
+	refill_declined_at: Date | null;
 	updated_at: Generated<Date>;
 }
 

@@ -147,11 +147,15 @@ describe.skipIf(!HAS_DB)("runDueRefills", () => {
 		expect((await getCreditRefill(db, id)).lastAt).toBeNull();
 	});
 
-	test("a declined card turns auto top-up off, emails once, never retries", async () => {
+	test("a first decline keeps auto top-up on, sends no email, and retries once 15 minutes later", async () => {
 		const { id, email } = await makeDueAccount();
 		let calls = 0;
 		const mails: { to: string; subject: string }[] = [];
-		const deps = {
+		const at = (minutes: number) =>
+			new Date(start.getTime() + minutes * 60_000);
+		const start = new Date();
+		const deps = (now: Date) => ({
+			now,
 			stripe: stubStripe(async (params) => {
 				if (params.metadata?.secondlayer_account_id === id) calls += 1;
 				throw Object.assign(new Error("Your card was declined."), {
@@ -163,18 +167,70 @@ describe.skipIf(!HAS_DB)("runDueRefills", () => {
 				mails.push(m);
 				return { id: "x" } as never;
 			},
-		};
-		await runDueRefills(deps);
+		});
+
+		await runDueRefills(deps(at(0)));
+		expect(calls).toBe(1);
+		expect((await getCreditRefill(db, id)).belowUsdMicros).toBe(5_000_000n);
+		expect(mails.filter((m) => m.to === email)).toHaveLength(0);
+
+		await runDueRefills(deps(at(11)));
+		expect(calls).toBe(1);
+
+		await runDueRefills(deps(at(16)));
+		expect(calls).toBe(2);
 		const refill = await getCreditRefill(db, id);
 		expect(refill.belowUsdMicros).toBeNull();
 		expect(refill.packUsd).toBeNull();
 		expect(mails.filter((m) => m.to === email)).toHaveLength(1);
 		expect(mails.find((m) => m.to === email)?.subject).toContain("declined");
 
-		// Second and later runs: not due, no charge, no email.
-		await runDueRefills(deps);
-		expect(calls).toBe(1);
+		await runDueRefills(deps(at(60)));
+		expect(calls).toBe(2);
 		expect(mails.filter((m) => m.to === email)).toHaveLength(1);
+	});
+
+	test("a retry that goes through clears the decline, so the next decline gets its own retry", async () => {
+		const { id } = await makeDueAccount();
+		const start = new Date();
+		const at = (minutes: number) =>
+			new Date(start.getTime() + minutes * 60_000);
+		const decline = stubStripe(async () => {
+			throw Object.assign(new Error("declined"), { code: "card_declined" });
+		});
+		await runDueRefills({ now: at(0), stripe: decline });
+		await runDueRefills({
+			now: at(16),
+			stripe: stubStripe(async () => ({ id: "pi_ok", status: "succeeded" })),
+		});
+		await db
+			.updateTable("account_credits")
+			.set({ refill_pending_intent_id: null })
+			.where("account_id", "=", id)
+			.execute();
+		await runDueRefills({
+			now: at(30),
+			stripe: decline,
+			sendEmail: async () => ({ id: "x" }) as never,
+		});
+		expect((await getCreditRefill(db, id)).belowUsdMicros).toBe(5_000_000n);
+	});
+
+	test("an account at rest waits out the 10-minute cooldown, not an hour", async () => {
+		const { id } = await makeDueAccount();
+		const start = new Date();
+		const at = (minutes: number) =>
+			new Date(start.getTime() + minutes * 60_000);
+		let charges = 0;
+		const stripe = stubStripe(async (params) => {
+			if (params.metadata?.secondlayer_account_id === id) charges += 1;
+			return { status: "succeeded" };
+		});
+		await runDueRefills({ now: at(0), stripe });
+		await runDueRefills({ now: at(9), stripe });
+		expect(charges).toBe(1);
+		await runDueRefills({ now: at(11), stripe });
+		expect(charges).toBe(2);
 	});
 
 	test("authentication_required turns it off with the authentication email", async () => {
@@ -229,7 +285,9 @@ describe.skipIf(!HAS_DB)("runDueRefills", () => {
 		const { id } = await makeDueAccount();
 		await runDueRefills({
 			stripe: stubStripe(async () => {
-				throw Object.assign(new Error("declined"), { code: "card_declined" });
+				throw Object.assign(new Error("auth"), {
+					code: "authentication_required",
+				});
 			}),
 			sendEmail: async () => {
 				throw new Error("smtp down");

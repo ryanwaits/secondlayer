@@ -2,15 +2,15 @@
  * Credit lands on payment_intent.succeeded (kind=credits_refill), not here.
  * We claim the attempt (a conditional write of refill_last_at that only one
  * runner wins) before charging, so a crash or an overlapping run cannot
- * double-fire inside the one-hour cooldown, and key the Stripe charge on the
- * stored timestamp (`refill:<accountId>:<refill_last_at>`) so a retried call
- * can't charge twice.
+ * double-fire inside the cooldown, and key the Stripe charge on the stored
+ * timestamp (`refill:<accountId>:<refill_last_at>`) so a retried call can't
+ * charge twice.
  *
- * A declined / failed / authentication-required charge turns auto top-up OFF
- * for the account, sends the owner one email, and is never retried: the owner
- * turns it back on themselves. Transient Stripe errors (network, 5xx, rate
- * limit) aren't a failed charge; those keep the setting and wait for the
- * next cooldown window.
+ * A first decline is retried once, `REFILL_RETRY_AFTER_DECLINE_MS` later. A
+ * second decline, or an authentication-required charge, turns auto top-up
+ * OFF for the account and sends the owner one email: the owner turns it back
+ * on themselves. Transient Stripe errors (network, 5xx, rate limit) aren't a
+ * failed charge; those keep the setting and wait for the next cooldown.
  */
 
 import {
@@ -18,6 +18,7 @@ import {
 	clearRefillPendingIntent,
 	listDueRefills,
 	setCreditRefill,
+	setRefillDeclined,
 	setRefillPendingIntent,
 } from "@secondlayer/platform/db/queries/account-credits";
 import { getAccountById } from "@secondlayer/platform/db/queries/accounts";
@@ -31,7 +32,7 @@ import { scheduleCron } from "./cron-schedule.ts";
 
 const CREDITS_LINK = "https://secondlayer.tools/account/credits";
 
-const INTERVAL_MS = 15 * 60 * 1000;
+const INTERVAL_MS = 2 * 60 * 1000;
 
 export function startCreditsRefillCron(): () => void {
 	if (getInstanceMode() !== "platform") {
@@ -49,12 +50,13 @@ export function startCreditsRefillCron(): () => void {
 		}
 	};
 
-	return scheduleCron(tick, 2 * 60_000, INTERVAL_MS);
+	return scheduleCron(tick, INTERVAL_MS, INTERVAL_MS);
 }
 
 export type RefillDeps = {
 	stripe?: Stripe | null;
 	sendEmail?: typeof sendEmail;
+	now?: Date;
 };
 
 function isTransientStripeError(err: unknown): boolean {
@@ -94,7 +96,7 @@ async function turnOffRefill(
 		preheader:
 			reason === "authentication"
 				? "Your bank asked for a step we can't do automatically."
-				: "We won't retry. Add credits or update your card.",
+				: "It was declined twice. Add credits or update your card.",
 		paragraphs:
 			reason === "authentication"
 				? [
@@ -102,7 +104,7 @@ async function turnOffRefill(
 						"Add credits once by hand to authenticate the card, then turn auto top-up back on.",
 					]
 				: [
-						`We tried to add ${refill} to your balance and your card was declined. We turned auto top-up off and won't try again.`,
+						`We tried twice to add ${refill} to your balance and your card was declined both times. We turned auto top-up off and won't try again.`,
 						"Add credits or update your card, then turn it back on.",
 					],
 		facts: [{ label: "Refill", value: refill }],
@@ -135,12 +137,13 @@ export async function runDueRefills(deps: RefillDeps = {}): Promise<number> {
 	}
 
 	const db = getDb();
-	const due = await listDueRefills(db);
+	const now = deps.now ?? new Date();
+	const due = await listDueRefills(db, now);
 	let charged = 0;
 
 	for (const row of due) {
 		let charging = false;
-		const attemptAt = await claimRefill(db, row.accountId);
+		const attemptAt = await claimRefill(db, row.accountId, now);
 		if (!attemptAt) continue;
 		try {
 			if (row.refillPendingIntentId) {
@@ -232,6 +235,7 @@ export async function runDueRefills(deps: RefillDeps = {}): Promise<number> {
 			if (intent.id) {
 				await setRefillPendingIntent(db, row.accountId, intent.id);
 			}
+			if (row.declinedAt) await setRefillDeclined(db, row.accountId, null);
 			charged += 1;
 			logger.info("Credits refill payment created", {
 				accountId: row.accountId,
@@ -244,9 +248,14 @@ export async function runDueRefills(deps: RefillDeps = {}): Promise<number> {
 				error: getErrorMessage(err),
 			});
 			if (!charging || isTransientStripeError(err)) continue;
+			const reason = failureReason(err);
+			if (reason === "declined" && !row.declinedAt) {
+				await setRefillDeclined(db, row.accountId, attemptAt);
+				continue;
+			}
 			await turnOffRefill(
 				row.accountId,
-				failureReason(err),
+				reason,
 				row.packUsd,
 				deps.sendEmail ?? sendEmail,
 			);

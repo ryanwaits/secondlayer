@@ -1,4 +1,5 @@
 import { ApiError, apiRequest, getSessionFromRequest } from "@/lib/api";
+import { type BillingStatusResponse, billingFromStatus } from "@/lib/refill";
 import { NextResponse } from "next/server";
 
 export const preferredRegion = "fra1";
@@ -9,14 +10,11 @@ export async function GET(req: Request) {
 		return NextResponse.json({ error: "Sign in first" }, { status: 401 });
 	}
 	try {
-		const status = await apiRequest<{
-			creditsUsdMicros: string;
-			creditsSpentThisMonthUsdMicros: string;
-		}>("/api/billing/status", { sessionToken });
-		return NextResponse.json({
-			creditsUsdMicros: status.creditsUsdMicros,
-			spentThisMonthUsdMicros: status.creditsSpentThisMonthUsdMicros,
-		});
+		const status = await apiRequest<BillingStatusResponse>(
+			"/api/billing/status",
+			{ sessionToken },
+		);
+		return NextResponse.json(billingFromStatus(status));
 	} catch (e) {
 		if (e instanceof ApiError) {
 			return NextResponse.json({ error: e.message }, { status: e.status });

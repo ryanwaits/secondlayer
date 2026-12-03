@@ -146,7 +146,7 @@ export type ArchiveClient = {
 		/**
 		 * Start a card checkout for a credit pack.
 		 *
-		 * `pack` is the dollar amount: 10, 25, 50, or 100. Resolves to the checkout `url`. Needs no account key.
+		 * `pack` is the dollar amount: 10, 25, 50, 100, 250 or 500. Resolves to the checkout `url`. Needs no account key.
 		 */
 		checkout(input: {
 			email: string;

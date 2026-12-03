@@ -18,6 +18,7 @@ import {
 	type WebhooksResult,
 	resultFromResponse,
 } from "@/lib/dashboard-results";
+import { type BillingStatusResponse, billingFromStatus } from "@/lib/refill";
 import type { RowsResponse } from "@/lib/rows";
 import { HEALTH_WEEK_HOURS } from "@/lib/subgraph-view";
 import type {
@@ -144,15 +145,12 @@ export async function accountReads(
 	const seed: AccountSeed = {};
 	const readers: Record<AccountRead, () => Promise<void>> = {
 		billing: async () => {
-			const res = await readApi<{
-				creditsUsdMicros: string;
-				creditsSpentThisMonthUsdMicros: string;
-			}>(token, "/api/billing/status");
+			const res = await readApi<BillingStatusResponse>(
+				token,
+				"/api/billing/status",
+			);
 			if (res.kind === "ok") {
-				seed.billing = {
-					creditsUsdMicros: res.data.creditsUsdMicros,
-					spentThisMonthUsdMicros: res.data.creditsSpentThisMonthUsdMicros,
-				} satisfies Billing;
+				seed.billing = billingFromStatus(res.data) satisfies Billing;
 			}
 		},
 		caps: async () => {

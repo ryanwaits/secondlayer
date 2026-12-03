@@ -13,7 +13,7 @@ import {
 	success,
 } from "../lib/output.ts";
 
-const PACKS = [10, 25, 50, 100] as const;
+const PACKS = [10, 25, 50, 100, 250, 500] as const;
 
 interface CheckoutResponse {
 	url: string;

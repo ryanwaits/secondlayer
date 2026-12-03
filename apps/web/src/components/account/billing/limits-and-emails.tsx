@@ -3,12 +3,26 @@
 import { notify } from "@/components/toast/notify";
 import {
 	type BalanceAlerts,
+	type Billing,
 	ensureAlerts,
+	formatDate,
 	refreshAlerts,
+	refreshBilling,
 	updateAlerts,
+	updateRefill,
 	useAccountData,
 } from "@/lib/account-data";
 import { dollars, parseCapInput } from "@/lib/billing-view";
+import {
+	REFILL_DEFAULT,
+	REFILL_PACKS_USD,
+	type RefillSetting,
+	parseRefillBelow,
+	refillBelowError,
+	refillSetting,
+	refillSummary,
+	withRefillPack,
+} from "@/lib/refill";
 import { useSave } from "@/lib/save-state";
 import { useEffect, useId, useState } from "react";
 
@@ -110,6 +124,121 @@ export function MonthlyLimitRow({
 	);
 }
 
+function AutoRefill({ billing }: { billing: Billing | null }) {
+	const save = useSave<RefillSetting | null>((next) =>
+		updateRefill(next).then(
+			() => true,
+			(err: Error) => {
+				notify.fail("Couldn't save auto-refill", { desc: err.message });
+				return null;
+			},
+		),
+	);
+	const belowId = useId();
+	const packId = useId();
+	const [draft, setDraft] = useState<string | null>(null);
+	const stored = refillSetting(billing?.refill);
+	const setting = save.pending !== undefined ? save.pending : stored;
+	const cardOnFile = billing?.cardOnFile ?? false;
+	const lastAt = billing?.refill?.lastAt ?? null;
+
+	async function apply(next: RefillSetting | null) {
+		const outcome = await save.run(next);
+		if (outcome === "stale") return;
+		if (outcome === "failed") {
+			refreshBilling();
+			return;
+		}
+		notify.done(
+			next
+				? `Auto-refill buys $${next.packUsd} under $${next.belowUsd}`
+				: "Auto-refill off",
+			{ quick: true },
+		);
+	}
+
+	function commitBelow() {
+		const typed = draft;
+		setDraft(null);
+		if (typed === null || !setting) return;
+		const belowUsd = parseRefillBelow(typed);
+		const problem = refillBelowError(belowUsd, setting.packUsd);
+		if (problem || belowUsd === null) {
+			notify.fail("Couldn't save auto-refill", { desc: problem ?? undefined });
+			return;
+		}
+		if (belowUsd !== setting.belowUsd) apply({ ...setting, belowUsd });
+	}
+
+	return (
+		<>
+			<AlertSwitch
+				id="al-refill"
+				checked={setting !== null}
+				disabled={billing === null || (!cardOnFile && setting === null)}
+				onChange={() => apply(setting ? null : REFILL_DEFAULT)}
+				title="Auto-refill"
+				sub={
+					setting && lastAt
+						? `${refillSummary(setting, cardOnFile)} Last refill ${formatDate(lastAt)}.`
+						: refillSummary(setting, cardOnFile)
+				}
+			/>
+			{setting ? (
+				<>
+					<div className="bl-set-row">
+						<label htmlFor={belowId}>
+							<span className="t">Refill below</span>
+							<span className="s">At most the pack it buys</span>
+						</label>
+						<label className="bl-field">
+							$
+							<input
+								id={belowId}
+								type="text"
+								inputMode="numeric"
+								autoComplete="off"
+								value={draft ?? setting.belowUsd}
+								onChange={(e) => setDraft(e.target.value.replace(/\D/g, ""))}
+								onBlur={commitBelow}
+								onKeyDown={(e) => {
+									if (e.key === "Enter") {
+										e.preventDefault();
+										commitBelow();
+									}
+								}}
+							/>
+						</label>
+					</div>
+					<div className="bl-set-row">
+						<label htmlFor={packId}>
+							<span className="t">Refill amount</span>
+							<span className="s">
+								Charged to the card from your last top-up
+							</span>
+						</label>
+						<label className="bl-field">
+							<select
+								id={packId}
+								value={setting.packUsd}
+								onChange={(e) =>
+									apply(withRefillPack(setting, Number(e.target.value)))
+								}
+							>
+								{REFILL_PACKS_USD.map((usd) => (
+									<option key={usd} value={usd}>
+										${usd}
+									</option>
+								))}
+							</select>
+						</label>
+					</div>
+				</>
+			) : null}
+		</>
+	);
+}
+
 const ALERT_LABEL: Record<keyof BalanceAlerts, string> = {
 	notify7d: "Email me at 7 days left",
 	notify2d: "Email me at 2 days left",
@@ -158,10 +287,12 @@ function AlertRow({
 }
 
 export function LimitsAndEmails({
+	billing,
 	capUsd,
 	onCapChange,
 	spentUsd,
 }: {
+	billing: Billing | null;
 	capUsd: number | null;
 	onCapChange: (next: number | null) => void;
 	spentUsd: number;
@@ -180,6 +311,7 @@ export function LimitsAndEmails({
 					onCapChange={onCapChange}
 					spentUsd={spentUsd}
 				/>
+				<AutoRefill billing={billing} />
 				<AlertRow
 					id="al-7"
 					alertKey="notify7d"

@@ -93,6 +93,12 @@ describe("isCreditPack", () => {
 		expect(isCreditPack(25)).toBe(true);
 		expect(isCreditPack(7)).toBe(false);
 	});
+
+	test("the $250 and $500 packs are packs", () => {
+		expect(isCreditPack(250)).toBe(true);
+		expect(isCreditPack(500)).toBe(true);
+		expect(isCreditPack(1000)).toBe(false);
+	});
 });
 
 describe("isTopupUsd", () => {
@@ -1020,6 +1026,17 @@ describe("parseRefillInput", () => {
 		expect(parseRefillInput({ belowUsd: 5 })).toMatchObject({
 			ok: true,
 			packUsd: 25,
+		});
+	});
+
+	test("accepts the $250 and $500 packs with a threshold up to the pack", () => {
+		expect(parseRefillInput({ belowUsd: 100, packUsd: 250 })).toMatchObject({
+			ok: true,
+			packUsd: 250,
+		});
+		expect(parseRefillInput({ belowUsd: 500, packUsd: 500 })).toMatchObject({
+			ok: true,
+			belowUsdMicros: 500_000_000n,
 		});
 	});
 

@@ -4,6 +4,7 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 import { notifyAll } from "./epoch";
 import type { NewKeyInput } from "./key-access";
 import { TOPUP_MAX_USD, TOPUP_MIN_USD } from "./prices";
+import type { Refill, RefillSetting } from "./refill";
 import { clearRequestCache, shared } from "./request-cache";
 import type { RowsResponse } from "./rows";
 import { clearSubgraphsData } from "./subgraphs-store";
@@ -28,6 +29,8 @@ export function isTopupUsd(n: number): boolean {
 export type Billing = {
 	creditsUsdMicros: string;
 	spentThisMonthUsdMicros: string;
+	refill?: Refill | null;
+	cardOnFile?: boolean;
 };
 
 export type BalanceAlerts = { notify7d: boolean; notify2d: boolean };
@@ -322,6 +325,36 @@ export async function updateCap(
 	// Responses can arrive out of order: only the newest write sets the store.
 	if (started === epoch && mine === capWrites) set({ caps });
 	return caps;
+}
+
+let refillWrites = 0;
+
+export class RefillError extends Error {}
+
+export async function updateRefill(
+	next: RefillSetting | null,
+): Promise<Refill> {
+	const started = epoch;
+	const mine = ++refillWrites;
+	const res = await fetch("/api/billing/refill", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(next ?? { belowUsd: null }),
+	});
+	const data = (await res.json().catch(() => ({}))) as Partial<Refill> & {
+		error?: string;
+	};
+	if (!res.ok) throw new RefillError(data.error ?? "Couldn't save auto-refill");
+	const refill: Refill = {
+		belowUsd: data.belowUsd ?? null,
+		packUsd: data.packUsd ?? null,
+		lastAt: data.lastAt ?? null,
+	};
+	const billing = current().billing;
+	if (started === epoch && mine === refillWrites && billing) {
+		set({ billing: { ...billing, refill } });
+	}
+	return refill;
 }
 
 export async function refreshKeys(): Promise<void> {

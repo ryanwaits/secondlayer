@@ -6,6 +6,7 @@ import {
 	HOSTED_OPENAPI_PATHS,
 	WORKLOAD_OPENAPI_PREFIXES,
 } from "../route-manifest.ts";
+import { CREDIT_PACKS_USD } from "./billing.ts";
 import { FEEDBACK_KINDS } from "./feedback.ts";
 import { bitcoinPaths, bitcoinSchemas } from "./openapi/bitcoin.ts";
 import { corePaths, coreSchemas } from "./openapi/core.ts";
@@ -1623,7 +1624,7 @@ function platformMeterPaths(): Record<string, unknown> {
 						},
 						packUsd: {
 							type: "integer",
-							enum: [10, 25, 50, 100],
+							enum: [...CREDIT_PACKS_USD],
 							description: "Credit pack size in USD to purchase on refill.",
 						},
 					},
@@ -1678,7 +1679,7 @@ function platformMeterPaths(): Record<string, unknown> {
 						},
 						amount: {
 							type: "integer",
-							enum: [10, 25, 50, 100],
+							enum: [...CREDIT_PACKS_USD],
 							description: "Credit pack size in USD.",
 						},
 					},

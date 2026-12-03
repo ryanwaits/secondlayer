@@ -1,6 +1,11 @@
 import type { Database } from "@secondlayer/shared/db";
-import { sql } from "kysely";
-import type { Kysely } from "kysely";
+import {
+	type Expression,
+	type ExpressionBuilder,
+	type Kysely,
+	type SqlBool,
+	sql,
+} from "kysely";
 import {
 	MIN_CREDITED_USD_MICROS,
 	isOverMonthlyCreditCap,
@@ -292,12 +297,14 @@ export async function setCreditRefill(
 			balance_usd_micros: "0",
 			refill_below_usd_micros: patch.belowUsdMicros?.toString() ?? null,
 			refill_pack_usd: patch.packUsd,
+			refill_declined_at: null,
 			updated_at: new Date(),
 		})
 		.onConflict((oc) =>
 			oc.column("account_id").doUpdateSet({
 				refill_below_usd_micros: patch.belowUsdMicros?.toString() ?? null,
 				refill_pack_usd: patch.packUsd,
+				refill_declined_at: null,
 				updated_at: new Date(),
 			}),
 		)
@@ -320,15 +327,33 @@ export type DueRefill = {
 	belowUsdMicros: bigint;
 	packUsd: number;
 	refillPendingIntentId: string | null;
+	declinedAt: Date | null;
 };
 
-const REFILL_COOLDOWN_MS = 60 * 60 * 1000;
+export const REFILL_COOLDOWN_MS = 10 * 60 * 1000;
+export const REFILL_RETRY_AFTER_DECLINE_MS = 15 * 60 * 1000;
+
+function refillCooledDown(
+	// biome-ignore lint/suspicious/noExplicitAny: used against account_credits from any query shape
+	eb: ExpressionBuilder<any, any>,
+	now: Date,
+): Expression<SqlBool> {
+	const cooldown = new Date(now.getTime() - REFILL_COOLDOWN_MS);
+	const retry = new Date(now.getTime() - REFILL_RETRY_AFTER_DECLINE_MS);
+	return eb.or([
+		eb("refill_last_at", "is", null),
+		eb.and([
+			eb("refill_declined_at", "is", null),
+			eb("refill_last_at", "<", cooldown),
+		]),
+		eb("refill_last_at", "<", retry),
+	]);
+}
 
 export async function listDueRefills(
 	db: Kysely<Database>,
 	now: Date = new Date(),
 ): Promise<DueRefill[]> {
-	const cutoff = new Date(now.getTime() - REFILL_COOLDOWN_MS);
 	const rows = await db
 		.selectFrom("account_credits")
 		.innerJoin("accounts", "accounts.id", "account_credits.account_id")
@@ -339,16 +364,12 @@ export async function listDueRefills(
 			"account_credits.refill_below_usd_micros",
 			"account_credits.refill_pack_usd",
 			"account_credits.refill_pending_intent_id",
+			"account_credits.refill_declined_at",
 		])
 		.where("account_credits.refill_below_usd_micros", "is not", null)
 		.where("account_credits.refill_pack_usd", "is not", null)
 		.where("accounts.stripe_customer_id", "is not", null)
-		.where((eb) =>
-			eb.or([
-				eb("account_credits.refill_last_at", "is", null),
-				eb("account_credits.refill_last_at", "<", cutoff),
-			]),
-		)
+		.where((eb) => refillCooledDown(eb, now))
 		.where(
 			sql<boolean>`account_credits.balance_usd_micros < account_credits.refill_below_usd_micros`,
 		)
@@ -365,6 +386,7 @@ export async function listDueRefills(
 				belowUsdMicros: BigInt(row.refill_below_usd_micros),
 				packUsd: Number(row.refill_pack_usd),
 				refillPendingIntentId: row.refill_pending_intent_id ?? null,
+				declinedAt: row.refill_declined_at ?? null,
 			},
 		];
 	});
@@ -416,7 +438,6 @@ export async function claimRefill(
 	accountId: string,
 	now: Date = new Date(),
 ): Promise<Date | null> {
-	const cutoff = new Date(now.getTime() - REFILL_COOLDOWN_MS);
 	const row = await db
 		.updateTable("account_credits")
 		.set({ refill_last_at: now, updated_at: now })
@@ -424,13 +445,20 @@ export async function claimRefill(
 		.where("refill_below_usd_micros", "is not", null)
 		.where("refill_pack_usd", "is not", null)
 		.where(sql<boolean>`balance_usd_micros < refill_below_usd_micros`)
-		.where((eb) =>
-			eb.or([
-				eb("refill_last_at", "is", null),
-				eb("refill_last_at", "<", cutoff),
-			]),
-		)
+		.where((eb) => refillCooledDown(eb, now))
 		.returning("refill_last_at")
 		.executeTakeFirst();
 	return row?.refill_last_at ?? null;
+}
+
+export async function setRefillDeclined(
+	db: Kysely<Database>,
+	accountId: string,
+	declinedAt: Date | null,
+): Promise<void> {
+	await db
+		.updateTable("account_credits")
+		.set({ refill_declined_at: declinedAt, updated_at: sql<Date>`now()` })
+		.where("account_id", "=", accountId)
+		.execute();
 }
