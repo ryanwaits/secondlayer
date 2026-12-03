@@ -46,7 +46,7 @@
 			"import": "./dist/verify/index.js"
 		}
 	},
-	"files": ["dist"],
+	"files": ["dist", "AGENTS.md"],
 	"scripts": {
 		"build": "rm -rf dist && bunup",
 		"dev": "bunup --watch",
