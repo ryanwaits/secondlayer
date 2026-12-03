@@ -1,16 +1,18 @@
 /**
  * Signature is verified against STRIPE_WEBHOOK_SECRET — bodies that don't
  * verify are rejected 400 (Stripe will retry). Verified events are audited
- * via `processed_stripe_events`; only `checkout.session.completed` (prepaid
- * top-up) and `payment_intent.succeeded` (auto-refill) credit the balance;
+ * via `processed_stripe_events`; `checkout.session.completed` (prepaid
+ * top-up) and `payment_intent.succeeded` (auto-refill) credit the balance,
+ * and `invoice.paid` for a Contract state plan subscription
+ * (`kind = "contract_state_plan"`) grants its included usage credit.
  * `charge.refunded` and `charge.dispute.created` take credit back (capped at
- * what the balance still holds). Every credit and clawback is keyed on the
- * payment intent, so one payment moves the balance once.
+ * what the balance still holds): a top-up's money, or a plan charge's grant
+ * in proportion to the money refunded. Every credit and clawback is keyed on
+ * the payment intent, so one payment moves the balance once.
  *
- * Any other event type — including subscription lifecycle events Stripe may
- * still send for pre-retirement data (invoice.paid,
- * customer.subscription.*) — is acked 2xx with just the idempotency marker,
- * so Stripe never retries events we deliberately no longer handle.
+ * Any other event type, including other invoices and subscription lifecycle
+ * events (customer.subscription.*), is acked 2xx with just the idempotency
+ * marker, so Stripe never retries events we deliberately don't handle.
  *
  * The Stripe account is shared with Sentinel, which bills on its own
  * subscriptions and tags its objects `metadata.product = "sentinel"`. Those
@@ -23,7 +25,12 @@
  * with the SDK, which re-parses internally.
  */
 
-import { recordRefund, recordTopup } from "@secondlayer/platform/billing/meter";
+import {
+	grantCredits,
+	recordRefund,
+	recordTopup,
+} from "@secondlayer/platform/billing/meter";
+import { CONTRACT_STATE_PLAN_CREDIT_USD_MICROS_PER_MONTH } from "@secondlayer/platform/billing/prices";
 import {
 	clearRefillPendingIntent,
 	lockAccountCredits,
@@ -34,6 +41,7 @@ import {
 } from "@secondlayer/platform/db/queries/accounts";
 import {
 	accountForLedgerKey,
+	grantForLedgerKey,
 	lastCumulativeCents,
 } from "@secondlayer/platform/db/queries/usage-ledger";
 import { logger } from "@secondlayer/shared";
@@ -86,7 +94,11 @@ app.post("/", async (c) => {
 
 	let outcome: StripeWebhookOutcome;
 	try {
-		outcome = await processStripeEvent(getDb(), event);
+		outcome = await processStripeEvent(
+			getDb(),
+			event,
+			invoicePaymentIntentLookup(stripe),
+		);
 	} catch (err) {
 		// The transaction rolled back — marker NOT persisted. Return 500 so
 		// Stripe redelivers (backoff over ~3 days). A permanently-poisoned event
@@ -122,7 +134,26 @@ app.post("/", async (c) => {
 
 export type StripeWebhookOutcome = "processed" | "duplicate" | "ignored";
 
+export type PaymentIntentForInvoice = (
+	invoiceId: string,
+) => Promise<string | null>;
+
 const SENTINEL_PRODUCT = "sentinel";
+const CONTRACT_STATE_PLAN_KIND = "contract_state_plan";
+const YEARLY_PERIOD_MIN_DAYS = 45;
+const SECONDS_PER_DAY = 86_400;
+
+function invoicePaymentIntentLookup(stripe: Stripe): PaymentIntentForInvoice {
+	return async (invoiceId) => {
+		const { data } = await stripe.invoicePayments.list({
+			invoice: invoiceId,
+			limit: 1,
+		});
+		return stripeId(data[0]?.payment.payment_intent);
+	};
+}
+
+const noPaymentIntent: PaymentIntentForInvoice = async () => null;
 
 type MetadataCarrier = {
 	metadata?: Record<string, string> | null;
@@ -151,6 +182,7 @@ export function isSentinelEvent(event: Stripe.Event): boolean {
 export async function processStripeEvent(
 	db: Kysely<Database>,
 	event: Stripe.Event,
+	paymentIntentForInvoice: PaymentIntentForInvoice = noPaymentIntent,
 ): Promise<StripeWebhookOutcome> {
 	if (isSentinelEvent(event)) return "ignored";
 	return db.transaction().execute(async (trx) => {
@@ -179,6 +211,13 @@ export async function processStripeEvent(
 				event.data.object as Stripe.PaymentIntent,
 				event.id,
 			);
+		} else if (event.type === "invoice.paid") {
+			await onInvoicePaid(
+				trx,
+				event.data.object as Stripe.Invoice,
+				event.id,
+				paymentIntentForInvoice,
+			);
 		} else if (event.type === "charge.refunded") {
 			await onChargeRefunded(trx, event.data.object as Stripe.Charge, event.id);
 		} else if (event.type === "charge.dispute.created") {
@@ -201,6 +240,10 @@ function stripeId(
 
 function topupKey(paymentIntentId: string | null, eventId: string): string {
 	return paymentIntentId ? `stripe:pi:${paymentIntentId}` : `stripe:${eventId}`;
+}
+
+function planGrantKey(paymentIntentId: string): string {
+	return `stripe:plan:pi:${paymentIntentId}`;
 }
 
 async function onCheckoutCompleted(
@@ -297,6 +340,51 @@ async function onPaymentIntentSucceeded(
 	});
 }
 
+async function onInvoicePaid(
+	db: Kysely<Database>,
+	invoice: Stripe.Invoice,
+	eventId: string,
+	paymentIntentForInvoice: PaymentIntentForInvoice,
+): Promise<void> {
+	const carrier = invoice as unknown as MetadataCarrier;
+	const metadata =
+		carrier.parent?.subscription_details?.metadata ??
+		carrier.subscription_details?.metadata;
+	if (metadata?.kind !== CONTRACT_STATE_PLAN_KIND) return;
+	const accountId = metadata.secondlayer_account_id;
+	if (!accountId) {
+		logger.warn("contract state plan: no account_id in subscription metadata", {
+			eventId,
+			invoiceId: invoice.id,
+		});
+		return;
+	}
+	if (invoice.amount_paid <= 0) return;
+	const months = invoiceMonths(invoice);
+	const paymentIntentId = await paymentIntentForInvoice(invoice.id);
+	const { balance } = await grantCredits(db, {
+		accountId,
+		usdMicros: CONTRACT_STATE_PLAN_CREDIT_USD_MICROS_PER_MONTH * BigInt(months),
+		source: "stripe:contract-state-plan",
+		idempotencyKey: paymentIntentId
+			? planGrantKey(paymentIntentId)
+			: `stripe:plan:invoice:${invoice.id}`,
+	});
+	logger.info("Granted Contract state plan usage credit", {
+		eventId,
+		accountId,
+		months,
+		balanceUsdMicros: balance.toString(),
+	});
+}
+
+function invoiceMonths(invoice: Stripe.Invoice): number {
+	const period = invoice.lines?.data?.[0]?.period;
+	if (!period) return 1;
+	const days = (period.end - period.start) / SECONDS_PER_DAY;
+	return days > YEARLY_PERIOD_MIN_DAYS ? 12 : 1;
+}
+
 async function onPaymentIntentFailed(
 	db: Kysely<Database>,
 	intent: Stripe.PaymentIntent,
@@ -318,8 +406,9 @@ async function onPaymentIntentFailed(
  * carries the CUMULATIVE `amount_refunded`; each step claws back only what is
  * new since the last step recorded for the payment intent, so partial refunds
  * add up and a redelivered or out-of-order event never counts twice. The
- * account is whoever the payment intent's top-up credited; a charge that is
- * not one of our top-ups is ignored.
+ * account is whoever the payment intent's top-up or plan grant credited; a
+ * plan charge takes back its grant in proportion to the money refunded. Any
+ * other charge is ignored.
  */
 async function onChargeRefunded(
 	db: Kysely<Database>,
@@ -328,11 +417,15 @@ async function onChargeRefunded(
 ): Promise<void> {
 	const paymentIntentId = stripeId(charge.payment_intent);
 	if (!paymentIntentId) return;
-	const accountId =
+	const topupAccountId =
 		(await accountForLedgerKey(db, `stripe:pi:${paymentIntentId}`)) ??
 		creditAccountFromMetadata(charge.metadata);
+	const grant = topupAccountId
+		? null
+		: await grantForLedgerKey(db, planGrantKey(paymentIntentId));
+	const accountId = topupAccountId ?? grant?.accountId;
 	if (!accountId) {
-		logger.warn("refund for a charge that is not a known top-up", {
+		logger.warn("refund for a charge that is not a known top-up or plan", {
 			eventId,
 			paymentIntentId,
 		});
@@ -344,9 +437,14 @@ async function onChargeRefunded(
 	const newCents =
 		refundedCents - (await lastCumulativeCents(db, accountId, prefix));
 	if (newCents <= 0) return;
+	if (grant && charge.amount <= 0) return;
+	const usdMicros = grant
+		? (grant.usdMicros * BigInt(newCents)) / BigInt(charge.amount)
+		: BigInt(newCents) * 10_000n;
+	if (usdMicros <= 0n) return;
 	const { takenUsdMicros } = await recordRefund(db, {
 		accountId,
-		usdMicros: BigInt(newCents) * 10_000n,
+		usdMicros,
 		source: "stripe:refund",
 		idempotencyKey: `${prefix}${refundedCents}`,
 	});
@@ -360,8 +458,9 @@ async function onChargeRefunded(
 
 /**
  * charge.dispute.created: take back the disputed amount at once, capped at the
- * balance. The dispute's payment intent finds the top-up's account; keyed per
- * dispute, so a redelivery claws back once. A dispute won later does not
+ * balance. The dispute's payment intent finds the top-up's account, or a plan
+ * grant's, which is taken back whole; keyed per dispute, so a redelivery
+ * claws back once. A dispute won later does not
  * restore the credit (handled by hand).
  */
 async function onDisputeCreated(
@@ -377,12 +476,16 @@ async function onDisputeCreated(
 		});
 		return;
 	}
-	const accountId = await accountForLedgerKey(
+	const topupAccountId = await accountForLedgerKey(
 		db,
 		`stripe:pi:${paymentIntentId}`,
 	);
+	const grant = topupAccountId
+		? null
+		: await grantForLedgerKey(db, planGrantKey(paymentIntentId));
+	const accountId = topupAccountId ?? grant?.accountId;
 	if (!accountId) {
-		logger.warn("dispute for a payment that is not a known top-up", {
+		logger.warn("dispute for a payment that is not a known top-up or plan", {
 			eventId,
 			disputeId: dispute.id,
 			paymentIntentId,
@@ -392,7 +495,7 @@ async function onDisputeCreated(
 	if (dispute.amount <= 0) return;
 	const { takenUsdMicros } = await recordRefund(db, {
 		accountId,
-		usdMicros: BigInt(dispute.amount) * 10_000n,
+		usdMicros: grant ? grant.usdMicros : BigInt(dispute.amount) * 10_000n,
 		source: "stripe:dispute",
 		idempotencyKey: `stripe:dispute:${dispute.id}`,
 	});

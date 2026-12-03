@@ -17,6 +17,7 @@ import { ROWS_DELIVERED_MONTHLY_ALLOWANCE } from "../../billing/prices.ts";
 import { upsertStackStates } from "./hosted-stack-state.ts";
 import {
 	creditsAdded,
+	grantForLedgerKey,
 	hostedStackSnapshot,
 	lastCumulativeCents,
 	monthlyQuantity,
@@ -535,5 +536,30 @@ describe.skipIf(!HAS_DB)("lastCumulativeCents", () => {
 		expect(
 			await lastCumulativeCents(db, accountId, "stripe:refund:pi_B:"),
 		).toBe(0);
+	});
+});
+
+describe.skipIf(!HAS_DB)("grantForLedgerKey", () => {
+	test("returns a grant's account and positive amount, and nothing for a top-up under the key", async () => {
+		const grantKey = `stripe:plan:pi:grant-${accountId}`;
+		const topupKey = `stripe:pi:topup-${accountId}`;
+		await grantCredits(db, {
+			accountId,
+			usdMicros: 100_000_000n,
+			source: "stripe:contract-state-plan",
+			idempotencyKey: grantKey,
+		});
+		await recordTopup(db, {
+			accountId,
+			usdMicros: 25_000_000n,
+			source: "stripe:checkout",
+			idempotencyKey: topupKey,
+		});
+		expect(await grantForLedgerKey(db, grantKey)).toEqual({
+			accountId,
+			usdMicros: 100_000_000n,
+		});
+		expect(await grantForLedgerKey(db, topupKey)).toBeNull();
+		expect(await grantForLedgerKey(db, `missing-${accountId}`)).toBeNull();
 	});
 });

@@ -110,6 +110,24 @@ export async function accountForLedgerKey(
 	return row?.account_id ?? null;
 }
 
+export async function grantForLedgerKey(
+	db: Kysely<Database>,
+	idempotencyKey: string,
+): Promise<{ accountId: string; usdMicros: bigint } | null> {
+	const row = await db
+		.selectFrom("usage_ledger")
+		.select(["account_id", "usd_micros"])
+		.where("idempotency_key", "=", idempotencyKey)
+		.where("unit", "=", "grant")
+		.executeTakeFirst();
+	if (!row) return null;
+	const micros = BigInt(row.usd_micros);
+	return {
+		accountId: row.account_id,
+		usdMicros: micros < 0n ? -micros : micros,
+	};
+}
+
 export async function lastCumulativeCents(
 	db: Kysely<Database>,
 	accountId: string,

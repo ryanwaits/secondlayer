@@ -596,3 +596,338 @@ describe("Sentinel-tagged events", () => {
 		},
 	);
 });
+
+const PLAN_MONTH_MICROS = 100_000_000n;
+const PLAN_MONTH_CENTS = 99_900;
+const DAY_SECONDS = 86_400;
+
+function makePlanInvoiceEvent(
+	eventId: string,
+	invoiceId: string,
+	metadata: Record<string, string>,
+	periodDays = 30,
+	amountPaid = PLAN_MONTH_CENTS,
+): Stripe.Event {
+	const start = 1_780_000_000;
+	return {
+		id: eventId,
+		type: "invoice.paid",
+		data: {
+			object: {
+				id: invoiceId,
+				amount_paid: amountPaid,
+				metadata: {},
+				parent: { subscription_details: { metadata } },
+				lines: {
+					data: [{ period: { start, end: start + periodDays * DAY_SECONDS } }],
+				},
+			} as unknown as Stripe.Invoice,
+		},
+	} as Stripe.Event;
+}
+
+function planMetadata(accountId: string): Record<string, string> {
+	return { kind: "contract_state_plan", secondlayer_account_id: accountId };
+}
+
+function makePlanChargeRefundedEvent(
+	eventId: string,
+	paymentIntent: string,
+	amount: number,
+	amountRefunded: number,
+): Stripe.Event {
+	return {
+		id: eventId,
+		type: "charge.refunded",
+		data: {
+			object: {
+				payment_intent: paymentIntent,
+				amount,
+				amount_refunded: amountRefunded,
+			} as unknown as Stripe.Charge,
+		},
+	} as Stripe.Event;
+}
+
+const paymentIntentIs =
+	(paymentIntentId: string | null) => async (): Promise<string | null> =>
+		paymentIntentId;
+
+async function balanceOf(accountId: string): Promise<bigint | undefined> {
+	const row = await db
+		.selectFrom("account_credits")
+		.select("balance_usd_micros")
+		.where("account_id", "=", accountId)
+		.executeTakeFirst();
+	return row ? BigInt(row.balance_usd_micros) : undefined;
+}
+
+async function planAccount(label: string): Promise<string> {
+	return makeAccount(
+		`webhook-test-plan-${label}-${crypto.randomUUID()}@test.invalid`,
+	);
+}
+
+async function grantPlan(
+	accountId: string,
+	paymentIntentId: string,
+	periodDays = 30,
+): Promise<void> {
+	expect(
+		await processStripeEvent(
+			db,
+			makePlanInvoiceEvent(
+				`evt_plan_${crypto.randomUUID()}`,
+				`in_${crypto.randomUUID()}`,
+				planMetadata(accountId),
+				periodDays,
+			),
+			paymentIntentIs(paymentIntentId),
+		),
+	).toBe("processed");
+}
+
+async function topUp(accountId: string, cents: number): Promise<void> {
+	expect(
+		await processStripeEvent(
+			db,
+			makeCheckoutEvent(
+				`evt_plan_topup_${crypto.randomUUID()}`,
+				accountId,
+				cents,
+				`pi_topup_${crypto.randomUUID()}`,
+			),
+		),
+	).toBe("processed");
+}
+
+afterAll(async () => {
+	if (!HAS_DB) return;
+	await sql`DELETE FROM processed_stripe_events WHERE event_id LIKE 'evt_plan_%'`.execute(
+		db,
+	);
+});
+
+describe.skipIf(!HAS_DB)("Contract state plan invoices", () => {
+	test("a paid Contract state plan invoice grants one month of usage credit", async () => {
+		const accountId = await planAccount("month");
+		const pi = `pi_plan_${crypto.randomUUID()}`;
+		await grantPlan(accountId, pi);
+		expect(await balanceOf(accountId)).toBe(PLAN_MONTH_MICROS);
+		const row = await db
+			.selectFrom("usage_ledger")
+			.select(["unit", "idempotency_key"])
+			.where("account_id", "=", accountId)
+			.executeTakeFirstOrThrow();
+		expect(row).toEqual({
+			unit: "grant",
+			idempotency_key: `stripe:plan:pi:${pi}`,
+		});
+	});
+
+	test("a paid yearly Contract state plan invoice grants twelve months of usage credit", async () => {
+		const accountId = await planAccount("year");
+		await grantPlan(accountId, `pi_plan_${crypto.randomUUID()}`, 365);
+		expect(await balanceOf(accountId)).toBe(PLAN_MONTH_MICROS * 12n);
+	});
+
+	test("the same plan invoice delivered under a second event id grants nothing more", async () => {
+		const accountId = await planAccount("dup");
+		const invoiceId = `in_${crypto.randomUUID()}`;
+		for (const eventId of [
+			`evt_plan_a_${crypto.randomUUID()}`,
+			`evt_plan_b_${crypto.randomUUID()}`,
+		]) {
+			expect(
+				await processStripeEvent(
+					db,
+					makePlanInvoiceEvent(eventId, invoiceId, planMetadata(accountId)),
+					paymentIntentIs(null),
+				),
+			).toBe("processed");
+		}
+		expect(await balanceOf(accountId)).toBe(PLAN_MONTH_MICROS);
+	});
+
+	test("a plan invoice with no account id grants nothing", async () => {
+		const accountId = await planAccount("no-account");
+		expect(
+			await processStripeEvent(
+				db,
+				makePlanInvoiceEvent(
+					`evt_plan_${crypto.randomUUID()}`,
+					`in_${crypto.randomUUID()}`,
+					{
+						kind: "contract_state_plan",
+					},
+				),
+				paymentIntentIs(`pi_plan_${crypto.randomUUID()}`),
+			),
+		).toBe("processed");
+		expect(await balanceOf(accountId)).toBeUndefined();
+	});
+
+	test("a paid invoice without the plan kind grants nothing", async () => {
+		const accountId = await planAccount("no-kind");
+		expect(
+			await processStripeEvent(
+				db,
+				makePlanInvoiceEvent(
+					`evt_plan_${crypto.randomUUID()}`,
+					`in_${crypto.randomUUID()}`,
+					{
+						secondlayer_account_id: accountId,
+					},
+				),
+				paymentIntentIs(`pi_plan_${crypto.randomUUID()}`),
+			),
+		).toBe("processed");
+		expect(await balanceOf(accountId)).toBeUndefined();
+	});
+
+	test("a Sentinel invoice that also carries the plan kind is ignored", async () => {
+		const accountId = await planAccount("sentinel");
+		const eventId = `evt_plan_${crypto.randomUUID()}`;
+		expect(
+			await processStripeEvent(
+				db,
+				makePlanInvoiceEvent(eventId, `in_${crypto.randomUUID()}`, {
+					...planMetadata(accountId),
+					product: "sentinel",
+				}),
+				paymentIntentIs(`pi_plan_${crypto.randomUUID()}`),
+			),
+		).toBe("ignored");
+		expect(await balanceOf(accountId)).toBeUndefined();
+	});
+
+	test("a Contract state plan checkout session or payment intent is not a top-up", async () => {
+		const accountId = await planAccount("not-topup");
+		const metadata = planMetadata(accountId);
+		await processStripeEvent(db, {
+			id: `evt_plan_checkout_${crypto.randomUUID()}`,
+			type: "checkout.session.completed",
+			data: {
+				object: {
+					mode: "payment",
+					payment_status: "paid",
+					amount_total: PLAN_MONTH_CENTS,
+					payment_intent: `pi_plan_${crypto.randomUUID()}`,
+					metadata,
+				} as unknown as Stripe.Checkout.Session,
+			},
+		} as Stripe.Event);
+		await processStripeEvent(db, {
+			id: `evt_plan_pi_${crypto.randomUUID()}`,
+			type: "payment_intent.succeeded",
+			data: {
+				object: {
+					id: `pi_plan_${crypto.randomUUID()}`,
+					amount: PLAN_MONTH_CENTS,
+					amount_received: PLAN_MONTH_CENTS,
+					metadata,
+				} as unknown as Stripe.PaymentIntent,
+			},
+		} as Stripe.Event);
+		expect(await balanceOf(accountId)).toBeUndefined();
+	});
+});
+
+describe.skipIf(!HAS_DB)("Contract state plan refunds and disputes", () => {
+	test("a full refund of a plan charge takes back its usage credit and leaves topped-up money", async () => {
+		const accountId = await planAccount("refund-full");
+		const pi = `pi_plan_${crypto.randomUUID()}`;
+		await topUp(accountId, 2500);
+		await grantPlan(accountId, pi);
+		expect(await balanceOf(accountId)).toBe(125_000_000n);
+
+		await processStripeEvent(
+			db,
+			makePlanChargeRefundedEvent(
+				`evt_plan_refund_${crypto.randomUUID()}`,
+				pi,
+				PLAN_MONTH_CENTS,
+				PLAN_MONTH_CENTS,
+			),
+		);
+		expect(await balanceOf(accountId)).toBe(25_000_000n);
+	});
+
+	test("partial refunds of a plan charge take back the credit in proportion and never twice", async () => {
+		const accountId = await planAccount("refund-partial");
+		const pi = `pi_plan_${crypto.randomUUID()}`;
+		await grantPlan(accountId, pi);
+
+		const third = PLAN_MONTH_CENTS / 3;
+		for (const refunded of [third, third * 2, third * 2]) {
+			await processStripeEvent(
+				db,
+				makePlanChargeRefundedEvent(
+					`evt_plan_refund_${crypto.randomUUID()}`,
+					pi,
+					PLAN_MONTH_CENTS,
+					refunded,
+				),
+			);
+		}
+		expect(await balanceOf(accountId)).toBe(
+			PLAN_MONTH_MICROS - 2n * (PLAN_MONTH_MICROS / 3n),
+		);
+	});
+
+	test("a refund of a plan charge after the credit was spent takes only what is left", async () => {
+		const accountId = await planAccount("refund-spent");
+		const pi = `pi_plan_${crypto.randomUUID()}`;
+		await grantPlan(accountId, pi);
+		await db
+			.updateTable("account_credits")
+			.set({ balance_usd_micros: "40000000" })
+			.where("account_id", "=", accountId)
+			.execute();
+
+		await processStripeEvent(
+			db,
+			makePlanChargeRefundedEvent(
+				`evt_plan_refund_${crypto.randomUUID()}`,
+				pi,
+				PLAN_MONTH_CENTS,
+				PLAN_MONTH_CENTS,
+			),
+		);
+		expect(await balanceOf(accountId)).toBe(0n);
+		const refund = await db
+			.selectFrom("usage_ledger")
+			.select(["usd_micros", "debited_usd_micros"])
+			.where("account_id", "=", accountId)
+			.where("unit", "=", "refund")
+			.executeTakeFirstOrThrow();
+		expect(BigInt(refund.usd_micros)).toBe(PLAN_MONTH_MICROS);
+		expect(BigInt(refund.debited_usd_micros)).toBe(40_000_000n);
+	});
+
+	test("a dispute on a plan charge takes back its usage credit once", async () => {
+		const accountId = await planAccount("dispute");
+		const pi = `pi_plan_${crypto.randomUUID()}`;
+		await topUp(accountId, 2500);
+		await grantPlan(accountId, pi);
+
+		const disputeId = `dp_${crypto.randomUUID()}`;
+		for (const eventId of [
+			`evt_plan_dispute_a_${crypto.randomUUID()}`,
+			`evt_plan_dispute_b_${crypto.randomUUID()}`,
+		]) {
+			await processStripeEvent(db, {
+				id: eventId,
+				type: "charge.dispute.created",
+				data: {
+					object: {
+						id: disputeId,
+						payment_intent: pi,
+						amount: PLAN_MONTH_CENTS,
+					} as unknown as Stripe.Dispute,
+				},
+			} as Stripe.Event);
+		}
+		expect(await balanceOf(accountId)).toBe(25_000_000n);
+	});
+});
