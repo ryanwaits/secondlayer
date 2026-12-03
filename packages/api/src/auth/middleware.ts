@@ -3,6 +3,7 @@ import {
 	resolveOauthAccessToken,
 } from "@secondlayer/platform/db/queries/oauth";
 import { getDb as _getDb, sql } from "@secondlayer/shared/db";
+import { hasKeyScope } from "@secondlayer/shared/db/queries/api-keys";
 import {
 	ApiKeyExpiredError,
 	ApiKeyRevokedError,
@@ -11,6 +12,7 @@ import {
 } from "@secondlayer/shared/errors";
 import type { Context, MiddlewareHandler } from "hono";
 import { isDevMode } from "../lib/dev-mode.ts";
+import { keyScopeDeniedMessage, requiredKeyScope } from "./key-scopes.ts";
 import { keyLiveness, liveKeyWhere } from "./key-state.ts";
 import { hashToken } from "./keys.ts";
 import { isMcpRequest } from "./oauth/audience.ts";
@@ -149,6 +151,13 @@ export function requireAuth(opts?: {
 			}
 
 			const method = c.req.method.toUpperCase();
+			const scope = requiredKeyScope(method, c.req.path);
+			if (!hasKeyScope(keyRecord.scopes, scope)) {
+				throw new AuthorizationError(keyScopeDeniedMessage(scope), {
+					required_scope: scope,
+					key_scopes: keyRecord.scopes,
+				});
+			}
 			if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
 				const owner = await db
 					.selectFrom("accounts")

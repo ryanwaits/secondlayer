@@ -30,6 +30,8 @@ export interface ListedKey {
 	createdAt: string;
 	lastUsedAt: string | null;
 	expiresAt: string | null;
+	scopes?: string[];
+	monthlyCapCents?: number | null;
 	rowsDaily: number[];
 	rows30d: number;
 }
@@ -53,7 +55,58 @@ export interface CreatedKey {
 	id: string;
 	product: string;
 	tier: string | null;
+	scopes?: string[];
+	monthlyCapCents?: number | null;
 	createdAt: string;
+}
+
+export const KEY_SCOPES = ["read-only", "builder", "admin"] as const;
+export type KeyScope = (typeof KEY_SCOPES)[number];
+
+export interface CreateKeyOptions {
+	name?: string;
+	scope?: string;
+	cap?: string;
+	json?: boolean;
+}
+
+/** The `POST /api/keys` body for `keys create`'s flags; throws on a bad flag. */
+export function createKeyBody(opts: CreateKeyOptions): {
+	name?: string;
+	scope?: KeyScope;
+	monthlyCapCents?: number;
+} {
+	const body: { name?: string; scope?: KeyScope; monthlyCapCents?: number } =
+		{};
+	if (opts.name !== undefined) body.name = opts.name;
+	if (opts.scope !== undefined) {
+		if (!(KEY_SCOPES as readonly string[]).includes(opts.scope)) {
+			throw new Error(
+				`--scope must be one of ${KEY_SCOPES.join(", ")}. Got "${opts.scope}".`,
+			);
+		}
+		body.scope = opts.scope as KeyScope;
+	}
+	if (opts.cap !== undefined) {
+		const usd = Number(opts.cap.replace(/^\$/, ""));
+		const cents = Math.round(usd * 100);
+		if (!Number.isFinite(usd) || cents < 1) {
+			throw new Error(
+				`--cap is a monthly USD amount, at least 0.01. Got "${opts.cap}".`,
+			);
+		}
+		body.monthlyCapCents = cents;
+	}
+	return body;
+}
+
+function describeAccess(scopes: string[] | undefined): string {
+	if (!scopes || scopes.includes("keys")) return "admin";
+	return scopes.includes("write") ? "builder" : "read-only";
+}
+
+function describeCap(cents: number | null | undefined): string {
+	return cents == null ? "no cap" : `$${(cents / 100).toFixed(2)}/month`;
 }
 
 /** The `200` body of `DELETE /api/keys/{id}`. */
@@ -212,11 +265,13 @@ async function runList(opts: { json?: boolean }): Promise<void> {
 			}
 			console.log(
 				formatTable(
-					["ID", "NAME", "KEY", "LAST READ", "ROWS 30D"],
+					["ID", "NAME", "KEY", "SCOPE", "CAP", "LAST READ", "ROWS 30D"],
 					keys.map((k) => [
 						k.id.slice(0, 8),
 						k.name ?? "(unnamed)",
 						`${k.prefix}…`,
+						describeAccess(k.scopes),
+						describeCap(k.monthlyCapCents),
 						k.lastUsedAt ?? "never",
 						k.rows30d.toLocaleString("en-US"),
 					]),
@@ -281,14 +336,14 @@ async function runRotate(
 
 /** `keys create`: mint an account key and print its secret once. */
 export async function runCreate(
-	opts: { name?: string; json?: boolean },
+	opts: CreateKeyOptions,
 	deps: KeysDeps = DEFAULT_KEYS_DEPS,
 ): Promise<void> {
 	let created: CreatedKey;
 	try {
 		created = await deps.http<CreatedKey>("/api/keys", {
 			method: "POST",
-			body: opts.name === undefined ? {} : { name: opts.name },
+			body: createKeyBody(opts),
 		});
 	} catch (err) {
 		fail(err);
@@ -298,7 +353,9 @@ export async function runCreate(
 		writeData(JSON.stringify(created, null, 2));
 		return;
 	}
-	success(`Created ${blue(opts.name ?? "(unnamed)")} (${created.prefix}…).`);
+	success(
+		`Created ${blue(opts.name ?? "(unnamed)")} (${created.prefix}…), ${describeAccess(created.scopes)}, ${describeCap(created.monthlyCapCents)}.`,
+	);
 	writeData(created.key);
 	note("Shown once. Copy it now.");
 }
@@ -376,8 +433,14 @@ export function registerKeysCommand(program: Command): void {
 		.command("create")
 		.description("Create an account key; its secret is shown once")
 		.option("--name <name>", "Label for the key")
+		.option(
+			"--scope <scope>",
+			"read-only, builder (reads and deploys) or admin (also manages keys)",
+			"admin",
+		)
+		.option("--cap <usd>", "Most the key may spend per month, in USD")
 		.option("--json", "Output as JSON")
-		.action((opts: { name?: string; json?: boolean }) => runCreate(opts));
+		.action((opts: CreateKeyOptions) => runCreate(opts));
 
 	keys
 		.command("rotate <ref>")

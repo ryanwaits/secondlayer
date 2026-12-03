@@ -1080,6 +1080,19 @@ function platformKeysPaths(): Record<string, unknown> {
 		description: "The key's id, from the list.",
 		schema: { type: "string", format: "uuid" },
 	};
+	const SCOPE_PROPERTIES = {
+		scopes: {
+			type: "array",
+			items: { type: "string", enum: ["read", "write", "keys"] },
+			description:
+				"What the key may do: `read` (Index, Streams, Bitcoin, subgraph reads, billing status), `write` (deploy and change subgraphs and webhooks) and `keys` (create, rotate and revoke keys).",
+		},
+		monthlyCapCents: {
+			type: ["integer", "null"],
+			description:
+				"Most the key may spend in a UTC month, in cents. Past it, its metered reads get 402 `key_spend_cap_reached`; other keys keep working. `null`: no key cap.",
+		},
+	};
 	const KEY_ROW = {
 		type: "object",
 		properties: {
@@ -1117,6 +1130,7 @@ function platformKeysPaths(): Record<string, unknown> {
 				format: "date-time",
 				description: "When it stops working. Only docs keys expire.",
 			},
+			...SCOPE_PROPERTIES,
 			rowsDaily: {
 				type: "array",
 				items: { type: "integer" },
@@ -1137,6 +1151,8 @@ function platformKeysPaths(): Record<string, unknown> {
 			createdAt: "2026-10-18T12:00:00.000Z",
 			lastUsedAt: "2026-11-02T09:30:00.000Z",
 			expiresAt: null,
+			scopes: ["read", "write", "keys"],
+			monthlyCapCents: null,
 			rowsDaily: new Array<number>(30).fill(0),
 			rows30d: 0,
 		},
@@ -1153,6 +1169,7 @@ function platformKeysPaths(): Record<string, unknown> {
 		id: { type: "string", format: "uuid", description: "The new key's id." },
 		product: { type: "string", description: "Always `account`." },
 		tier: { type: ["string", "null"], description: "The key's metering tier." },
+		...SCOPE_PROPERTIES,
 		createdAt: {
 			type: "string",
 			format: "date-time",
@@ -1165,6 +1182,8 @@ function platformKeysPaths(): Record<string, unknown> {
 		id: NEW_KEY_ID_EXAMPLE,
 		product: "account",
 		tier: "free",
+		scopes: ["read"],
+		monthlyCapCents: 2500,
 		createdAt: "2026-11-02T12:00:00.000Z",
 	};
 	return {
@@ -1200,7 +1219,7 @@ function platformKeysPaths(): Record<string, unknown> {
 				summary: "Create a key",
 				"x-nav-title": "Create a key",
 				description:
-					"Makes an account key. The full key is in the response once. Only a signed-in session or an account key can call it. An account holds at most 50 active keys, and new keys (create and rotate) share one rate limit.",
+					"Makes an account key. The full key is in the response once. Only a signed-in session or an admin key without a spend cap can call it. An account holds at most 50 active keys, and new keys (create and rotate) share one rate limit. Give an agent a `read-only` or `builder` key with a `monthlyCapCents` so it can neither manage keys nor spend past its budget.",
 				security: WRITE_SECURITY,
 				requestBody: jsonBody({
 					type: "object",
@@ -1210,8 +1229,21 @@ function platformKeysPaths(): Record<string, unknown> {
 							maxLength: 255,
 							description: "A name for the key. Optional.",
 						},
+						scope: {
+							type: "string",
+							enum: ["read-only", "builder", "admin"],
+							default: "admin",
+							description:
+								"`read-only`: reads only. `builder`: reads, and deploys and changes subgraphs and webhooks. `admin`: everything, including keys.",
+						},
+						monthlyCapCents: {
+							type: ["integer", "null"],
+							minimum: 1,
+							description:
+								"Most the key may spend in a UTC month, in cents. Omit or `null` for no key cap. The account's own spend cap still applies.",
+						},
 					},
-					example: { name: "Production" },
+					example: { name: "Agent", scope: "read-only", monthlyCapCents: 2500 },
 				}),
 				responses: {
 					"201": json200(
@@ -1226,7 +1258,9 @@ function platformKeysPaths(): Record<string, unknown> {
 					),
 					"400": jsonError(ERROR_400),
 					"401": jsonError(ERROR_401),
-					"403": jsonError("Not an account credential, or 50 active keys"),
+					"403": jsonError(
+						"Not an admin credential, a capped key, or 50 active keys",
+					),
 					"429": jsonError("Too many new keys; retry after `Retry-After`"),
 				},
 			},

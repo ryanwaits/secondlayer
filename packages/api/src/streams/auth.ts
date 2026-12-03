@@ -25,6 +25,7 @@ export type StreamsTenant = {
 	account_id?: string;
 	tier: StreamsTier;
 	api_key_id?: string;
+	key_monthly_cap_cents?: number | null;
 	scopes: readonly string[];
 };
 

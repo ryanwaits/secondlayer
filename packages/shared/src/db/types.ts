@@ -336,6 +336,8 @@ export interface SubgraphOperationsTable {
 
 export type ApiKeyStatus = "active" | "revoked";
 
+export type ApiKeyScope = "read" | "write" | "keys";
+
 export interface ApiKeysTable {
 	id: Generated<string>;
 	key_hash: string;
@@ -355,6 +357,10 @@ export interface ApiKeysTable {
 	revoked_at: Date | null;
 	/** Set only on `docs` keys (24h). A key past this instant never authenticates. */
 	expires_at: Date | null;
+	/** One of the presets in `KEY_SCOPE_PRESETS`, mirrored by `api_keys_scopes_check`. */
+	scopes: Generated<ApiKeyScope[]>;
+	/** Most this key may spend in a UTC month, in cents. Null: no key cap. */
+	monthly_cap_cents: number | null;
 	created_at: Generated<Date>;
 }
 

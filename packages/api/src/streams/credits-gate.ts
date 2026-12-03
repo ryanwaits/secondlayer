@@ -4,6 +4,7 @@ import {
 	GHOST_READS_BUSY_MESSAGE,
 	assertMeterableTenant,
 	beginGhostRead,
+	cappedKeyOf,
 	meterRowsDelivered,
 	prepareMeteredRead,
 } from "../lib/read-credits.ts";
@@ -48,7 +49,7 @@ export function streamsCreditsGate(): MiddlewareHandler<StreamsEnv> {
 			const { refusal, credited } = await prepareMeteredRead(
 				tenant?.account_id,
 				tenant?.tier,
-				{ metered },
+				{ metered, key: cappedKeyOf(tenant) },
 			);
 			if (refusal) return c.json(refusal, 402);
 			if (credited) c.set("credited", credited);

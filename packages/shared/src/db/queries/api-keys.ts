@@ -6,7 +6,7 @@ import {
 	sql,
 } from "kysely";
 import { type Machine, casTransition, defineMachine } from "../transition.ts";
-import type { ApiKeyStatus } from "../types.ts";
+import type { ApiKeyScope, ApiKeyStatus, Database } from "../types.ts";
 
 /** Stored states of `api_keys.status`, mirrored by `api_keys_status_check`. */
 export const KEY_STATES = [
@@ -77,4 +77,55 @@ export function revokeApiKey(
 		stampUpdatedAt: false,
 		returning: ["id"],
 	});
+}
+
+/** What a key may do, as the three shapes `api_keys_scopes_check` allows. */
+export const KEY_SCOPE_PRESETS = {
+	"read-only": ["read"],
+	builder: ["read", "write"],
+	admin: ["read", "write", "keys"],
+} as const satisfies Record<string, readonly ApiKeyScope[]>;
+
+export type KeyScopePreset = keyof typeof KEY_SCOPE_PRESETS;
+
+export const KEY_SCOPE_PRESET_NAMES = Object.keys(
+	KEY_SCOPE_PRESETS,
+) as KeyScopePreset[];
+
+export function keyScopePreset(scopes: readonly string[]): KeyScopePreset {
+	if (scopes.includes("keys")) return "admin";
+	if (scopes.includes("write")) return "builder";
+	return "read-only";
+}
+
+export function hasKeyScope(
+	scopes: readonly string[] | null | undefined,
+	scope: ApiKeyScope,
+): boolean {
+	return (scopes ?? KEY_SCOPE_PRESETS.admin).includes(scope);
+}
+
+/** Usage charged to one key so far this UTC month (`usage_ledger.api_key_id`). */
+export async function keyMonthSpendUsdMicros(
+	db: Kysely<Database>,
+	accountId: string,
+	apiKeyId: string,
+	now: Date = new Date(),
+): Promise<bigint> {
+	const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+	const row = await db
+		.selectFrom("usage_ledger")
+		.select((eb) => eb.fn.sum<string>("usd_micros").as("total"))
+		.where("account_id", "=", accountId)
+		.where("api_key_id", "=", apiKeyId)
+		.where("occurred_at", ">=", start)
+		.executeTakeFirst();
+	return BigInt(row?.total ?? 0);
+}
+
+export function keyCapReached(
+	spentUsdMicros: bigint,
+	monthlyCapCents: number,
+): boolean {
+	return spentUsdMicros >= BigInt(monthlyCapCents) * 10_000n;
 }

@@ -43,15 +43,17 @@ export class IndexHttpStatusError extends Error {
 
 /** The refusals a metered read can get once an account is past what it may
  *  read (`checkRowsAllowance`): its free allowance with no credits or past its
- *  spend cap, or a signed-out docs key's 100k rows. All are deliberate billing
+ *  spend cap, a key past its own spend cap, or a signed-out docs key's 100k rows. All are deliberate billing
  *  states, not outages: retrying them in a storm only burns the request budget. */
 export type BillingPausedCode =
 	| "spend_cap_reached"
+	| "key_spend_cap_reached"
 	| "insufficient_credits"
 	| "rows_limit_reached";
 
 const BILLING_PAUSED_CODES: ReadonlySet<string> = new Set<BillingPausedCode>([
 	"spend_cap_reached",
+	"key_spend_cap_reached",
 	"insufficient_credits",
 	"rows_limit_reached",
 ]);

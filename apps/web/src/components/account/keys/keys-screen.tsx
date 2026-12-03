@@ -16,6 +16,7 @@ import {
 	useAccountData,
 } from "@/lib/account-data";
 import { barsRows } from "@/lib/dashboard-charts";
+import { keyCapLabel, keyScopeLabel } from "@/lib/key-access";
 import { keyState } from "@/lib/onboarding";
 import { shortCount } from "@/lib/subgraph-view";
 import type { ApiKey, ConnectedApp } from "@/lib/types";
@@ -144,6 +145,18 @@ function KeyPanel({
 							<dt>Rows · 30d</dt>
 							<dd>{k.rows30d.toLocaleString("en-US")}</dd>
 						</div>
+					) : null}
+					{k.product === "account" ? (
+						<>
+							<div>
+								<dt>Scope</dt>
+								<dd>{keyScopeLabel(k.scopes)}</dd>
+							</div>
+							<div>
+								<dt>Monthly cap</dt>
+								<dd>{keyCapLabel(k.monthlyCapCents)}</dd>
+							</div>
+						</>
 					) : null}
 					{flags.expiresInHours !== undefined ? (
 						<div>

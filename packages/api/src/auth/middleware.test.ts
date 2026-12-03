@@ -26,10 +26,16 @@ afterAll(() => {
 const mockExecuteTakeFirst = mock(() => Promise.resolve(null));
 const mockExecute = mock(() => Promise.resolve([]));
 const mockDb = {
-	selectFrom: () => ({
+	selectFrom: (table: string) => ({
 		selectAll: () => ({
 			where: (_col: string, _op: string, _val: string) => ({
 				executeTakeFirst: mockExecuteTakeFirst,
+			}),
+		}),
+		select: () => ({
+			where: () => ({
+				executeTakeFirst: async () =>
+					table === "accounts" ? { ghost: false } : null,
 			}),
 		}),
 	}),
@@ -148,5 +154,80 @@ describe("requireAuth middleware", () => {
 		// biome-ignore lint/suspicious/noExplicitAny: test mock typing for stubs/spies; constraining types adds noise without safety benefit
 		const body = (await res.json()) as any;
 		expect(body.apiKey.id).toBe("test-id");
+	});
+});
+
+describe("requireAuth key scopes", () => {
+	beforeEach(() => {
+		mockExecuteTakeFirst.mockReset();
+		mockExecute.mockReset();
+	});
+
+	function scopedApp() {
+		const app = createApp();
+		app.all("*", (c) => c.json({ ok: true }));
+		return app;
+	}
+
+	async function call(
+		scopes: string[] | undefined,
+		method: string,
+		path: string,
+	): Promise<number> {
+		const { raw } = generateApiKey();
+		mockExecuteTakeFirst.mockResolvedValue({
+			id: "key-1",
+			account_id: "acct-1",
+			status: "active",
+			key_hash: hashToken(raw),
+			product: "account",
+			scopes,
+			// biome-ignore lint/suspicious/noExplicitAny: test mock typing for stubs/spies; constraining types adds noise without safety benefit
+		} as any);
+		// biome-ignore lint/suspicious/noExplicitAny: test mock typing for stubs/spies; constraining types adds noise without safety benefit
+		mockExecute.mockResolvedValue([] as any);
+		const res = await scopedApp().request(path, {
+			method,
+			headers: { Authorization: `Bearer ${raw}` },
+		});
+		return res.status;
+	}
+
+	test("a read-only key reads", async () => {
+		expect(await call(["read"], "GET", "/api/billing/status")).toBe(200);
+		expect(await call(["read"], "GET", "/api/keys")).toBe(200);
+	});
+
+	test("a read-only key cannot create or revoke keys", async () => {
+		expect(await call(["read"], "POST", "/api/keys")).toBe(403);
+		expect(await call(["read"], "DELETE", "/api/keys/abc")).toBe(403);
+	});
+
+	test("a read-only key cannot write", async () => {
+		expect(await call(["read"], "POST", "/api/subgraphs")).toBe(403);
+		expect(await call(["read"], "PATCH", "/api/accounts/me")).toBe(403);
+	});
+
+	test("a read-only key may still quote an archive fetch and send feedback", async () => {
+		expect(await call(["read"], "POST", "/api/archive/quote")).toBe(200);
+		expect(await call(["read"], "POST", "/v1/feedback")).toBe(200);
+	});
+
+	test("a builder key writes but cannot manage keys", async () => {
+		expect(await call(["read", "write"], "POST", "/api/subgraphs")).toBe(200);
+		expect(await call(["read", "write"], "POST", "/api/keys")).toBe(403);
+		expect(await call(["read", "write"], "POST", "/api/keys/abc/rotate")).toBe(
+			403,
+		);
+	});
+
+	test("an admin key manages keys", async () => {
+		expect(await call(["read", "write", "keys"], "POST", "/api/keys")).toBe(
+			200,
+		);
+	});
+
+	test("a key row without scopes keeps full access", async () => {
+		expect(await call(undefined, "POST", "/api/keys")).toBe(200);
 	});
 });

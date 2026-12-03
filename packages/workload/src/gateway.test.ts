@@ -1435,3 +1435,104 @@ describe("upstream isolation", () => {
 		expect(res.headers.get("x-upstream-trace")).toBe("t-1");
 	});
 });
+
+describe("scoped and capped account keys", () => {
+	function introspectBody(body: Record<string, unknown>) {
+		return new IntrospectClient({
+			appServerUrl: "https://api.secondlayer.tools",
+			workloadHostKey: "wh-key",
+			fetchImpl: async () =>
+				Response.json({ account_id: "acct_1", credits_ok: true, ...body }),
+		});
+	}
+
+	function upstreamSpy() {
+		const calls: string[] = [];
+		return {
+			calls,
+			fetchImpl: async (url: string | URL | Request) => {
+				calls.push(String(url));
+				return new Response("ok");
+			},
+		};
+	}
+
+	test("a read-only key is refused on a webhook write before the stack is reached", async () => {
+		const upstream = upstreamSpy();
+		const deps = baseDeps({
+			introspect: introspectBody({ scopes: ["read"] }),
+			fetchImpl: upstream.fetchImpl,
+		});
+		const res = await handleGatewayRequest(
+			deps,
+			req({ method: "POST", auth: "Bearer sk-sl_ro" }),
+		);
+		expect(res.status).toBe(403);
+		const body = (await res.json()) as { error: string };
+		expect(body.error).toBe("key_scope_denied");
+		expect(upstream.calls).toHaveLength(0);
+	});
+
+	test("a read-only key is refused on a subgraph deploy", async () => {
+		const deps = baseDeps({ introspect: introspectBody({ scopes: ["read"] }) });
+		const res = await handleGatewayRequest(
+			deps,
+			req({ method: "POST", path: "/api/subgraphs", auth: "Bearer sk-sl_ro" }),
+		);
+		expect(res.status).toBe(403);
+	});
+
+	test("a read-only key still reads", async () => {
+		const upstream = upstreamSpy();
+		const deps = baseDeps({
+			introspect: introspectBody({ scopes: ["read"] }),
+			fetchImpl: upstream.fetchImpl,
+		});
+		const res = await handleGatewayRequest(
+			deps,
+			req({ auth: "Bearer sk-sl_ro" }),
+		);
+		expect(res.status).toBe(200);
+		expect(upstream.calls).toHaveLength(1);
+	});
+
+	test("a builder key writes", async () => {
+		const deps = baseDeps({
+			introspect: introspectBody({ scopes: ["read", "write"] }),
+		});
+		const res = await handleGatewayRequest(
+			deps,
+			req({ method: "POST", auth: "Bearer sk-sl_b" }),
+		);
+		expect(res.status).toBe(200);
+	});
+
+	test("an answer without scopes keeps full access", async () => {
+		const deps = baseDeps();
+		const res = await handleGatewayRequest(
+			deps,
+			req({ method: "POST", auth: "Bearer sk-sl_old" }),
+		);
+		expect(res.status).toBe(200);
+	});
+
+	test("a key past its own spend cap gets 402 key_spend_cap_reached", async () => {
+		const upstream = upstreamSpy();
+		const deps = baseDeps({
+			introspect: introspectBody({
+				credits_ok: false,
+				credits_stop_reason: "key_cap",
+			}),
+			fetchImpl: upstream.fetchImpl,
+		});
+		const res = await handleGatewayRequest(
+			deps,
+			req({ auth: "Bearer sk-sl_capped" }),
+		);
+		expect(res.status).toBe(402);
+		const body = (await res.json()) as { error: string; message: string };
+		expect(body.error).toBe("key_spend_cap_reached");
+		expect(body.message).toContain("/account/keys");
+		expect(upstream.calls).toHaveLength(0);
+	});
+});

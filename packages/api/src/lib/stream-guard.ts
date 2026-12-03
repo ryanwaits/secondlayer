@@ -1,7 +1,11 @@
 import { getDb } from "@secondlayer/shared/db";
 import { isPlatformMode } from "@secondlayer/shared/mode";
 import { keyLiveness } from "../auth/key-state.ts";
-import { checkRowsAllowance, isGhostAccount } from "./read-credits.ts";
+import {
+	checkKeySpendCap,
+	checkRowsAllowance,
+	isGhostAccount,
+} from "./read-credits.ts";
 import { getSlotCounter } from "./slot-counter.ts";
 
 export const STREAM_MAX_CONNECTIONS_PER_ACCOUNT = 3;
@@ -48,11 +52,17 @@ export type StreamEnd = { reason: string; body: Record<string, unknown> };
 async function keyEnd(apiKeyId: string): Promise<StreamEnd | null> {
 	const row = await getDb()
 		.selectFrom("api_keys")
-		.select(["status", "expires_at"])
+		.select(["status", "expires_at", "account_id", "monthly_cap_cents"])
 		.where("id", "=", apiKeyId)
 		.executeTakeFirst();
 	const state = row ? keyLiveness(row) : "revoked";
-	if (state === "live") return null;
+	if (row && state === "live") {
+		const refusal = await checkKeySpendCap(row.account_id, {
+			id: apiKeyId,
+			monthlyCapCents: row.monthly_cap_cents,
+		});
+		return refusal ? { reason: refusal.error, body: { ...refusal } } : null;
+	}
 	return {
 		reason: state === "expired" ? "key_expired" : "key_revoked",
 		body: {

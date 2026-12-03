@@ -43,6 +43,24 @@ curl -H "Authorization: Bearer $SECONDLAYER_API_KEY" \
 | Signed out | One a day, good for 100,000 rows. **Make a lasting key** signs you in to make your own |
 | Display | The page shows the last four characters; Copy gives the real key |
 
+### Key Access
+
+Hand an agent a key that can only do its job. Set both when you make the key, on [/account/keys](https://www.secondlayer.tools/account/keys) or with <Cmd>secondlayer keys create --scope read-only --cap 25</Cmd>.
+
+| Scope | Can |
+| --- | --- |
+| `read-only` | Read Index, Streams, Bitcoin, subgraphs and billing status |
+| `builder` | Also deploy and change subgraphs and webhooks |
+| `admin` | Also make, rotate and revoke keys. The default |
+
+| Monthly cap | |
+| --- | --- |
+| Counts | What this key spent this UTC month |
+| Past it | Its paid reads answer `402 key_spend_cap_reached`; your other keys keep working |
+| Keys | A capped key can't make or rotate keys |
+
+A key outside its scope gets `403`.
+
 ### Rotate a Key
 
 Rotate keeps the name and kills the old secret at once. For no downtime, make a second key, swap it in, then revoke the first.
@@ -78,6 +96,7 @@ The SDK sends `If-None-Match` for you and caches the last 64 pages. A stream cou
 | --- | --- |
 | `402 insufficient_credits` | Past the free allowance with no balance. Carries a top-up link and answers before anything is served |
 | `402 spend_cap_reached` | Past your [spend cap](#spend-cap) |
+| `402 key_spend_cap_reached` | Past this key's own [monthly cap](#key-access) |
 
 ### Hosted Stack
 
@@ -152,6 +171,7 @@ secondlayer credits balance
 export const agent = `
 - Hosted: set SECONDLAYER_API_URL=https://api.secondlayer.tools and SECONDLAYER_API_KEY (sk-sl_*), sent as a Bearer token. Never put it in INSTANCE_TOKEN.
 - 402 insufficient_credits: empty balance. 402 spend_cap_reached: monthly cap hit. Both stop the hosted stack.
+- 402 key_spend_cap_reached: this key's own monthly cap hit; other keys keep working. 403 on a write: the key is read-only (scope).
 - A stopped stack answers webhook reads 503 STACK_ASLEEP until a write or ?wake=1.
 - Rotating a key revokes the old secret at once (401 KEY_REVOKED).
 `;

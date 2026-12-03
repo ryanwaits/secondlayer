@@ -26,6 +26,7 @@ export type IndexTenant = {
 	account_id?: string;
 	tier: IndexTier;
 	api_key_id?: string;
+	key_monthly_cap_cents?: number | null;
 	scopes: readonly string[];
 };
 

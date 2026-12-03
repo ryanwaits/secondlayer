@@ -1,5 +1,8 @@
-import type { getDb } from "@secondlayer/shared/db";
-import { revokeApiKey } from "@secondlayer/shared/db/queries/api-keys";
+import type { ApiKeyScope, getDb } from "@secondlayer/shared/db";
+import {
+	KEY_SCOPE_PRESETS,
+	revokeApiKey,
+} from "@secondlayer/shared/db/queries/api-keys";
 import {
 	AuthorizationError,
 	ValidationError,
@@ -30,14 +33,37 @@ export const INTERNAL_MINT_TIER = "internal";
  */
 const MAX_ACTIVE_KEYS = 50;
 
-export type MintCaller = { isSession: boolean; apiKeyProduct?: string | null };
+export type MintCaller = {
+	isSession: boolean;
+	apiKeyProduct?: string | null;
+	apiKeyCapCents?: number | null;
+};
 
 export function assertCanMint(caller: MintCaller): void {
-	if (!caller.isSession && caller.apiKeyProduct !== "account") {
+	if (caller.isSession) return;
+	if (caller.apiKeyProduct !== "account") {
 		throw new AuthorizationError(
 			"Only an account-level credential can create API keys; scoped streams/index keys cannot.",
 		);
 	}
+	if (caller.apiKeyCapCents != null) {
+		throw new AuthorizationError(
+			"A key with a monthly spend cap cannot create or rotate keys. Use an uncapped admin key or a signed-in session.",
+		);
+	}
+}
+
+export function mintCaller(ctx: {
+	get: (key: string) => unknown;
+}): MintCaller {
+	const apiKey = ctx.get("apiKey") as
+		| { product?: string; monthly_cap_cents?: number | null }
+		| undefined;
+	return {
+		isSession: Boolean(ctx.get("session")),
+		apiKeyProduct: apiKey?.product ?? null,
+		apiKeyCapCents: apiKey?.monthly_cap_cents ?? null,
+	};
 }
 
 export function resolveMintProduct(
@@ -88,6 +114,8 @@ export type MintedKey = {
 	id: string;
 	product: string;
 	tier: string | null;
+	scopes: ApiKeyScope[];
+	monthlyCapCents: number | null;
 	createdAt: string;
 };
 
@@ -101,6 +129,8 @@ export async function mintApiKey(
 		ip: string;
 		internal?: boolean;
 		expiresAt?: Date;
+		scopes?: readonly ApiKeyScope[];
+		monthlyCapCents?: number | null;
 	},
 ): Promise<MintedKey> {
 	const { raw, hash, prefix } = generateApiKey(
@@ -119,6 +149,8 @@ export async function mintApiKey(
 			areas: input.areas ?? null,
 			tier: input.internal ? INTERNAL_MINT_TIER : DEFAULT_MINT_TIER,
 			expires_at: input.expiresAt ?? null,
+			scopes: [...(input.scopes ?? KEY_SCOPE_PRESETS.admin)],
+			monthly_cap_cents: input.monthlyCapCents ?? null,
 		})
 		.returningAll()
 		.executeTakeFirstOrThrow();
@@ -128,6 +160,8 @@ export async function mintApiKey(
 		id: key.id,
 		product: key.product,
 		tier: key.tier,
+		scopes: key.scopes,
+		monthlyCapCents: key.monthly_cap_cents,
 		createdAt: key.created_at.toISOString(),
 	};
 }
@@ -251,6 +285,8 @@ export async function rotateApiKey(
 			product: "account",
 			ip: input.ip,
 			internal: old.tier === INTERNAL_MINT_TIER,
+			scopes: old.scopes,
+			monthlyCapCents: old.monthly_cap_cents,
 		});
 		return {
 			ok: true,

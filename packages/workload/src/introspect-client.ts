@@ -18,7 +18,8 @@ export type IntrospectResult =
 			 *  rolling deploy). */
 			apiKeyId: string | null;
 			meterReads: boolean;
-			creditsStopReason: "credits" | "cap" | null;
+			creditsStopReason: "credits" | "cap" | "key_cap" | null;
+			canWrite: boolean;
 	  }
 	| { ok: false; docsKey?: true };
 
@@ -157,6 +158,7 @@ export class IntrospectClient {
 			api_key_id?: string | null;
 			meter_reads?: boolean;
 			credits_stop_reason?: string | null;
+			scopes?: unknown;
 		} | null;
 		if (!body?.account_id || typeof body.credits_ok !== "boolean") {
 			return { ok: false };
@@ -174,9 +176,11 @@ export class IntrospectClient {
 					: apiKeyId !== null,
 			creditsStopReason:
 				body.credits_stop_reason === "credits" ||
-				body.credits_stop_reason === "cap"
+				body.credits_stop_reason === "cap" ||
+				body.credits_stop_reason === "key_cap"
 					? body.credits_stop_reason
 					: null,
+			canWrite: !Array.isArray(body.scopes) || body.scopes.includes("write"),
 		};
 	}
 }

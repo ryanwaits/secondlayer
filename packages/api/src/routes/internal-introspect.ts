@@ -13,7 +13,12 @@
  */
 
 import { getCreditsStatus } from "@secondlayer/platform/db/queries/account-credits";
-import { getDb } from "@secondlayer/shared/db";
+import { type ApiKeyScope, getDb } from "@secondlayer/shared/db";
+import {
+	KEY_SCOPE_PRESETS,
+	keyCapReached,
+	keyMonthSpendUsdMicros,
+} from "@secondlayer/shared/db/queries/api-keys";
 import {
 	AuthenticationError,
 	ValidationError,
@@ -56,6 +61,8 @@ app.post("/", async (c) => {
 	let accountId: string;
 	let apiKeyId: string | null = null;
 	let meterReads: boolean;
+	let scopes: readonly ApiKeyScope[] = KEY_SCOPE_PRESETS.admin;
+	let keyCapCents: number | null = null;
 
 	if (presented.startsWith("ss-sl_")) {
 		const lookup = await lookupSession(db, hashToken(presented));
@@ -67,7 +74,7 @@ app.post("/", async (c) => {
 	} else {
 		const keyRecord = await db
 			.selectFrom("api_keys")
-			.select(["id", "account_id", "product"])
+			.select(["id", "account_id", "product", "scopes", "monthly_cap_cents"])
 			.where("key_hash", "=", hashToken(presented))
 			.where("product", "in", ["account", "docs"])
 			.where(liveKeyWhere())
@@ -84,6 +91,8 @@ app.post("/", async (c) => {
 		accountId = keyRecord.account_id;
 		apiKeyId = keyRecord.id;
 		meterReads = true;
+		scopes = keyRecord.scopes;
+		keyCapCents = keyRecord.monthly_cap_cents;
 	}
 
 	// No anonymous path: an unclaimed ghost account never gets a tenant
@@ -98,12 +107,24 @@ app.post("/", async (c) => {
 	}
 
 	const status = await getCreditsStatus(db, accountId);
+	const keyCapped =
+		apiKeyId !== null &&
+		keyCapCents !== null &&
+		keyCapReached(
+			await keyMonthSpendUsdMicros(db, accountId, apiKeyId),
+			keyCapCents,
+		);
 	return c.json({
 		account_id: accountId,
-		credits_ok: status.ok,
+		credits_ok: status.ok && !keyCapped,
 		api_key_id: apiKeyId,
 		meter_reads: meterReads,
-		credits_stop_reason: status.ok ? null : status.reason,
+		credits_stop_reason: !status.ok
+			? status.reason
+			: keyCapped
+				? "key_cap"
+				: null,
+		scopes,
 	});
 });
 

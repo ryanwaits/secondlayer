@@ -16,6 +16,10 @@ import {
 	monthlyQuantity,
 } from "@secondlayer/platform/db/queries/usage-ledger";
 import { getDb } from "@secondlayer/shared/db";
+import {
+	keyCapReached,
+	keyMonthSpendUsdMicros,
+} from "@secondlayer/shared/db/queries/api-keys";
 import { isPlatformMode } from "@secondlayer/shared/mode";
 import { DOCS_KEY_TTL_MS } from "../auth/mint.ts";
 import { invalidCredentialError } from "../auth/read-plane.ts";
@@ -151,10 +155,52 @@ export type RowsLimitReachedBody = {
 	message: string;
 };
 
+export type KeySpendCapReachedBody = {
+	error: "key_spend_cap_reached";
+	message: string;
+};
+
 export type ReadRefusalBody =
 	| InsufficientCreditsBody
 	| SpendCapReachedBody
+	| KeySpendCapReachedBody
 	| RowsLimitReachedBody;
+
+export type CappedKey = { id: string; monthlyCapCents: number | null };
+
+export function keySpendCapRefusal(
+	monthlyCapCents: number,
+	now: Date = new Date(),
+): KeySpendCapReachedBody {
+	return {
+		error: "key_spend_cap_reached",
+		message: `This key reached its monthly spend cap of $${(monthlyCapCents / 100).toFixed(2)}. It works again on ${nextMonthResetLabel(now)}, or raise its cap at https://secondlayer.tools/account/keys. Other keys on the account keep working.`,
+	};
+}
+
+export function cappedKeyOf(
+	tenant:
+		| { api_key_id?: string; key_monthly_cap_cents?: number | null }
+		| undefined,
+): CappedKey | undefined {
+	if (!tenant?.api_key_id) return undefined;
+	return {
+		id: tenant.api_key_id,
+		monthlyCapCents: tenant.key_monthly_cap_cents ?? null,
+	};
+}
+
+export async function checkKeySpendCap(
+	accountId: string,
+	key: CappedKey | undefined,
+	now: Date = new Date(),
+): Promise<KeySpendCapReachedBody | null> {
+	if (!key || key.monthlyCapCents == null) return null;
+	const spent = await keyMonthSpendUsdMicros(getDb(), accountId, key.id, now);
+	return keyCapReached(spent, key.monthlyCapCents)
+		? keySpendCapRefusal(key.monthlyCapCents, now)
+		: null;
+}
 
 const GHOST_ROWS_REFUSAL: RowsLimitReachedBody = {
 	error: "rows_limit_reached",
@@ -313,13 +359,15 @@ export const CREDITED_RATE_LIMIT_PER_SECOND = 100;
 export async function prepareMeteredRead(
 	accountId: string | undefined,
 	tier: string | undefined,
-	opts?: { metered?: boolean; now?: Date },
+	opts?: { metered?: boolean; now?: Date; key?: CappedKey },
 ): Promise<{ refusal: ReadRefusalBody | null; credited: Credited | null }> {
 	if (!isPlatformMode() || !accountId || tier === "internal") {
 		return { refusal: null, credited: null };
 	}
 	if (opts?.metered === false) return { refusal: null, credited: null };
 	const now = opts?.now ?? new Date();
+	const keyRefusal = await checkKeySpendCap(accountId, opts?.key, now);
+	if (keyRefusal) return { refusal: keyRefusal, credited: null };
 	const allowance = await evaluateRowsAllowance(accountId, now);
 	if (allowance.refusal) return { refusal: allowance.refusal, credited: null };
 	const state =

@@ -1,6 +1,11 @@
 import { rowsByKeyDaily } from "@secondlayer/platform/db/queries/usage-ledger";
 import { getDb } from "@secondlayer/shared/db";
-import { revokeApiKey } from "@secondlayer/shared/db/queries/api-keys";
+import {
+	KEY_SCOPE_PRESETS,
+	KEY_SCOPE_PRESET_NAMES,
+	type KeyScopePreset,
+	revokeApiKey,
+} from "@secondlayer/shared/db/queries/api-keys";
 import { AuthorizationError, RateLimitError } from "@secondlayer/shared/errors";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
@@ -14,15 +19,28 @@ import {
 	assertUnderKeyCeiling,
 	lockAccountForKeyMint,
 	mintApiKey,
+	mintCaller,
 	mintDocsKey,
 	resolveMintProduct,
 	rotateApiKey,
 } from "./mint.ts";
 import { getRateLimitStore } from "./rate-limit-store.ts";
 
+const KEY_CAP_MAX_CENTS = 2_147_483_647;
+
 export const CreateKeySchema = z.object({
 	name: z.string().max(255).optional(),
 	product: z.enum(["account"]).default("account"),
+	scope: z
+		.enum(KEY_SCOPE_PRESET_NAMES as [KeyScopePreset, ...KeyScopePreset[]])
+		.default("admin"),
+	monthlyCapCents: z
+		.number()
+		.int("monthlyCapCents must be a whole number of cents")
+		.min(1, "monthlyCapCents must be at least 1")
+		.max(KEY_CAP_MAX_CENTS)
+		.nullable()
+		.default(null),
 });
 
 const KEY_CREATE_LIMIT = 20;
@@ -52,10 +70,7 @@ app.post("/", requireAuth(), async (c) => {
 	// biome-ignore lint/suspicious/noExplicitAny: interop boundary or dynamic-shape value where typing adds friction without runtime safety
 	const ctx = c as any;
 	const accountId = ctx.get("accountId");
-	const caller = {
-		isSession: Boolean(ctx.get("session")),
-		apiKeyProduct: ctx.get("apiKey")?.product ?? null,
-	};
+	const caller = mintCaller(ctx);
 	assertCanMint(caller);
 
 	const db = getDb();
@@ -71,6 +86,8 @@ app.post("/", requireAuth(), async (c) => {
 			name: parsed.name,
 			product,
 			ip: getClientIp(c),
+			scopes: KEY_SCOPE_PRESETS[parsed.scope],
+			monthlyCapCents: parsed.monthlyCapCents,
 		});
 	});
 	trackProductEvent(
@@ -127,10 +144,7 @@ app.post("/:id/rotate", requireAuth(), async (c) => {
 	const ctx = c as any;
 	c.header("Cache-Control", "no-store");
 	const accountId = ctx.get("accountId") as string;
-	assertCanMint({
-		isSession: Boolean(ctx.get("session")),
-		apiKeyProduct: ctx.get("apiKey")?.product ?? null,
-	});
+	assertCanMint(mintCaller(ctx));
 	const { id } = c.req.param();
 	if (!z.string().uuid().safeParse(id).success) {
 		return c.json({ error: "Key not found" }, 404);
@@ -163,6 +177,8 @@ app.get("/", requireAuth(), async (c) => {
 				"created_at",
 				"last_used_at",
 				"expires_at",
+				"scopes",
+				"monthly_cap_cents",
 			])
 			.where("account_id", "=", accountId)
 			.where(notExpiredWhere())
@@ -184,6 +200,8 @@ app.get("/", requireAuth(), async (c) => {
 				createdAt: k.created_at.toISOString(),
 				lastUsedAt: k.last_used_at?.toISOString() ?? null,
 				expiresAt: k.expires_at?.toISOString() ?? null,
+				scopes: k.scopes,
+				monthlyCapCents: k.monthly_cap_cents,
 				rowsDaily,
 				rows30d: rowsDaily.reduce((sum, n) => sum + n, 0),
 			};

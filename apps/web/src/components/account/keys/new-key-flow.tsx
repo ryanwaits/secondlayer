@@ -4,6 +4,13 @@ import { Choice } from "@/components/choice";
 import { CopyButton } from "@/components/copy-button";
 import { notify } from "@/components/toast/notify";
 import { CreateKeyError, createKey } from "@/lib/account-data";
+import {
+	KEY_SCOPE_HINT,
+	KEY_SCOPE_OPTIONS,
+	type KeyScope,
+	type NewKeyInput,
+	parseKeyCap,
+} from "@/lib/key-access";
 import { useCopied } from "@/lib/use-copied";
 import { useLayoutEffect, useReducer, useRef, useState } from "react";
 import {
@@ -137,13 +144,17 @@ export function NameStep({
 	error?: string | null;
 	initialName?: string;
 	cancelLabel?: string;
-	onSubmit: (name: string) => void;
+	onSubmit: (input: NewKeyInput) => void;
 	onCancel?: () => void;
 }) {
 	const [name, setName] = useState(initialName);
+	const [scope, setScope] = useState<KeyScope>("admin");
+	const [cap, setCap] = useState("");
 	const [tried, setTried] = useState(false);
 	const repeat = duplicateName(name, existingNames);
-	const shownError = tried ? (nameError(name) ?? error) : error;
+	const parsedCap = parseKeyCap(cap);
+	const capError = parsedCap.ok ? null : parsedCap.error;
+	const shownError = tried ? (nameError(name) ?? capError ?? error) : error;
 
 	return (
 		<form
@@ -151,8 +162,12 @@ export function NameStep({
 			onSubmit={(e) => {
 				e.preventDefault();
 				setTried(true);
-				if (nameError(name)) return;
-				onSubmit(name.trim());
+				if (nameError(name) || !parsedCap.ok) return;
+				onSubmit({
+					name: name.trim(),
+					scope,
+					monthlyCapCents: parsedCap.cents,
+				});
 			}}
 			onKeyDown={(e) => {
 				if (e.key === "Escape" && !busy) onCancel?.();
@@ -189,6 +204,37 @@ export function NameStep({
 					</span>
 				</p>
 			) : null}
+			<div className="nk-use">
+				<span id="nk-scope-label" className="nk-label">
+					What it can do
+				</span>
+				<Choice
+					name="nk-scope"
+					size="sm"
+					labelledBy="nk-scope-label"
+					options={KEY_SCOPE_OPTIONS}
+					value={scope}
+					onChange={(v) => setScope(v as KeyScope)}
+				/>
+			</div>
+			<p className="nk-hint">{KEY_SCOPE_HINT[scope]}</p>
+			<label htmlFor="nk-cap" className="nk-label">
+				Monthly cap
+			</label>
+			<input
+				id="nk-cap"
+				className="acct-input"
+				value={cap}
+				onChange={(e) => setCap(e.target.value)}
+				placeholder="No cap"
+				inputMode="decimal"
+				autoComplete="off"
+				disabled={busy}
+			/>
+			<p className="nk-hint">
+				In dollars. Past it, this key's paid reads stop until next month. Your
+				other keys keep working.
+			</p>
 			{shownError ? <p className="acct-error">{shownError}</p> : null}
 			<div className="acct-row-actions">
 				<button
@@ -356,7 +402,7 @@ export function NewKeyFlow({
 	flow: KeyFlow;
 	dispatch: (event: KeyFlowEvent) => void;
 	existingNames?: readonly string[];
-	create?: (name: string) => Promise<string>;
+	create?: (input: NewKeyInput) => Promise<string>;
 	cancelLabel?: string;
 	dismissible?: boolean;
 	onCreated?: (key: string, name: string) => void;
@@ -377,10 +423,11 @@ export function NewKeyFlow({
 		);
 	}
 
-	async function submit(name: string) {
+	async function submit(input: NewKeyInput) {
+		const { name } = input;
 		dispatch({ type: "submit", name });
 		try {
-			const key = await create(name);
+			const key = await create(input);
 			dispatch({ type: "created", key, name });
 			onCreated?.(key, name);
 		} catch (err) {

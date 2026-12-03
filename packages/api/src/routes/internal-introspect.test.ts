@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { creditCredits } from "@secondlayer/platform/db/queries/account-credits";
 import { getDb } from "@secondlayer/shared/db";
 import { Hono } from "hono";
-import { generateSessionToken } from "../auth/keys.ts";
+import { generateApiKey, generateSessionToken } from "../auth/keys.ts";
 import { errorHandler } from "../middleware/error.ts";
 import introspectRouter from "./internal-introspect.ts";
 
@@ -38,6 +38,7 @@ interface IntrospectBody {
 	api_key_id: string | null;
 	credits_ok: boolean;
 	credits_stop_reason: string | null;
+	scopes: string[];
 }
 
 async function introspect(key: string) {
@@ -74,7 +75,96 @@ async function seedSession(kind: "web" | "cli", funded: boolean) {
 	return token.raw;
 }
 
+async function seedKey(opts: {
+	scopes?: string[];
+	monthlyCapCents?: number | null;
+	spentUsdMicros?: bigint;
+}) {
+	const account = await db
+		.insertInto("accounts")
+		.values({ email: `introspect-${crypto.randomUUID()}@test.local` })
+		.returning("id")
+		.executeTakeFirstOrThrow();
+	seededAccountIds.push(account.id);
+	await creditCredits(db, account.id, 5_000_000n);
+	const minted = generateApiKey();
+	const key = await db
+		.insertInto("api_keys")
+		.values({
+			key_hash: minted.hash,
+			key_prefix: minted.prefix,
+			ip_address: "127.0.0.1",
+			account_id: account.id,
+			product: "account",
+			tier: "free",
+			scopes: (opts.scopes ?? ["read", "write", "keys"]) as never,
+			monthly_cap_cents: opts.monthlyCapCents ?? null,
+		})
+		.returning("id")
+		.executeTakeFirstOrThrow();
+	if (opts.spentUsdMicros) {
+		await db
+			.insertInto("usage_ledger")
+			.values({
+				account_id: account.id,
+				unit: "subgraph.read",
+				quantity: 1,
+				usd_micros: opts.spentUsdMicros.toString(),
+				debited: true,
+				debited_usd_micros: opts.spentUsdMicros.toString(),
+				source: "test",
+				api_key_id: key.id,
+				idempotency_key: `introspect-test:${crypto.randomUUID()}`,
+				occurred_at: new Date(),
+			})
+			.execute();
+	}
+	return { raw: minted.raw, accountId: account.id };
+}
+
 describe.skipIf(!HAS_DB)("POST /internal/keys/introspect", () => {
+	test("an existing key keeps every scope", async () => {
+		const { body } = await introspect((await seedKey({})).raw);
+		expect(body.scopes).toEqual(["read", "write", "keys"]);
+		expect(body.credits_ok).toBe(true);
+	});
+
+	test("a read-only key reports only the read scope", async () => {
+		const { body } = await introspect(
+			(await seedKey({ scopes: ["read"] })).raw,
+		);
+		expect(body.scopes).toEqual(["read"]);
+	});
+
+	test("a key under its monthly cap is ok", async () => {
+		const { body } = await introspect(
+			(await seedKey({ monthlyCapCents: 100, spentUsdMicros: 999_999n })).raw,
+		);
+		expect(body.credits_ok).toBe(true);
+		expect(body.credits_stop_reason).toBeNull();
+	});
+
+	test("a key at its monthly cap stops with key_cap", async () => {
+		const { body } = await introspect(
+			(await seedKey({ monthlyCapCents: 100, spentUsdMicros: 1_000_000n })).raw,
+		);
+		expect(body.credits_ok).toBe(false);
+		expect(body.credits_stop_reason).toBe("key_cap");
+	});
+
+	test("a key with no cap ignores its spend", async () => {
+		const { body } = await introspect(
+			(await seedKey({ spentUsdMicros: 50_000_000n })).raw,
+		);
+		expect(body.credits_ok).toBe(true);
+	});
+
+	test("the database refuses a scope set outside the presets", async () => {
+		await expect(seedKey({ scopes: ["write"] })).rejects.toThrow(
+			/api_keys_scopes_check/,
+		);
+	});
+
 	test("a CLI session meters reads", async () => {
 		const { status, body } = await introspect(await seedSession("cli", true));
 		expect(status).toBe(200);

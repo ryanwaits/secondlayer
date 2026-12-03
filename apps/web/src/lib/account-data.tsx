@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { notifyAll } from "./epoch";
+import type { NewKeyInput } from "./key-access";
 import { TOPUP_MAX_USD, TOPUP_MIN_USD } from "./prices";
 import { clearRequestCache, shared } from "./request-cache";
 import type { RowsResponse } from "./rows";
@@ -380,11 +381,11 @@ export class CreateKeyError extends Error {
 	}
 }
 
-export async function createKey(name: string): Promise<string> {
+export async function createKey(input: NewKeyInput): Promise<string> {
 	const res = await fetch("/api/keys", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ name }),
+		body: JSON.stringify(input),
 	});
 	const data = (await res.json().catch(() => ({}))) as {
 		key?: string;

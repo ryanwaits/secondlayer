@@ -275,3 +275,104 @@ describe.skipIf(!HAS_DB)("debitCreditedRead ledger source (DB)", () => {
 		).toEqual(["index"]);
 	});
 });
+
+describe.skipIf(!HAS_DB)("per-key monthly spend cap (DB)", () => {
+	const db = HAS_DB ? getDb() : (null as never);
+	let prevMode: string | undefined;
+	let accountId: string;
+	let cappedKeyId: string;
+	let otherKeyId: string;
+
+	async function insertKey(monthlyCapCents: number | null): Promise<string> {
+		const row = await db
+			.insertInto("api_keys")
+			.values({
+				key_hash: `cap-test-${crypto.randomUUID()}`,
+				key_prefix: "sk-sl_cap",
+				ip_address: "127.0.0.1",
+				account_id: accountId,
+				product: "account",
+				tier: "free",
+				monthly_cap_cents: monthlyCapCents,
+			})
+			.returning("id")
+			.executeTakeFirstOrThrow();
+		return row.id;
+	}
+
+	beforeAll(async () => {
+		prevMode = process.env.INSTANCE_MODE;
+		process.env.INSTANCE_MODE = "platform";
+		const row = await db
+			.insertInto("accounts")
+			.values({ email: `index-keycap-${crypto.randomUUID()}@example.com` })
+			.returning("id")
+			.executeTakeFirstOrThrow();
+		accountId = row.id;
+		await creditCredits(db, accountId, 50_000_000n);
+		cappedKeyId = await insertKey(100);
+		otherKeyId = await insertKey(null);
+		await db
+			.insertInto("usage_ledger")
+			.values({
+				account_id: accountId,
+				unit: "rows.delivered",
+				quantity: 500_000,
+				usd_micros: "1000000",
+				debited: true,
+				debited_usd_micros: "1000000",
+				source: "test-seed",
+				api_key_id: cappedKeyId,
+				idempotency_key: `keycap-${accountId}`,
+				occurred_at: new Date(),
+			})
+			.execute();
+	});
+	afterAll(async () => {
+		if (prevMode === undefined)
+			Reflect.deleteProperty(process.env, "INSTANCE_MODE");
+		else process.env.INSTANCE_MODE = prevMode;
+		await db.deleteFrom("accounts").where("id", "=", accountId).execute();
+	});
+
+	function app(apiKeyId: string, capCents: number | null) {
+		const a = new Hono<IndexEnv>();
+		a.onError(errorHandler);
+		a.use("*", async (c, next) => {
+			c.set("indexTenant", {
+				tenant_id: `account:${accountId}`,
+				account_id: accountId,
+				tier: "free",
+				api_key_id: apiKeyId,
+				key_monthly_cap_cents: capCents,
+				scopes: [],
+			});
+			await next();
+		});
+		a.use("*", indexCreditsGate());
+		a.get("*", (c) => c.json({ ok: true }));
+		return a;
+	}
+
+	test("a key at its cap gets 402 key_spend_cap_reached on a metered read", async () => {
+		const res = await app(cappedKeyId, 100).request("/v1/index/events");
+		expect(res.status).toBe(402);
+		const body = (await res.json()) as { error: string };
+		expect(body.error).toBe("key_spend_cap_reached");
+	});
+
+	test("a key at its cap still reads unmetered reference data", async () => {
+		const res = await app(cappedKeyId, 100).request("/v1/index/blocks");
+		expect(res.status).toBe(200);
+	});
+
+	test("another key on the same account keeps reading", async () => {
+		const res = await app(otherKeyId, null).request("/v1/index/events");
+		expect(res.status).toBe(200);
+	});
+
+	test("raising the cap lets the key read again", async () => {
+		const res = await app(cappedKeyId, 101).request("/v1/index/events");
+		expect(res.status).toBe(200);
+	});
+});

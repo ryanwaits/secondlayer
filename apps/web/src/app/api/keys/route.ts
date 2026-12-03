@@ -37,7 +37,11 @@ export async function POST(req: Request) {
 	if (refused) return refused;
 	const sessionToken = getSessionFromRequest(req);
 	if (!sessionToken) return unauthorized();
-	const body = (await req.json().catch(() => ({}))) as { name?: unknown };
+	const body = (await req.json().catch(() => ({}))) as {
+		name?: unknown;
+		scope?: unknown;
+		monthlyCapCents?: unknown;
+	};
 	const name =
 		typeof body.name === "string" && body.name.trim()
 			? body.name.trim().slice(0, 255)
@@ -45,7 +49,13 @@ export async function POST(req: Request) {
 	try {
 		const minted = await apiRequest<{ key: string }>("/api/keys", {
 			method: "POST",
-			body: name ? { name } : {},
+			body: {
+				...(name ? { name } : {}),
+				...(body.scope !== undefined ? { scope: body.scope } : {}),
+				...(body.monthlyCapCents !== undefined
+					? { monthlyCapCents: body.monthlyCapCents }
+					: {}),
+			},
 			sessionToken,
 		});
 		return NextResponse.json(

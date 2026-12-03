@@ -20,6 +20,7 @@ export type ProductTenant<TTier extends ProductTier = ProductTier> = {
 	account_id?: string;
 	tier: TTier;
 	api_key_id?: string;
+	key_monthly_cap_cents?: number | null;
 	grant_id?: string;
 	scopes: readonly string[];
 };
@@ -56,6 +57,7 @@ type ApiKeyRecord = {
 	status: ApiKeyStatus;
 	expires_at?: Date | null;
 	tier: ProductTier | null;
+	monthly_cap_cents?: number | null;
 };
 
 type ApiKeyTokenStoreOptions<TTenant extends ProductTenant> = {
@@ -99,7 +101,14 @@ async function lookupAccountApiKey(
 	const db = getDb();
 	const row = await db
 		.selectFrom("api_keys")
-		.select(["id", "account_id", "status", "expires_at", "tier"])
+		.select([
+			"id",
+			"account_id",
+			"status",
+			"expires_at",
+			"tier",
+			"monthly_cap_cents",
+		])
 		.where("key_hash", "=", tokenHash)
 		.where("product", "in", acceptedKeyProducts(product))
 		.executeTakeFirst();
@@ -111,6 +120,7 @@ async function lookupAccountApiKey(
 		status: row.status,
 		expires_at: row.expires_at,
 		tier: row.tier === "internal" ? "internal" : "free",
+		monthly_cap_cents: row.monthly_cap_cents,
 	};
 }
 
@@ -182,6 +192,7 @@ export function createApiKeyTokenStore<TTenant extends ProductTenant>(
 				account_id: key.account_id,
 				tier: key.tier ?? "free",
 				api_key_id: key.id,
+				key_monthly_cap_cents: key.monthly_cap_cents ?? null,
 				scopes: [opts.requiredScope],
 			} as unknown as TTenant;
 		},

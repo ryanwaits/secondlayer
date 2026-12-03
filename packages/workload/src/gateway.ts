@@ -237,6 +237,18 @@ async function route(
 
 	ctx.accountId = introspected.accountId;
 
+	if (bucket !== "read" && !introspected.canWrite) {
+		return Response.json(
+			{
+				error: "key_scope_denied",
+				message:
+					"This key is read-only. Use a builder or admin key to change subgraphs or webhooks.",
+				required_scope: "write",
+			},
+			{ status: 403 },
+		);
+	}
+
 	const decision = deps.rateLimit?.(introspected.accountId, bucket);
 	if (decision && !decision.allowed) {
 		const res = Response.json({ error: "rate_limited" }, { status: 429 });
@@ -277,18 +289,24 @@ async function route(
 	}
 	if (!testnetPath && !introspected.creditsOk) {
 		return Response.json(
-			introspected.creditsStopReason === "cap"
+			introspected.creditsStopReason === "key_cap"
 				? {
-						error: "spend_cap_reached",
+						error: "key_spend_cap_reached",
 						message:
-							"You reached your monthly spend cap. Raise it at https://www.secondlayer.tools/account/credits#cap.",
-						top_up_url: "https://www.secondlayer.tools/account/credits#cap",
+							"This key reached its monthly spend cap. Raise it at https://www.secondlayer.tools/account/keys. Other keys on the account keep working.",
 					}
-				: {
-						error: "insufficient_credits",
-						hint: "Add usage credits to resume your hosted stack.",
-						top_up_url: "https://www.secondlayer.tools/account/credits",
-					},
+				: introspected.creditsStopReason === "cap"
+					? {
+							error: "spend_cap_reached",
+							message:
+								"You reached your monthly spend cap. Raise it at https://www.secondlayer.tools/account/credits#cap.",
+							top_up_url: "https://www.secondlayer.tools/account/credits#cap",
+						}
+					: {
+							error: "insufficient_credits",
+							hint: "Add usage credits to resume your hosted stack.",
+							top_up_url: "https://www.secondlayer.tools/account/credits",
+						},
 			{ status: 402 },
 		);
 	}

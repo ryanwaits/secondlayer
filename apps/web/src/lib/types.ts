@@ -27,6 +27,8 @@ export interface ApiKey {
 	createdAt: string;
 	lastUsedAt: string | null;
 	expiresAt?: string | null;
+	scopes?: string[];
+	monthlyCapCents?: number | null;
 	rows30d?: number;
 	rowsDaily?: number[];
 }
