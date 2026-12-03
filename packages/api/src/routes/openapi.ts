@@ -455,12 +455,13 @@ export const OPENAPI_SPEC = {
 			...TAG_SCHEMAS,
 			InstanceFeatures: {
 				type: "object",
-				description: "The declared mode and the modules this instance runs.",
+				description: "The instance mode and the modules this instance runs.",
 				properties: {
 					mode: {
 						type: "string",
-						enum: ["oss", "platform", "archive"],
-						description: "The mode the operator declared in `INSTANCE_MODE`.",
+						enum: ["oss", "platform"],
+						description:
+							"The instance mode from `INSTANCE_MODE`. Unknown values resolve to `oss`.",
 					},
 					features: {
 						type: "object",
@@ -492,8 +493,9 @@ export const OPENAPI_SPEC = {
 				properties: {
 					mode: {
 						type: "string",
-						enum: ["oss", "platform", "archive"],
-						description: "The mode the operator declared in `INSTANCE_MODE`.",
+						enum: ["oss", "platform"],
+						description:
+							"The instance mode from `INSTANCE_MODE`. Unknown values resolve to `oss`.",
 					},
 					network: {
 						type: "string",

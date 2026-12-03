@@ -3,7 +3,7 @@ import { getDb, getSourceDb } from "@secondlayer/shared/db";
 import { getInstance } from "@secondlayer/shared/db/queries/instance";
 import { resolveSyncScope } from "@secondlayer/shared/db/queries/sync-scope";
 import { notReorgOrphaned } from "@secondlayer/shared/db/queries/webhooks";
-import { getDeclaredInstanceMode } from "@secondlayer/shared/mode";
+import { getInstanceMode } from "@secondlayer/shared/mode";
 import { Hono } from "hono";
 import { sql } from "kysely";
 import { INSTANCE_FEATURE_MANIFEST } from "../instance-features.ts";
@@ -15,7 +15,7 @@ export function createInstanceCatalogRouter() {
 
 	app.get("/features", (c) =>
 		c.json({
-			mode: getDeclaredInstanceMode(),
+			mode: getInstanceMode(),
 			features: INSTANCE_FEATURE_MANIFEST,
 		}),
 	);
@@ -100,7 +100,7 @@ export function createInstanceCatalogRouter() {
 	});
 
 	app.get("/", async (c) => {
-		const mode = getDeclaredInstanceMode();
+		const mode = getInstanceMode();
 		const features = INSTANCE_FEATURE_MANIFEST;
 		try {
 			const db = getDb();

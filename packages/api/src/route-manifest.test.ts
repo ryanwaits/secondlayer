@@ -83,20 +83,6 @@ describe("route manifest", () => {
 		}
 	});
 
-	// "archive" aliases "platform" (packages/shared/src/mode.ts) and the alias
-	// must not drift: a declared INSTANCE_MODE=archive must resolve to the
-	// same no-workload behavior as platform.
-	test("archive mode behaves like platform for workload routes", async () => {
-		process.env.INSTANCE_MODE = "archive";
-		const app = createApiApp("platform");
-		for (const { method, path } of WORKLOAD_ROUTE_FIXTURES) {
-			const res = await app.request(path, { method });
-			expect(res.status, `${method} ${path}`).toBe(404);
-			const body = (await res.json()) as { code: string };
-			expect(body.code).toBe("NOT_FOUND");
-		}
-	});
-
 	// Hosted runs no subgraphs, so no credential opens a subgraph read there.
 	test("platform /v1/subgraphs 404s even with an INSTANCE_TOKEN bearer", async () => {
 		const prevToken = process.env.INSTANCE_TOKEN;

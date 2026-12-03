@@ -9485,16 +9485,15 @@
 			"InstanceFeatures": {
 				"title": "Instance feature manifest",
 				"type": "object",
-				"description": "The declared mode and the modules this instance runs.",
+				"description": "The instance mode and the modules this instance runs.",
 				"properties": {
 					"mode": {
 						"type": "string",
 						"enum": [
 							"oss",
-							"platform",
-							"archive"
+							"platform"
 						],
-						"description": "The mode the operator declared in `INSTANCE_MODE`."
+						"description": "The instance mode from `INSTANCE_MODE`. Unknown values resolve to `oss`."
 					},
 					"features": {
 						"type": "object",
@@ -9532,10 +9531,9 @@
 						"type": "string",
 						"enum": [
 							"oss",
-							"platform",
-							"archive"
+							"platform"
 						],
-						"description": "The mode the operator declared in `INSTANCE_MODE`."
+						"description": "The instance mode from `INSTANCE_MODE`. Unknown values resolve to `oss`."
 					},
 					"network": {
 						"type": "string",
