@@ -562,23 +562,74 @@ describe.skipIf(!HAS_DB)("provisioner up/stop/start/destroy", () => {
 		await deleteTenant(db, accountId);
 	});
 
-	test("a webhook-only tenant's compose calls omit COMPOSE_PROFILES and the processor", async () => {
+	test("a webhook-only tenant's compose calls run webhooks and never the processor", async () => {
 		secretsRoot = mkdtempSync(join(tmpdir(), "workload-secrets-"));
 		const accountId = crypto.randomUUID();
 		await up(cfg(), accountId);
 		expect((await getTenant(db, accountId))?.has_subgraphs).toBe(false);
 		await stop(cfg(), accountId, "credits");
 		await start(cfg(), accountId);
-		await destroy({ ...cfg(), backups: fakeBackups(0).cfg }, accountId);
 
-		expect(composeCalls.length).toBeGreaterThanOrEqual(4);
+		expect(composeCalls.length).toBeGreaterThanOrEqual(3);
 		for (const call of composeCalls) {
-			expect(call.env.COMPOSE_PROFILES).toBeUndefined();
+			expect(call.env.COMPOSE_PROFILES).toBe("webhooks");
 			expect(call.args).not.toContain("subgraph-processor");
 		}
+		await destroy({ ...cfg(), backups: fakeBackups(0).cfg }, accountId);
 	});
 
-	test("a tenant with subgraphs passes COMPOSE_PROFILES=subgraphs on start, stop and down", async () => {
+	test("down removes every service a stack ever ran", async () => {
+		secretsRoot = mkdtempSync(join(tmpdir(), "workload-secrets-"));
+		const accountId = crypto.randomUUID();
+		const mainnetCfg = {
+			...cfg(),
+			mainnetWebhookStackAccountId: crypto.randomUUID(),
+		};
+		await up(mainnetCfg, accountId);
+		composeCalls.length = 0;
+
+		await destroy({ ...mainnetCfg, backups: fakeBackups(0).cfg }, accountId);
+
+		const down = composeCalls.find((c) => c.args.includes("down"));
+		expect(down?.env.COMPOSE_PROFILES).toBe("subgraphs,webhooks");
+	});
+
+	test("once the mainnet shared stack is configured, other tenants run no webhook-service and drop a leftover one", async () => {
+		secretsRoot = mkdtempSync(join(tmpdir(), "workload-secrets-"));
+		const stack = crypto.randomUUID();
+		const accountId = crypto.randomUUID();
+		const mainnetCfg = { ...cfg(), mainnetWebhookStackAccountId: stack };
+		await up(mainnetCfg, accountId);
+		await setTenantHasSubgraphs(db, accountId, true);
+		await stop(mainnetCfg, accountId, "credits");
+		await start(mainnetCfg, accountId);
+		await up(mainnetCfg, stack);
+
+		const forTenant = composeCalls.filter((c) =>
+			c.args.includes(`tenant-${acct8For(accountId)}`),
+		);
+		for (const call of forTenant.filter((c) => !c.args.includes("down"))) {
+			expect(call.env.COMPOSE_PROFILES ?? "").not.toContain("webhooks");
+		}
+		const stopCall = forTenant.find((c) => c.args.includes("stop"));
+		expect(stopCall?.args).not.toContain("webhook-service");
+		expect(stopCall?.args).toContain("subgraph-processor");
+		const removed = forTenant.find((c) => c.args.includes("rm"));
+		expect(removed?.args).toEqual(
+			expect.arrayContaining(["rm", "--stop", "--force", "webhook-service"]),
+		);
+
+		const forStack = composeCalls.filter((c) =>
+			c.args.includes(`tenant-${acct8For(stack)}`),
+		);
+		expect(forStack[0]?.env.COMPOSE_PROFILES).toBe("webhooks");
+		expect(forStack.some((c) => c.args.includes("rm"))).toBe(false);
+
+		await deleteTenant(db, accountId);
+		await deleteTenant(db, stack);
+	});
+
+	test("a tenant with subgraphs passes both profiles on start, stop and down", async () => {
 		secretsRoot = mkdtempSync(join(tmpdir(), "workload-secrets-"));
 		const accountId = crypto.randomUUID();
 		await up(cfg(), accountId);
@@ -595,7 +646,7 @@ describe.skipIf(!HAS_DB)("provisioner up/stop/start/destroy", () => {
 			),
 		).toEqual(["stop", "up", "down"]);
 		for (const call of composeCalls) {
-			expect(call.env.COMPOSE_PROFILES).toBe("subgraphs");
+			expect(call.env.COMPOSE_PROFILES).toBe("subgraphs,webhooks");
 		}
 		expect(composeCalls[0]?.args).toContain("subgraph-processor");
 	});

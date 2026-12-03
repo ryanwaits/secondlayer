@@ -48,6 +48,10 @@
 # reconcile in `packages/workload/src/processor-watch.ts`, from the tenant's
 # own subgraph count), and leaves it unset otherwise. Nothing depends on the
 # processor, so a stack without it starts and serves deploys normally.
+#
+# `webhook-service` is in the `webhooks` profile the same way: on every stack
+# until `MAINNET_WEBHOOK_STACK_ACCOUNT_ID` is set, then only on the shared
+# webhook stacks (`runsWebhookService` in the provisioner).
 
 x-hardening: &hardening
   runtime: runsc
@@ -210,6 +214,10 @@ services:
     # `secondlayer-api` rebuilds on every main push (deploy.yml) and its
     # `webhook-processor` Dockerfile target is just `FROM api` + a different
     # CMD — same code, always fresh. Run it from the api image instead.
+    # Only on a stack that runs webhooks (`webhooks` profile): every stack
+    # until the mainnet shared webhook stack is configured, then only the
+    # shared stacks.
+    profiles: ["webhooks"]
     image: ghcr.io/${WORKLOAD_IMAGE_OWNER:-ryanwaits}/secondlayer-api:${WORKLOAD_IMAGE_TAG:?set WORKLOAD_IMAGE_TAG to a deployed main sha}
     command: ["bun", "run", "packages/subgraphs/src/webhook-service.ts"]
     platform: linux/amd64

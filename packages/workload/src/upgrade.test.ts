@@ -308,7 +308,7 @@ describe.skipIf(!HAS_DB)("upgradeTenants", () => {
 			expect(call.env.WORKLOAD_IMAGE_TAG).toBe(GOOD_SHA);
 			// Both are webhook-only: the processor is never pulled or started.
 			expect(call.args).not.toContain("subgraph-processor");
-			expect(call.env.COMPOSE_PROFILES).toBeUndefined();
+			expect(call.env.COMPOSE_PROFILES).toBe("webhooks");
 		}
 
 		expect((await getTenant(db, a))?.image_sha).toBe(GOOD_SHA);
@@ -360,7 +360,7 @@ describe.skipIf(!HAS_DB)("upgradeTenants", () => {
 			expect(pull?.args).toContain(service);
 		}
 		for (const call of mine) {
-			expect(call.env.COMPOSE_PROFILES).toBe("subgraphs");
+			expect(call.env.COMPOSE_PROFILES).toBe("subgraphs,webhooks");
 		}
 		expect(envAtFirstCompose?.TENANT_SUBGRAPH_READ_KEY).toBe(
 			"sk-sl_hosted-subgraphs",

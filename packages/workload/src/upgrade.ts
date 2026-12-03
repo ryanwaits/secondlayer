@@ -22,11 +22,13 @@ import {
 	type RunCompose,
 	canDeploySequence,
 	composeEnv,
+	composeStack,
 	ensureTenantEnv,
 	inLane,
 	isTestnetStackAccount,
 	projectName,
 	recordTenantRelease,
+	removeRetiredWebhookService,
 	spawnCompose,
 	templateSha,
 	tenantDir,
@@ -224,12 +226,13 @@ async function upgradeTenant(
 		return "skipped";
 	}
 	const acct8 = tenant.acct8;
+	const stack = composeStack(cfg, accountId, tenant);
 
 	await ensureTenantEnv(cfg, accountId);
 
 	const pullResult = await runCompose(
-		composeArgs(cfg, acct8, ["pull", ...tenantServices(tenant.has_subgraphs)]),
-		composeEnv(targetSha, tenant),
+		composeArgs(cfg, acct8, ["pull", ...tenantServices(stack)]),
+		composeEnv(targetSha, stack),
 	);
 	if (pullResult.code !== 0) {
 		logger.error("workload.upgrade.pull_failed", {
@@ -242,7 +245,7 @@ async function upgradeTenant(
 
 	const upResult = await runCompose(
 		composeArgs(cfg, acct8, ["up", "-d", "--wait"]),
-		composeEnv(targetSha, tenant),
+		composeEnv(targetSha, stack),
 	);
 	if (upResult.code !== 0) {
 		logger.error("workload.upgrade.up_failed", {
@@ -254,7 +257,7 @@ async function upgradeTenant(
 		if (previousSha) {
 			await runCompose(
 				composeArgs(cfg, acct8, ["up", "-d", "--wait"]),
-				composeEnv(previousSha, tenant),
+				composeEnv(previousSha, stack),
 			);
 		} else {
 			logger.warn("workload.upgrade.rollback_skipped_no_previous_sha", {
@@ -270,6 +273,7 @@ async function upgradeTenant(
 		return "failed";
 	}
 
+	await removeRetiredWebhookService(cfg, runCompose, acct8, targetSha, stack);
 	await recordTenantRelease(
 		cfg,
 		accountId,

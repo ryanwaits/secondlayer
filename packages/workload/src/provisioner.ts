@@ -504,20 +504,44 @@ export function projectName(acct8: string): string {
 
 /** Services every lifecycle operation addresses by name. `volume-init` is a
  *  one-shot that has already exited, so it is never stopped or pulled.
- *  `subgraph-processor` only for a tenant with subgraphs: naming a profiled
- *  service on the CLI activates it, so listing it for a webhook-only tenant
- *  would pull or start a processor it doesn't run. */
-export function tenantServices(hasSubgraphs: boolean): string[] {
-	const services = ["migrate", "api", "webhook-service"];
-	return hasSubgraphs ? [...services, "subgraph-processor"] : services;
+ *  `subgraph-processor` only for a tenant with subgraphs, `webhook-service`
+ *  only for a stack that runs webhooks: naming a profiled service on the CLI
+ *  activates it, so listing one a tenant doesn't run would pull or start it. */
+export function tenantServices(
+	stack: Pick<ComposeStack, "has_subgraphs" | "runs_webhooks">,
+): string[] {
+	return [
+		"migrate",
+		"api",
+		...(stack.runs_webhooks ? ["webhook-service"] : []),
+		...(stack.has_subgraphs ? ["subgraph-processor"] : []),
+	];
 }
 
-export type ComposeStack = Pick<TenantRow, "has_subgraphs" | "memory_profile">;
+export type ComposeStack = Pick<
+	TenantRow,
+	"has_subgraphs" | "memory_profile"
+> & { runs_webhooks: boolean };
 
-export const NEW_STACK: ComposeStack = {
-	has_subgraphs: false,
-	memory_profile: "standard",
-};
+/** The compose shape of a tenant's stack: its own row plus whether it runs
+ *  `webhook-service` (`runsWebhookService`). A tenant with no row yet is a
+ *  new, standard-size stack with no subgraphs. */
+export function composeStack(
+	cfg: SharedStackConfig,
+	accountId: string,
+	row?: Pick<TenantRow, "has_subgraphs" | "memory_profile"> | null,
+): ComposeStack {
+	return {
+		has_subgraphs: row?.has_subgraphs ?? false,
+		memory_profile: row?.memory_profile ?? "standard",
+		runs_webhooks: runsWebhookService(cfg, accountId),
+	};
+}
+
+/** Every profile on: `down` must remove whatever the stack ever ran. */
+function everyService(stack: ComposeStack): ComposeStack {
+	return { ...stack, has_subgraphs: true, runs_webhooks: true };
+}
 
 export function composeEnv(
 	imageTag: string,
@@ -526,13 +550,52 @@ export function composeEnv(
 ): Record<string, string> {
 	const memory =
 		STACK_MEMORY_LIMITS[stack.memory_profile] ?? STACK_MEMORY_LIMITS.standard;
+	const profiles = [
+		...(stack.has_subgraphs ? ["subgraphs"] : []),
+		...(stack.runs_webhooks ? ["webhooks"] : []),
+	];
 	return {
 		...base,
 		WORKLOAD_IMAGE_TAG: imageTag,
 		TENANT_PG_MEM: memory.postgres,
 		TENANT_APP_MEM: memory.app,
-		...(stack.has_subgraphs ? { COMPOSE_PROFILES: "subgraphs" } : {}),
+		...(profiles.length > 0 ? { COMPOSE_PROFILES: profiles.join(",") } : {}),
 	};
+}
+
+/** Removes a `webhook-service` container a tenant no longer runs, left over
+ *  from before the mainnet shared stack took its webhooks. `up` never touches
+ *  a service outside its active profiles, so it has to be removed by name. A
+ *  no-op when there is none. */
+export async function removeRetiredWebhookService(
+	cfg: ProvisionerConfig,
+	runCompose: RunCompose,
+	acct8: string,
+	imageTag: string,
+	stack: ComposeStack,
+): Promise<void> {
+	if (stack.runs_webhooks) return;
+	const result = await runCompose(
+		[
+			"-p",
+			projectName(acct8),
+			"-f",
+			cfg.composeFile,
+			"--env-file",
+			join(tenantDir(cfg, acct8), ".env"),
+			"rm",
+			"--stop",
+			"--force",
+			"webhook-service",
+		],
+		composeEnv(imageTag, stack),
+	);
+	if (result.code !== 0) {
+		logger.warn("workload.provisioner.webhook_service_remove_failed", {
+			acct8,
+			stderr: result.stderr.slice(0, 2000),
+		});
+	}
 }
 
 function writeSecretsToDisk(
@@ -840,7 +903,7 @@ async function provisionStack(
 			],
 			// A new tenant has no subgraphs yet: no processor until the first
 			// deploy (`processor-watch.ts` reconcile).
-			composeEnv(targetSha, NEW_STACK, env),
+			composeEnv(targetSha, composeStack(cfg, accountId), env),
 		);
 		if (result.code !== 0) {
 			logger.error("workload.provisioner.up_failed", {
@@ -1099,9 +1162,9 @@ async function stopOnce(
 				"--env-file",
 				join(dir, ".env"),
 				"stop",
-				...tenantServices(row.has_subgraphs),
+				...tenantServices(composeStack(cfg, accountId, row)),
 			],
-			composeEnv(workloadImageTag, row),
+			composeEnv(workloadImageTag, composeStack(cfg, accountId, row)),
 		);
 		if (result.code !== 0) {
 			throw new Error(
@@ -1186,13 +1249,20 @@ async function startOnce(
 			"-d",
 			"--wait",
 		],
-		composeEnv(imageSha, current),
+		composeEnv(imageSha, composeStack(cfg, accountId, current)),
 	);
 	if (result.code !== 0) {
 		throw new Error(
 			`docker compose up (restart) failed for tenant-${acct8} (exit ${result.code})`,
 		);
 	}
+	await removeRetiredWebhookService(
+		cfg,
+		runCompose,
+		acct8,
+		imageSha,
+		composeStack(cfg, accountId, current),
+	);
 	const running = await transitionTenant(cfg.db, accountId, {
 		from: ["stopped"],
 		to: "running",
@@ -1270,7 +1340,10 @@ async function destroyOnce(
 				"down",
 				"-v",
 			],
-			composeEnv(workloadImageTag, row ?? NEW_STACK),
+			composeEnv(
+				workloadImageTag,
+				everyService(composeStack(cfg, accountId, row)),
+			),
 		);
 		if (result.code !== 0) {
 			throw new Error(

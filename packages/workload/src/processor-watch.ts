@@ -43,6 +43,7 @@ import {
 	type ProvisionerConfig,
 	type RunCompose,
 	composeEnv,
+	composeStack,
 	inLane,
 	isSharedStackAccount,
 	parseEnvFile,
@@ -191,7 +192,10 @@ export function realProcessorWatchDeps(
 						join(tenantDir(cfg, tenant.acct8), ".env"),
 						...args,
 					],
-					composeEnv(tag, { ...current, has_subgraphs: true }),
+					composeEnv(tag, {
+						...composeStack(cfg, tenant.account_id, current),
+						has_subgraphs: true,
+					}),
 				);
 				if (res.code !== 0) return false;
 			}
