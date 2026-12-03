@@ -50,6 +50,7 @@ secondlayer webhooks create sbtc-deposits \
 | Read a delivery, typed | `decodeChainWebhook` | [Decode the delivery](#decode-the-delivery) |
 | Undo a fork | `chain.reorg.rollback` | [Reorg rollback](#reorg-rollback) |
 | Pick what fires | 27 `trigger.*` builders | [Triggers](#triggers) |
+| See what triggers match first | `secondlayer webhooks simulate` | [Simulate triggers](#simulate-triggers) |
 | Match print values | `where` | [Print fields](#print-fields) |
 | Try it on testnet, free | `https://api.secondlayer.tools/testnet` | [Testnet](#testnet) |
 | Re-deliver history | `sl.webhooks.replay` | [Replay](#replay) |
@@ -290,6 +291,16 @@ const triggers = [
 | `bool` | `"true"` or `"false"` |
 | buffer | `0x…` hex |
 | `(some x)` | The value of `x` |
+
+### Simulate triggers
+
+Run triggers over up to 1,000 past blocks before you create anything. You get the envelopes a webhook would have received, and nothing is sent.
+
+```bash
+secondlayer webhooks simulate --trigger '{"type":"map_set","contractId":"SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-vault-v2-01"}' --recent 100 --json
+```
+
+Hosted, it meters the rows it scans like an Index read. sBTC settlement and Runes triggers are not simulated.
 
 ### Test delivery
 

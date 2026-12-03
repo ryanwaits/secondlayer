@@ -33,6 +33,23 @@ let server: ReturnType<typeof Bun.serve>;
 let workDir: string;
 let baseUrl: string;
 const recorded: string[] = [];
+const simulateBodies: unknown[] = [];
+
+const SIMULATION = {
+	from_height: 191,
+	to_height: 200,
+	scanned_blocks: 10,
+	scanned_rows: 4,
+	matched_count: 1,
+	samples: [
+		{
+			block_height: 195,
+			tx_id: "0xtx1",
+			event_type: "chain.map_set.apply",
+			payload: { action: "apply", trigger: "map_set" },
+		},
+	],
+};
 
 beforeAll(() => {
 	server = Bun.serve({
@@ -53,6 +70,12 @@ beforeAll(() => {
 				return Response.json({
 					webhook: WEBHOOK,
 					signingSecret: "whsec_test",
+				});
+			}
+			if (url.pathname === "/v1/webhooks/simulate" && req.method === "POST") {
+				return req.json().then((body) => {
+					simulateBodies.push(body);
+					return Response.json(SIMULATION);
 				});
 			}
 			if (url.pathname === "/v1/index/events") {
@@ -166,6 +189,49 @@ describe("webhooks create --json", () => {
 			signingSecret: "whsec_test",
 			triggers: [],
 		});
+	});
+});
+
+describe("webhooks simulate --json", () => {
+	test("posts the parsed triggers and range and prints only the result", async () => {
+		const proc = await runCli([
+			"webhooks",
+			"simulate",
+			"--trigger",
+			'{"type":"map_set","contractId":"SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-vault-v2-01"}',
+			"--recent",
+			"10",
+			"--json",
+		]);
+		expect(proc.exitCode).toBe(0);
+		expect(JSON.parse(proc.stdout)).toEqual(SIMULATION);
+		expect(simulateBodies.at(-1)).toEqual({
+			triggers: [
+				{
+					type: "map_set",
+					contractId:
+						"SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-vault-v2-01",
+				},
+			],
+			recent_blocks: 10,
+		});
+	});
+
+	test("refuses --recent together with --from before calling the API", async () => {
+		const before = simulateBodies.length;
+		const proc = await runCli([
+			"webhooks",
+			"simulate",
+			"--trigger",
+			'{"type":"stx_transfer"}',
+			"--recent",
+			"10",
+			"--from",
+			"5",
+		]);
+		expect(proc.exitCode).not.toBe(0);
+		expect(proc.stderr + proc.stdout).toContain("--recent or --from/--to");
+		expect(simulateBodies.length).toBe(before);
 	});
 });
 

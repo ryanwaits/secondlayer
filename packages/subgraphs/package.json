@@ -37,6 +37,10 @@
 			"types": "./dist/runtime/emitter.d.ts",
 			"import": "./dist/runtime/emitter.js"
 		},
+		"./runtime/simulate": {
+			"types": "./dist/runtime/simulate.d.ts",
+			"import": "./dist/runtime/simulate.js"
+		},
 		"./testing": {
 			"types": "./dist/testing/index.d.ts",
 			"import": "./dist/testing/index.js"

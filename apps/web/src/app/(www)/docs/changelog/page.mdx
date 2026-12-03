@@ -26,6 +26,10 @@ The MCP server now carries 20 tools, down from 56: Index, Streams, contracts, pr
 
 ## CLI — December 2026
 
+### See what a webhook would receive before you create it
+
+`secondlayer webhooks simulate` runs your triggers over up to 1,000 past blocks with the same matcher live webhooks use, and prints the envelopes they would have delivered. Nothing is created or sent, and hosted it meters the rows it scans like an Index read. The SDK has `sl.webhooks.simulate()`, and the route is [POST /v1/webhooks/simulate](/docs/api-reference#simulate-webhook).
+
 ### `--json` on every subgraph command
 
 `subgraphs deploy`, `status`, `test`, `preview`, `create`, `reindex`, `backfill`, `stop`, `delete` and `webhooks create` print JSON on stdout with `--json`. `subgraphs test --recent 25` tests against the latest matching blocks without a block range. `webhooks test --post` no longer needs a signing secret.

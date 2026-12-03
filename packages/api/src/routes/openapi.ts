@@ -136,6 +136,7 @@ export const OPERATION_IDS: Record<string, string> = {
 	"GET /api/webhooks/{id}/dead": "listDeadWebhookEvents",
 	"POST /api/webhooks/{id}/dead/{outbox_id}/requeue": "requeueDeadWebhookEvent",
 	"POST /api/webhooks/{id}/replay": "replayWebhook",
+	"POST /v1/webhooks/simulate": "simulateWebhook",
 	"GET /api/webhooks/replays": "listRecentWebhookReplays",
 	"GET /api/webhooks/signing-key": "getWebhookSigningKey",
 	"GET /api/webhooks/{id}/replays": "listWebhookReplays",
@@ -262,6 +263,8 @@ const SCHEMA_TITLES: Record<string, string> = {
 	WebhookDeliveryDetail: "Webhook delivery detail",
 	WebhookDeadEvent: "Dead-lettered webhook event",
 	WebhookReplayResult: "Webhook replay",
+	WebhookSimulation: "Webhook simulation",
+	SimulateWebhookRequest: "Simulate webhook request",
 	WebhookReplayProgress: "Webhook replay progress",
 	WebhookReplayRanges: "Webhook replay ranges",
 	RequeueDeadRequest: "Requeue dead events request",
@@ -668,7 +671,12 @@ export const OPENAPI_SPEC = {
  *  - the credential there is a minted account key, not an instance token.
  */
 function platformSpec(): typeof OPENAPI_SPEC {
-	const KEYED_PREFIXES = ["/v1/streams", "/v1/index", "/v1/bitcoin"];
+	const KEYED_PREFIXES = [
+		"/v1/streams",
+		"/v1/index",
+		"/v1/bitcoin",
+		"/v1/webhooks",
+	];
 	const paths: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(OPENAPI_SPEC.paths)) {
 		if (isWorkloadPath(key)) continue;
@@ -696,7 +704,10 @@ function platformSpec(): typeof OPENAPI_SPEC {
 		tags: [
 			...OPENAPI_SPEC.tags.filter(
 				(tag) =>
-					!WORKLOAD_TAGS.includes(tag.name as (typeof WORKLOAD_TAGS)[number]) &&
+					(!WORKLOAD_TAGS.includes(
+						tag.name as (typeof WORKLOAD_TAGS)[number],
+					) ||
+						usedTags(paths).has(tag.name)) &&
 					tag.name !== "archive",
 			),
 			{
@@ -1777,6 +1788,15 @@ const WORKLOAD_TAGS = ["subgraphs", "deployments", "webhooks", "node"] as const;
 
 function isWorkloadPath(path: string): boolean {
 	return WORKLOAD_OPENAPI_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
+function usedTags(paths: Record<string, unknown>): Set<string> {
+	const tags = new Set<string>();
+	for (const item of Object.values(paths)) {
+		for (const op of Object.values(item as Record<string, { tags?: string[] }>))
+			for (const tag of op.tags ?? []) tags.add(tag);
+	}
+	return tags;
 }
 
 function keyedOperations(item: unknown): unknown {

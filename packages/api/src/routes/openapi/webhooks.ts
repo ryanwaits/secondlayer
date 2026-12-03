@@ -5,7 +5,15 @@ import {
 	WEBHOOK_STATUSES,
 } from "@secondlayer/shared/schemas/webhooks";
 import {
+	SIMULATE_DEFAULT_LIMIT,
+	SIMULATE_MAX_BLOCKS,
+	SIMULATE_MAX_LIMIT,
+} from "@secondlayer/shared/schemas/webhooks";
+import {
 	ERROR_400,
+	ERROR_401,
+	ERROR_429,
+	READ_SECURITY,
 	WRITE_SECURITY,
 	apiReadResponses,
 	json200,
@@ -364,6 +372,32 @@ const TRIGGER_FIELD_NAMES = [
 ];
 
 export const webhooksPaths = {
+	"/v1/webhooks/simulate": {
+		post: {
+			tags: ["webhooks"],
+			summary: "Simulate triggers on past blocks",
+			"x-nav-title": "Simulate",
+			description: `Runs chain triggers over a past block range with the same matcher live webhooks use and returns the \`chain.<type>.apply\` envelopes they would have produced. Nothing is created, written or sent. Scans at most ${SIMULATE_MAX_BLOCKS.toLocaleString("en-US")} blocks: give \`from_height\` and \`to_height\`, or \`recent_blocks\` for the newest ones (100 when neither is set). Hosted, it needs an account key and meters the rows it scans like an Index read. sBTC settlement and Runes triggers are not simulated.`,
+			security: READ_SECURITY,
+			requestBody: jsonBody({
+				$ref: "#/components/schemas/SimulateWebhookRequest",
+			}),
+			responses: {
+				"200": json200(
+					{ $ref: "#/components/schemas/WebhookSimulation" },
+					"What the triggers matched in the range",
+				),
+				"400": jsonError(
+					`${ERROR_400}. Also: a range over ${SIMULATE_MAX_BLOCKS.toLocaleString("en-US")} blocks, \`recent_blocks\` with an explicit range, or a trigger that is not simulated`,
+				),
+				"401": jsonError(ERROR_401),
+				"402": jsonError(
+					"The monthly row allowance is used and the balance is short (`insufficient_credits`)",
+				),
+				"429": jsonError(ERROR_429),
+			},
+		},
+	},
 	"/api/webhooks": {
 		get: {
 			tags: ["webhooks"],
@@ -1009,6 +1043,150 @@ export const webhooksPaths = {
 };
 
 export const webhooksSchemas = {
+	SimulateWebhookRequest: {
+		type: "object",
+		description:
+			"Triggers to run and the blocks to run them over. Without a range, the newest 100 blocks.",
+		required: ["triggers"],
+		properties: {
+			triggers: {
+				type: "array",
+				minItems: 1,
+				maxItems: 50,
+				items: { $ref: "#/components/schemas/ChainTrigger" },
+				description:
+					"1 to 50 triggers, the same shape `POST /api/webhooks` takes.",
+			},
+			from_height: {
+				type: "integer",
+				minimum: 0,
+				description: "First block, inclusive.",
+			},
+			to_height: {
+				type: "integer",
+				minimum: 0,
+				description: "Last block, inclusive. Defaults to the indexed tip.",
+			},
+			recent_blocks: {
+				type: "integer",
+				minimum: 1,
+				maximum: SIMULATE_MAX_BLOCKS,
+				description:
+					"The newest N blocks instead of a range. Not with `from_height` or `to_height`.",
+			},
+			limit: {
+				type: "integer",
+				minimum: 1,
+				maximum: SIMULATE_MAX_LIMIT,
+				default: SIMULATE_DEFAULT_LIMIT,
+				description: `Most sample envelopes to return, up to ${SIMULATE_MAX_LIMIT}. \`matched_count\` still counts every match.`,
+			},
+		},
+		example: {
+			triggers: [
+				{
+					type: "nested_contract_call",
+					contractId: "SP2XD7417HGPRTREMKF748VNEQPDRR0RMANB7X1NK.token-abtc",
+					functionName: "transfer-fixed",
+				},
+			],
+			from_height: 1508068,
+			to_height: 1508068,
+			limit: 1,
+		},
+	},
+	WebhookSimulation: {
+		type: "object",
+		description: "What a set of triggers matched over a past block range.",
+		required: [
+			"from_height",
+			"to_height",
+			"scanned_blocks",
+			"scanned_rows",
+			"matched_count",
+			"samples",
+		],
+		properties: {
+			from_height: { type: "integer", description: "First block scanned." },
+			to_height: { type: "integer", description: "Last block scanned." },
+			scanned_blocks: {
+				type: "integer",
+				description: "Canonical blocks read in the range.",
+			},
+			scanned_rows: {
+				type: "integer",
+				description:
+					"Rows of the event types the triggers read. Hosted, this is what is metered.",
+			},
+			matched_count: {
+				type: "integer",
+				description: "Envelopes the triggers would have produced.",
+			},
+			samples: {
+				type: "array",
+				description: "The first `limit` envelopes, in chain order.",
+				items: {
+					type: "object",
+					required: ["block_height", "tx_id", "event_type", "payload"],
+					properties: {
+						block_height: {
+							type: "integer",
+							description: "Block of the match.",
+						},
+						tx_id: { type: "string", description: "Transaction of the match." },
+						event_type: {
+							type: "string",
+							description:
+								"Delivered `type`, e.g. `chain.nested_contract_call.apply`.",
+						},
+						payload: {
+							type: "object",
+							description:
+								"The apply envelope a webhook receives: the `data` of a `standard-webhooks` body, and the whole `raw` body.",
+						},
+					},
+				},
+			},
+		},
+		example: {
+			from_height: 1508068,
+			to_height: 1508068,
+			scanned_blocks: 1,
+			scanned_rows: 27,
+			matched_count: 1,
+			samples: [
+				{
+					block_height: 1508068,
+					tx_id:
+						"0xe8b2ac705dcbb35d487a4efd7a0fe384bbad1d1d97ea970410ad82a3cd0d9daf",
+					event_type: "chain.nested_contract_call.apply",
+					payload: {
+						action: "apply",
+						block_height: 1508068,
+						tx_id:
+							"0xe8b2ac705dcbb35d487a4efd7a0fe384bbad1d1d97ea970410ad82a3cd0d9daf",
+						canonical: true,
+						trigger: "nested_contract_call",
+						event: {
+							tx_id:
+								"0xe8b2ac705dcbb35d487a4efd7a0fe384bbad1d1d97ea970410ad82a3cd0d9daf",
+							type: "nested_contract_call",
+							event_index: 14,
+							data: {
+								contract_identifier:
+									"SP2XD7417HGPRTREMKF748VNEQPDRR0RMANB7X1NK.token-abtc",
+								function_name: "transfer-fixed",
+								sender:
+									"SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-vault-v2-01",
+								caller:
+									"SP2VCNXGRZCBTP8E9MQ6DJPFVXRBPWBN63FE06A1M.ssl-labubu-672d3",
+							},
+						},
+					},
+				},
+			],
+		},
+	},
 	WebhookSummary: {
 		type: "object",
 		description: "A webhook as it appears in the list.",

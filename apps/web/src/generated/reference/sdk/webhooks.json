@@ -9,7 +9,7 @@
 			"description": "List one page of your webhooks, newest first.\n\n`limit` is 1 to 200 (default 50); `offset` skips that many. Use [`Webhooks.listAll`](/docs/sdk-reference/webhooks#m-listAll) to read every webhook. Each summary has the\nstatus, format, URL, last delivery and last success, and the circuit\nbreaker state (`circuitFailures`, `circuitOpenedAt`).",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
-				"line": 55
+				"line": 60
 			},
 			"rest": "GET /api/webhooks",
 			"overloads": [
@@ -39,7 +39,7 @@
 			"description": "Every webhook on the account, newest first, read 200 at a time.",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
-				"line": 65
+				"line": 70
 			},
 			"overloads": [
 				{
@@ -61,7 +61,7 @@
 			"description": "Get one webhook's full configuration.\n\nAdds the triggers, the receiver's auth (redacted to header names and whether a secret is set), the retry and timeout limits, `lastError`, and a `warning` when this instance's trigger evaluator is not running.",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
-				"line": 82
+				"line": 87
 			},
 			"rest": "GET /api/webhooks/{id}",
 			"overloads": [
@@ -91,7 +91,7 @@
 			"description": "Create a webhook that POSTs chain events to your URL.\n\nTakes a `name`, a `url`, and `triggers` built with `trigger.*`; each trigger is validated before anything is provisioned, and an invalid one is a 400. The signing secret comes back once in `signingSecret`, so store it. A webhook starts at the chain tip and never backfills: use `replay` for history. Hosted accounts cap `maxRetries` at 7 and `timeoutMs` at 30000.",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
-				"line": 91
+				"line": 96
 			},
 			"rest": "POST /api/webhooks",
 			"overloads": [
@@ -126,7 +126,7 @@
 			"description": "Change a webhook's name, URL, format, auth, or delivery limits.\n\nSend only the fields to change: `name`, `url`, `format`, `authConfig`, `maxRetries`, `timeoutMs`, `concurrency`. Triggers are not part of an update. Resolves to the updated webhook.",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
-				"line": 100
+				"line": 105
 			},
 			"rest": "PATCH /api/webhooks/{id}",
 			"overloads": [
@@ -162,7 +162,7 @@
 			"description": "Stop deliveries without deleting the webhook.\n\nResolves to the updated webhook. `resume` turns it back on.",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
-				"line": 116
+				"line": 121
 			},
 			"rest": "POST /api/webhooks/{id}/pause",
 			"overloads": [
@@ -192,7 +192,7 @@
 			"description": "Start delivering again after a pause.\n\nAlso clears a circuit-breaker pause, which happens after 20 straight failed deliveries. Resolves to the updated webhook.",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
-				"line": 128
+				"line": 133
 			},
 			"rest": "POST /api/webhooks/{id}/resume",
 			"overloads": [
@@ -222,7 +222,7 @@
 			"description": "Delete a webhook.\n\nResolves to `{ ok: true }`. Throws a 404 when the webhook does not exist.",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
-				"line": 140
+				"line": 145
 			},
 			"rest": "DELETE /api/webhooks/{id}",
 			"overloads": [
@@ -252,7 +252,7 @@
 			"description": "Issue a new signing secret.\n\nThe new secret comes back once in `signingSecret`. Update the receiver that calls `verifyWebhookSignature` with it: deliveries are signed with the new secret from now on.",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
-				"line": 149
+				"line": 154
 			},
 			"rest": "POST /api/webhooks/{id}/rotate-secret",
 			"overloads": [
@@ -282,7 +282,7 @@
 			"description": "Send a one-off test delivery to a webhook's URL.\n\nBuilt for the webhook's format and SSRF-guarded. Logged as a delivery\nrow, visible via `deliveries`.",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
-				"line": 160
+				"line": 165
 			},
 			"rest": "POST /api/webhooks/{id}/test",
 			"overloads": [
@@ -312,7 +312,7 @@
 			"description": "One page of delivery attempts, newest first, up to 100.\n\nPass `next_cursor` back as `cursor` for the next page. Narrow by\ndispatch window (`from`/`to`, ISO timestamps, at most 31 days), by\ntransaction (`txId`) or by block height (`fromHeight`/`toHeight`);\n`total` counts every attempt that matches. Attempts are kept 30 days.",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
-				"line": 173
+				"line": 178
 			},
 			"rest": "GET /api/webhooks/{id}/deliveries",
 			"overloads": [
@@ -348,7 +348,7 @@
 			"description": "Get a webhook's hourly delivery counts for the last 7 days.\n\nEach hour has delivered, waiting, and gave-up counts, plus the current\nqueue depth, failed attempts per hour, the usual band, and 30 daily\ntotals. This is the events chart on the detail page. `{ days: 30 }` is\naccepted for older servers, which only send the daily totals when asked.",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
-				"line": 197
+				"line": 202
 			},
 			"rest": "GET /api/webhooks/{id}/activity",
 			"overloads": [
@@ -384,7 +384,7 @@
 			"description": "Get one delivery attempt with its payload and response.\n\nIncludes the outbox context (payload, response headers). This is the\ndelivery card on the detail page.",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
-				"line": 208
+				"line": 213
 			},
 			"rest": "GET /api/webhooks/{id}/deliveries/{deliveryId}",
 			"overloads": [
@@ -420,7 +420,7 @@
 			"description": "Re-deliver historical events over an existing webhook.\n\nPass `fromBlock` and `toBlock`; the range is capped at 100,000 blocks. A replay is historical only and never moves the live cursor. It is idempotent: the same range twice is a no-op, so pass any string as `force` to re-deliver it. Replays carry `is_replay` and use the standard `chain.{type}.apply` envelope. Resolves to `replayId`, `enqueuedCount`, and `scannedCount`. A second replay while one is running is a 409. `sbtc_withdrawal_swept_confirmed` is forward-only and never replayed. Hosted accounts get 5 replays an hour.",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
-				"line": 223
+				"line": 228
 			},
 			"rest": "POST /api/webhooks/{id}/replay",
 			"overloads": [
@@ -455,13 +455,43 @@
 			]
 		},
 		{
+			"id": "simulate",
+			"path": "sl.webhooks.simulate",
+			"summary": "Run triggers over past blocks and see what a webhook would have received.",
+			"description": "Run triggers over past blocks and see what a webhook would have received.\n\nUses the live matcher and returns `chain.{type}.apply` envelopes as `samples` (up to `limit`, max 50) with `matched_count`. Pass `from_height` and `to_height`, or `recent_blocks`; the span is capped at 1,000 blocks and defaults to the newest 100. Nothing is created or sent. Hosted, it meters the rows it scans like an Index read. sBTC settlement and Runes triggers are refused.",
+			"source": {
+				"file": "packages/sdk/src/webhooks/client.ts",
+				"line": 244
+			},
+			"rest": "POST /v1/webhooks/simulate",
+			"overloads": [
+				{
+					"label": "",
+					"description": "",
+					"params": [
+						{
+							"name": "input",
+							"type": "SimulateWebhookRequest",
+							"required": true,
+							"description": ""
+						}
+					],
+					"returns": {
+						"type": "Promise<SimulateWebhookResult>",
+						"description": ""
+					}
+				}
+			],
+			"examples": []
+		},
+		{
 			"id": "dead",
 			"path": "sl.webhooks.dead",
 			"summary": "List the events a webhook gave up delivering.",
 			"description": "List the events a webhook gave up delivering.\n\nReturns up to 100 dead-lettered events, newest failure first. Each row's `id` is what `requeue` takes.",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
-				"line": 239
+				"line": 259
 			},
 			"rest": "GET /api/webhooks/{id}/dead",
 			"overloads": [
@@ -491,7 +521,7 @@
 			"description": "Push one dead-lettered event back onto the delivery queue. `outboxId` is\nthe `id` of a row from `dead`.",
 			"source": {
 				"file": "packages/sdk/src/webhooks/client.ts",
-				"line": 248
+				"line": 268
 			},
 			"rest": "POST /api/webhooks/{id}/dead/{outboxId}/requeue",
 			"overloads": [
@@ -522,6 +552,60 @@
 		}
 	],
 	"types": [
+		{
+			"name": "ChainApplyEnvelope",
+			"summary": "Delivered when a matched chain event lands in a canonical block (`event_type: \"chain.<trigger>.apply\"`).",
+			"fields": [
+				{
+					"name": "action",
+					"type": "\"apply\"",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "block_hash",
+					"type": "string",
+					"required": true,
+					"description": "Canonical block hash this delivery is anchored to."
+				},
+				{
+					"name": "block_height",
+					"type": "number",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "block_time",
+					"type": "string | null",
+					"required": true,
+					"description": "When the block was produced (ISO 8601), or null when the source didn't record it. Lets a consumer\ntimestamp the event without a second read."
+				},
+				{
+					"name": "tx_id",
+					"type": "string",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "canonical",
+					"type": "true",
+					"required": true,
+					"description": "Always true — only canonical applies are delivered."
+				},
+				{
+					"name": "trigger",
+					"type": "\"stx_transfer\" | \"stx_mint\" | \"stx_burn\" | \"stx_lock\" | \"ft_transfer\" | \"ft_mint\" | \"ft_burn\" | \"nft_transfer\" | \"nft_mint\" | \"nft_burn\" | \"nested_contract_call\" | \"var_set\" | \"map_set\" | \"map_insert\" | \"map_delete\" | \"contract_call\" | \"rune_etch\" | \"rune_mint\" | \"rune_transfer\" | \"rune_burn\" | \"contract_deploy\" | \"print_event\" | \"sbtc_deposit\" | \"sbtc_withdrawal_create\" | \"sbtc_withdrawal_accept\" | \"sbtc_withdrawal_reject\" | \"sbtc_withdrawal_swept_confirmed\"",
+					"required": true,
+					"description": "The chain-trigger type that matched."
+				},
+				{
+					"name": "event",
+					"type": "Record<string, unknown> | SbtcDepositEvent | SbtcWithdrawalEvent | SbtcWithdrawalSweptConfirmedEvent",
+					"required": true,
+					"description": ""
+				}
+			]
+		},
 		{
 			"name": "ChainTrigger",
 			"summary": "JSON mirror of the subgraph runtime's `SubgraphFilter` union.",
@@ -839,6 +923,264 @@
 				{
 					"name": "signingSecret",
 					"type": "string",
+					"required": true,
+					"description": ""
+				}
+			]
+		},
+		{
+			"name": "SbtcDepositEvent",
+			"summary": "Payload for `sbtc_deposit` (topic: completed-deposit).",
+			"fields": [
+				{
+					"name": "topic",
+					"type": "\"completed-deposit\"",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "recipient",
+					"type": "string | null",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "amount",
+					"type": "string",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "bitcoin_txid",
+					"type": "string | null",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "block_height",
+					"type": "number",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "tx_id",
+					"type": "string",
+					"required": true,
+					"description": ""
+				}
+			]
+		},
+		{
+			"name": "SbtcWithdrawalEvent",
+			"summary": "Payload for `sbtc_withdrawal_create`, `sbtc_withdrawal_accept`, `sbtc_withdrawal_reject` — the on-Stacks lifecycle events.",
+			"fields": [
+				{
+					"name": "topic",
+					"type": "\"withdrawal-create\" | \"withdrawal-accept\" | \"withdrawal-reject\"",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "request_id",
+					"type": "number",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "sender",
+					"type": "string | null",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "amount",
+					"type": "string | null",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "sweep_txid",
+					"type": "string | null",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "settlement_confirmed",
+					"type": "false",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "block_height",
+					"type": "number",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "tx_id",
+					"type": "string",
+					"required": true,
+					"description": ""
+				}
+			]
+		},
+		{
+			"name": "SbtcWithdrawalSweptConfirmedEvent",
+			"summary": "Payload for `sbtc_withdrawal_swept_confirmed` — fired once when a peg-out's committed BTC sweep crosses the confirmation threshold on Bitcoin.",
+			"fields": [
+				{
+					"name": "topic",
+					"type": "\"withdrawal-swept-confirmed\"",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "request_id",
+					"type": "number",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "sweep_txid",
+					"type": "string",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "btc_confirmations",
+					"type": "number",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "btc_block_height",
+					"type": "number | null",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "confirmed_at",
+					"type": "string | null",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "amount",
+					"type": "string | null",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "sender",
+					"type": "string | null",
+					"required": true,
+					"description": ""
+				}
+			]
+		},
+		{
+			"name": "SimulateWebhookRequest",
+			"summary": "Body of `POST /v1/webhooks/simulate`: a range, or the newest `recent_blocks`.",
+			"fields": [
+				{
+					"name": "triggers",
+					"type": "ChainTrigger[]",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "from_height",
+					"type": "number",
+					"required": false,
+					"description": ""
+				},
+				{
+					"name": "to_height",
+					"type": "number",
+					"required": false,
+					"description": ""
+				},
+				{
+					"name": "recent_blocks",
+					"type": "number",
+					"required": false,
+					"description": ""
+				},
+				{
+					"name": "limit",
+					"type": "number",
+					"required": false,
+					"description": ""
+				}
+			]
+		},
+		{
+			"name": "SimulateWebhookResult",
+			"summary": "",
+			"fields": [
+				{
+					"name": "from_height",
+					"type": "number",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "to_height",
+					"type": "number",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "scanned_blocks",
+					"type": "number",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "scanned_rows",
+					"type": "number",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "matched_count",
+					"type": "number",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "samples",
+					"type": "SimulateWebhookSample[]",
+					"required": true,
+					"description": ""
+				}
+			]
+		},
+		{
+			"name": "SimulateWebhookSample",
+			"summary": "One envelope a webhook with these triggers would have received.",
+			"fields": [
+				{
+					"name": "block_height",
+					"type": "number",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "tx_id",
+					"type": "string",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "event_type",
+					"type": "string",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "payload",
+					"type": "ChainApplyEnvelope",
 					"required": true,
 					"description": ""
 				}

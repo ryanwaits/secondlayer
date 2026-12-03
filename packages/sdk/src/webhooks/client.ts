@@ -6,6 +6,8 @@ import type {
 	DeliveriesQuery,
 	ReplayResult,
 	RotateSecretResponse,
+	SimulateWebhookRequest,
+	SimulateWebhookResult,
 	UpdateWebhookRequest,
 	WebhookActivity,
 	WebhookDeliveryDetail,
@@ -26,6 +28,9 @@ export type {
 	DeliveryRow,
 	ReplayResult,
 	RotateSecretResponse,
+	SimulateWebhookRequest,
+	SimulateWebhookResult,
+	SimulateWebhookSample,
 	WebhookActivity,
 	WebhookActivityHour,
 	WebhookAuth,
@@ -228,6 +233,21 @@ export class Webhooks extends BaseClient {
 			"POST",
 			`/api/webhooks/${seg(id)}/replay`,
 			range,
+		);
+	}
+
+	/**
+	 * Run triggers over past blocks and see what a webhook would have received.
+	 *
+	 * Uses the live matcher and returns `chain.{type}.apply` envelopes as `samples` (up to `limit`, max 50) with `matched_count`. Pass `from_height` and `to_height`, or `recent_blocks`; the span is capped at 1,000 blocks and defaults to the newest 100. Nothing is created or sent. Hosted, it meters the rows it scans like an Index read. sBTC settlement and Runes triggers are refused.
+	 */
+	async simulate(
+		input: SimulateWebhookRequest,
+	): Promise<SimulateWebhookResult> {
+		return this.request<SimulateWebhookResult>(
+			"POST",
+			"/v1/webhooks/simulate",
+			input,
 		);
 	}
 

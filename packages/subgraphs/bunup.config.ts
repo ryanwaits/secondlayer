@@ -12,6 +12,7 @@ const config: DefineConfigItem = defineConfig({
 		"src/schema/index.ts",
 		"src/runtime/replay.ts",
 		"src/runtime/emitter.ts",
+		"src/runtime/simulate.ts",
 		"src/testing/index.ts",
 		"src/verify/index.ts",
 		"src/bundler/index.ts",

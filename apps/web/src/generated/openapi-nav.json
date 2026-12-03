@@ -644,6 +644,10 @@
 		"tag": "webhooks",
 		"objects": [
 			{
+				"anchor": "webhook-simulation-object",
+				"title": "The Webhook simulation object"
+			},
+			{
 				"anchor": "webhook-summary-object",
 				"title": "The Webhook summary object"
 			},
@@ -685,6 +689,11 @@
 			}
 		],
 		"endpoints": [
+			{
+				"anchor": "simulate-webhook",
+				"method": "POST",
+				"title": "Simulate triggers on past blocks"
+			},
 			{
 				"anchor": "list-webhooks",
 				"method": "GET",

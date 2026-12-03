@@ -9,6 +9,8 @@ import { sign } from "@secondlayer/shared/crypto/standard-webhooks";
 import type {
 	DeadRow,
 	DeliveryRow,
+	SimulateWebhookRequest,
+	SimulateWebhookResult,
 	UpdateWebhookRequest,
 	WebhookDetail,
 	WebhookSummary,
@@ -28,8 +30,12 @@ import {
 	yellow,
 } from "../lib/output.ts";
 import { assertInstanceOrAccountKey } from "../lib/resolve-auth.ts";
-import { addWebhooksCreateCommand } from "./create.ts";
-import { buildWebhookAuthConfig, getWebhookClient } from "./create.ts";
+import {
+	addWebhooksCreateCommand,
+	buildWebhookAuthConfig,
+	getWebhookClient,
+	parseTriggersInput,
+} from "./create.ts";
 
 interface CommonOptions {
 	json?: boolean;
@@ -50,6 +56,15 @@ interface TestOptions extends CommonOptions {
 	signingSecret?: string;
 	post?: boolean;
 	local?: boolean;
+}
+
+export interface SimulateOptions extends CommonOptions {
+	trigger?: string[];
+	triggersFile?: string;
+	from?: string;
+	to?: string;
+	recent?: string;
+	limit?: string;
 }
 
 export interface ResolvedWebhook {
@@ -124,6 +139,48 @@ export async function resolveWebhookRef(
 		id: ref,
 		detail: await client.webhooks.get(ref),
 	};
+}
+
+export function buildSimulateRequest(
+	options: SimulateOptions,
+): SimulateWebhookRequest {
+	const triggers = parseTriggersInput(options);
+	const recent = parseIntegerOption(options.recent, "--recent", 1);
+	const from = parseIntegerOption(options.from, "--from", 0);
+	const to = parseIntegerOption(options.to, "--to", 0);
+	const limit = parseIntegerOption(options.limit, "--limit", 1);
+	if (recent !== undefined && (from !== undefined || to !== undefined)) {
+		throw new Error("Use --recent or --from/--to, not both");
+	}
+	if (from !== undefined && to !== undefined && from > to) {
+		throw new Error("--from must be <= --to");
+	}
+	return {
+		triggers,
+		...(from !== undefined ? { from_height: from } : {}),
+		...(to !== undefined ? { to_height: to } : {}),
+		...(recent !== undefined ? { recent_blocks: recent } : {}),
+		...(limit !== undefined ? { limit } : {}),
+	};
+}
+
+function printSimulation(result: SimulateWebhookResult): void {
+	info(
+		`${result.matched_count} match(es) in blocks ${result.from_height} to ${result.to_height} (${result.scanned_blocks} blocks, ${result.scanned_rows} rows scanned)`,
+	);
+	if (result.samples.length === 0) return;
+	console.log(
+		formatTable(
+			["Block", "Tx", "Event"],
+			result.samples.map((sample) => [
+				String(sample.block_height),
+				truncate(sample.tx_id, 18),
+				sample.event_type,
+			]),
+		),
+	);
+	console.log(dim("\nFirst envelope:"));
+	console.log(JSON.stringify(result.samples[0]?.payload, null, 2));
 }
 
 export function buildWebhookUpdatePatch(
@@ -717,6 +774,45 @@ Examples:
 				}
 			},
 		);
+
+	parent
+		.command("simulate")
+		.description(
+			"Run triggers over past blocks and show what a webhook would receive (nothing is created or sent)",
+		)
+		.option(
+			"--trigger <json...>",
+			"Chain trigger as JSON (repeatable), the same shape create takes",
+		)
+		.option("--triggers-file <path>", "Chain triggers as a JSON array file")
+		.option("--from <height>", "Start block height")
+		.option("--to <height>", "End block height (defaults to the tip)")
+		.option(
+			"--recent <n>",
+			"Simulate over the newest n blocks instead of --from/--to (default 100)",
+		)
+		.option("--limit <n>", "Max sample envelopes, up to 50 (default 10)")
+		.option("--json", "Output the result as JSON")
+		.addHelpText(
+			"after",
+			`
+Spans at most 1,000 blocks. Hosted, the rows it scans are metered like an Index read.
+
+Examples:
+  $ secondlayer webhooks simulate --trigger '{"type":"map_set","contractId":"SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-vault-v2-01"}' --recent 10 --json
+  $ secondlayer webhooks simulate --triggers-file triggers.json --from 1508000 --to 1508100`,
+		)
+		.action(async (options: SimulateOptions) => {
+			try {
+				const request = buildSimulateRequest(options);
+				const client = await getWebhookClient();
+				const result = await client.webhooks.simulate(request);
+				if (options.json) printJson(result);
+				else printSimulation(result);
+			} catch (err) {
+				handleApiError(err, "simulate webhook triggers");
+			}
+		});
 
 	parent
 		.command("doctor <idOrName>")

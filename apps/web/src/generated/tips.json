@@ -547,6 +547,46 @@
 			"route": "/docs/sdk",
 			"anchor": "t-index-CanonicalWalkParams"
 		},
+		"ChainApplyEnvelope": {
+			"kind": "type",
+			"summary": "Delivered when a matched chain event lands in a canonical block (event_type: \"chain.<trigger>.apply\").",
+			"fields": [
+				{
+					"name": "action",
+					"type": "\"apply\""
+				},
+				{
+					"name": "block_hash",
+					"type": "string"
+				},
+				{
+					"name": "block_height",
+					"type": "number"
+				},
+				{
+					"name": "block_time",
+					"type": "string | null"
+				},
+				{
+					"name": "tx_id",
+					"type": "string"
+				},
+				{
+					"name": "canonical",
+					"type": "true"
+				},
+				{
+					"name": "trigger",
+					"type": "…"
+				},
+				{
+					"name": "event",
+					"type": "…"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-ChainApplyEnvelope"
+		},
 		"ChainTrigger": {
 			"kind": "type",
 			"summary": "JSON mirror of the subgraph runtime's SubgraphFilter union.",
@@ -4500,6 +4540,38 @@
 			"route": "/docs/sdk",
 			"anchor": "t-index-SbtcDepositEnvelope"
 		},
+		"SbtcDepositEvent": {
+			"kind": "type",
+			"summary": "Payload for sbtc_deposit (topic: completed-deposit).",
+			"fields": [
+				{
+					"name": "topic",
+					"type": "\"completed-deposit\""
+				},
+				{
+					"name": "recipient",
+					"type": "string | null"
+				},
+				{
+					"name": "amount",
+					"type": "string"
+				},
+				{
+					"name": "bitcoin_txid",
+					"type": "string | null"
+				},
+				{
+					"name": "block_height",
+					"type": "number"
+				},
+				{
+					"name": "tx_id",
+					"type": "string"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-SbtcDepositEvent"
+		},
 		"SbtcDepositFields": {
 			"kind": "type",
 			"summary": "A deposit row narrowed to the requested columns plus the always-present ones.",
@@ -4849,6 +4921,46 @@
 			"route": "/docs/sdk",
 			"anchor": "t-index-SbtcWithdrawalEnvelope"
 		},
+		"SbtcWithdrawalEvent": {
+			"kind": "type",
+			"summary": "Payload for sbtc_withdrawal_create, sbtc_withdrawal_accept, sbtc_withdrawal_reject — the on-Stacks lifecycle events.",
+			"fields": [
+				{
+					"name": "topic",
+					"type": "…"
+				},
+				{
+					"name": "request_id",
+					"type": "number"
+				},
+				{
+					"name": "sender",
+					"type": "string | null"
+				},
+				{
+					"name": "amount",
+					"type": "string | null"
+				},
+				{
+					"name": "sweep_txid",
+					"type": "string | null"
+				},
+				{
+					"name": "settlement_confirmed",
+					"type": "false"
+				},
+				{
+					"name": "block_height",
+					"type": "number"
+				},
+				{
+					"name": "tx_id",
+					"type": "string"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-SbtcWithdrawalEvent"
+		},
 		"SbtcWithdrawalFields": {
 			"kind": "type",
 			"summary": "A SbtcWithdrawal row narrowed to the requested columns plus the always-present ones.",
@@ -4975,6 +5087,46 @@
 			"route": "/docs/sdk",
 			"anchor": "t-index-SbtcWithdrawalsWalkParams"
 		},
+		"SbtcWithdrawalSweptConfirmedEvent": {
+			"kind": "type",
+			"summary": "Payload for sbtc_withdrawal_swept_confirmed — fired once when a peg-out's committed BTC sweep crosses the confirmation threshold on Bitcoin.",
+			"fields": [
+				{
+					"name": "topic",
+					"type": "\"withdrawal-swept-confirmed\""
+				},
+				{
+					"name": "request_id",
+					"type": "number"
+				},
+				{
+					"name": "sweep_txid",
+					"type": "string"
+				},
+				{
+					"name": "btc_confirmations",
+					"type": "number"
+				},
+				{
+					"name": "btc_block_height",
+					"type": "number | null"
+				},
+				{
+					"name": "confirmed_at",
+					"type": "string | null"
+				},
+				{
+					"name": "amount",
+					"type": "string | null"
+				},
+				{
+					"name": "sender",
+					"type": "string | null"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-SbtcWithdrawalSweptConfirmedEvent"
+		},
 		"SecondLayer.batch": {
 			"kind": "method",
 			"summary": "Run up to 10 public reads in one round trip (POST /v1/batch).",
@@ -5065,6 +5217,58 @@
 			"sig": "sl.archive.verify(input: ArchiveVerifyInput): Promise<ArchiveVerifyResult>",
 			"route": "/docs/sdk",
 			"anchor": "m-archive-verify"
+		},
+		"SimulateWebhookRequest": {
+			"kind": "type",
+			"summary": "Body of POST /v1/webhooks/simulate: a range, or the newest recent_blocks.",
+			"fields": [
+				{
+					"name": "triggers",
+					"type": "ChainTrigger[]"
+				},
+				{
+					"name": "from_height",
+					"type": "number"
+				},
+				{
+					"name": "to_height",
+					"type": "number"
+				},
+				{
+					"name": "recent_blocks",
+					"type": "number"
+				},
+				{
+					"name": "limit",
+					"type": "number"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-SimulateWebhookRequest"
+		},
+		"SimulateWebhookSample": {
+			"kind": "type",
+			"summary": "One envelope a webhook with these triggers would have received.",
+			"fields": [
+				{
+					"name": "block_height",
+					"type": "number"
+				},
+				{
+					"name": "tx_id",
+					"type": "string"
+				},
+				{
+					"name": "event_type",
+					"type": "string"
+				},
+				{
+					"name": "payload",
+					"type": "ChainApplyEnvelope"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-webhooks-SimulateWebhookSample"
 		},
 		"sl.archive.credits.balance": {
 			"kind": "method",
@@ -5877,6 +6081,13 @@
 			"sig": "sl.webhooks.rotateSecret(id: string): Promise<RotateSecretResponse>",
 			"route": "/docs/sdk",
 			"anchor": "m-webhooks-rotateSecret"
+		},
+		"sl.webhooks.simulate": {
+			"kind": "method",
+			"summary": "Run triggers over past blocks and see what a webhook would have received.",
+			"sig": "sl.webhooks.simulate(input: SimulateWebhookRequest): Promise<SimulateWebhookResult>",
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-simulate"
 		},
 		"sl.webhooks.test": {
 			"kind": "method",
@@ -8019,6 +8230,13 @@
 			"sig": "sl.webhooks.rotateSecret(id: string): Promise<RotateSecretResponse>",
 			"route": "/docs/sdk",
 			"anchor": "m-webhooks-rotateSecret"
+		},
+		"Webhooks.simulate": {
+			"kind": "method",
+			"summary": "Run triggers over past blocks and see what a webhook would have received.",
+			"sig": "sl.webhooks.simulate(input: SimulateWebhookRequest): Promise<SimulateWebhookResult>",
+			"route": "/docs/sdk",
+			"anchor": "m-webhooks-simulate"
 		},
 		"Webhooks.test": {
 			"kind": "method",
@@ -12530,6 +12748,16 @@
 				"summary": "Print events a handler skipped because the payload did not match the source's declared prints schema, newest first.",
 				"route": "/docs/api-reference",
 				"anchor": "list-deployment-violations"
+			}
+		},
+		{
+			"path": "/v1/webhooks/simulate",
+			"method": "POST",
+			"tip": {
+				"kind": "endpoint",
+				"summary": "Runs chain triggers over a past block range with the same matcher live webhooks use and returns the chain.<type>.apply envelopes they would have produced.",
+				"route": "/docs/api-reference",
+				"anchor": "simulate-webhook"
 			}
 		},
 		{

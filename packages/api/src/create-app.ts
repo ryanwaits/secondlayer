@@ -56,6 +56,7 @@ import streamsRouter from "./routes/streams.ts";
 import subgraphsRouter from "./routes/subgraphs.ts";
 import v1IndexRouter from "./routes/v1-index.ts";
 import v1SubgraphsRouter from "./routes/v1-subgraphs.ts";
+import v1WebhooksRouter from "./routes/v1-webhooks.ts";
 import webhooksRouter from "./routes/webhooks.ts";
 import { apiTelemetry } from "./telemetry/api.ts";
 
@@ -153,6 +154,7 @@ export function createApiApp(mode: InstanceMode): Hono {
 		app.use("/v1/index/*", logRead);
 		app.use("/v1/streams/*", logRead);
 		app.use("/v1/bitcoin/*", logRead);
+		app.use("/v1/webhooks/*", logRead);
 	}
 	app.use("/v1/*", publicCors);
 	// Self-host: the read plane is open on a loopback bind and needs the
@@ -268,6 +270,7 @@ export function createApiApp(mode: InstanceMode): Hono {
 	// Free in every mode: checking a row is never metered.
 	app.route("/v1/proofs", proofsRouter);
 	app.route("/v1/bitcoin", bitcoinRouter);
+	app.route("/v1/webhooks", v1WebhooksRouter);
 	// Subgraph reads are self-host only: hosted runs no subgraphs.
 	if (mode !== "platform") app.route("/v1/subgraphs", v1SubgraphsRouter);
 	app.route("/v1/contracts", contractsRouter);

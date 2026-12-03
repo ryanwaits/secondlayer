@@ -129,12 +129,15 @@ export function chainTriggerToFilter(trigger: ChainTrigger): SubgraphFilter {
 	return filter as unknown as SubgraphFilter;
 }
 
-function triggersOf(sub: Webhook): ChainTrigger[] {
+/** The two fields the matcher reads off a webhook row. */
+export type TriggerOwner = Pick<Webhook, "id" | "triggers">;
+
+function triggersOf(sub: TriggerOwner): ChainTrigger[] {
 	return (sub.triggers ?? []) as ChainTrigger[];
 }
 
 /** Build the `matchSources` input from every active chain webhook. */
-export function buildSourcesMap(chainSubs: Webhook[]): ChainSourcesMap {
+export function buildSourcesMap(chainSubs: TriggerOwner[]): ChainSourcesMap {
 	const sources: Record<string, SubgraphFilter> = {};
 	const keyMeta = new Map<string, TriggerKeyMeta>();
 	for (const sub of chainSubs) {
@@ -153,7 +156,7 @@ export function buildSourcesMap(chainSubs: Webhook[]): ChainSourcesMap {
 }
 
 /** The Index event types the loader must fetch to satisfy all chain triggers. */
-export function referencedEventTypes(chainSubs: Webhook[]): string[] {
+export function referencedEventTypes(chainSubs: TriggerOwner[]): string[] {
 	const filterTypes = new Set<string>();
 	for (const sub of chainSubs) {
 		for (const trigger of triggersOf(sub)) {
@@ -166,7 +169,7 @@ export function referencedEventTypes(chainSubs: Webhook[]): string[] {
 const SBTC_DECODER_NAME = "decode.sbtc.v1";
 
 /** Decoder checkpoint names feeding the event types these chain subs read. */
-export function referencedDecoderNames(chainSubs: Webhook[]): string[] {
+export function referencedDecoderNames(chainSubs: TriggerOwner[]): string[] {
 	const names = decoderNamesForIndexEventTypes(referencedEventTypes(chainSubs));
 	const readsSbtcEvents = chainSubs.some((sub) =>
 		triggersOf(sub).some((t) => t.type in SBTC_TRIGGER_TO_TOPIC),
@@ -184,14 +187,14 @@ export function referencedDecoderNames(chainSubs: Webhook[]): string[] {
  * range. Mirrors `needsTransactionData` in block-source.ts for subgraphs —
  * same rule, chain-webhook triggers instead of subgraph source filters.
  */
-export function chainSubsNeedTransactions(chainSubs: Webhook[]): boolean {
+export function chainSubsNeedTransactions(chainSubs: TriggerOwner[]): boolean {
 	return chainSubs.some((sub) =>
 		triggersOf(sub).some((trigger) => TX_LEVEL_TRIGGER_TYPES.has(trigger.type)),
 	);
 }
 
 /** Distinct traits referenced across all chain triggers. */
-export function referencedTraits(chainSubs: Webhook[]): string[] {
+export function referencedTraits(chainSubs: TriggerOwner[]): string[] {
 	const traits = new Set<string>();
 	for (const sub of chainSubs) {
 		for (const trigger of triggersOf(sub)) {
@@ -222,7 +225,7 @@ function readerFor(opts?: {
  * reads `db` — see `ChainDataReader`.
  */
 export async function buildTraitContracts(
-	chainSubs: Webhook[],
+	chainSubs: TriggerOwner[],
 	asOfBlock: number,
 	opts?: { sourceDb?: Kysely<Database>; reader?: ChainDataReader },
 ): Promise<TraitContracts> {
@@ -348,15 +351,14 @@ function applyRow(
  * The `(webhook_id, dedup_key)` unique constraint makes re-processing a
  * block idempotent, so the emitter never double-delivers. Returns rows written.
  */
-export async function emitChainOutbox(
-	db: Kysely<Database>,
+export function chainApplyRows(
 	matches: MatchedTx[],
 	keyMeta: Map<string, TriggerKeyMeta>,
 	blockHeight: number,
 	blockHash: string,
 	blockTime?: Date,
 	opts?: { replayId?: string },
-): Promise<number> {
+): InsertWebhookOutbox[] {
 	const replayId = opts?.replayId;
 	const rows: InsertWebhookOutbox[] = [];
 	for (const match of matches) {
@@ -407,6 +409,26 @@ export async function emitChainOutbox(
 			}
 		}
 	}
+	return rows;
+}
+
+export async function emitChainOutbox(
+	db: Kysely<Database>,
+	matches: MatchedTx[],
+	keyMeta: Map<string, TriggerKeyMeta>,
+	blockHeight: number,
+	blockHash: string,
+	blockTime?: Date,
+	opts?: { replayId?: string },
+): Promise<number> {
+	const rows = chainApplyRows(
+		matches,
+		keyMeta,
+		blockHeight,
+		blockHash,
+		blockTime,
+		opts,
+	);
 	if (rows.length === 0) return 0;
 	// Net-inserted (not built) so callers count genuinely new deliveries — a
 	// re-processed block or a re-run replay returns 0.
@@ -418,13 +440,13 @@ export async function emitChainOutbox(
 	return Number(result.numInsertedOrUpdatedRows ?? 0);
 }
 
-function sbtcSubsOf(chainSubs: Webhook[]): Webhook[] {
+function sbtcSubsOf<T extends TriggerOwner>(chainSubs: T[]): T[] {
 	return chainSubs.filter((sub) =>
 		triggersOf(sub).some((t) => isSbtcTriggerType(t.type)),
 	);
 }
 
-function sbtcTopicsOf(sbtcSubs: Webhook[]): SbtcEventTopic[] {
+function sbtcTopicsOf(sbtcSubs: TriggerOwner[]): SbtcEventTopic[] {
 	const topics = new Set<SbtcEventTopic>();
 	for (const sub of sbtcSubs) {
 		for (const trigger of triggersOf(sub)) {
@@ -442,7 +464,7 @@ function sbtcTopicsOf(sbtcSubs: Webhook[]): SbtcEventTopic[] {
  * stops with its cursor before the batch instead of skipping deliveries.
  */
 export async function loadSbtcEventsForRange(
-	chainSubs: Webhook[],
+	chainSubs: TriggerOwner[],
 	fromHeight: number,
 	toHeight: number,
 	opts?: { sourceDb?: Kysely<Database>; reader?: ChainDataReader },
@@ -602,10 +624,36 @@ export async function emitSbtcOutbox(
 		[];
 	if (sbtcRows.length === 0) return 0;
 
+	const outboxRows = sbtcApplyRows(
+		sbtcSubs,
+		blockHeight,
+		blockHash,
+		sbtcRows,
+		blockTime,
+		opts,
+	);
+	if (outboxRows.length === 0) return 0;
+	const result = await db
+		.insertInto("webhook_outbox")
+		.values(outboxRows)
+		.onConflict((oc) => oc.columns(["webhook_id", "dedup_key"]).doNothing())
+		.executeTakeFirst();
+	return Number(result.numInsertedOrUpdatedRows ?? 0);
+}
+
+/** The apply rows one block's sBTC rows produce for these webhooks' sBTC triggers. */
+export function sbtcApplyRows(
+	chainSubs: TriggerOwner[],
+	blockHeight: number,
+	blockHash: string,
+	sbtcRows: SbtcEventRow[],
+	blockTime?: Date,
+	opts?: { replayId?: string },
+): InsertWebhookOutbox[] {
 	const replayId = opts?.replayId;
 	const outboxRows: InsertWebhookOutbox[] = [];
 
-	for (const sub of sbtcSubs) {
+	for (const sub of sbtcSubsOf(chainSubs)) {
 		triggersOf(sub).forEach((trigger, triggerIndex) => {
 			if (!isSbtcTriggerType(trigger.type)) return;
 			const meta: TriggerKeyMeta = {
@@ -631,14 +679,7 @@ export async function emitSbtcOutbox(
 			}
 		});
 	}
-
-	if (outboxRows.length === 0) return 0;
-	const result = await db
-		.insertInto("webhook_outbox")
-		.values(outboxRows)
-		.onConflict((oc) => oc.columns(["webhook_id", "dedup_key"]).doNothing())
-		.executeTakeFirst();
-	return Number(result.numInsertedOrUpdatedRows ?? 0);
+	return outboxRows;
 }
 
 /**

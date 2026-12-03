@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizeBtcTxid } from "../btc-txid";
+import type { ChainApplyEnvelope } from "../webhooks/chain-envelopes";
 import type { WebhookHealth, WebhookPauseReason } from "../webhooks/health";
 
 export {
@@ -421,6 +422,41 @@ export const ReplayWebhookRequestSchema: z.ZodType<ReplayWebhookRequest> = z
 		path: ["toBlock"],
 	});
 
+/** Widest block range one `POST /v1/webhooks/simulate` scans. */
+export const SIMULATE_MAX_BLOCKS = 1_000;
+/** Most sample envelopes one simulation returns. */
+export const SIMULATE_MAX_LIMIT = 50;
+export const SIMULATE_DEFAULT_LIMIT = 10;
+
+export const SimulateWebhookRequestSchema: z.ZodType<SimulateWebhookRequest> = z
+	.object({
+		triggers: ChainTriggersSchema,
+		from_height: z.number().int().nonnegative().optional(),
+		to_height: z.number().int().nonnegative().optional(),
+		recent_blocks: z.number().int().min(1).max(SIMULATE_MAX_BLOCKS).optional(),
+		limit: z.number().int().min(1).max(SIMULATE_MAX_LIMIT).optional(),
+	})
+	.strict()
+	.refine(
+		(value) =>
+			value.recent_blocks === undefined ||
+			(value.from_height === undefined && value.to_height === undefined),
+		{
+			message: "recent_blocks cannot be combined with from_height or to_height",
+			path: ["recent_blocks"],
+		},
+	)
+	.refine(
+		(value) =>
+			value.from_height === undefined ||
+			value.to_height === undefined ||
+			value.from_height <= value.to_height,
+		{
+			message: "from_height must be less than or equal to to_height",
+			path: ["to_height"],
+		},
+	);
+
 export const RequeueDeadRequestSchema: z.ZodType<RequeueDeadRequest> = z.object(
 	{
 		replayId: z
@@ -745,6 +781,32 @@ export interface ReplayWebhookRequest {
 }
 
 export type ParsedReplayWebhookRequest = ReplayWebhookRequest;
+
+/** Body of `POST /v1/webhooks/simulate`: a range, or the newest `recent_blocks`. */
+export interface SimulateWebhookRequest {
+	triggers: ChainTrigger[];
+	from_height?: number;
+	to_height?: number;
+	recent_blocks?: number;
+	limit?: number;
+}
+
+/** One envelope a webhook with these triggers would have received. */
+export interface SimulateWebhookSample {
+	block_height: number;
+	tx_id: string;
+	event_type: string;
+	payload: ChainApplyEnvelope;
+}
+
+export interface SimulateWebhookResult {
+	from_height: number;
+	to_height: number;
+	scanned_blocks: number;
+	scanned_rows: number;
+	matched_count: number;
+	samples: SimulateWebhookSample[];
+}
 
 /** Body of `POST /:id/dead/requeue`. Both fields narrow which dead rows requeue. */
 export interface RequeueDeadRequest {
