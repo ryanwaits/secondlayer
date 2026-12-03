@@ -324,9 +324,8 @@ export function WebhooksListBody({
 			{rows === null && notice === null ? <WebhooksListSkeleton /> : null}
 
 			{rows === null && notice?.kind === "starting" ? (
-				<Notice tone="wait" title="Starting your hosted stack">
-					Your account gets its own hosted stack the first time you use
-					webhooks. This takes about 30 seconds.
+				<Notice tone="wait" title="Starting webhooks">
+					This takes about 30 seconds.
 				</Notice>
 			) : null}
 

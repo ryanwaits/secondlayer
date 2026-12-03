@@ -773,7 +773,7 @@ export function WebhookDetailSection({
 					<div>
 						<p className="wh-notice-t">
 							<span className="wh-spin" aria-hidden="true" />
-							Starting your hosted stack
+							Starting webhooks
 						</p>
 						<p className="wh-notice-l">
 							This takes about 30 seconds. Hang tight.

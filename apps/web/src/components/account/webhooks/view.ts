@@ -294,9 +294,9 @@ export function describeFailure(
 	if (res.kind === "rate_limited") {
 		return `Too many requests. Try again in ${res.retryAfter}s.`;
 	}
-	if (res.kind === "starting") return "Your hosted stack is still starting.";
+	if (res.kind === "starting") return "Webhooks are still starting.";
 	if (res.kind === "no_credits") return "Add credits to do that.";
-	if (res.kind === "asleep") return "Your hosted stack is asleep.";
+	if (res.kind === "asleep") return "Webhooks are asleep.";
 	if (res.kind === "not_found") return "That webhook wasn't found.";
 	return res.message;
 }
