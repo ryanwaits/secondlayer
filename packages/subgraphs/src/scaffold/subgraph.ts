@@ -1,7 +1,7 @@
 import { normalizeAbi } from "@secondlayer/stacks/clarity";
 import { escapeJs, key, propAccess, str } from "./escape.ts";
 
-type AbiType = string | Record<string, unknown>;
+type AbiType = string | object;
 
 interface AbiFunction {
 	name: string;

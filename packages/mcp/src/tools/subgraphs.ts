@@ -1,5 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { bundleSubgraphCode } from "@secondlayer/bundler";
+import { bundleSubgraphCode } from "@secondlayer/subgraphs/bundler";
 import {
 	SourceReadError,
 	type SubgraphTestSource,

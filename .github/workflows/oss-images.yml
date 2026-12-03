@@ -78,9 +78,7 @@ jobs:
               packages/stacks \
               packages/shared \
               packages/subgraphs \
-              packages/bundler \
               packages/sdk \
-              packages/scaffold \
               packages/mcp \
               packages/api \
               | git hash-object --stdin

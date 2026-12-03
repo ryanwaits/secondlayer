@@ -1,11 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import {
-	BundleSizeError,
-	bundleSubgraphCode,
-	extractSubgraphDefinition,
-	scanHandlerDeterminism,
-} from "@secondlayer/bundler";
 import { bucketHourly, getErrorMessage, logger } from "@secondlayer/shared";
 import { getDb } from "@secondlayer/shared/db";
 import type { Subgraph, SubgraphOperation } from "@secondlayer/shared/db";
@@ -42,6 +36,12 @@ import {
 import type { SubgraphSpecOptions } from "@secondlayer/shared/subgraphs/spec";
 import type { SubgraphDefinition } from "@secondlayer/subgraphs";
 import { canSparseScan, sparseProbeTargets } from "@secondlayer/subgraphs";
+import {
+	BundleSizeError,
+	bundleSubgraphCode,
+	extractSubgraphDefinition,
+	scanHandlerDeterminism,
+} from "@secondlayer/subgraphs/bundler";
 import {
 	deriveVerification,
 	isDeterminismViolation,

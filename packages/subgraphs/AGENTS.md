@@ -17,7 +17,7 @@ The file holds exactly one `defineSubgraph({ ... })` call. `name`,
 `description`, `startBlock`, `backfillMode`, `sources` and `schema` are read
 without running your code, so each must be a literal: no variables, spreads,
 computed keys or function calls. Anything else throws `SubgraphNotStaticError`
-(exported by `@secondlayer/bundler`). `handlers` are kept as source text and are
+(exported by `@secondlayer/subgraphs/bundler`). `handlers` are kept as source text and are
 not evaluated.
 
 ## 3. Accumulate with `ctx.increment`, not read-modify-write

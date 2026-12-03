@@ -1,11 +1,10 @@
+import type { AbiContract, SipStandard } from "@secondlayer/stacks/clarity";
 import {
+	generateSubgraphCode,
 	generateTokenSubgraphFromAbi,
 	generateTraitSubgraph,
-} from "@secondlayer/scaffold";
-import type { AbiContract, SipStandard } from "@secondlayer/stacks/clarity";
-import { toCamelCase } from "@secondlayer/stacks/clarity";
+} from "@secondlayer/subgraphs/scaffold";
 import { formatCode } from "../utils/format.ts";
-import { clarityTypeToSubgraphColumn } from "./clarity-to-subgraph.ts";
 
 export type ScaffoldTrait = SipStandard;
 
@@ -24,20 +23,15 @@ export interface SubgraphScaffoldInput {
 	balances?: boolean;
 }
 
-function snake(str: string): string {
-	return str.replace(/-/g, "_");
-}
-
 function wrap(
 	name: string,
 	sources: string,
 	schema: string,
 	handlers: string,
-	preamble = "",
 ): string {
 	return `
 import { defineSubgraph } from '@secondlayer/subgraphs';
-${preamble}
+
 export default defineSubgraph({
   name: '${name}',
   sources: {
@@ -51,26 +45,6 @@ ${handlers}
   }
 });
 `.trimStart();
-}
-
-/**
- * Emit the `as const` ABI the scaffolded sources reference. `as const` is what
- * makes `event.input` typed: `ContractCallPayload` reads the literal arg names
- * and Clarity types off it via `ExtractFunctionArgs`. Trimmed to the scaffolded
- * functions so the file stays readable — nothing else is needed for typing.
- */
-function abiConstant(fns: AbiContract["functions"]): string {
-	const json = JSON.stringify({ functions: fns }, null, 2)
-		.replace(/"([a-zA-Z_$][a-zA-Z0-9_$-]*)":/g, (match, key: string) =>
-			/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) ? `${key}:` : match,
-		)
-		.replace(/"/g, "'")
-		.split("\n")
-		.join("\n");
-	return `
-/** Trimmed contract ABI — \`as const\` is what types \`event.input\`. */
-const abi = ${json} as const;
-`;
 }
 
 function genericCallsScaffold(name: string, contractId: string): string {
@@ -104,39 +78,7 @@ function functionsScaffold(
 			`none of --functions [${fnNames.join(", ")}] are public functions of ${contractId}`,
 		);
 	}
-	// `abi` on the source is what makes `event.input` the named, typed,
-	// decoded arguments — without it the handler is stuck with positional
-	// `event.args[i]` and an unchecked cast.
-	const sources = fns
-		.map(
-			(f) =>
-				`    ${toCamelCase(f.name)}: { type: 'contract_call', contractId: '${contractId}', functionName: '${f.name}', abi }`,
-		)
-		.join(",\n");
-	const schema = fns
-		.map((f) => {
-			const cols = f.args
-				// biome-ignore lint/suspicious/noExplicitAny: ABI arg type is dynamic
-				.map((arg: { name: string; type: any }) => {
-					const m = clarityTypeToSubgraphColumn(arg.type);
-					return `        ${snake(arg.name)}: { type: '${m.type}'${m.nullable ? ", nullable: true" : ""} }`;
-				})
-				.join(",\n");
-			return `    ${snake(f.name)}: {\n      columns: {\n${cols || "        sender: { type: 'principal' }"}\n      }\n    }`;
-		})
-		.join(",\n");
-	const handlers = fns
-		.map((f) => {
-			const inserts = f.args
-				.map(
-					(arg: { name: string }) =>
-						`${snake(arg.name)}: event.input.${toCamelCase(arg.name)}`,
-				)
-				.join(", ");
-			return `    ${toCamelCase(f.name)}: (event, ctx) => {\n      ctx.insert('${snake(f.name)}', { ${inserts} });\n    }`;
-		})
-		.join(",\n\n");
-	return wrap(name, sources, schema, handlers, abiConstant(fns));
+	return generateSubgraphCode(contractId, fns, name);
 }
 
 /**
@@ -150,7 +92,7 @@ export async function generateSubgraphScaffold(
 	input: SubgraphScaffoldInput,
 ): Promise<string> {
 	// Trait mode — no contract; index every conforming contract. Shared with the
-	// MCP scaffold_from_trait tool via @secondlayer/scaffold so output matches.
+	// MCP scaffold_from_trait tool via @secondlayer/subgraphs/scaffold so output matches.
 	if (input.trait) {
 		return formatCode(
 			generateTraitSubgraph({

@@ -6,11 +6,9 @@
 	"workspaces": ["packages/*", "apps/*"],
 	"scripts": {
 		"prepare": "git config core.hooksPath .githooks || true",
-		"build": "bun run build:stacks && bun run build:shared && bun run build:platform && bun run build:subgraphs && bun run build:bundler && bun run build:scaffold && bun run build:sdk && bun run build:mcp && bun run build:verify && bun run build:cli",
-		"build:bundler": "bun run --filter @secondlayer/bundler build",
+		"build": "bun run build:stacks && bun run build:shared && bun run build:platform && bun run build:subgraphs && bun run build:sdk && bun run build:mcp && bun run build:verify && bun run build:cli",
 		"build:cli": "bun run --filter @secondlayer/cli build",
 		"build:mcp": "bun run --filter @secondlayer/mcp build",
-		"build:scaffold": "bun run --filter @secondlayer/scaffold build",
 		"build:sdk": "bun run --filter @secondlayer/sdk build",
 		"build:stacks": "bun run --filter @secondlayer/stacks build",
 		"build:subgraphs": "bun run --filter @secondlayer/subgraphs build",

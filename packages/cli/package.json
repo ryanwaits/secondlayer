@@ -47,8 +47,6 @@
 		"@biomejs/wasm-nodejs": "^1.9.0",
 		"@dsnp/parquetjs": "~1.8.8",
 		"@inquirer/prompts": "^8.2.0",
-		"@secondlayer/bundler": "^0.7.4",
-		"@secondlayer/scaffold": "^1.6.5",
 		"@secondlayer/sdk": "^20.5.6",
 		"@secondlayer/shared": "^22.0.0",
 		"@secondlayer/stacks": "^7.2.3",

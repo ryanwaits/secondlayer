@@ -29,7 +29,7 @@
     },
     "apps/web": {
       "name": "@secondlayer/web",
-      "version": "0.14.43",
+      "version": "0.14.45",
       "dependencies": {
         "@mdx-js/loader": "^3.1.1",
         "@mdx-js/react": "^3.1.1",
@@ -63,20 +63,19 @@
     },
     "packages/api": {
       "name": "@secondlayer/api",
-      "version": "1.64.37",
+      "version": "1.64.39",
       "dependencies": {
         "@aws-sdk/client-s3": "^3.1042.0",
         "@aws-sdk/s3-request-presigner": "3.1042.0",
         "@modelcontextprotocol/sdk": "^1.32.1",
         "@secondlayer/bitcoin": "workspace:*",
-        "@secondlayer/bundler": "^0.7.4",
-        "@secondlayer/indexer": "^1.17.18",
+        "@secondlayer/indexer": "^1.17.19",
         "@secondlayer/mcp": "workspace:*",
         "@secondlayer/platform": "workspace:*",
-        "@secondlayer/sdk": "^20.5.5",
-        "@secondlayer/shared": "^21.0.3",
+        "@secondlayer/sdk": "^20.5.6",
+        "@secondlayer/shared": "^22.0.0",
         "@secondlayer/stacks": "^7.2.3",
-        "@secondlayer/subgraphs": "^8.1.25",
+        "@secondlayer/subgraphs": "^8.2.1",
         "hono": "^4.13.19",
         "stripe": "^22.0.2",
         "zod": "^4.6.7",
@@ -101,21 +100,9 @@
         "typescript": "^5",
       },
     },
-    "packages/bundler": {
-      "name": "@secondlayer/bundler",
-      "version": "0.7.4",
-      "dependencies": {
-        "@secondlayer/subgraphs": "^8.1.17",
-        "esbuild": "^0.28.2",
-        "typescript": "^5",
-      },
-      "devDependencies": {
-        "@types/bun": "latest",
-      },
-    },
     "packages/cli": {
       "name": "@secondlayer/cli",
-      "version": "24.2.5",
+      "version": "24.3.1",
       "bin": {
         "secondlayer": "./dist/cli.js",
         "sl": "./dist/cli.js",
@@ -125,13 +112,11 @@
         "@biomejs/wasm-nodejs": "^1.9.0",
         "@dsnp/parquetjs": "~1.8.8",
         "@inquirer/prompts": "^8.2.0",
-        "@secondlayer/bundler": "^0.7.4",
-        "@secondlayer/scaffold": "^1.6.5",
-        "@secondlayer/sdk": "^20.5.5",
-        "@secondlayer/shared": "^21.0.2",
+        "@secondlayer/sdk": "^20.5.6",
+        "@secondlayer/shared": "^22.0.0",
         "@secondlayer/stacks": "^7.2.3",
-        "@secondlayer/subgraphs": "^8.1.25",
-        "@secondlayer/verify": "^0.6.7",
+        "@secondlayer/subgraphs": "^8.2.1",
+        "@secondlayer/verify": "^0.6.8",
         "esbuild": "^0.28.2",
         "smol-toml": "^1.9.1",
         "typescript": "^5",
@@ -156,12 +141,12 @@
     },
     "packages/indexer": {
       "name": "@secondlayer/indexer",
-      "version": "1.17.18",
+      "version": "1.17.19",
       "dependencies": {
         "@aws-sdk/client-s3": "^3.1042.0",
         "@aws-sdk/lib-storage": "^3.1108.0",
         "@dsnp/parquetjs": "~1.8.8",
-        "@secondlayer/shared": "^21.0.0",
+        "@secondlayer/shared": "^22.0.0",
         "@secondlayer/stacks": "^7.2.2",
       },
       "devDependencies": {
@@ -171,7 +156,7 @@
     },
     "packages/mcp": {
       "name": "@secondlayer/mcp",
-      "version": "11.8.4",
+      "version": "12.0.1",
       "bin": {
         "mcp": "./dist/bin.js",
         "secondlayer-mcp": "./dist/bin.js",
@@ -180,12 +165,10 @@
       },
       "dependencies": {
         "@modelcontextprotocol/sdk": "^1.32.1",
-        "@secondlayer/bundler": "^0.7.4",
-        "@secondlayer/scaffold": "^1.6.5",
-        "@secondlayer/sdk": "^20.5.5",
-        "@secondlayer/shared": "^21.0.2",
+        "@secondlayer/sdk": "^20.5.6",
+        "@secondlayer/shared": "^22.0.0",
         "@secondlayer/stacks": "^7.2.3",
-        "@secondlayer/subgraphs": "^8.1.25",
+        "@secondlayer/subgraphs": "^8.2.1",
         "zod": "^4.6.7",
       },
       "devDependencies": {
@@ -195,7 +178,7 @@
     },
     "packages/platform": {
       "name": "@secondlayer/platform",
-      "version": "0.10.43",
+      "version": "0.10.45",
       "dependencies": {
         "@secondlayer/shared": "workspace:*",
         "kysely": "0.28.17",
@@ -207,25 +190,13 @@
         "typescript": "^5",
       },
     },
-    "packages/scaffold": {
-      "name": "@secondlayer/scaffold",
-      "version": "1.6.5",
-      "dependencies": {
-        "@secondlayer/stacks": "^7.2.3",
-        "@secondlayer/subgraphs": "^8.1.25",
-      },
-      "devDependencies": {
-        "@types/bun": "latest",
-        "typescript": "^5",
-      },
-    },
     "packages/sdk": {
       "name": "@secondlayer/sdk",
-      "version": "20.5.5",
+      "version": "20.5.6",
       "dependencies": {
-        "@secondlayer/shared": "^21.0.2",
+        "@secondlayer/shared": "^22.0.0",
         "@secondlayer/stacks": "^7.2.3",
-        "@secondlayer/subgraphs": "^8.1.25",
+        "@secondlayer/subgraphs": "^8.2.1",
       },
       "devDependencies": {
         "@openpkg-ts/cli": "^0.13.2",
@@ -248,7 +219,7 @@
     },
     "packages/shared": {
       "name": "@secondlayer/shared",
-      "version": "21.0.3",
+      "version": "22.0.0",
       "dependencies": {
         "@secondlayer/stacks": "^7.2.3",
         "kysely": "0.28.17",
@@ -298,24 +269,24 @@
     },
     "packages/subgraphs": {
       "name": "@secondlayer/subgraphs",
-      "version": "8.1.25",
+      "version": "8.2.1",
       "dependencies": {
-        "@secondlayer/shared": "^21.0.2",
+        "@secondlayer/shared": "^22.0.0",
         "@secondlayer/stacks": "^7.2.3",
-        "@secondlayer/verify": "^0.6.7",
+        "@secondlayer/verify": "^0.6.8",
         "esbuild": "^0.28.2",
         "kysely": "0.28.17",
+        "typescript": "^5",
         "zod": "^4.6.7",
       },
       "devDependencies": {
         "@types/bun": "latest",
         "bunup": "0.16.32",
-        "typescript": "^5",
       },
     },
     "packages/verify": {
       "name": "@secondlayer/verify",
-      "version": "0.6.7",
+      "version": "0.6.8",
       "dependencies": {
         "@noble/curves": "2.0.1",
         "@noble/hashes": "2.0.1",
@@ -328,7 +299,7 @@
     },
     "packages/worker": {
       "name": "@secondlayer/worker",
-      "version": "1.4.73",
+      "version": "1.4.75",
       "dependencies": {
         "@secondlayer/platform": "workspace:*",
         "@secondlayer/shared": "^21.0.3",
@@ -343,7 +314,7 @@
     },
     "packages/workload": {
       "name": "@secondlayer/workload",
-      "version": "0.2.61",
+      "version": "0.2.63",
       "dependencies": {
         "@secondlayer/platform": "workspace:*",
         "@secondlayer/shared": "^21.0.3",
@@ -1154,8 +1125,6 @@
 
     "@secondlayer/bitcoin": ["@secondlayer/bitcoin@workspace:packages/bitcoin"],
 
-    "@secondlayer/bundler": ["@secondlayer/bundler@workspace:packages/bundler"],
-
     "@secondlayer/cli": ["@secondlayer/cli@workspace:packages/cli"],
 
     "@secondlayer/indexer": ["@secondlayer/indexer@workspace:packages/indexer"],
@@ -1163,8 +1132,6 @@
     "@secondlayer/mcp": ["@secondlayer/mcp@workspace:packages/mcp"],
 
     "@secondlayer/platform": ["@secondlayer/platform@workspace:packages/platform"],
-
-    "@secondlayer/scaffold": ["@secondlayer/scaffold@workspace:packages/scaffold"],
 
     "@secondlayer/sdk": ["@secondlayer/sdk@workspace:packages/sdk"],
 

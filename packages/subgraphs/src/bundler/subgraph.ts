@@ -1,6 +1,6 @@
-import { validateSubgraphDefinition } from "@secondlayer/subgraphs/validate";
-import type { HandlerFinding } from "@secondlayer/subgraphs/verification";
 import esbuild from "esbuild";
+import { validateSubgraphDefinition } from "../validate.ts";
+import type { HandlerFinding } from "../verification.ts";
 import { type ScanSourceMap, scanHandlerDeterminism } from "./determinism.ts";
 import {
 	BundleSizeError,

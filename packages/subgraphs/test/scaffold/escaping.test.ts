@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import ts from "typescript";
-import { generateSubgraphCode } from "../src/subgraph.ts";
-import { generateTokenSubgraph } from "../src/token-scaffold.ts";
-import { generateTraitSubgraph } from "../src/trait-scaffold.ts";
+import { generateSubgraphCode } from "../../src/scaffold/subgraph.ts";
+import { generateTokenSubgraph } from "../../src/scaffold/token-scaffold.ts";
+import { generateTraitSubgraph } from "../../src/scaffold/trait-scaffold.ts";
 
 function syntaxErrors(code: string): string[] {
 	const { diagnostics } = ts.transpileModule(code, {

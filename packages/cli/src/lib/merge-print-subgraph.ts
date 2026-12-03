@@ -6,11 +6,11 @@
 import {
 	SubgraphNotStaticError,
 	extractSubgraphDefinition,
-} from "@secondlayer/bundler";
+} from "@secondlayer/subgraphs/bundler";
 import {
 	type PrintScaffoldInput,
 	generatePrintSchemaSubgraph,
-} from "@secondlayer/scaffold";
+} from "@secondlayer/subgraphs/scaffold";
 import ts from "typescript";
 
 function findDefineArg(sf: ts.SourceFile): ts.ObjectLiteralExpression {

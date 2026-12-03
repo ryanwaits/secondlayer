@@ -11,10 +11,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { extractSubgraphDefinition } from "@secondlayer/bundler";
 import { getDb } from "@secondlayer/shared/db";
 import { pgSchemaName } from "@secondlayer/shared/db/queries/subgraphs";
 import type { SubgraphDefinition } from "@secondlayer/subgraphs";
+import { extractSubgraphDefinition } from "@secondlayer/subgraphs/bundler";
 import { Hono } from "hono";
 import { sql } from "kysely";
 import {
@@ -255,7 +255,7 @@ describe.skipIf(!HAS_DB)("deploy print-field lint (route)", () => {
 	}) {
 		const schema = { rows: { columns: { amount: { type: "uint" } } } };
 		// defineSubgraph stub inlined so import() (empty-mapping probe) resolves —
-		// production bundles get the same stub from @secondlayer/bundler.
+		// production bundles get the same stub from @secondlayer/subgraphs/bundler.
 		const handlerLines = input.handlerBody
 			? input.handlerBody
 			: `return ${input.handlerExpr ?? "undefined"};`;

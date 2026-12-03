@@ -1,8 +1,8 @@
+import { type AbiContract, normalizeAbi } from "@secondlayer/stacks/clarity";
 import {
 	extractSubgraphDefinition,
 	injectSourceAbis,
-} from "@secondlayer/bundler";
-import { type AbiContract, normalizeAbi } from "@secondlayer/stacks/clarity";
+} from "@secondlayer/subgraphs/bundler";
 import { StacksApiClient } from "../utils/api.ts";
 
 /**

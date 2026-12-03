@@ -44,6 +44,14 @@
 		"./verify": {
 			"types": "./dist/verify/index.d.ts",
 			"import": "./dist/verify/index.js"
+		},
+		"./bundler": {
+			"types": "./dist/bundler/index.d.ts",
+			"import": "./dist/bundler/index.js"
+		},
+		"./scaffold": {
+			"types": "./dist/scaffold/index.d.ts",
+			"import": "./dist/scaffold/index.js"
 		}
 	},
 	"files": ["dist", "AGENTS.md"],
@@ -61,12 +69,12 @@
 		"@secondlayer/verify": "^0.6.8",
 		"esbuild": "^0.28.2",
 		"kysely": "0.28.17",
+		"typescript": "^5",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
 		"@types/bun": "latest",
-		"bunup": "0.16.32",
-		"typescript": "^5"
+		"bunup": "0.16.32"
 	},
 	"publishConfig": {
 		"access": "public"

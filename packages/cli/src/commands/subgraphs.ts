@@ -8,18 +8,18 @@ import {
 } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { SubgraphBundleResult } from "@secondlayer/bundler";
-import {
-	generatePrintPayloadTypes,
-	generatePrintSchemaSubgraph,
-	generateTraitSubgraph,
-} from "@secondlayer/scaffold";
 import type {
 	SubgraphDetail,
 	SubgraphVerification,
 } from "@secondlayer/shared/schemas";
 import { TRAIT_STANDARDS } from "@secondlayer/stacks/clarity";
 import type { SubgraphDefinition } from "@secondlayer/subgraphs";
+import type { SubgraphBundleResult } from "@secondlayer/subgraphs/bundler";
+import {
+	generatePrintPayloadTypes,
+	generatePrintSchemaSubgraph,
+	generateTraitSubgraph,
+} from "@secondlayer/subgraphs/scaffold";
 import {
 	type HandlerFinding,
 	deriveVerification,
@@ -144,7 +144,7 @@ export async function loadSubgraphDefinition(
 	mod: { default?: SubgraphDefinition } & SubgraphDefinition;
 	bundled: SubgraphBundleResult;
 }> {
-	const { bundleSubgraphCode } = await import("@secondlayer/bundler");
+	const { bundleSubgraphCode } = await import("@secondlayer/subgraphs/bundler");
 	const bundled = await bundleSubgraphCode(source, { fileName });
 	const url = `data:text/javascript;base64,${Buffer.from(bundled.handlerCode, "utf8").toString("base64")}`;
 	return { mod: await import(url), bundled };
@@ -304,7 +304,7 @@ export async function runPayloadsCodegen(
 		process.exit(1);
 	}
 	const { readFile } = await import("node:fs/promises");
-	const { bundleSubgraphCode } = await import("@secondlayer/bundler");
+	const { bundleSubgraphCode } = await import("@secondlayer/subgraphs/bundler");
 	const { source } = await withDerivedAbis(await readFile(absPath, "utf8"));
 	const bundled = await bundleSubgraphCode(source);
 	const pinned = collectPinnedPrintSources(
@@ -413,7 +413,7 @@ async function specFromLocalFile(
 	specOptions: { serverUrl: string } | undefined,
 ): Promise<unknown> {
 	const { readFile } = await import("node:fs/promises");
-	const { bundleSubgraphCode } = await import("@secondlayer/bundler");
+	const { bundleSubgraphCode } = await import("@secondlayer/subgraphs/bundler");
 	const { generateSubgraphSQL } = await import("@secondlayer/subgraphs");
 	const {
 		generateSubgraphAgentSchema,
@@ -2604,7 +2604,9 @@ export async function runSubgraphSchemaCodegen(
 			process.exit(1);
 		}
 		const { readFile } = await import("node:fs/promises");
-		const { bundleSubgraphCode } = await import("@secondlayer/bundler");
+		const { bundleSubgraphCode } = await import(
+			"@secondlayer/subgraphs/bundler"
+		);
 		const {
 			generatePrismaSchema,
 			generateDrizzleSchema,

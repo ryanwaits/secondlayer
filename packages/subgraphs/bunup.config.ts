@@ -14,6 +14,8 @@ const config: DefineConfigItem = defineConfig({
 		"src/runtime/emitter.ts",
 		"src/testing/index.ts",
 		"src/verify/index.ts",
+		"src/bundler/index.ts",
+		"src/scaffold/index.ts",
 	],
 	// Explicit source root: Bun.build's inferred common-ancestor flips to the
 	// package dir once the entry list grows past ~8, nesting output under
@@ -26,9 +28,11 @@ const config: DefineConfigItem = defineConfig({
 	splitting: false,
 	external: [
 		"@secondlayer/shared",
+		"@secondlayer/stacks",
 		"@secondlayer/verify",
 		"esbuild",
 		"kysely",
+		"typescript",
 		"zod",
 	],
 }) as DefineConfigItem;

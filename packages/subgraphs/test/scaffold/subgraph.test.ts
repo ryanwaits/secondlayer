@@ -7,7 +7,7 @@ import {
 	type AbiFunction,
 	type AbiMap,
 	generateSubgraphCode,
-} from "../src/subgraph.ts";
+} from "../../src/scaffold/subgraph.ts";
 
 // Tmpdir inside the scaffold package so Node's import resolution can
 // walk up to the monorepo's workspace `node_modules/@secondlayer/*`.

@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { BundleSizeError, SUBGRAPH_SOURCE_MAX_BYTES } from "../src/errors.ts";
-import { bundleSubgraphCode } from "../src/subgraph.ts";
+import {
+	BundleSizeError,
+	SUBGRAPH_SOURCE_MAX_BYTES,
+} from "../../src/bundler/errors.ts";
+import { bundleSubgraphCode } from "../../src/bundler/subgraph.ts";
 
 describe("bundleSubgraphCode", () => {
 	test("bundles and evaluates a subgraph definition from a temp file", async () => {

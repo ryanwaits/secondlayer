@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { clarityTypeToTS } from "@secondlayer/scaffold";
 import type { AbiType } from "@secondlayer/stacks/clarity";
+import { clarityTypeToTS } from "@secondlayer/subgraphs/scaffold";
 
 describe("Type Safety - clarityTypeToTS", () => {
 	describe("Primitive Types", () => {

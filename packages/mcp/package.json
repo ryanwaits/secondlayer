@@ -35,8 +35,6 @@
 	},
 	"dependencies": {
 		"@modelcontextprotocol/sdk": "^1.32.1",
-		"@secondlayer/bundler": "^0.7.4",
-		"@secondlayer/scaffold": "^1.6.5",
 		"@secondlayer/sdk": "^20.5.6",
 		"@secondlayer/shared": "^22.0.0",
 		"@secondlayer/stacks": "^7.2.3",

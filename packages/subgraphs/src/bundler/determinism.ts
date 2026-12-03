@@ -1,11 +1,11 @@
+import ts from "typescript";
 import {
 	ALLOWED_GLOBALS,
 	ALLOWED_MATH,
 	FORBIDDEN_GLOBALS,
 	type HandlerFinding,
 	LOCALE_METHODS,
-} from "@secondlayer/subgraphs/verification";
-import ts from "typescript";
+} from "../verification.ts";
 
 /** The subset of a v3 sourcemap the scan reads. */
 export interface ScanSourceMap {

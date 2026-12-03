@@ -3,7 +3,7 @@
  *
  * Deliberately ONE starter, and deliberately a single inline object literal:
  * `defineSubgraph()` metadata is read by AST extraction that never executes
- * user code (`packages/bundler/src/extract.ts`), so hoisted consts and helper
+ * user code (`packages/subgraphs/src/bundler/extract.ts`), so hoisted consts and helper
  * calls in the definition do not survive deploy. Keep it flat.
  *
  * Uses native `stx_transfer` (honest scope) — never an unscoped `ft_transfer`

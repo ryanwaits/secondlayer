@@ -6,8 +6,8 @@ import {
 	deriveVerification,
 	isDeterminismViolation,
 } from "@secondlayer/subgraphs/verification";
-import { scanHandlerDeterminism } from "../src/determinism.ts";
-import { bundleSubgraphCode } from "../src/subgraph.ts";
+import { scanHandlerDeterminism } from "../../src/bundler/determinism.ts";
+import { bundleSubgraphCode } from "../../src/bundler/subgraph.ts";
 
 const names = (code: string) =>
 	scanHandlerDeterminism(code).map((f) => `${f.kind}:${f.name}`);
@@ -176,7 +176,7 @@ describe("bundleSubgraphCode determinism findings", () => {
 
 	test("the pool-reserves example bundles scan-clean at level state", async () => {
 		const source = readFileSync(
-			join(import.meta.dir, "../../subgraphs/examples/pool-reserves.ts"),
+			join(import.meta.dir, "../../examples/pool-reserves.ts"),
 			"utf8",
 		).replace('from "../src/define.ts"', 'from "@secondlayer/subgraphs"');
 		const bundled = await bundleSubgraphCode(source, {
