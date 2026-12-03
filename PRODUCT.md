@@ -46,9 +46,10 @@ The claim a neighbor cannot copy: the out-of-the-box products and the primitives
 
 - OSS self-host path: `docker/oss` compose beside a node, archive bootstrap, subgraph deploy, subscription against their instance.
 - Hosted path: archive plus keyed Index/Streams reads. Hosted subgraphs (a private stack per account) and webhooks (chain events, signed, retried) run on an account key; accountless play and the old hosted meters were removed 2026-09-23.
-- Meter: official-archive bootstrap, archive backfill/reindex, `secondlayer repair` past 24 partitions a month, hosted Index/Streams reads and subgraph indexing rows past the monthly allowance, hosted subgraph table reads past 100k a month, running hosted stack memory (floored $5/mo webhook-only, $10/mo with subgraphs) and storage, and hosted webhook events. Prices live in `packages/platform/src/billing/prices.ts`; the full billable table is in STRATEGY.md. SKUs are the meters in `docs/internal/economics-metered-model.md` (founder-resolved 2026-09-11).
+- Meter: official-archive bootstrap, archive backfill/reindex, `secondlayer repair` past 24 partitions a month, hosted Index/Streams reads and subgraph indexing rows past the monthly allowance, hosted subgraph table reads past 100k a month, running hosted stack memory (floored $5/mo webhook-only, $10/mo with subgraphs) and storage (also while stopped), and hosted webhook events. One plan sits beside the meters: the Contract state plan ($999/mo or $9,990/yr, $100 of usage included monthly) for products that show people what changed in a contract and for protocols holding more than $1,000,000. Scoped, budget-capped keys and a production tier (higher read, Streams and memory ceilings) are founder-approved (STRATEGY.md, Pricing). Prices live in `packages/platform/src/billing/prices.ts`; the full billable table is in STRATEGY.md. SKUs are the meters in `docs/internal/economics-metered-model.md` (founder-resolved 2026-09-11).
 - Golden path for an app team: scaffold their contract → table they query → optional webhook to a URL they own.
-- Docs, CLI, SDK, MCP are channels, not products.
+- Docs, CLI, SDK, MCP are channels, not products. MCP is a 20-tool golden path; create, update and delete live in the CLI with `--json`.
+- Contract state is a use of Index, not a noun: inner calls (`nested_contract_call`) and map/var writes per transaction, checked against `/v1/proofs/writes`. `/data/contract-state` shows one real ALEX swap; `/verify` inspects a block or transaction. Webhook triggers can be simulated on past blocks before a webhook exists.
 - `@secondlayer/stacks` is a viem-style chain client in the same org. It is the one thing adopted without a runtime or account, so it is the one thing with its own home: `stacks.secondlayer.tools`. Wallet half frozen except nonce coordination.
 
 ## Capabilities and Constraints
@@ -59,7 +60,7 @@ Confirmed:
 - We do not host their webhook endpoint. We send to it.
 - Same payload shapes on hosted and self-host so a team can fork later.
 - OSS loopback `/v1` reads are keyless; hosted `/v1` is keyed (`Authorization: Bearer`, account key `sk-sl_*`). Keys gate hosted reads and all writes.
-- Voice: calm infrastructure. No exclamation points, no emoji, no hype, no competitor naming in public copy.
+- Voice: calm infrastructure. No exclamation points, no emoji, no hype, no competitor naming in public copy. Agent hand-off is one quiet link row (`llms.txt` · `Hosted MCP` · `Copy prompt`), never a headline; customer copy never says "your agent" or "AI agent".
 - Hosted decoded reads stay. Generic decoders power hosted Index, and self-hosted Subgraphs and webhook triggers. Protocol decoders (sBTC, pox-5 today) earn their place; on Bitcoin, BRC-20, sats names, Alkanes and similar are noted and deferred until a customer asks.
 - Bitcoin scope excludes general L1 address/UTXO indexing (BTC balances, address tx history) and inscription content serving; rune-bearing outputs carry their address, as data about the rune, not a separate Bitcoin index. `ord` is the parity reference for Runes and inscriptions.
 - Team is 1–2 people. Hosts are listed in `docs/ops/PRODUCTION.md`. Every product noun is a door and a parity tax; the family is five nouns, not a junk drawer.
