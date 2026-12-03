@@ -260,7 +260,7 @@ export async function getCreditsStatus(
 	return { ok: state.canRunStack, reason: state.stackBlock };
 }
 
-export const REFILL_STACK_GRACE_MS = 24 * 60 * 60_000;
+export const REFILL_STACK_GRACE_MS: number = 24 * 60 * 60_000;
 
 export async function refillStackGraceUntil(
 	db: Kysely<Database>,
@@ -358,8 +358,8 @@ export type DueRefill = {
 	declinedAt: Date | null;
 };
 
-export const REFILL_COOLDOWN_MS = 10 * 60 * 1000;
-export const REFILL_RETRY_AFTER_DECLINE_MS = 15 * 60 * 1000;
+export const REFILL_COOLDOWN_MS: number = 10 * 60 * 1000;
+export const REFILL_RETRY_AFTER_DECLINE_MS: number = 15 * 60 * 1000;
 
 function refillCooledDown(
 	// biome-ignore lint/suspicious/noExplicitAny: used against account_credits from any query shape
