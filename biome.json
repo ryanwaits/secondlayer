@@ -15,8 +15,6 @@
 			"apps/web/src/generated/**",
 			".vercel/**",
 			".claude/**",
-			"skills/secondlayer/dash/template/**",
-			"skills/secondlayer/dash/recipes/**",
 			"skills/secondlayer/examples/**",
 			"docs/mocks/**"
 		]

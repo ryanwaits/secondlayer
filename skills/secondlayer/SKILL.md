@@ -1,6 +1,6 @@
 ---
 name: secondlayer
-description: Use Secondlayer to build on the Stacks blockchain — index on-chain activity into typed Postgres tables (subgraphs), stream raw and decoded events (Streams + Index), deliver chain-event webhooks (webhooks), and call Clarity contracts from a viem-style TypeScript SDK. Invoke this skill whenever the user mentions Secondlayer, `secondlayer`, the `@secondlayer/*` packages, Stacks indexing, sBTC, BNS, PoX/stacking, Clarity contract reads/calls, post-conditions, webhooks on chain events, dashboards for their webhooks, subgraphs or usage, or asks how to query, watch, or react to anything happening on the Stacks chain — even if they don't name Secondlayer explicitly.
+description: Use Secondlayer to build on the Stacks blockchain — index on-chain activity into typed Postgres tables (subgraphs), stream raw and decoded events (Streams + Index), deliver chain-event webhooks (webhooks), and call Clarity contracts from a viem-style TypeScript SDK. Invoke this skill whenever the user mentions Secondlayer, `secondlayer`, the `@secondlayer/*` packages, Stacks indexing, sBTC, BNS, PoX/stacking, Clarity contract reads/calls, post-conditions, webhooks on chain events, or asks how to query, watch, or react to anything happening on the Stacks chain — even if they don't name Secondlayer explicitly.
 ---
 
 # Secondlayer
@@ -25,28 +25,27 @@ Secondlayer is instant data for apps on Bitcoin: every Stacks block and Bitcoin 
 
 The packages are independent — pick whichever surface fits the task.
 
-## Decision tree — which reference to load
+## Where to look
 
-Before doing the task, load the smallest set of reference files that cover it. Reference files live in `references/`. They contain the exact public surface (function signatures, flags, response shapes) verified against the source.
+This skill carries the rules agents get wrong. Everything else is generated from the source: read it, do not recall it.
 
-| If the user wants to… | Load |
+| If the user wants to… | Read |
 |---|---|
-| Install the CLI, stand up an instance, set up env vars, install an SDK package | `references/installation.md` |
-| Run any `secondlayer` command (init, bootstrap, verify, subgraphs, webhooks, streams, credits, local) | `references/cli.md` |
-| Call this instance from TypeScript (`new SecondLayer(...)`, `sl.streams`, `sl.subgraphs`, `sl.webhooks`, `sl.index`) | `references/sdk.md` |
-| Write or edit a subgraph file (`defineSubgraph`, sources, schema, handlers, `ctx.*`) | `references/subgraph-authoring.md` |
-| Read or call a Clarity contract, sign STX/contract transactions, work with Clarity values, post-conditions, accounts, transports | `references/stacks.md` |
-| Use BNS, PoX/stacking, sBTC, or StackingDAO | `references/stacks-extensions.md` |
-| Hit the REST API from a language without an SDK (curl, Python, Go) | `references/api-rest.md` |
-| Set up MCP for an agent to read Index data and test subgraphs | `references/mcp.md` |
-| Diagnose a stalled subgraph, a paused/failing webhook, dead letters, replays | `references/troubleshooting.md` |
-| Build a dashboard or UI for their webhooks, subgraphs or usage | `references/dash.md` |
+| Any REST endpoint, from any language | `https://www.secondlayer.tools/llms-api.txt` (every endpoint) |
+| Any docs page | `https://www.secondlayer.tools/docs/<page>.md` (Markdown twin of each page) |
+| Write or edit a subgraph | `packages/subgraphs/AGENTS.md` |
+| Verify archive or proof data | `packages/verify/AGENTS.md` |
+| Call this instance from TypeScript | `@secondlayer/sdk` types (`new SecondLayer(...)`; hover or read `dist/*.d.ts`) |
+| Any `secondlayer` command | `secondlayer <command> --help` |
+| Read or call a Clarity contract, BNS, PoX, sBTC | `@secondlayer/stacks` types and `packages/stacks/README.md` |
+| Set up MCP | `references/mcp.md` |
+| Diagnose a stalled subgraph, a paused webhook, dead letters, replays | `references/troubleshooting.md` |
 
-For working code, see `examples/` — every file is copy-pasteable and verified.
+For working code, see `examples/`.
 
 ## Always-true facts
 
-These are small enough to keep in the router. Everything else is in a reference file.
+These are small enough to keep in the router. Everything else is in the sources above.
 
 - **Binary:** `secondlayer` (`sl` is a short alias). Install: `bun add -g @secondlayer/cli`.
 - **Default API:** `http://127.0.0.1:3800`. Override with `SECONDLAYER_API_URL`. Hosted surfaces (Index, Streams, Subgraphs, Webhooks) live on `https://api.secondlayer.tools` with an `sk-sl_*` key.
@@ -97,7 +96,7 @@ loopback. Send the token whenever you have it.
 
 ## Code quality bar
 
-- **Never invent function names, flags, or env vars.** When uncertain, load the matching reference file. Hallucinated APIs are the single highest-cost failure mode for this skill.
+- **Never invent function names, flags, or env vars.** When uncertain, read the source above. Hallucinated APIs are the single highest-cost failure mode for this skill.
 - **Use real types, not `any`.** The packages are aggressively typed; `defineSubgraph`, `getContract`, and `sl.subgraphs.typed(def)` infer column → row types automatically.
 - **bigint for amounts.** STX is microSTX (`1_000_000n` = 1 STX). FT amounts are bigint. Never use floats for token amounts.
 - **Post-conditions on every wallet transaction.** `postConditionMode: "deny"` (the default) blocks the tx unless every asset movement is asserted. Tell the user when you omit them and why.
@@ -111,7 +110,7 @@ loopback. Send the token whenever you have it.
 | Webhook paused after 20 failures | Receiver returning 4xx/5xx or timing out | `secondlayer webhooks doctor <name>`; fix receiver; `secondlayer webhooks resume <name>` |
 | `ApiError 401` from SDK | A write, or a read against an instance reachable past loopback, carried no bearer | Pass `INSTANCE_TOKEN` from `.env.local` as `apiKey`, or export it |
 | `tsc` errors after `getContract` upgrade | ABI shape changed, regenerate | `secondlayer codegen client <name> -o ...` or refresh ABI |
-| A hosted call fails and the API looks wrong or incomplete | Missing capability, wrong value, or docs mismatch | POST /v1/feedback with the error's request_id and one line of intent; see references/troubleshooting.md |
+| A hosted call fails and the API looks wrong or incomplete | Missing capability, wrong value, or docs mismatch | Open an issue at https://github.com/ryanwaits/secondlayer/issues with the error's `request_id` and one line of intent |
 | Webhook receiver getting unsigned bodies | `format` not set to `standard-webhooks` | `secondlayer webhooks update <name> --format standard-webhooks` |
 | `422 SOURCE_NOT_HOSTABLE` on hosted deploy | A source type other than event filters or `contract_call`/`contract_deploy` | Rewrite the source, or self-host. See `references/troubleshooting.md` |
 | Subgraph status `error` after restarts | 3 stall/OOM deaths at one height | Fix the handler, set `startBlock` past the bad height, redeploy |

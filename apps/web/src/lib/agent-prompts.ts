@@ -219,7 +219,7 @@ Then build it
 
 Context
 - A webhook is a name, an HTTPS receiver URL and a list of triggers. Each delivery is a Standard Webhooks signed POST, sent in the block the event lands.
-- Trigger types: ${CHAIN_TRIGGER_TYPES.join(", ")}. Each type takes a fixed set of filter fields: read them in the skill's references/sdk.md and never invent one.
+- Trigger types: ${CHAIN_TRIGGER_TYPES.join(", ")}. Each type takes a fixed set of filter fields: read them from the SDK's trigger types and never invent one.
 - A webhook starts at the chain tip and never backfills. For history, replay a block range on an existing webhook.
 - Hosted cost: $${WEBHOOK_USD_PER_M} per 1M webhook events. A webhook-only stack bills at least $${STACK_FLOOR_USD_PER_MONTH.webhooks}/mo while it runs.
 

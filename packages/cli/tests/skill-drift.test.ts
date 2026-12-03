@@ -33,6 +33,20 @@ describe("secondlayer skill drift", () => {
 		expect(skill.split("\n").length).toBeLessThanOrEqual(200);
 	});
 
+	test("references stay lean and point at generated sources", () => {
+		const references = readdirSync(join(skillDir, "references"));
+		expect(references.sort()).toEqual(["mcp.md", "troubleshooting.md"]);
+		const lines = references
+			.map((name) => readFileSync(join(skillDir, "references", name), "utf8"))
+			.join("\n")
+			.split("\n").length;
+		expect(lines).toBeLessThanOrEqual(500);
+		const skill = readFileSync(join(skillDir, "SKILL.md"), "utf8");
+		expect(skill).toContain("llms-api.txt");
+		expect(skill).toContain("packages/subgraphs/AGENTS.md");
+		expect(skill).toContain("packages/verify/AGENTS.md");
+	});
+
 	test("skill and prompts mention current subscription lifecycle surface", () => {
 		const corpus = `${skillCorpus}\n${promptRegistry}`;
 		for (const term of [

@@ -13,8 +13,7 @@ mkdir -p "$DEST/references"
 echo "Installing the secondlayer skill to ${DEST}…"
 curl -fsSL "$RAW/SKILL.md" -o "$DEST/SKILL.md"
 
-for ref in api-rest cli index-quickstart installation mcp sdk \
-	stacks-extensions stacks subgraph-authoring troubleshooting; do
+for ref in mcp troubleshooting; do
 	curl -fsSL "$RAW/references/${ref}.md" -o "$DEST/references/${ref}.md"
 done
 

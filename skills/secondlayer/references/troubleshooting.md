@@ -27,16 +27,6 @@ Look at:
 | Schema mismatch error on deploy | Table/column changed in a breaking way | Deploy will auto-trigger reindex; confirm before allowing (drops the table). |
 | `upsert requires unique key` error | Schema declared `upsert` but missing `uniqueKeys` | Add `uniqueKeys: [["col_a"]]` to the table. |
 
-## Subgraph: source code drift between local file and deployed version
-
-```bash
-# From CLI: read the source bundled when deployed
-secondlayer subgraphs spec <name> --format markdown    # at minimum shows current schema
-# From SDK: sl.subgraphs.getSource(name)
-```
-
-Compare the deployed bundle to your local file. If you don't have the local file anymore, use the SDK's `getSource` to recover the canonical version.
-
 ## Webhook: paused or failing
 
 ```bash
@@ -61,8 +51,6 @@ secondlayer webhooks dead <name>        # exhausted retries
 ## Webhook: signature verification
 
 Use `verifyWebhookSignature(rawBody, headers, secret)` from `@secondlayer/sdk`. It reads the Standard Webhooks headers (`webhook-id` / `webhook-timestamp` / `webhook-signature`) from the request headers object and HMAC-verifies a `v1` signature. The most common failure mode is passing `JSON.stringify(req.body)` instead of the raw body — the framework's parsed JSON loses key ordering and whitespace, breaking the HMAC. Always grab the raw body bytes before any JSON parser touches it.
-
-If you're verifying from a non-TS language, see `references/api-rest.md` "Webhook verification" for a Python reference implementation.
 
 ## Webhook: replays and dead letters
 
@@ -93,30 +81,6 @@ secondlayer streams tip                      # baseline reachability
 | Consumer stops processing | Aborted by signal OR `mode: "bounded"` reached end | Restart with last saved cursor. |
 | `next_cursor: null` reached | Caught up to tip (with `mode: "bounded"`) | Switch to `mode: "tail"` to keep polling. |
 
-## SDK: catching errors correctly
-
-```ts
-import { ApiError } from "@secondlayer/sdk";
-import {
-  AuthError,
-  RateLimitError,
-  StreamsServerError,
-  ValidationError,
-} from "@secondlayer/sdk/streams";
-
-try {
-  await sl.subgraphs.deploy(input);
-} catch (err) {
-  if (err instanceof ApiError && err.code === "OPERATION_IN_PROGRESS") {
-    // 409: a reindex or backfill is still running; poll sl.subgraphs.operations(name)
-  } else if (err instanceof ApiError) {
-    console.error(err.status, err.code, err.message, err.body);
-  }
-}
-```
-
-The Streams errors do **not** extend `ApiError` — check them separately when wrapping Streams calls.
-
 ## Hosted subgraphs
 
 | Symptom | Cause | Action |
@@ -134,28 +98,12 @@ The Streams errors do **not** extend `ApiError` — check them separately when w
 | `401` on hosted / archive / credits | Export `SECONDLAYER_API_KEY` (`sk-sl_*`), or run `secondlayer login --credits`. On `api.secondlayer.tools` it is sent automatically; `INSTANCE_TOKEN` is not used there |
 | Empty history | `secondlayer bootstrap --against <manifest>`. Against the official archive this quotes a price in credits and waits for confirmation; your own mirror is free |
 
-## Stacks SDK: contract calls failing
-
-| Symptom | Cause | Action |
-|---|---|---|
-| `ContractResponseError` on `getContract` read | Contract returned `(err ...)` | Caller threw — wrap in try/catch. The error carries the unwrapped `(err ...)` value. |
-| `BroadcastError: bad nonce` | Stale nonce | Don't hard-code `nonce`; let the SDK fetch it. If you must, refetch with `getNonce`. |
-| Post-condition rejected the tx | Asserted movements don't match actual | Read the contract; trace asset flows; adjust `Pc.*` calls to cover them all. Or use `postConditionMode: "allow"` for testing only. |
-| `SimulationError` from `simulateCall` | Contract reverted in simulation | Inspect the returned error; usually a Clarity assertion `(err uXX)`. |
-
 ## Things that look like bugs but aren't
 
 - **`webhook-timestamp` is dispatch time, not event creation time.** Standard Webhooks spec requires the timestamp to be within the tolerance window when signed; if Secondlayer signed at event creation and the event sat in the outbox for hours, every retry would fail verification. Stamping at dispatch and using `webhook-id` for dedup is correct.
 - **Schema additions don't reindex; schema removals/type changes do.** Add a column → ALTER TABLE, no reindex. Drop a column → drop + reindex. Confirm before approving.
 - **`startBlock` is honored only on first deploy** — once a subgraph has indexed past it, subsequent deploys ignore it. Use `--start-block` to override at deploy time (resets the position).
 
-## Hosted API: report a problem
+## Report a problem
 
-When a hosted call fails and the API looks wrong or incomplete, send the error body's `request_id` plus one line of intent to `POST /v1/feedback`. The server attaches its own record of the failed call (kept 24 hours). Self-hosted instances have no such route; their error bodies link to a GitHub issue form.
-
-```bash
-curl -X POST https://api.secondlayer.tools/v1/feedback \
-  -H "Authorization: Bearer $SECONDLAYER_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"request_id":"req_3f9a1c0b7d2e4a6f8b1c2d3e","intent":"list aeUSDC swaps for one sender since block 165000"}'
-```
+Open an issue at https://github.com/ryanwaits/secondlayer/issues with the error body's `request_id` and one line of intent.
