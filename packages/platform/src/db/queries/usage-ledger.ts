@@ -128,6 +128,27 @@ export async function grantForLedgerKey(
 	};
 }
 
+export async function clawedBackUsdMicros(
+	db: Kysely<Database>,
+	accountId: string,
+	prefixes: readonly string[],
+): Promise<bigint> {
+	const row = await db
+		.selectFrom("usage_ledger")
+		.select((eb) => eb.fn.sum<string>("usd_micros").as("total"))
+		.where("account_id", "=", accountId)
+		.where("unit", "=", "refund")
+		.where((eb) =>
+			eb.or(
+				prefixes.map(
+					(prefix) => sql<boolean>`starts_with(idempotency_key, ${prefix})`,
+				),
+			),
+		)
+		.executeTakeFirst();
+	return row?.total ? BigInt(row.total) : 0n;
+}
+
 export async function lastCumulativeCents(
 	db: Kysely<Database>,
 	accountId: string,

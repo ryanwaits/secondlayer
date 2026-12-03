@@ -649,6 +649,25 @@ function makePlanChargeRefundedEvent(
 	} as Stripe.Event;
 }
 
+function makePlanDisputeEvent(
+	eventId: string,
+	disputeId: string,
+	paymentIntent: string,
+	amount: number,
+): Stripe.Event {
+	return {
+		id: eventId,
+		type: "charge.dispute.created",
+		data: {
+			object: {
+				id: disputeId,
+				payment_intent: paymentIntent,
+				amount,
+			} as unknown as Stripe.Dispute,
+		},
+	} as Stripe.Event;
+}
+
 const paymentIntentIs =
 	(paymentIntentId: string | null) => async (): Promise<string | null> =>
 		paymentIntentId;
@@ -928,6 +947,65 @@ describe.skipIf(!HAS_DB)("Contract state plan refunds and disputes", () => {
 				},
 			} as Stripe.Event);
 		}
+		expect(await balanceOf(accountId)).toBe(25_000_000n);
+	});
+
+	test("a partial refund then a dispute on a plan charge never takes back more than its usage credit", async () => {
+		const accountId = await planAccount("refund-then-dispute");
+		const pi = `pi_plan_${crypto.randomUUID()}`;
+		await topUp(accountId, 2500);
+		await grantPlan(accountId, pi);
+
+		const half = PLAN_MONTH_CENTS / 2;
+		await processStripeEvent(
+			db,
+			makePlanChargeRefundedEvent(
+				`evt_plan_refund_${crypto.randomUUID()}`,
+				pi,
+				PLAN_MONTH_CENTS,
+				half,
+			),
+		);
+		expect(await balanceOf(accountId)).toBe(75_000_000n);
+
+		await processStripeEvent(
+			db,
+			makePlanDisputeEvent(
+				`evt_plan_dispute_${crypto.randomUUID()}`,
+				`dp_${crypto.randomUUID()}`,
+				pi,
+				half,
+			),
+		);
+		expect(await balanceOf(accountId)).toBe(25_000_000n);
+	});
+
+	test("a dispute then a refund on a plan charge takes nothing more", async () => {
+		const accountId = await planAccount("dispute-then-refund");
+		const pi = `pi_plan_${crypto.randomUUID()}`;
+		await topUp(accountId, 2500);
+		await grantPlan(accountId, pi);
+
+		await processStripeEvent(
+			db,
+			makePlanDisputeEvent(
+				`evt_plan_dispute_${crypto.randomUUID()}`,
+				`dp_${crypto.randomUUID()}`,
+				pi,
+				PLAN_MONTH_CENTS,
+			),
+		);
+		expect(await balanceOf(accountId)).toBe(25_000_000n);
+
+		await processStripeEvent(
+			db,
+			makePlanChargeRefundedEvent(
+				`evt_plan_refund_${crypto.randomUUID()}`,
+				pi,
+				PLAN_MONTH_CENTS,
+				PLAN_MONTH_CENTS,
+			),
+		);
 		expect(await balanceOf(accountId)).toBe(25_000_000n);
 	});
 });

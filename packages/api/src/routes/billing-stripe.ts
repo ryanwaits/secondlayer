@@ -7,8 +7,10 @@
  * (`kind = "contract_state_plan"`) grants its included usage credit.
  * `charge.refunded` and `charge.dispute.created` take credit back (capped at
  * what the balance still holds): a top-up's money, or a plan charge's grant
- * in proportion to the money refunded. Every credit and clawback is keyed on
- * the payment intent, so one payment moves the balance once.
+ * in proportion to the money refunded, never more than that grant in total.
+ * The plan invoice's payment intent is looked up from Stripe before the
+ * transaction opens. Every credit and clawback is keyed on the payment
+ * intent, so one payment moves the balance once.
  *
  * Any other event type, including other invoices and subscription lifecycle
  * events (customer.subscription.*), is acked 2xx with just the idempotency
@@ -41,6 +43,7 @@ import {
 } from "@secondlayer/platform/db/queries/accounts";
 import {
 	accountForLedgerKey,
+	clawedBackUsdMicros,
 	grantForLedgerKey,
 	lastCumulativeCents,
 } from "@secondlayer/platform/db/queries/usage-ledger";
@@ -185,6 +188,9 @@ export async function processStripeEvent(
 	paymentIntentForInvoice: PaymentIntentForInvoice = noPaymentIntent,
 ): Promise<StripeWebhookOutcome> {
 	if (isSentinelEvent(event)) return "ignored";
+	const planPaymentIntentId = isPaidPlanInvoice(event)
+		? await paymentIntentForInvoice(event.data.object.id)
+		: null;
 	return db.transaction().execute(async (trx) => {
 		const inserted = await trx
 			.insertInto("processed_stripe_events")
@@ -216,7 +222,7 @@ export async function processStripeEvent(
 				trx,
 				event.data.object as Stripe.Invoice,
 				event.id,
-				paymentIntentForInvoice,
+				planPaymentIntentId,
 			);
 		} else if (event.type === "charge.refunded") {
 			await onChargeRefunded(trx, event.data.object as Stripe.Charge, event.id);
@@ -244,6 +250,27 @@ function topupKey(paymentIntentId: string | null, eventId: string): string {
 
 function planGrantKey(paymentIntentId: string): string {
 	return `stripe:plan:pi:${paymentIntentId}`;
+}
+
+function planDisputeKey(paymentIntentId: string, disputeId: string): string {
+	return `stripe:dispute:${paymentIntentId}:${disputeId}`;
+}
+
+function minBigint(a: bigint, b: bigint): bigint {
+	return a < b ? a : b;
+}
+
+async function remainingPlanGrant(
+	db: Kysely<Database>,
+	accountId: string,
+	paymentIntentId: string,
+	grant: { usdMicros: bigint },
+): Promise<bigint> {
+	const taken = await clawedBackUsdMicros(db, accountId, [
+		`stripe:refund:${paymentIntentId}:`,
+		`stripe:dispute:${paymentIntentId}:`,
+	]);
+	return grant.usdMicros - taken;
 }
 
 async function onCheckoutCompleted(
@@ -340,17 +367,35 @@ async function onPaymentIntentSucceeded(
 	});
 }
 
-async function onInvoicePaid(
-	db: Kysely<Database>,
+function planInvoiceMetadata(
 	invoice: Stripe.Invoice,
-	eventId: string,
-	paymentIntentForInvoice: PaymentIntentForInvoice,
-): Promise<void> {
+): Record<string, string> | null {
 	const carrier = invoice as unknown as MetadataCarrier;
 	const metadata =
 		carrier.parent?.subscription_details?.metadata ??
 		carrier.subscription_details?.metadata;
-	if (metadata?.kind !== CONTRACT_STATE_PLAN_KIND) return;
+	return metadata?.kind === CONTRACT_STATE_PLAN_KIND ? metadata : null;
+}
+
+function isPaidPlanInvoice(
+	event: Stripe.Event,
+): event is Stripe.InvoicePaidEvent {
+	if (event.type !== "invoice.paid") return false;
+	const metadata = planInvoiceMetadata(event.data.object);
+	return (
+		Boolean(metadata?.secondlayer_account_id) &&
+		event.data.object.amount_paid > 0
+	);
+}
+
+async function onInvoicePaid(
+	db: Kysely<Database>,
+	invoice: Stripe.Invoice,
+	eventId: string,
+	paymentIntentId: string | null,
+): Promise<void> {
+	const metadata = planInvoiceMetadata(invoice);
+	if (!metadata) return;
 	const accountId = metadata.secondlayer_account_id;
 	if (!accountId) {
 		logger.warn("contract state plan: no account_id in subscription metadata", {
@@ -361,7 +406,6 @@ async function onInvoicePaid(
 	}
 	if (invoice.amount_paid <= 0) return;
 	const months = invoiceMonths(invoice);
-	const paymentIntentId = await paymentIntentForInvoice(invoice.id);
 	const { balance } = await grantCredits(db, {
 		accountId,
 		usdMicros: CONTRACT_STATE_PLAN_CREDIT_USD_MICROS_PER_MONTH * BigInt(months),
@@ -407,7 +451,8 @@ async function onPaymentIntentFailed(
  * new since the last step recorded for the payment intent, so partial refunds
  * add up and a redelivered or out-of-order event never counts twice. The
  * account is whoever the payment intent's top-up or plan grant credited; a
- * plan charge takes back its grant in proportion to the money refunded. Any
+ * plan charge takes back its grant in proportion to the money refunded, never
+ * more than the grant has left after earlier refunds and disputes. Any
  * other charge is ignored.
  */
 async function onChargeRefunded(
@@ -439,7 +484,10 @@ async function onChargeRefunded(
 	if (newCents <= 0) return;
 	if (grant && charge.amount <= 0) return;
 	const usdMicros = grant
-		? (grant.usdMicros * BigInt(newCents)) / BigInt(charge.amount)
+		? minBigint(
+				(grant.usdMicros * BigInt(newCents)) / BigInt(charge.amount),
+				await remainingPlanGrant(db, accountId, paymentIntentId, grant),
+			)
 		: BigInt(newCents) * 10_000n;
 	if (usdMicros <= 0n) return;
 	const { takenUsdMicros } = await recordRefund(db, {
@@ -459,7 +507,7 @@ async function onChargeRefunded(
 /**
  * charge.dispute.created: take back the disputed amount at once, capped at the
  * balance. The dispute's payment intent finds the top-up's account, or a plan
- * grant's, which is taken back whole; keyed per dispute, so a redelivery
+ * grant's, whose remainder is taken back; keyed per dispute, so a redelivery
  * claws back once. A dispute won later does not
  * restore the credit (handled by hand).
  */
@@ -493,11 +541,18 @@ async function onDisputeCreated(
 		return;
 	}
 	if (dispute.amount <= 0) return;
+	if (grant) await lockAccountCredits(db, accountId);
+	const usdMicros = grant
+		? await remainingPlanGrant(db, accountId, paymentIntentId, grant)
+		: BigInt(dispute.amount) * 10_000n;
+	if (usdMicros <= 0n) return;
 	const { takenUsdMicros } = await recordRefund(db, {
 		accountId,
-		usdMicros: grant ? grant.usdMicros : BigInt(dispute.amount) * 10_000n,
+		usdMicros,
 		source: "stripe:dispute",
-		idempotencyKey: `stripe:dispute:${dispute.id}`,
+		idempotencyKey: grant
+			? planDisputeKey(paymentIntentId, dispute.id)
+			: `stripe:dispute:${dispute.id}`,
 	});
 	logger.info("Took back credit for a dispute", {
 		eventId,

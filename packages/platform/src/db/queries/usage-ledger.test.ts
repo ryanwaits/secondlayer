@@ -16,6 +16,7 @@ import {
 import { ROWS_DELIVERED_MONTHLY_ALLOWANCE } from "../../billing/prices.ts";
 import { upsertStackStates } from "./hosted-stack-state.ts";
 import {
+	clawedBackUsdMicros,
 	creditsAdded,
 	grantForLedgerKey,
 	hostedStackSnapshot,
@@ -561,5 +562,32 @@ describe.skipIf(!HAS_DB)("grantForLedgerKey", () => {
 		});
 		expect(await grantForLedgerKey(db, topupKey)).toBeNull();
 		expect(await grantForLedgerKey(db, `missing-${accountId}`)).toBeNull();
+	});
+});
+
+describe.skipIf(!HAS_DB)("clawedBackUsdMicros", () => {
+	test("sums the account's refund rows under any of the prefixes", async () => {
+		const other = await makeAccount();
+		const take = (id: string, key: string, usdMicros: bigint) =>
+			recordRefund(db, {
+				accountId: id,
+				usdMicros,
+				source: "stripe:refund",
+				idempotencyKey: key,
+			});
+		await take(accountId, `stripe:refund:pi_${accountId}:500`, 30_000_000n);
+		await take(accountId, `stripe:dispute:pi_${accountId}:dp_1`, 20_000_000n);
+		await take(accountId, `stripe:refund:pi_x_${accountId}:500`, 7_000_000n);
+		await take(other, `stripe:refund:pi_${accountId}:900`, 9_000_000n);
+		expect(
+			await clawedBackUsdMicros(db, accountId, [
+				`stripe:refund:pi_${accountId}:`,
+				`stripe:dispute:pi_${accountId}:`,
+			]),
+		).toBe(50_000_000n);
+		await db
+			.deleteFrom("usage_ledger")
+			.where("account_id", "=", other)
+			.execute();
 	});
 });
