@@ -2,7 +2,6 @@
 
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { notifyAll } from "./epoch";
-import { clearInsights } from "./insights-store";
 import { TOPUP_MAX_USD, TOPUP_MIN_USD } from "./prices";
 import { clearRequestCache, shared } from "./request-cache";
 import type { RowsResponse } from "./rows";
@@ -367,7 +366,6 @@ export function clearAccountData(options: { deferred?: boolean } = {}): void {
 	notifyAll(listeners, options.deferred);
 	clearWebhooksData(options);
 	clearSubgraphsData(options);
-	clearInsights(options);
 	clearRequestCache();
 }
 

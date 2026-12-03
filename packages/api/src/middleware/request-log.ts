@@ -85,7 +85,7 @@ function warnRecordFailure(err: unknown): void {
 }
 
 /**
- * Records account-attributed Index and Streams reads for usage insights.
+ * Records account-attributed Index and Streams reads for account usage.
  * Mount on those surfaces only, hosted only. Reads the tenant and
  * `rowsServed` that the route stack set, and hands the row to `record`
  * without awaiting it: a write failure never delays or alters the response.

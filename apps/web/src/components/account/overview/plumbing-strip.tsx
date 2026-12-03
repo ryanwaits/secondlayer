@@ -5,7 +5,6 @@ import { MemoryBand } from "@/components/dashboard/charts/memory-band";
 import { Meter } from "@/components/dashboard/charts/meter";
 import { Skel } from "@/components/dashboard/shell/skel";
 import { IntentLink } from "@/components/intent-link";
-import type { severityDot } from "@/lib/insights";
 import type { RowsResponse } from "@/lib/rows";
 import type { ApiKey } from "@/lib/types";
 import {
@@ -28,7 +27,7 @@ const agoLabel = (age: string) =>
 	age === "–" ? "" : age === "just now" ? age : `${age} ago`;
 
 /** The label link and the age beside it. The link is the label only: the
- *  insight flag below is a button, and a button can't sit inside a link. */
+ *  flag below is a button, and a button can't sit inside a link. */
 function CellHead({
 	href,
 	label,
@@ -48,7 +47,7 @@ function Flag({
 	dot,
 	children,
 }: {
-	dot: ReturnType<typeof severityDot>;
+	dot: "alarm" | "hi" | "idle";
 	children: ReactNode;
 }) {
 	return (

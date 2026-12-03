@@ -1,0 +1,10 @@
+export const RATE_LIMITED_MIN_ATTEMPTS = 10;
+export const RATE_LIMITED_MIN_RATIO = 0.5;
+export const DOWN_MIN_CONSECUTIVE = 5;
+export const REJECTS_MIN_CONSECUTIVE = 5;
+export const SLOW_WINDOW = 20;
+export const SLOW_MIN_SAMPLES = 5;
+export const SLOW_TIMEOUT_RATIO = 0.5;
+export const LAG_WINDOW = 20;
+export const LAG_MIN_SAMPLES = 5;
+export const LAG_THRESHOLD_MS = 60_000;

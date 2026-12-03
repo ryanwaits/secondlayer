@@ -12,20 +12,16 @@ import { ChartSkeleton } from "@/components/charts/chart-skeleton";
 import { LazyBandBarChart } from "@/components/charts/lazy";
 import { Choice } from "@/components/choice";
 import { Legend } from "@/components/dashboard/charts/legend";
-import { InsightLine } from "@/components/dashboard/insight/insight-line";
 import { Breadcrumb } from "@/components/dashboard/shell/breadcrumb";
 import { notify } from "@/components/toast/notify";
 import { barsRows } from "@/lib/dashboard-charts";
 import { type WebhooksResult, initialNotice } from "@/lib/dashboard-results";
-import { type Insight, rankInsights } from "@/lib/insights";
-import { forResource, useInsights } from "@/lib/insights-store";
 import type { WebhookDetailInitial } from "@/lib/server/dashboard-reads";
 import { type StackNotice, noticeFor } from "@/lib/stack-status";
 import {
 	type WebhookActivityDay,
 	hostOf,
 	renameWebhook,
-	testWebhook,
 } from "@/lib/webhooks-data";
 import {
 	applyWebhook,
@@ -41,14 +37,12 @@ import type {
 	DeliveryRow,
 	WebhookActivity,
 	WebhookDetail,
-	WebhookTestResult,
 } from "@secondlayer/sdk";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { DeliveriesChart } from "./deliveries-chart";
 import {
-	FAILURE_RULES,
 	answeredAttempt,
 	codeLabel,
 	offsetLabel,
@@ -248,26 +242,13 @@ export function TitleRow({
 
 const sumOf = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
 
-const hasTestEndpoint = (insights: readonly Insight[]) =>
-	insights.some((i) => i.rule === "test_endpoint");
-
-const isFailing = (insights: readonly Insight[]) =>
-	insights.some((i) => i.severity === "losing");
-
-export function Meta({
-	webhook,
-	insights = [],
-}: {
-	webhook: WebhookDetail;
-	insights?: readonly Insight[];
-}) {
+export function Meta({ webhook }: { webhook: WebhookDetail }) {
 	return (
 		<MetaLine>
 			<MetaCopy
 				label="receiver URL"
 				shown={hostOf(webhook.url)}
 				full={webhook.url}
-				mark={hasTestEndpoint(insights) ? "att" : undefined}
 			/>
 			<CreatedAgo iso={webhook.createdAt} />
 		</MetaLine>
@@ -277,11 +258,9 @@ export function Meta({
 export function Facts({
 	activity,
 	deliveries,
-	insights = [],
 }: {
 	activity: WebhookActivity | null;
 	deliveries: readonly DeliveryRow[];
-	insights?: readonly Insight[];
 }) {
 	const stats = deliveryStats(deliveries);
 	const gaveUp = activity ? sumOf(activity.hours.map((h) => h.gaveUp)) : 0;
@@ -301,7 +280,6 @@ export function Facts({
 				label="Gave up"
 				value={activity ? gaveUp.toLocaleString("en-US") : "–"}
 				zero={activity !== null && gaveUp === 0}
-				mark={gaveUp > 0 && isFailing(insights) ? "fail" : undefined}
 			/>
 			<Stat
 				label="Retried"
@@ -329,7 +307,6 @@ function DeliveriesPanel({
 	onClearHour,
 	asleep,
 	partial,
-	finding,
 }: {
 	webhook: Pick<WebhookDetail, "id" | "name" | "url" | "triggers">;
 	rows: readonly DeliveryRow[] | null;
@@ -337,7 +314,6 @@ function DeliveriesPanel({
 	onClearHour: () => void;
 	asleep: boolean;
 	partial: boolean;
-	finding: string | null;
 }) {
 	const [open, setOpen] = useState<string | null>(null);
 	const [showAll, setShowAll] = useState(false);
@@ -404,7 +380,6 @@ function DeliveriesPanel({
 								latest={latest}
 								webhook={webhook}
 								asleep={asleep}
-								finding={finding}
 								open={open === key}
 								onToggle={() => setOpen(open === key ? null : key)}
 							/>
@@ -434,7 +409,6 @@ function DeliveryRowView({
 	latest,
 	webhook,
 	asleep,
-	finding,
 	open,
 	onToggle,
 }: {
@@ -442,7 +416,6 @@ function DeliveryRowView({
 	latest: DeliveryRow;
 	webhook: Pick<WebhookDetail, "id" | "name" | "url" | "triggers">;
 	asleep: boolean;
-	finding: string | null;
 	open: boolean;
 	onToggle: () => void;
 }) {
@@ -498,7 +471,6 @@ function DeliveryRowView({
 								onPick={setPicked}
 								webhookId={webhook.id}
 								asleep={asleep}
-								finding={finding}
 							/>
 						) : null}
 						<PayloadView
@@ -512,7 +484,6 @@ function DeliveryRowView({
 							host={hostOf(webhook.url)}
 							webhookName={webhook.name}
 							attempts={attempts}
-							finding={finding}
 							picked={picked}
 						/>
 					</td>
@@ -528,14 +499,12 @@ export function AttemptList({
 	onPick,
 	webhookId,
 	asleep,
-	finding,
 }: {
 	attempts: readonly DeliveryRow[];
 	selectedId: string;
 	onPick: (id: string) => void;
 	webhookId: string;
 	asleep: boolean;
-	finding: string | null;
 }) {
 	const latest = attempts[attempts.length - 1] as DeliveryRow;
 	const outbox = useDeliveryDetail(webhookId, latest.id, asleep)?.outboxStatus;
@@ -582,21 +551,7 @@ export function AttemptList({
 				<p className="wd-try-end">
 					<span className="bad">✕ gave up</span> held for resend
 					{" · "}
-					{finding ? (
-						<button
-							type="button"
-							className="wd-try-finding"
-							onClick={() =>
-								document
-									.getElementById("wd-finding")
-									?.scrollIntoView({ block: "center", behavior: "smooth" })
-							}
-						>
-							{finding} →
-						</button>
-					) : (
-						<code className="wd-faint">sl webhooks requeue</code>
-					)}
+					<code className="wd-faint">sl webhooks requeue</code>
 				</p>
 			) : null}
 		</div>
@@ -608,7 +563,6 @@ export interface WebhookDetailBodyProps {
 	deliveries: DeliveryRow[];
 	activity: WebhookActivity | null;
 	days: WebhookActivityDay[] | undefined;
-	insights: Insight[];
 	range: Range;
 	onRange: (range: Range) => void;
 	hour: { label: string } | null;
@@ -627,7 +581,6 @@ export function WebhookDetailBody({
 	deliveries,
 	activity,
 	days,
-	insights,
 	range,
 	onRange,
 	hour,
@@ -640,8 +593,6 @@ export function WebhookDetailBody({
 	listensBlocks,
 	deliveriesPartial = false,
 }: WebhookDetailBodyProps) {
-	const ranked = rankInsights(insights);
-	const finding = ranked.find((i) => FAILURE_RULES.has(i.rule))?.line ?? null;
 	const paused = isPaused(webhook);
 	// Only an all-paused stack sleeps; a resume wakes it, so the flag drops
 	// the moment the webhook reads active again instead of on the next poll.
@@ -680,19 +631,12 @@ export function WebhookDetailBody({
 						</button>
 					</div>
 				</div>
-				<Meta webhook={webhook} insights={ranked} />
-				<Facts activity={activity} deliveries={deliveries} insights={ranked} />
+				<Meta webhook={webhook} />
+				<Facts activity={activity} deliveries={deliveries} />
 			</header>
 
-			<InsightLine insights={ranked} id="wd-finding" />
-
 			{activity && !quiet ? (
-				<DeliveriesChart
-					activity={activity}
-					days={days}
-					range={range}
-					losing={ranked.some((i) => i.severity === "losing")}
-				/>
+				<DeliveriesChart activity={activity} days={days} range={range} />
 			) : null}
 
 			<div className="wd-stack">
@@ -714,7 +658,6 @@ export function WebhookDetailBody({
 						onClearHour={onClearHour}
 						asleep={asleep}
 						partial={deliveriesPartial && !hour}
-						finding={finding}
 					/>
 				)}
 			</div>
@@ -745,16 +688,11 @@ export function WebhookDetailSection({
 	const activity = cache.activity[id]?.data ?? null;
 	const listSummary = cache.list?.data.find((w) => w.id === id) ?? null;
 
-	const insights = forResource(useInsights().data, "webhook", id);
 	const outage = activity ? outageStartIndex(activity.hours) : null;
 	const [pickedRange, setPickedRange] = useState<Range | null>(null);
 	const range: Range = pickedRange ?? (outage === null ? "7d" : "48h");
 
 	const [pauseBusy, setPauseBusy] = useState(false);
-	const [test, setTest] = useState<{
-		busy: boolean;
-		result: WebhookTestResult | null;
-	}>({ busy: false, result: null });
 
 	fastActivity.current = (activity?.waiting ?? 0) > 0;
 	useEffect(() => {
@@ -878,31 +816,6 @@ export function WebhookDetailSection({
 		setPauseBusy(false);
 	}
 
-	async function onTest() {
-		setTest({ busy: true, result: null });
-		const res = await testWebhook(id);
-		if (res.kind === "ok") {
-			setTest({ busy: false, result: res.data });
-			if (res.data.ok) {
-				notify.ok(
-					`Test answered ${res.data.statusCode} in ${res.data.durationMs} ms`,
-					{ desc: webhook ? hostOf(webhook.url) : undefined },
-				);
-			} else {
-				notify.fail(`Test failed · ${res.data.statusCode}`, {
-					desc: res.data.error ?? `HTTP ${res.data.statusCode}`,
-					retry: onTest,
-				});
-			}
-			return;
-		}
-		setTest({ busy: false, result: null });
-		notify.fail("Couldn't send a test", {
-			desc: describeFailure(res),
-			retry: onTest,
-		});
-	}
-
 	async function onRename(name: string): Promise<boolean> {
 		const previousName = webhook?.name;
 		const res = await renameWebhook(id, name);
@@ -929,7 +842,6 @@ export function WebhookDetailSection({
 			deliveries={deliveries}
 			activity={activity}
 			days={activity?.days}
-			insights={insights}
 			range={range}
 			onRange={setPickedRange}
 			hour={hour}

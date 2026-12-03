@@ -1,3 +1,10 @@
+import type {
+	DeadRow,
+	DeliveryRow,
+	WebhookDetail,
+	WebhookSummary,
+} from "@secondlayer/shared/schemas/webhooks";
+import { pauseReasonOf } from "@secondlayer/shared/webhooks/health";
 import {
 	DOWN_MIN_CONSECUTIVE,
 	LAG_MIN_SAMPLES,
@@ -9,14 +16,7 @@ import {
 	SLOW_MIN_SAMPLES,
 	SLOW_TIMEOUT_RATIO,
 	SLOW_WINDOW,
-} from "@secondlayer/shared/insights/thresholds";
-import type {
-	DeadRow,
-	DeliveryRow,
-	WebhookDetail,
-	WebhookSummary,
-} from "@secondlayer/shared/schemas/webhooks";
-import { pauseReasonOf } from "@secondlayer/shared/webhooks/health";
+} from "@secondlayer/shared/webhooks/thresholds";
 
 /**
  * Webhook diagnosis, shared by `secondlayer webhooks doctor` and the

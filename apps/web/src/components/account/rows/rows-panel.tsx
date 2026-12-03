@@ -7,15 +7,12 @@ import {
 } from "@/components/charts/lazy";
 import { Legend } from "@/components/dashboard/charts/legend";
 import { Meter } from "@/components/dashboard/charts/meter";
-import { InsightLine } from "@/components/dashboard/insight/insight-line";
 import { ReadsKeyLine } from "@/components/dashboard/shell/onboarding";
 import { Skel } from "@/components/dashboard/shell/skel";
 import { StatusSentence } from "@/components/dashboard/shell/status-sentence";
 import { PageArrow } from "@/components/page-arrow";
 import { ensureKeys, refreshRows, useAccountData } from "@/lib/account-data";
 import { barsRows } from "@/lib/dashboard-charts";
-import { type Insight, rulesHomedAt } from "@/lib/insights";
-import { forAccountRules, useInsights } from "@/lib/insights-store";
 import {
 	type KeyState,
 	READ_COMMAND,
@@ -48,8 +45,6 @@ const SOURCE_LABEL: Record<string, string> = {
 };
 
 const fmt = (n: number) => n.toLocaleString("en-US");
-
-const ROWS_RULES = rulesHomedAt("/account/rows");
 
 function ServerErrors({ errors }: { errors: RowsError[] }) {
 	if (errors.length === 0) return null;
@@ -144,7 +139,6 @@ function ErrorsPanel({ errors }: { errors: RowsError[] }) {
 export interface RowsBodyProps {
 	status: "not_loaded" | "failed" | "ok";
 	data: RowsResponse | null;
-	insights?: readonly Insight[];
 	now: Date;
 	onRetry: () => void;
 	keyState?: KeyState;
@@ -156,18 +150,15 @@ const isUnused = (data: RowsResponse) =>
 function EmptyRows({
 	data,
 	keyState,
-	insights,
 }: {
 	data: RowsResponse;
 	keyState: KeyState;
-	insights: readonly Insight[];
 }) {
 	return (
 		<div className="bl-body">
 			<StatusSentence sub="Every row you read shows up here by day, with what it cost. The first 1M each month are free.">
 				No reads yet.
 			</StatusSentence>
-			<InsightLine insights={insights} />
 			{keyState === "first" || keyState === "none_active" ? (
 				<ReadsKeyLine state={keyState} />
 			) : (
@@ -191,7 +182,6 @@ function EmptyRows({
 export function RowsBody({
 	status,
 	data,
-	insights = [],
 	now,
 	onRetry,
 	keyState = "active",
@@ -208,8 +198,7 @@ export function RowsBody({
 		);
 	}
 
-	if (isUnused(data))
-		return <EmptyRows data={data} keyState={keyState} insights={insights} />;
+	if (isUnused(data)) return <EmptyRows data={data} keyState={keyState} />;
 
 	const { allowance } = data;
 	const copy = statusCopy(allowance);
@@ -219,7 +208,6 @@ export function RowsBody({
 	return (
 		<div className="bl-body">
 			<StatusSentence sub={copy.sub}>{copy.sentence}</StatusSentence>
-			<InsightLine insights={insights} />
 			{keyState === "none_active" ? <ReadsKeyLine state="none_active" /> : null}
 
 			<section className="dash-panel bl-panel" aria-label="Rows per day">
@@ -330,7 +318,6 @@ export function RowsSkeleton() {
 
 export function RowsSection() {
 	const { rows, keys } = useAccountData();
-	const { data: allInsights, status: insightsStatus } = useInsights();
 	const [failed, setFailed] = useState(false);
 	const now = new Date();
 
@@ -348,15 +335,11 @@ export function RowsSection() {
 	}, []);
 
 	const status = rows ? "ok" : failed ? "failed" : "not_loaded";
-	// Insights sit above the rows, so they land with them or the rows move.
-	if (!failed && (rows === null || insightsStatus === "idle")) {
-		return <RowsSkeleton />;
-	}
+	if (!failed && rows === null) return <RowsSkeleton />;
 	return (
 		<RowsBody
 			status={status}
 			data={rows}
-			insights={forAccountRules(allInsights, ROWS_RULES)}
 			now={now}
 			onRetry={load}
 			keyState={keyStateOf(keys, now)}

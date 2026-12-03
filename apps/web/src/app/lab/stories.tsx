@@ -47,10 +47,6 @@ import { Meter } from "@/components/dashboard/charts/meter";
 import { Sparkline } from "@/components/dashboard/charts/sparkline";
 import { SpendChart } from "@/components/dashboard/charts/spend-chart";
 import { Ticks } from "@/components/dashboard/charts/ticks";
-import { HandoffBlock } from "@/components/dashboard/insight/handoff-block";
-import { InsightActions } from "@/components/dashboard/insight/insight-actions";
-import { InsightCard } from "@/components/dashboard/insight/insight-card";
-import { InsightLine } from "@/components/dashboard/insight/insight-line";
 import { Breadcrumb } from "@/components/dashboard/shell/breadcrumb";
 import { DashboardTabs } from "@/components/dashboard/shell/dashboard-tabs";
 import {
@@ -68,7 +64,6 @@ import { ButtonLink, Eyebrow, StatusDot } from "@/components/site";
 import { ChainStatusView } from "@/components/site/chain-status";
 import { type ChainTip, EMPTY_TIP } from "@/lib/chain-tip";
 import { barsRows } from "@/lib/dashboard-charts";
-import { FIXTURE_INSIGHTS, FIXTURE_STACK } from "@/lib/insights.fixtures";
 import type { Tone } from "@/lib/tone";
 import type { CSSProperties, ReactNode } from "react";
 import {
@@ -488,12 +483,6 @@ const STORY_LINE_LABELS: [number, string][] = [
 const STORY_SPEND_DAILY = [
 	0.8, 1.1, 0.9, 1.4, 1.2, 1.0, 1.3, 1.6, 1.2, 1.5, 1.4,
 ];
-const insightFor = (rule: string) => {
-	const found = FIXTURE_INSIGHTS.find((i) => i.rule === rule);
-	if (!found) throw new Error(`missing insight fixture ${rule}`);
-	return found;
-};
-
 const STORY_BLOCK_GAPS = [8, 11, 7, 9, 14, 8, 6, 9, 10, 8, 7, 12, 9, 8, 9, 10];
 
 function PhoneColumn({ children }: { children: ReactNode }) {
@@ -1962,100 +1951,6 @@ const META: Record<StoryId, Meta> = {
 			"<SubgraphsListBody items={items} health={health} notice={null} initialView={view} />",
 		donts: ["Show a status on a healthy row."],
 	},
-	"insight-card": {
-		src: [
-			"apps/web/src/components/dashboard/insight/insight-card.tsx",
-			"apps/web/src/components/dashboard/insight/evidence.tsx",
-			"apps/web/src/lib/insights.ts",
-		],
-		rule: "We describe what we saw and hand it to the user's agent. No code fixes, and no cause below 0.85 confidence.",
-		stack: true,
-		variants: [
-			{
-				id: "down",
-				label: "Receiver down",
-				render: () => <InsightCard insight={insightFor("receiver_down")} />,
-			},
-			{
-				id: "actions",
-				label: "With dismiss actions",
-				render: () => {
-					const insight = insightFor("receiver_down");
-					return (
-						<InsightCard
-							insight={insight}
-							footer={<InsightActions insight={insight} />}
-						/>
-					);
-				},
-			},
-			{
-				id: "oct8",
-				label: "Cause unknown",
-				render: () => (
-					<InsightCard insight={insightFor("dns_retries_recovered")} />
-				),
-			},
-			{
-				id: "filter",
-				label: "Filter can't match",
-				render: () => (
-					<InsightCard insight={insightFor("filter_cannot_match")} />
-				),
-			},
-		],
-		usage:
-			"<InsightCard insight={insight} footer={<InsightActions insight={insight} />} />",
-		donts: [
-			"No code-fix snippets in a card.",
-			"No bare numbers from the model.",
-		],
-	},
-	"insight-line": {
-		src: [
-			"apps/web/src/components/dashboard/insight/insight-line.tsx",
-			"apps/web/src/components/dashboard/insight/insight-actions.tsx",
-			"apps/web/src/lib/insight-open-store.tsx",
-		],
-		rule: "One line per page, under the headline: the worst insight, +N more, Why. Why opens one grouped card. Each insight's card lives only on the page you fix it on; the Overview's line lists them all and links there. A hide sticks across pages and visits; a new insight that is losing events or about to fail opens it.",
-		stack: true,
-		variants: [
-			{
-				id: "many",
-				label: "Four insights",
-				render: () => <InsightLine insights={FIXTURE_STACK} />,
-			},
-			{
-				id: "one",
-				label: "One insight",
-				render: () => <InsightLine insights={FIXTURE_STACK.slice(0, 1)} />,
-			},
-			{
-				id: "inbox",
-				label: "Overview inbox",
-				render: () => (
-					<InsightLine
-						insights={FIXTURE_INSIGHTS.filter(
-							(i) => i.severity !== "recovered",
-						)}
-						inbox
-					/>
-				),
-			},
-			{
-				id: "quiet",
-				label: "Nothing opens on its own",
-				render: () => (
-					<InsightLine
-						insights={FIXTURE_STACK.filter(
-							(i) => i.severity === "costs" || i.severity === "recovered",
-						)}
-					/>
-				),
-			},
-		],
-		usage: "<InsightLine insights={insights} />",
-	},
 	"account-rows": {
 		src: [
 			"apps/web/src/components/account/rows/rows-panel.tsx",
@@ -2208,11 +2103,6 @@ const META: Record<StoryId, Meta> = {
 				render: () => <OverviewDemo state="webhook-attention" />,
 			},
 			{
-				id: "mixed-findings",
-				label: "Findings across a webhook and a subgraph",
-				render: () => <OverviewDemo state="mixed-findings" />,
-			},
-			{
 				id: "stack-stopped",
 				label: "Hosted stack stopped",
 				render: () => <OverviewDemo state="stack-stopped" />,
@@ -2238,11 +2128,6 @@ const META: Record<StoryId, Meta> = {
 				render: () => <OverviewDemo state="no-keys" />,
 			},
 			{
-				id: "our-errors",
-				label: "Our errors, active",
-				render: () => <OverviewDemo state="our-errors" />,
-			},
-			{
 				id: "loading",
 				label: "First paint",
 				render: () => <OverviewDemo state="loading" />,
@@ -2251,7 +2136,6 @@ const META: Record<StoryId, Meta> = {
 		usage: "<OverviewSection />",
 		dos: [
 			"Show a dot only for a state that needs attention; healthy rows and cells show none.",
-			"Put an insight in the cell it is about, with its card under the strip.",
 		],
 		donts: [
 			"Turn webhook rows red when the hosted stack stopped: they are not at fault.",
@@ -2472,34 +2356,6 @@ const META: Record<StoryId, Meta> = {
 		],
 		usage: "<RecentRowsBody name={name} rows={rows} />",
 		dos: ["Format digit strings, never Number: values can pass 2^53."],
-	},
-	handoff: {
-		src: ["apps/web/src/components/dashboard/insight/handoff-block.tsx"],
-		rule: "Plain-English prompt, our own CLI commands, one Copy for agent button.",
-		variants: [
-			{
-				id: "handoff",
-				label: "With commands",
-				render: () => (
-					<HandoffBlock
-						prompt={insightFor("receiver_down").handoff.prompt}
-						commands={insightFor("receiver_down").handoff.commands}
-					/>
-				),
-			},
-			{
-				id: "prompt-only",
-				label: "Prompt only",
-				render: () => (
-					<HandoffBlock
-						prompt={insightFor("polling_loop").handoff.prompt}
-						commands={[]}
-					/>
-				),
-			},
-		],
-		usage:
-			"<HandoffBlock prompt={insight.handoff.prompt} commands={insight.handoff.commands} />",
 	},
 	callout: {
 		src: ["apps/web/src/components/docs/callout.tsx"],

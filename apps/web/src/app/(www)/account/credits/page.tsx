@@ -1,7 +1,5 @@
 import { AccountSeedProvider } from "@/lib/account-data";
-import { InsightsSeed } from "@/lib/insights-store";
 import { accountReads } from "@/lib/server/dashboard-reads";
-import { readInsights } from "@/lib/server/insights-read";
 import { sessionToken } from "@/lib/server/session";
 import { AccountCreditsPage } from "./credits-page";
 
@@ -10,17 +8,18 @@ export const dynamic = "force-dynamic";
 
 export default async function AccountBillingPage() {
 	const token = await sessionToken();
-	const [account, insights] = token
-		? await Promise.all([
-				accountReads(token, ["billing", "caps", "credits", "usage", "alerts"]),
-				readInsights(token),
+	const account = token
+		? await accountReads(token, [
+				"billing",
+				"caps",
+				"credits",
+				"usage",
+				"alerts",
 			])
-		: [{}, null];
+		: {};
 	return (
-		<InsightsSeed insights={insights}>
-			<AccountSeedProvider seed={account}>
-				<AccountCreditsPage />
-			</AccountSeedProvider>
-		</InsightsSeed>
+		<AccountSeedProvider seed={account}>
+			<AccountCreditsPage />
+		</AccountSeedProvider>
 	);
 }

@@ -1,17 +1,6 @@
 import type { DeliveryRow, WebhookDeliveryDetail } from "@secondlayer/sdk";
 import { isOk } from "./view";
 
-export const FAILURE_RULES: ReadonlySet<string> = new Set([
-	"receiver_down",
-	"receiver_rejects",
-	"receiver_rate_limited",
-	"receiver_login_wall",
-	"dead_letters_expiring",
-]);
-
-/** Mirrors `plainSnippet` in `packages/shared/src/insights/prompt.ts`; the
- *  shared insights entry point also exports DB code, so it isn't client-safe.
- *  Keep the two in step. */
 export function plainLine(text: string | null | undefined, max = 80): string {
 	if (!text) return "";
 	const flat = text
@@ -124,7 +113,6 @@ export interface DeliveryCopyInput {
 	host: string;
 	attempts: readonly DeliveryRow[];
 	detail: WebhookDeliveryDetail | null;
-	finding: string | null;
 }
 
 function pretty(body: string): string {
@@ -144,7 +132,6 @@ export function deliveryCopyText({
 	host,
 	attempts,
 	detail,
-	finding,
 }: DeliveryCopyInput): string {
 	const latest = attempts[attempts.length - 1] as DeliveryRow;
 	const n = tries(attempts);
@@ -165,7 +152,6 @@ export function deliveryCopyText({
 		lead.push(
 			`First failure: ${codeLabel(firstFailure)}${error ? ` ${error}` : ""}`,
 		);
-		if (finding) lead.push(`Finding: ${finding}`);
 		blocks.push(lead.join("\n"));
 	}
 

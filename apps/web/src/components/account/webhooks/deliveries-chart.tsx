@@ -21,16 +21,14 @@ export function DeliveriesChart({
 	activity,
 	days,
 	range,
-	losing,
 }: {
 	activity: WebhookActivity;
 	days: readonly WebhookActivityDay[] | undefined;
 	range: Range;
-	losing: boolean;
 }) {
 	const bars = rangeBars(range, activity, days);
 	const hourly = range !== "30d";
-	const outage = losing ? outageStartIndex(activity.hours) : null;
+	const outage = outageStartIndex(activity.hours);
 	const outageHour = outage === null ? undefined : activity.hours[outage]?.hour;
 	const markIndex = outage === null ? -1 : outage - bars.offset;
 	const mark =

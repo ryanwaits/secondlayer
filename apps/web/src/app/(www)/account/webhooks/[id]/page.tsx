@@ -1,8 +1,6 @@
 import { WebhookDetailSection } from "@/components/account/webhooks/detail-panel";
 import { WebhookDetailSkeleton } from "@/components/account/webhooks/skeletons";
-import { InsightsSeed } from "@/lib/insights-store";
 import { webhookDetailReads } from "@/lib/server/dashboard-reads";
-import { readInsights } from "@/lib/server/insights-read";
 import { sessionToken } from "@/lib/server/session";
 import { Suspense } from "react";
 
@@ -16,15 +14,10 @@ export default async function AccountWebhookDetailPage({
 }) {
 	const { id } = await params;
 	const token = await sessionToken();
-	const [initial, insights] = token
-		? await Promise.all([webhookDetailReads(token, id), readInsights(token)])
-		: [null, null];
-	// The section reads `?hour=`, which needs a Suspense boundary.
+	const initial = token ? await webhookDetailReads(token, id) : null;
 	return (
-		<InsightsSeed insights={insights}>
-			<Suspense fallback={<WebhookDetailSkeleton />}>
-				<WebhookDetailSection id={id} initial={initial} />
-			</Suspense>
-		</InsightsSeed>
+		<Suspense fallback={<WebhookDetailSkeleton />}>
+			<WebhookDetailSection id={id} initial={initial} />
+		</Suspense>
 	);
 }

@@ -50,17 +50,16 @@ api.{$BASE_DOMAIN:secondlayer.tools} {
 		reverse_proxy host.docker.internal:3802
 	}
 
-	# Hosted chain webhooks, private subgraphs and their insights: each
+	# Hosted chain webhooks and private subgraphs: each
 	# account's live in its own stack on the workload host. Its gateway
 	# introspects the caller's sk-sl_ key against this api and forwards with
 	# that stack's own token; the key never reaches a stack. The workload
 	# host's Caddy uses its internal CA, pinned here. This api runs
-	# INSTANCE_MODE=platform and never mounts subgraph routes (or
-	# /api/insights; account insights live under /api/accounts), so routing
+	# INSTANCE_MODE=platform and never mounts subgraph routes, so routing
 	# these prefixes away can't shadow anything. Testnet webhooks
 	# (/testnet/api/webhooks*) take the same path: one shared, free stack
 	# answers for every account.
-	@workload path /api/webhooks* /api/subgraphs* /v1/subgraphs* /api/insights* /testnet/api/webhooks*
+	@workload path /api/webhooks* /api/subgraphs* /v1/subgraphs* /testnet/api/webhooks*
 	handle @workload {
 		# Prod runs Caddy 2.10, which forwards the ORIGINAL inbound Host
 		# (api.{$BASE_DOMAIN}) to an HTTPS upstream — that rewrite only

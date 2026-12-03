@@ -7,20 +7,16 @@ import {
 	HeatStripSkeleton,
 } from "@/components/dashboard/charts/heat-strip";
 import { HourRibbon } from "@/components/dashboard/charts/hour-ribbon";
-import { InsightLine } from "@/components/dashboard/insight/insight-line";
 import { StatusSentence } from "@/components/dashboard/shell/status-sentence";
 import { getAgentPrompt } from "@/lib/agent-prompts";
 import { heatGrid } from "@/lib/dashboard-charts";
 import type { IndexView } from "@/lib/index-view";
-import { type Insight, rulesHomedAt } from "@/lib/insights";
-import { forAccountRules, useInsights } from "@/lib/insights-store";
 import type { WebhooksListInitial } from "@/lib/server/dashboard-reads";
 import type { StackNotice } from "@/lib/stack-status";
 import { usePollNotice } from "@/lib/use-stack";
 import { hostOf } from "@/lib/webhooks-data";
 import { listSeed, refreshList, refreshSummary } from "@/lib/webhooks-store";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
 import { CopyForAgent, EmptyStart, type Guide } from "../empty-start";
 import {
 	IndexList,
@@ -36,9 +32,8 @@ import {
 	webhookStatus,
 	webhookWhyLine,
 } from "../index-rows/status";
-import { changePause, pauseTargetOf } from "./pause-action";
 import { type WebhookRowModel, useWebhookRows } from "./rows";
-import { countByDisplayStatus, shortenName } from "./shared";
+import { shortenName } from "./shared";
 import { WebhooksListSkeleton } from "./skeletons";
 import { ageShort } from "./view";
 import { WaitingBlock } from "./waiting";
@@ -303,7 +298,6 @@ export interface WebhooksListBodyProps {
 	notice: StackNotice | null;
 	onOpenHour: (id: string, hourIso: string) => void;
 	summaryLoaded?: boolean;
-	pageInsights?: readonly Insight[];
 	initialView?: IndexView;
 }
 
@@ -313,7 +307,6 @@ export function WebhooksListBody({
 	notice,
 	onOpenHour,
 	summaryLoaded = true,
-	pageInsights = [],
 	initialView = "rows",
 }: WebhooksListBodyProps) {
 	const active = rows?.filter((r) => r.webhook.lastDeliveryAt !== null) ?? [];
@@ -327,8 +320,6 @@ export function WebhooksListBody({
 					them with <code>sl webhooks</code>.
 				</p>
 			</div>
-
-			<InsightLine insights={pageInsights} />
 
 			{rows === null && notice === null ? <WebhooksListSkeleton /> : null}
 
@@ -415,23 +406,9 @@ export function WebhooksListSection({
 	);
 	// Only the list defines the layout, so rows paint when it lands. The strip
 	// holds its space with HeatStripSkeleton and the state line says
-	// "Counting…", so nothing moves when the summary or insights arrive.
-	const { data: insights } = useInsights();
-	const [busyId, setBusyId] = useState<string | null>(null);
-
-	async function onTogglePause(row: WebhookRowModel) {
-		const { id, name } = row.webhook;
-		setBusyId(id);
-		await changePause(id, name, pauseTargetOf(row.webhook));
-		setBusyId(null);
-	}
-
+	// "Counting…", so nothing moves when the summary arrives.
 	return (
 		<WebhooksListBody
-			pageInsights={forAccountRules(
-				insights,
-				rulesHomedAt("/account/webhooks"),
-			)}
 			rows={rows}
 			hours={hours}
 			summaryLoaded={summaryLoaded}

@@ -81,7 +81,6 @@ export const RETAINED_METER_ROUTE_FIXTURES = [
 	{ method: "POST", path: "/api/billing/stripe" },
 	{ method: "GET", path: "/api/keys" },
 	{ method: "GET", path: "/api/accounts/me" },
-	{ method: "GET", path: "/api/accounts/insights" },
 	{ method: "POST", path: "/api/archive/quote" },
 	{ method: "POST", path: "/api/archive/fetch" },
 ] as const;
@@ -110,7 +109,6 @@ export const WORKLOAD_ROUTE_FIXTURES = [
 	{ method: "GET", path: "/v1/subgraphs" },
 	{ method: "POST", path: "/api/subgraphs/bundle" },
 	{ method: "GET", path: "/api/webhooks" },
-	{ method: "GET", path: "/api/insights" },
 	{ method: "GET", path: "/api/node" },
 ] as const;
 
@@ -127,6 +125,5 @@ export const WORKLOAD_OPENAPI_PREFIXES = [
 	"/api/subgraphs",
 	"/v1/subgraphs",
 	"/api/webhooks",
-	"/api/insights",
 	"/api/node",
 ] as const;

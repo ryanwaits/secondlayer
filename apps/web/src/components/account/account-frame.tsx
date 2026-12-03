@@ -2,8 +2,6 @@
 
 import { SessionUnreachable } from "@/components/session-unreachable";
 import { useAuth } from "@/lib/auth";
-import { insightsSnapshot, startInsightsPolling } from "@/lib/insights-store";
-import { useEffect } from "react";
 
 export function AccountFrame({
 	children,
@@ -13,24 +11,6 @@ export function AccountFrame({
 	signedOut?: boolean;
 }) {
 	const { account, loading, unreachable } = useAuth();
-	const signedIn = Boolean(account);
-	// One shared feed of ranked insights for every screen under /account.
-	// Insights start with the page, like every screen's own reads: a visitor
-	// who turns out to be signed out gets one 401, and the poll stops when
-	// the sign-in card replaces the page. A page that rendered its insights on
-	// the server has already put them in the store (children render before
-	// this effect runs), so the poll then waits a full interval.
-	const mayBeSignedIn = !signedOut && (loading || signedIn);
-	useEffect(
-		() =>
-			mayBeSignedIn
-				? startInsightsPolling({
-						immediate: insightsSnapshot().status === "idle",
-					})
-				: undefined,
-		[mayBeSignedIn],
-	);
-
 	// Signed out is the one case that still blocks: nothing account-specific
 	// ever mounts for a visitor who isn't authenticated. While `loading` is
 	// still resolving, though, the shell and its children render right away

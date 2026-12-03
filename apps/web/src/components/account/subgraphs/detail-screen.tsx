@@ -10,12 +10,9 @@ import {
 import { MissingResource } from "@/components/account/missing-resource";
 import { ChartSkeleton } from "@/components/charts/chart-skeleton";
 import { Choice } from "@/components/choice";
-import { InsightLine } from "@/components/dashboard/insight/insight-line";
 import { Breadcrumb } from "@/components/dashboard/shell/breadcrumb";
 import { Mark } from "@/components/dashboard/shell/mark";
 import { Skel } from "@/components/dashboard/shell/skel";
-import type { Insight } from "@/lib/insights";
-import { forResource, useInsights } from "@/lib/insights-store";
 import type { Route } from "@/lib/not-found-match";
 import type { SubgraphDetailInitial } from "@/lib/server/dashboard-reads";
 import {
@@ -63,12 +60,6 @@ const RANGE_OPTIONS = (Object.keys(RANGE_HOURS) as SubgraphRange[]).map(
 	(value) => ({ value, label: value }),
 );
 
-const hasOpenInsight = (
-	insights: readonly Insight[] | undefined,
-	rule: string,
-) =>
-	(insights ?? []).some((i) => i.rule === rule && i.severity !== "recovered");
-
 function lagFactOf(
 	detail: Pick<SubgraphDetailData, "status" | "lastProcessedBlock" | "sync">,
 ): { label: string; percent: number | null; caption: string } | null {
@@ -110,7 +101,6 @@ export interface SubgraphDetailBodyProps {
 	errors: readonly SubgraphErrorGroup[];
 	source: SubgraphSource | null;
 	range: SubgraphRange;
-	insights?: readonly Insight[];
 	onRange: (range: SubgraphRange) => void;
 	initialRows?: RecentRowsData | null;
 	initialBlocks?: SubgraphDetailInitial["tableBlocks"];
@@ -122,7 +112,6 @@ export function SubgraphDetailBody({
 	errors,
 	source,
 	range,
-	insights,
 	onRange,
 	initialRows,
 	initialBlocks,
@@ -188,27 +177,16 @@ export function SubgraphDetailBody({
 						label="Handler errors"
 						value={windowHours ? windowErrors.toLocaleString("en-US") : "–"}
 						zero={windowHours !== undefined && windowErrors === 0}
-						mark={
-							windowErrors > 0 &&
-							hasOpenInsight(insights, "subgraph_handler_errors")
-								? "fail"
-								: undefined
-						}
 					/>
 					{lagFact !== null ? (
 						<ProgressStat
 							label={lagFact.label}
 							percent={lagFact.percent}
 							caption={lagFact.caption}
-							mark={
-								hasOpenInsight(insights, "subgraph_lag") ? "att" : undefined
-							}
 						/>
 					) : null}
 				</div>
 			</header>
-
-			<InsightLine insights={insights ?? []} />
 
 			{windowHours ? (
 				<RowsWrittenPanel hours={windowHours} rangeLabel={range} />
@@ -314,7 +292,6 @@ export function SubgraphDetailSection({
 	const { list, detail, health, errors, source, missing } = useSubgraphsCache(
 		initial ? detailSeed(name, initial) : undefined,
 	);
-	const { data: insights } = useInsights();
 	const [range, setRange] = useState<SubgraphRange>("7d");
 
 	const detailSeeded = initial?.detail.kind === "ok";
@@ -399,7 +376,6 @@ export function SubgraphDetailSection({
 			errors={hasErrors ? (errors[name]?.data ?? []) : []}
 			source={source[name]?.data ?? null}
 			range={range}
-			insights={forResource(insights, "subgraph", name)}
 			onRange={setRange}
 			initialRows={initial?.rows}
 			initialBlocks={initial?.tableBlocks}

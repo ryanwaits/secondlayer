@@ -1,9 +1,7 @@
 import { opensNewKeyFlow } from "@/components/account/keys/key-view";
 import { KeysScreen } from "@/components/account/keys/keys-screen";
 import { AccountSeedProvider } from "@/lib/account-data";
-import { InsightsSeed } from "@/lib/insights-store";
 import { accountReads } from "@/lib/server/dashboard-reads";
-import { readInsights } from "@/lib/server/insights-read";
 import { sessionToken } from "@/lib/server/session";
 
 export const preferredRegion = "fra1";
@@ -15,18 +13,11 @@ export default async function AccountKeysPage({
 	searchParams: Promise<{ new?: string | string[] }>;
 }) {
 	const token = await sessionToken();
-	const [account, insights] = token
-		? await Promise.all([
-				accountReads(token, ["keys", "apps"]),
-				readInsights(token),
-			])
-		: [{}, null];
+	const account = token ? await accountReads(token, ["keys", "apps"]) : {};
 	const params = await searchParams;
 	return (
-		<InsightsSeed insights={insights}>
-			<AccountSeedProvider seed={account}>
-				<KeysScreen openNew={opensNewKeyFlow(params)} />
-			</AccountSeedProvider>
-		</InsightsSeed>
+		<AccountSeedProvider seed={account}>
+			<KeysScreen openNew={opensNewKeyFlow(params)} />
+		</AccountSeedProvider>
 	);
 }

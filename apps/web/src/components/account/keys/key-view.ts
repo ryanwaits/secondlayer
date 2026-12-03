@@ -161,11 +161,7 @@ export function revokedOwnKeys(keys: ApiKey[] | null): ApiKey[] {
 	);
 }
 
-export function keysSentence(
-	keys: ApiKey[] | null,
-	now: Date,
-	opts: { revokedInUse?: boolean } = {},
-): KeysSentence {
+export function keysSentence(keys: ApiKey[] | null, now: Date): KeysSentence {
 	const counted = countedKeys(keys, now);
 	if (counted.length === 0) {
 		const revoked = revokedOwnKeys(keys).length;
@@ -173,12 +169,6 @@ export function keysSentence(
 			return {
 				text: "No keys yet.",
 				sub: "A key lets the SDK, the CLI and plain HTTP calls read your data. Make one per place it runs, so revoking one never breaks the others.",
-			};
-		}
-		if (opts.revokedInUse) {
-			return {
-				text: "No active keys, and one is still called.",
-				sub: "Something still reads with a key you revoked, and every call it makes fails. Swap an active key in where the old one lives.",
 			};
 		}
 		return {
@@ -241,13 +231,4 @@ export function overviewKeys(
 		count: String(counted.length),
 		age: last ? agoShort(last.lastUsedAt, now) : "–",
 	};
-}
-
-/** True when a key you can revoke has been unused 30+ days. The Keys tab
- *  shows the unused-key note only then, so a just-revoked key's note
- *  doesn't linger until the next insight check. */
-export function hasStaleOwnKey(keys: ApiKey[] | null, now: Date): boolean {
-	return groupKeys(keys, now).own.some(
-		(k) => k.product !== "docs" && keyFlags(k, now).staleDays !== undefined,
-	);
 }

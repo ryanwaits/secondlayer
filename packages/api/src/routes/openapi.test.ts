@@ -291,10 +291,6 @@ describe("route-vs-OpenAPI parity", () => {
 	});
 
 	const PLATFORM_NON_PUBLIC_ROUTES = new Set([
-		"DELETE /api/accounts/insights/{}/dismiss",
-		"DELETE /api/accounts/insights/{}/expected",
-		"DELETE /api/accounts/insights/{}/snooze",
-		"GET /api/accounts/insights",
 		"GET /api/accounts/me",
 		"GET /api/billing/alerts",
 		"GET /api/billing/caps",
@@ -307,9 +303,6 @@ describe("route-vs-OpenAPI parity", () => {
 		"GET /api/public/waitlist/{}/demand",
 		"PATCH /api/accounts/me",
 		"PATCH /api/billing/caps",
-		"POST /api/accounts/insights/{}/dismiss",
-		"POST /api/accounts/insights/{}/expected",
-		"POST /api/accounts/insights/{}/snooze",
 		"POST /api/auth/logout",
 		"POST /api/auth/magic-link",
 		"POST /api/auth/verify",

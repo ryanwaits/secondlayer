@@ -253,21 +253,13 @@
 			"types": "./dist/src/classify/index.d.ts",
 			"import": "./dist/src/classify/index.js"
 		},
-		"./insights": {
-			"types": "./dist/src/insights/index.d.ts",
-			"import": "./dist/src/insights/index.js"
-		},
-		"./insights/thresholds": {
-			"types": "./dist/src/insights/thresholds.d.ts",
-			"import": "./dist/src/insights/thresholds.js"
-		},
 		"./webhooks/health": {
 			"types": "./dist/src/webhooks/health.d.ts",
 			"import": "./dist/src/webhooks/health.js"
 		},
-		"./schemas/insights": {
-			"types": "./dist/src/schemas/insights.d.ts",
-			"import": "./dist/src/schemas/insights.js"
+		"./webhooks/thresholds": {
+			"types": "./dist/src/webhooks/thresholds.d.ts",
+			"import": "./dist/src/webhooks/thresholds.js"
 		}
 	},
 	"files": ["dist", "migrations"],

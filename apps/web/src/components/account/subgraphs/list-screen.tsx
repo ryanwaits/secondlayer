@@ -8,7 +8,6 @@ import {
 } from "@/components/dashboard/charts/heat-strip";
 import { HourRibbon } from "@/components/dashboard/charts/hour-ribbon";
 import { Sparkline } from "@/components/dashboard/charts/sparkline";
-import { InsightLine } from "@/components/dashboard/insight/insight-line";
 import {
 	ResourceRow,
 	ResourceRowHead,
@@ -17,12 +16,6 @@ import {
 import { StatusSentence } from "@/components/dashboard/shell/status-sentence";
 import { alignToWindow } from "@/lib/dashboard-charts";
 import type { IndexView } from "@/lib/index-view";
-import { type Insight, rulesHomedAt } from "@/lib/insights";
-import {
-	forAccountRules,
-	forResource,
-	useInsights,
-} from "@/lib/insights-store";
 import { useIntentPrefetch } from "@/lib/intent-prefetch";
 import type { StackNotice } from "@/lib/stack-status";
 import {
@@ -42,7 +35,6 @@ import {
 import { flagClass } from "@/lib/tone";
 import { usePollNotice } from "@/lib/use-stack";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import {
 	IndexList,
 	RowName,
@@ -57,7 +49,6 @@ import {
 	subgraphStatus,
 	subgraphWhyLine,
 } from "../index-rows/status";
-import { insightRowState } from "../webhooks/rows";
 import { ageShort } from "../webhooks/view";
 import { SubgraphsEmptyState } from "./empty-state";
 
@@ -80,22 +71,17 @@ export function useSubgraphsPoll(
 function SubgraphRow({
 	item,
 	health,
-	insights,
 }: {
 	item: SubgraphListItem;
 	health: SubgraphHealthData | undefined;
-	insights: readonly Insight[];
 }) {
 	const errors24h = handlerErrors24h(health);
 	const points = health?.hours.slice(-24).map((hour) => hour.rowsWritten) ?? [];
 	const rows = item.totalRows ?? 0;
-	const top = insights[0];
-	const tone = top
-		? insightRowState(top).tone
-		: subgraphTone(item.status, errors24h);
+	const tone = subgraphTone(item.status, errors24h);
 	const flag = flagClass(tone);
-	const status = subgraphStatus(item, errors24h, top);
-	const why = subgraphWhyLine(item.name, errors24h, top, item);
+	const status = subgraphStatus(item, errors24h);
+	const why = subgraphWhyLine(item.name, errors24h, item);
 	return (
 		<ResourceRow
 			href={`/account/subgraphs/${encodeURIComponent(item.name)}`}
@@ -154,13 +140,11 @@ export function OverviewViewAll({
 export function SubgraphRows({
 	items,
 	health,
-	insights = [],
 	head,
 	viewAll,
 }: {
 	items: readonly SubgraphListItem[];
 	health: Record<string, SubgraphHealthData | undefined>;
-	insights?: readonly Insight[];
 	head?: ResourceRowLabels;
 	viewAll?: { total: number; href: string; noun: string };
 }) {
@@ -170,12 +154,7 @@ export function SubgraphRows({
 				<ResourceRowHead labels={head} className="ov-group-head" />
 			) : null}
 			{items.map((item) => (
-				<SubgraphRow
-					key={item.name}
-					item={item}
-					health={health[item.name]}
-					insights={forResource(insights, "subgraph", item.name)}
-				/>
+				<SubgraphRow key={item.name} item={item} health={health[item.name]} />
 			))}
 			{viewAll && viewAll.total > items.length ? (
 				<OverviewViewAll {...viewAll} />
@@ -205,14 +184,12 @@ export function OverviewSubgraphsRows({
 	seed?: SubgraphsSeed;
 }) {
 	const { list, health } = useSubgraphsCache(seed);
-	const { data: insights } = useInsights();
 	if (!list || list.data.length === 0) return null;
 	const newest = [...list.data].sort(byUpdatedDesc).slice(0, limit);
 	return (
 		<SubgraphRows
 			items={newest}
 			health={healthByName(health)}
-			insights={insights}
 			head={head}
 			viewAll={{
 				total: list.data.length,
@@ -227,15 +204,10 @@ export interface SubgraphsListBodyProps {
 	items: readonly SubgraphListItem[] | null;
 	health: Record<string, SubgraphHealthData | undefined>;
 	notice: StackNotice | null;
-	insights?: readonly Insight[];
-	pageInsights?: readonly Insight[];
 	initialView?: IndexView;
 }
 
-export function SubgraphsListBody({
-	pageInsights = [],
-	...props
-}: SubgraphsListBodyProps) {
+export function SubgraphsListBody(props: SubgraphsListBodyProps) {
 	return (
 		<>
 			<div className="wl-head">
@@ -245,7 +217,6 @@ export function SubgraphsListBody({
 					in TypeScript and deploy them with <code>sl subgraphs</code>.
 				</p>
 			</div>
-			<InsightLine insights={pageInsights} />
 			<SubgraphsListContent {...props} />
 		</>
 	);
@@ -277,17 +248,15 @@ function sharedEndHour(
 function indexRows(
 	items: readonly SubgraphListItem[],
 	health: Record<string, SubgraphHealthData | undefined>,
-	insights: readonly Insight[],
 	endHour: string | null,
 ): SubgraphIndexRow[] {
 	return items.map((item) => {
 		const data = health[item.name];
-		const top = forResource(insights, "subgraph", item.name)[0];
 		const errors24h = handlerErrors24h(data);
 		return {
 			item,
-			status: subgraphStatus(item, errors24h, top),
-			why: subgraphWhyLine(item.name, errors24h, top, item),
+			status: subgraphStatus(item, errors24h),
+			why: subgraphWhyLine(item.name, errors24h, item),
 			cells:
 				data && endHour
 					? alignToWindow(
@@ -406,12 +375,10 @@ function SubgraphListRow({
 function SubgraphsIndex({
 	items,
 	health,
-	insights,
 	initialView,
 }: {
 	items: readonly SubgraphListItem[];
 	health: Record<string, SubgraphHealthData | undefined>;
-	insights: readonly Insight[];
 	initialView?: IndexView;
 }) {
 	const endHour = sharedEndHour(health);
@@ -422,7 +389,7 @@ function SubgraphsIndex({
 			page="subgraphs"
 			noun="subgraphs"
 			singular="subgraph"
-			rows={indexRows(items, health, insights, endHour)}
+			rows={indexRows(items, health, endHour)}
 			rowKey={(row) => row.item.name}
 			textOf={({ item }) => `${item.name} ${item.tables.join(" ")}`}
 			groupOf={(row) => row.status.group}
@@ -442,9 +409,8 @@ function SubgraphsListContent({
 	items,
 	health,
 	notice,
-	insights = [],
 	initialView,
-}: Omit<SubgraphsListBodyProps, "pageInsights">) {
+}: SubgraphsListBodyProps) {
 	if (items === null) {
 		if (notice?.kind === "starting") {
 			return (
@@ -472,12 +438,7 @@ function SubgraphsListContent({
 	}
 	if (items.length === 0) return <SubgraphsEmptyState />;
 	return (
-		<SubgraphsIndex
-			items={items}
-			health={health}
-			insights={insights}
-			initialView={initialView}
-		/>
+		<SubgraphsIndex items={items} health={health} initialView={initialView} />
 	);
 }
 
@@ -492,18 +453,12 @@ export function SubgraphsListSection({
 	const { list, health } = useSubgraphsCache(
 		initial ? listSeed(initial) : undefined,
 	);
-	const { data: insights } = useInsights();
 	return (
 		<SubgraphsListBody
 			items={list?.data ?? null}
 			health={healthByName(health)}
 			notice={notice}
-			insights={insights}
 			initialView={initialView}
-			pageInsights={forAccountRules(
-				insights,
-				rulesHomedAt("/account/subgraphs"),
-			)}
 		/>
 	);
 }

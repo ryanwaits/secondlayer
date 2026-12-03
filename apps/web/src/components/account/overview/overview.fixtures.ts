@@ -1,5 +1,3 @@
-import type { Insight } from "@/lib/insights";
-import { FIXTURE_INSIGHTS } from "@/lib/insights.fixtures";
 import type { RowsResponse } from "@/lib/rows";
 import type {
 	SubgraphHealthData,
@@ -21,47 +19,6 @@ function hourly(delivered: number[], failed: number[] = []) {
 		return out;
 	};
 	return { delivered: make(delivered), failed: make(failed) };
-}
-
-export function serverErrorsInsight(): Insight {
-	return {
-		id: "ins-server-errors",
-		rule: "server_errors",
-		severity: "losing",
-		impact: 3,
-		resource: { kind: "account", id: "acct-example", name: "Account" },
-		line: "3 requests failed on our side",
-		meta: "16:50 UTC",
-		lead: "Our fault, not yours. At 16:50 UTC, 3 of your requests got a server error from us. Nothing in your code caused it, and retrying is safe. This clears after an hour without new errors.",
-		body: "Three reads got a 5xx answer from Secondlayer within the same minute.",
-		evidence: [
-			{
-				kind: "table",
-				title: "Failed requests by path",
-				columns: ["Path", "Failures"],
-				rows: [
-					["/v1/index/events", 1],
-					["/v1/index/transfers", 1],
-					["/v1/streams/events", 1],
-				],
-			},
-		],
-		handoff: {
-			prompt:
-				"My Secondlayer account got 3 server errors (HTTP 5xx) at 16:50 UTC, spread across 3 paths. This is on Secondlayer's side. Make sure your client retries with backoff, and send the request ids from the error bodies if the errors continue.",
-			commands: [],
-		},
-		how: {
-			detector: "3 or more 5xx answers for this account in the last hour",
-			facts: [
-				["5xx answers, last hour", "3"],
-				["first", "2026-10-16 16:50 UTC"],
-				["last", "2026-10-16 16:50 UTC"],
-			],
-		},
-		createdAt: "2026-10-16T16:50:00.000Z",
-		resolvedAt: null,
-	};
 }
 
 export function exampleRows(now: Date): RowsResponse {
@@ -140,7 +97,6 @@ export function exampleWebhooks(
 					}),
 					hourly([2], [16, 19, 21, 23]),
 					FIXTURE_HOURS,
-					failing ? FIXTURE_INSIGHTS.slice(0, 1) : FIXTURE_INSIGHTS.slice(1, 2),
 				)
 			: rowModel(
 					summary({
@@ -150,7 +106,6 @@ export function exampleWebhooks(
 					}),
 					hourly([2, 16, 23]),
 					FIXTURE_HOURS,
-					[],
 				);
 	const second = rowModel(
 		summary({
@@ -160,7 +115,6 @@ export function exampleWebhooks(
 		}),
 		hourly([0, 2, 4, 16, 20]),
 		FIXTURE_HOURS,
-		[],
 	);
 	const waiting = Array.from({ length: 6 }, (_, i) =>
 		rowModel(
@@ -172,7 +126,6 @@ export function exampleWebhooks(
 			}),
 			undefined,
 			FIXTURE_HOURS,
-			[],
 		),
 	);
 	return [first, second, ...waiting];
@@ -208,17 +161,6 @@ export function exampleSubgraph(now: Date): {
 				eventsHandled: rowsWritten,
 			})),
 		},
-	};
-}
-
-export function exampleSubgraphFinding(): Insight {
-	const base = FIXTURE_INSIGHTS[1] as Insight;
-	return {
-		...base,
-		id: "ins-sbtc-flows-lag",
-		resource: { kind: "subgraph", id: "sbtc-flows", name: "sbtc-flows" },
-		line: "sbtc-flows falls behind the chain at this pace",
-		meta: "in about 2 h",
 	};
 }
 

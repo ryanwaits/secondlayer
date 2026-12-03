@@ -1,6 +1,5 @@
 import { getEnv, logger } from "@secondlayer/shared";
 import { assertDbSplit } from "@secondlayer/shared/db";
-import { startAccountInsightsCron } from "./jobs/account-insights/cron.ts";
 import { startAuthRecordsPurgeCron } from "./jobs/auth-records-purge.ts";
 import { startBalanceAlertCron } from "./jobs/balance-alert.ts";
 import { startCliDeviceLoginsPurgeCron } from "./jobs/cli-device-logins-purge.ts";
@@ -34,7 +33,6 @@ async function runWorker() {
 		startContactNotifyRetryCron(),
 		startOauthPurgeCron(),
 		startFeedbackClassifyCron(),
-		startAccountInsightsCron(),
 		startWebhookIncidentsPurgeCron(),
 	];
 

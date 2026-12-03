@@ -2,7 +2,6 @@
 
 import { LazyBandBarChart } from "@/components/charts/lazy";
 import { Sparkline } from "@/components/dashboard/charts/sparkline";
-import { InsightLine } from "@/components/dashboard/insight/insight-line";
 import { PlaceholderRows } from "@/components/dashboard/shell/onboarding";
 import { StatusSentence } from "@/components/dashboard/shell/status-sentence";
 import {
@@ -17,8 +16,6 @@ import {
 	useAccountData,
 } from "@/lib/account-data";
 import { barsRows } from "@/lib/dashboard-charts";
-import { type Insight, rulesHomedAt } from "@/lib/insights";
-import { forAccountRules, useInsights } from "@/lib/insights-store";
 import { keyState } from "@/lib/onboarding";
 import { shortCount } from "@/lib/subgraph-view";
 import type { ApiKey, ConnectedApp } from "@/lib/types";
@@ -37,7 +34,6 @@ import {
 	agoShort,
 	dayLabels,
 	groupKeys,
-	hasStaleOwnKey,
 	keyFlags,
 	keyForLabel,
 	keyWhy,
@@ -531,7 +527,6 @@ export function KeysTable({
 
 export interface KeysBodyProps {
 	keys: ApiKey[] | null;
-	insights?: readonly Insight[];
 	now: Date;
 	freshPrefix?: string | null;
 	apps?: ConnectedApp[] | null;
@@ -548,7 +543,6 @@ export interface KeysBodyProps {
 
 export function KeysBody({
 	keys,
-	insights = [],
 	now,
 	freshPrefix,
 	apps,
@@ -568,9 +562,7 @@ export function KeysBody({
 					text: onRetry ? "Your keys." : "Loading your keys.",
 					sub: undefined,
 				}
-			: keysSentence(keys, now, {
-					revokedInUse: insights.some((i) => i.rule === "revoked_key_in_use"),
-				});
+			: keysSentence(keys, now);
 	return (
 		<div className="ky-body">
 			<div className="ky-top">
@@ -586,7 +578,6 @@ export function KeysBody({
 				)}
 			</div>
 			{flow}
-			<InsightLine insights={insights} />
 			<KeysTable
 				keys={keys}
 				now={now}
@@ -608,11 +599,8 @@ export function KeysBody({
 	);
 }
 
-const KEY_RULES = rulesHomedAt("/account/keys");
-
 export function KeysScreen({ openNew = false }: { openNew?: boolean }) {
 	const { keys, apps, status } = useAccountData();
-	const { data: allInsights } = useInsights();
 	const router = useRouter();
 	const now = new Date();
 	const firstRun = keyState(keys, now) === "first";
@@ -644,8 +632,6 @@ export function KeysScreen({ openNew = false }: { openNew?: boolean }) {
 		timer.current = setTimeout(() => setFreshPrefix(null), FRESH_MS);
 	}, []);
 
-	const staleOwnKey = hasStaleOwnKey(keys, now);
-
 	const existingNames = groupKeys(keys, now)
 		.own.filter((k) => k.product !== "docs")
 		.map((k) => k.name);
@@ -663,12 +649,6 @@ export function KeysScreen({ openNew = false }: { openNew?: boolean }) {
 	return (
 		<KeysBody
 			keys={keys}
-			insights={forAccountRules(
-				allInsights,
-				staleOwnKey
-					? KEY_RULES
-					: KEY_RULES.filter((rule) => rule !== "key_unused"),
-			)}
 			now={now}
 			freshPrefix={freshPrefix}
 			apps={apps}

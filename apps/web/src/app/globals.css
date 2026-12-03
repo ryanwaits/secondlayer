@@ -40,7 +40,7 @@
 	--on-hi: var(--n-975);
 	--ok: #128a43;
 	--alarm: #e3301e;
-	/* Chart roles: a = the measured series, b/c = lighter steps, mark = what an insight points at (fill only), alarm = failure. Dashboard only. */
+	/* Chart roles: a = the measured series, b/c = lighter steps, mark = what is flagged (fill only), alarm = failure. Dashboard only. */
 	--ch-a: var(--pri);
 	--ch-b: color-mix(in srgb, var(--pri) 42%, var(--paper));
 	--ch-c: color-mix(in srgb, var(--pri) 24%, var(--paper));
@@ -1960,9 +1960,6 @@ html[data-acct-card] .www > :not(.marketing-nav) {
    below 700px, where the table is already tight on space and the row's own
    detail card (one tap away) has the full value anyway. */
 
-/* List-page insight line (plan 068): one sev-tinted line under a row's own
- * cells, computed from the list summary alone (no per-row fetch). */
-
 /* Skeletons (plan 073): a shimmering block the size of the real content it
  * stands in for, built from the same tokens as everything else here — no
  * new colors. `prefers-reduced-motion` gets the flat block with no shimmer. */
@@ -2000,11 +1997,6 @@ html[data-acct-card] .www > :not(.marketing-nav) {
 /* Config side card: the page summary line, its unfiltered-trigger warning,
    the "Configuration" row, and the card's own Fires-on / Delivery / JSON
    tabs. */
-
-/* Insight card (plan 068): leads the detail page with the report's single
- * most severe issue — title, evidence, fix, and a disclosure naming the
- * rule. `--wh-sev` tints the border/wash per severity; `bad`/`warn` get a
- * color, `calm` stays neutral (existing status tokens, never `--accent`). */
 
 .wh-chart {
 	border: 1px solid var(--line);
@@ -5870,9 +5862,9 @@ a.acct-strip-link:hover .acct-strip-k {
 
 /* Dashboard shell (account pages) */
 /* Status: healthy and neutral show nothing, and a flagged row stays plain.
-   Attention and failing color the chart and the insight's Why link, and mark
+   Attention and failing color the chart, and mark
    the value that is wrong. */
-/* The value an open insight is about: the dashed box a failing name gets on
+/* The value that is flagged: the dashed box a failing name gets on
    the index. Warning is yellow, failure red; text takes the same color. */
 .dash-mark {
 	padding: 1px 6px;
@@ -6142,7 +6134,7 @@ a.acct-strip-link:hover .acct-strip-k {
 	}
 }
 
-/* Dashboard charts + insights */
+/* Dashboard charts */
 .dc-svg {
 	display: block;
 	width: 100%;
@@ -6382,158 +6374,6 @@ button.dc-heat-cell:focus-visible {
 	height: 100% !important;
 }
 
-/* Insight note row */
-.ins-label {
-	font: 500 10.5px / 1.2 var(--font-mono-stack);
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	color: var(--faint);
-}
-/* A page's insights as one line: the worst, "+N more" and Why. The pointer
-   answers by underlining the text only, so "Why" never moves. */
-.ins-line-wrap {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: 14px;
-}
-.ins-line {
-	display: grid;
-	grid-template-columns: auto minmax(0, 1fr) auto;
-	gap: 10px;
-	align-items: baseline;
-	width: 100%;
-	padding: 4px 0;
-	text-align: left;
-	font-size: 14px;
-	color: var(--ink);
-	background: none;
-	border: 0;
-	cursor: pointer;
-}
-.ins-line .ins-dot {
-	transform: translateY(-1px);
-}
-.ins-line-text {
-	text-decoration: underline;
-	text-decoration-color: transparent;
-	text-decoration-thickness: 1px;
-	text-underline-offset: 5px;
-	transition: text-decoration-color 150ms ease;
-}
-@media (hover: hover) {
-	.ins-line:hover .ins-line-text {
-		text-decoration-color: var(--sub);
-	}
-}
-.ins-line:focus-visible {
-	outline: none;
-}
-.ins-line:focus-visible .ins-line-text {
-	text-decoration-color: var(--pri);
-}
-.ins-line-meta {
-	color: var(--sub);
-}
-.ins-more {
-	font: 400 12px var(--font-mono-stack);
-	color: var(--faint);
-}
-.ins-home {
-	margin-right: 8px;
-	font: 400 12px var(--font-mono-stack);
-	color: var(--faint);
-}
-.ins-line-why {
-	font-size: 13px;
-	white-space: nowrap;
-	color: var(--pri);
-}
-.ins-line-why.att {
-	color: var(--hi-text);
-}
-.ins-line-why.fail {
-	color: var(--alarm);
-}
-/* The grouped card: every insight listed on the left, the chosen one right. */
-.ins-group {
-	display: grid;
-	grid-template-columns: 280px minmax(0, 1fr);
-	border: 1px solid var(--line);
-	border-radius: 10px;
-	background: var(--paper);
-}
-.ins-group.single {
-	grid-template-columns: minmax(0, 1fr);
-}
-.ins-group .ins-card {
-	border: 0;
-	border-radius: 10px;
-	background: none;
-}
-.ins-group-list {
-	display: grid;
-	align-content: start;
-	gap: 2px;
-	padding: 8px;
-	border-right: 1px solid var(--line);
-}
-.ins-group-head {
-	padding: 6px 10px 8px;
-}
-.ins-group-item {
-	display: grid;
-	grid-template-columns: auto minmax(0, 1fr);
-	gap: 8px;
-	align-items: baseline;
-	padding: 9px 10px;
-	border: 0;
-	border-radius: 6px;
-	text-align: left;
-	font-size: 13px;
-	color: var(--sub);
-	background: none;
-	cursor: pointer;
-}
-.ins-group-item .ins-dot {
-	transform: translateY(-1px);
-}
-.ins-group-item small {
-	display: block;
-	margin-top: 2px;
-	font-size: 12px;
-	color: var(--faint);
-}
-@media (hover: hover) {
-	.ins-group-item:hover {
-		color: var(--ink);
-	}
-}
-.ins-group-item[aria-selected="true"] {
-	color: var(--ink);
-	background: var(--soft);
-}
-.ins-group-item:focus-visible {
-	outline: 2px solid var(--pri);
-	outline-offset: -2px;
-}
-@media (max-width: 720px) {
-	.ins-group {
-		grid-template-columns: minmax(0, 1fr);
-	}
-	.ins-group-list {
-		display: flex;
-		overflow-x: auto;
-		border-right: 0;
-		border-bottom: 1px solid var(--line);
-	}
-	.ins-group-item {
-		white-space: nowrap;
-	}
-	.ins-group-item small,
-	.ins-group-head {
-		display: none;
-	}
-}
 .ins-dot {
 	width: 8px;
 	height: 8px;
@@ -6555,27 +6395,6 @@ button.dc-heat-cell:focus-visible {
 	box-shadow: inset 0 0 0 1.5px var(--faint);
 }
 
-/* Insight card */
-.ins-card {
-	display: grid;
-	/* One shrinkable column: long evidence or prompts wrap or scroll inside,
-	   never widen the card. */
-	grid-template-columns: minmax(0, 1fr);
-	gap: 18px;
-	padding: 20px 22px;
-	border: 1px solid var(--line);
-	border-radius: 8px;
-	background: var(--paper);
-}
-.ins-what {
-	max-width: 640px;
-	margin: 0;
-	font-size: 16px;
-	line-height: 1.55;
-}
-.ins-what b {
-	font-weight: 500;
-}
 .ev-kv {
 	display: flex;
 	flex-wrap: wrap;
@@ -6598,327 +6417,8 @@ button.dc-heat-cell:focus-visible {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
-.ins-grid {
-	display: grid;
-	grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-	gap: 28px;
-	align-items: start;
-}
-.ins-step {
-	display: grid;
-	gap: 10px;
-	min-width: 0;
-}
-.ins-cause {
-	margin: 0;
-	font-size: 14px;
-	color: var(--sub);
-}
-.ins-actions {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 10px;
-}
-.ins-actions .copy-button {
-	position: static;
-	margin: 0;
-	padding: 8px 14px;
-	border: 1px solid var(--line);
-	border-radius: 4px;
-	color: var(--ink);
-	opacity: 1;
-}
-.ins-actions .copy-button:hover {
-	color: var(--pri);
-}
-.ins-actions .copy-button svg {
-	display: none;
-}
-.ins-actions .copy-button-label {
-	font: 500 13px / 1 var(--font-sans-stack);
-	letter-spacing: 0;
-	text-transform: none;
-}
-pre.ins-prompt {
-	margin: 0;
-	max-height: 9.5em;
-	overflow: auto;
-	padding: 12px 16px;
-	border: 1px solid var(--line);
-	border-radius: 8px;
-	font: 400 12.5px / 1.7 var(--font-mono-stack);
-	color: var(--sub);
-	white-space: pre-wrap;
-}
-details.ins-how summary {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	cursor: pointer;
-	list-style: none;
-	font-size: 13px;
-	color: var(--sub);
-}
-details.ins-how summary::-webkit-details-marker {
-	display: none;
-}
-details.ins-how summary::before {
-	content: "›";
-	display: inline-block;
-	width: 10px;
-	color: var(--faint);
-	transition: transform 0.15s ease-out;
-}
-details.ins-how[open] summary::before {
-	transform: rotate(90deg);
-}
-/* The rule as a sentence, then the facts as a wrapping label/value list,
-   indented to the summary's text. No box: the card is already one. */
-.ins-raw {
-	display: grid;
-	gap: 12px;
-	margin-top: 12px;
-	padding-left: 16px;
-	min-width: 0;
-}
-.ins-rule {
-	margin: 0;
-	max-width: 68ch;
-	font-size: 13px;
-	line-height: 1.55;
-	color: var(--sub);
-}
-.ins-raw dl {
-	display: grid;
-	grid-template-columns: max-content minmax(0, 1fr);
-	gap: 6px 20px;
-	margin: 0;
-	font: 400 12px / 1.5 var(--font-mono-stack);
-}
-.ins-raw dt {
-	color: var(--faint);
-}
-.ins-raw dd {
-	margin: 0;
-	color: var(--ink);
-	font-variant-numeric: tabular-nums;
-	overflow-wrap: anywhere;
-}
-.ins-foot {
-	padding-top: 14px;
-	border-top: 1px solid var(--line);
-	font-size: 13px;
-	color: var(--faint);
-}
-.ins-actions {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px 16px;
-}
-.ins-actions-btns {
-	display: flex;
-	gap: 4px;
-}
-.ins-act {
-	padding: 4px 10px;
-	border: 1px solid var(--line);
-	border-radius: 4px;
-	background: transparent;
-	font: inherit;
-	font-size: 13px;
-	color: var(--sub);
-	cursor: pointer;
-}
-@media (hover: hover) {
-	.ins-act:hover {
-		color: var(--ink);
-	}
-}
-.ins-actions .ins-act-home {
-	align-self: center;
-	margin-right: 8px;
-	font-size: 13px;
-	color: var(--pri);
-	text-decoration: none;
-}
-.ins-actions .ins-act-home:hover {
-	text-decoration: underline;
-}
-.ins-act:focus-visible {
-	outline: 2px solid var(--pri);
-	outline-offset: 2px;
-}
-.ins-act:disabled {
-	opacity: 0.5;
-	cursor: default;
-}
-
-/* Insight evidence */
-.ins-shape {
-	display: grid;
-	grid-template-columns: 52px minmax(0, 1fr) auto;
-	gap: 12px;
-	align-items: center;
-	padding: 10px 0;
-	border-top: 1px solid var(--line);
-	font-size: 13px;
-}
-.ins-shape-code {
-	font: 500 13px / 1 var(--font-mono-stack);
-	color: var(--sub);
-}
-.ins-shape-code.bad {
-	color: var(--alarm);
-}
-.ins-shape-body {
-	overflow: hidden;
-	font: 400 12px / 1.4 var(--font-mono-stack);
-	color: var(--sub);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.ins-shape-count {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	font: 400 12px / 1 var(--font-mono-stack);
-	color: var(--faint);
-	font-variant-numeric: tabular-nums;
-}
-.ins-chip {
-	padding: 2px 6px;
-	border-radius: 2px;
-	background: var(--ch-mark);
-	color: var(--on-mark);
-	font: 500 10.5px / 1.2 var(--font-sans-stack);
-}
-.ins-table {
-	width: 100%;
-	border-collapse: collapse;
-	font: 400 12.5px / 1.4 var(--font-mono-stack);
-}
-.ins-table th {
-	padding: 0 0 7px;
-	border-bottom: 1px solid var(--line);
-	font: 500 10px / 1 var(--font-mono-stack);
-	letter-spacing: 0.06em;
-	text-align: left;
-	text-transform: uppercase;
-	color: var(--faint);
-}
-.ins-table td {
-	padding: 7px 0;
-	border-bottom: 1px solid var(--line);
-}
-.ins-table td:not(:first-child),
-.ins-table th:not(:first-child) {
-	padding-left: 16px;
-	text-align: right;
-	color: var(--sub);
-}
-.ins-table .mark-chip {
-	padding: 0 3px;
-	border-radius: 2px;
-	background: var(--ch-mark);
-	color: var(--on-mark);
-}
-.ins-timeline {
-	display: grid;
-	grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-	margin: 8px 0 12px;
-	font: 400 11.5px / 1.4 var(--font-mono-stack);
-	color: var(--sub);
-}
-.ins-timeline > div {
-	position: relative;
-	padding-top: 8px;
-	border-top: 2px solid var(--line);
-}
-.ins-timeline > div::before {
-	content: "";
-	position: absolute;
-	top: -6px;
-	left: 0;
-	width: 10px;
-	height: 10px;
-	border-radius: 50%;
-	background: var(--paper);
-	box-shadow: inset 0 0 0 2px var(--ok);
-}
-.ins-timeline > div.failed::before {
-	box-shadow: inset 0 0 0 2px var(--alarm);
-}
-.ins-timeline b {
-	display: block;
-	font-weight: 500;
-	color: var(--ink);
-}
-.ins-timeline small {
-	font-size: inherit;
-	color: var(--faint);
-}
-.ins-minutes {
-	display: grid;
-	grid-template-columns: repeat(60, 1fr);
-	gap: 2px;
-	margin: 8px 0 6px;
-}
-.ins-minutes span {
-	height: 22px;
-	border-radius: 2px;
-	background: var(--soft);
-}
-.ins-minutes span.bad {
-	background: var(--alarm);
-}
-.ins-minutes-axis {
-	display: flex;
-	justify-content: space-between;
-	font: 400 10.5px / 1.2 var(--font-mono-stack);
-	color: var(--faint);
-}
-.ins-links {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	margin: 8px 0 4px;
-}
-.ins-links a {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	padding: 7px 11px;
-	border: 1px solid var(--line);
-	border-radius: 999px;
-	font-size: 13px;
-	line-height: 1;
-	color: var(--ink);
-	text-decoration: none;
-}
-.ins-links a span {
-	font-family: var(--font-mono-stack);
-	color: var(--faint);
-}
-@media (max-width: 720px) {
-	.ins-minutes span {
-		height: 16px;
-	}
-}
-@media (max-width: 720px) {
-	.ins-grid {
-		grid-template-columns: 1fr;
-	}
-	.ins-card {
-		padding: 16px;
-	}
-}
 @media (prefers-reduced-motion: reduce) {
-	button.dc-heat-cell,
-	details.ins-how summary::before,
-	.ins-line-text {
+	button.dc-heat-cell {
 		transition: none;
 	}
 	button.dc-heat-cell:hover,
@@ -6937,9 +6437,6 @@ details.ins-how[open] summary::before {
 }
 .dash-row-wrap > .dash-row {
 	border-bottom: 0;
-}
-.dash-row-wrap > .ins-card {
-	margin: 0 0 18px;
 }
 button.dash-row {
 	width: 100%;
@@ -6962,9 +6459,6 @@ button.dash-row {
 	flex: none;
 	font-size: 12px;
 	color: var(--faint);
-}
-.ov-inbox {
-	margin-top: 28px;
 }
 /* An <output> is inline, which drops the table's top margin: the first-paint
    skeleton sits at the same place as the table that replaces it. */
@@ -7143,7 +6637,7 @@ button.dash-row {
 	color: var(--sub);
 }
 
-/* A cell's one-line flag: the insight it carries, or a stale key. */
+/* A cell's one-line flag: a stale key. */
 .ov-flag {
 	display: flex;
 	flex-wrap: wrap;
@@ -8157,10 +7651,6 @@ button.dash-row {
 }
 .wd-btn.nudge:hover {
 	border-color: var(--pri);
-}
-/* The insight under the header's facts strip reads as its own thing. */
-.wd-head + .ins-line-wrap {
-	margin: 40px 0 44px;
 }
 /* Under the name: what the resource is and when it was made, middot-separated. */
 .wd-meta {

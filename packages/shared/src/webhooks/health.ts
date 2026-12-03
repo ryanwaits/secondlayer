@@ -1,10 +1,10 @@
-// The one definition of "is this webhook down". The outage watch, insights,
+// The one definition of "is this webhook down". The outage watch,
 // the SDK doctor and the API summary all derive it here.
 //
 // This file must stay import-free apart from thresholds: the SDK doctor reaches
 // the browser through apps/web, so anything imported here ships to the client.
 
-import { DOWN_MIN_CONSECUTIVE } from "../insights/thresholds";
+import { DOWN_MIN_CONSECUTIVE } from "./thresholds";
 
 /** Why a webhook is paused: the customer did it, or the circuit breaker did. */
 export type WebhookPauseReason = "user" | "circuit";

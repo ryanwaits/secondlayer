@@ -1,7 +1,6 @@
 import { getTargetDb } from "@secondlayer/shared/db";
 import { listActiveChainWebhooks } from "@secondlayer/shared/db/queries/webhooks";
 import { logger } from "@secondlayer/shared/logger";
-import { isTestnetWebhookStack } from "@secondlayer/shared/mode";
 import { hasActiveRuneWebhooks } from "./bitcoin-trigger-evaluator.ts";
 import {
 	handleChainReorg,
@@ -9,7 +8,6 @@ import {
 	reorgScope,
 } from "./chain-reorg.ts";
 import { startEmitter } from "./emitter.ts";
-import { startInsightsLoop } from "./insights-loop.ts";
 import { startMeterSocketReporter } from "./meter-socket.ts";
 import { startStreamsReorgPoll } from "./streams-reorg-poll.ts";
 import {
@@ -27,8 +25,6 @@ export interface WebhookPlaneDeps {
 	startTriggerEvaluatorLeader: () => () => Promise<void>;
 	startEmitter: () => Promise<() => Promise<void>>;
 	startMeterSocketReporter: typeof startMeterSocketReporter;
-	isTestnetWebhookStack: typeof isTestnetWebhookStack;
-	startInsightsLoop: () => () => Promise<void>;
 }
 
 const defaultWebhookPlaneDeps: WebhookPlaneDeps = {
@@ -40,8 +36,6 @@ const defaultWebhookPlaneDeps: WebhookPlaneDeps = {
 	startTriggerEvaluatorLeader: () => startTriggerEvaluatorLeader(),
 	startEmitter: () => startEmitter(),
 	startMeterSocketReporter,
-	isTestnetWebhookStack,
-	startInsightsLoop: () => startInsightsLoop(),
 };
 
 /**
@@ -118,13 +112,6 @@ export async function startWebhookPlane(
 
 	const stopMeterSocket = d.startMeterSocketReporter();
 
-	// Dashboard insights: webhook and subgraph rules, evaluated every minute
-	// on the elected leader. Runs on self-host too. Not on the shared testnet
-	// stack: no customer can read insights there.
-	const stopInsights = d.isTestnetWebhookStack()
-		? undefined
-		: d.startInsightsLoop();
-
 	logger.info("Webhook plane ready", { streamsIndex });
 
 	return async () => {
@@ -133,6 +120,5 @@ export async function startWebhookPlane(
 		await stopTriggerEvaluator?.();
 		await stopEmitter();
 		stopMeterSocket();
-		await stopInsights?.();
 	};
 }

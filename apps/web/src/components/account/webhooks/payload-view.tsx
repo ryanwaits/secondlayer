@@ -273,7 +273,6 @@ interface PayloadPanelProps {
 	host: string;
 	webhookName: string;
 	attempts: readonly DeliveryRow[];
-	finding: string | null;
 	picked?: string | null;
 }
 
@@ -314,7 +313,6 @@ export function PayloadPanel({
 	host,
 	webhookName,
 	attempts,
-	finding,
 	picked = null,
 }: PayloadPanelProps) {
 	const [chosen, setChosen] = useState<Tab | null>(null);
@@ -425,7 +423,6 @@ export function PayloadPanel({
 									host,
 									attempts,
 									detail,
-									finding,
 								})
 							}
 						/>

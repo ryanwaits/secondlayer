@@ -3,7 +3,6 @@
 import { ChartBox } from "@/components/charts/chart-skeleton";
 import { LazySpendChart, preloadSpendChart } from "@/components/charts/lazy";
 import { Legend } from "@/components/dashboard/charts/legend";
-import { InsightLine } from "@/components/dashboard/insight/insight-line";
 import { Mark } from "@/components/dashboard/shell/mark";
 import { StatusSentence } from "@/components/dashboard/shell/status-sentence";
 import { notify } from "@/components/toast/notify";
@@ -27,8 +26,6 @@ import {
 	isSentinelUnit,
 	monthProjection,
 } from "@/lib/billing-view";
-import { type Insight, rulesHomedAt } from "@/lib/insights";
-import { forAccountRules, useInsights } from "@/lib/insights-store";
 import { useSave } from "@/lib/save-state";
 import { stackStatus } from "@/lib/stack-status";
 import type { CreditAdded } from "@/lib/types";
@@ -63,8 +60,6 @@ import { CreditsAddedTable } from "./credits-added";
 import { LimitsAndEmails } from "./limits-and-emails";
 
 const MICROS = 1_000_000;
-
-const BILLING_RULES = rulesHomedAt("/account/credits");
 
 function Status({
 	billing,
@@ -172,7 +167,6 @@ export interface BillingBodyProps {
 	onCapChange: (next: number | null) => void;
 	credits: CreditAdded[] | null;
 	onRetryCredits?: () => void;
-	insights?: readonly Insight[];
 	notice?: ReactNode;
 	addCredits: ReactNode;
 	settings: ReactNode;
@@ -189,7 +183,6 @@ export function BillingBody({
 	onCapChange,
 	credits,
 	onRetryCredits,
-	insights = [],
 	notice,
 	addCredits,
 	settings,
@@ -241,8 +234,6 @@ export function BillingBody({
 				projectedEnd={projection?.projectedEnd ?? null}
 			/>
 
-			<InsightLine insights={insights} />
-
 			<section className="dash-panel bl-panel" aria-label="Spent this month">
 				<div className="dash-panel-h">
 					<span className="dash-label">Spent this month</span>
@@ -286,7 +277,6 @@ export function BillingBody({
 export function BillingScreen({ ret }: { ret: TopupReturn | null }) {
 	const { billing, burn, service, usage, daily, caps, credits, status } =
 		useAccountData();
-	const { data: allInsights } = useInsights();
 	const st = useTopupReturn(ret);
 	const co = useCheckout();
 	const capSave = useSave<number | null>((next) =>
@@ -373,7 +363,6 @@ export function BillingScreen({ ret }: { ret: TopupReturn | null }) {
 			onCapChange={changeCap}
 			credits={credits}
 			onRetryCredits={status.credits === "error" ? refreshCredits : undefined}
-			insights={forAccountRules(allInsights, BILLING_RULES)}
 			notice={st ? <ReturnNotice st={st} billing={billing} /> : null}
 			addCredits={
 				<AddCredits

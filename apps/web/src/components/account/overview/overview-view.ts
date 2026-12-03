@@ -1,5 +1,4 @@
 import { formatUsd } from "@/lib/account-data";
-import { type Insight, rankInsights } from "@/lib/insights";
 import { type RowsResponse, hourlyPoints } from "@/lib/rows";
 import { type StackStatus, stackStatus } from "@/lib/stack-status";
 import type { ApiKey } from "@/lib/types";

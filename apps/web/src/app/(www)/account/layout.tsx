@@ -1,9 +1,7 @@
 import { AccountFrame } from "@/components/account/account-frame";
 import { AccountSeedProvider } from "@/lib/account-data";
 import { AuthSeed } from "@/lib/auth";
-import { OpenChoicesSeed } from "@/lib/insight-open-store";
 import { accountRead, accountReads } from "@/lib/server/dashboard-reads";
-import { savedOpenChoices } from "@/lib/server/open-choices";
 import { sessionToken } from "@/lib/server/session";
 import { warmHighlighter } from "@/lib/server/warm-instance";
 import { after } from "next/server";
@@ -22,12 +20,9 @@ export default async function AccountLayout({
 	// on it; the account pages that render code find it warm afterwards.
 	after(warmHighlighter);
 	const token = await sessionToken();
-	const [[seed, read], openChoices] = await Promise.all([
-		token
-			? Promise.all([accountReads(token, ["billing"]), accountRead(token)])
-			: Promise.resolve([{}, null] as const),
-		savedOpenChoices(),
-	]);
+	const [seed, read] = token
+		? await Promise.all([accountReads(token, ["billing"]), accountRead(token)])
+		: ([{}, null] as const);
 	// No cookie, or one the API rejected, is signed out. An API that is slow or
 	// down isn't: the browser asks /api/auth/me.
 	const signedOut = !token || read?.kind === "rejected";
@@ -37,9 +32,7 @@ export default async function AccountLayout({
 			{/* First, so a different account drops the old data before the new seed lands. */}
 			<AuthSeed account={account} />
 			<AccountSeedProvider seed={seed}>
-				<OpenChoicesSeed saved={openChoices}>
-					<AccountFrame signedOut={signedOut}>{children}</AccountFrame>
-				</OpenChoicesSeed>
+				<AccountFrame signedOut={signedOut}>{children}</AccountFrame>
 			</AccountSeedProvider>
 		</>
 	);

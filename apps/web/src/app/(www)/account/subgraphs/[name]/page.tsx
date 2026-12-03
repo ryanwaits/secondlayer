@@ -1,7 +1,5 @@
 import { SubgraphDetailSection } from "@/components/account/subgraphs/detail-screen";
-import { InsightsSeed } from "@/lib/insights-store";
 import { subgraphDetailReads } from "@/lib/server/dashboard-reads";
-import { readInsights } from "@/lib/server/insights-read";
 import { sessionToken } from "@/lib/server/session";
 
 export const preferredRegion = "fra1";
@@ -22,12 +20,6 @@ export default async function AccountSubgraphDetailPage({
 }) {
 	const name = decode((await params).name);
 	const token = await sessionToken();
-	const [initial, insights] = token
-		? await Promise.all([subgraphDetailReads(token, name), readInsights(token)])
-		: [null, null];
-	return (
-		<InsightsSeed insights={insights}>
-			<SubgraphDetailSection name={name} initial={initial} />
-		</InsightsSeed>
-	);
+	const initial = token ? await subgraphDetailReads(token, name) : null;
+	return <SubgraphDetailSection name={name} initial={initial} />;
 }

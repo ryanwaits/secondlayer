@@ -29,9 +29,7 @@ import {
 	exampleOverview,
 	exampleStack,
 	exampleSubgraph,
-	exampleSubgraphFinding,
 	exampleWebhooks,
-	serverErrorsInsight,
 } from "@/components/account/overview/overview.fixtures";
 import { RowsBody } from "@/components/account/rows/rows-panel";
 import { SubgraphRows } from "@/components/account/subgraphs/list-screen";
@@ -564,7 +562,6 @@ export function PayloadViewDemo({
 			host="postman-echo.com"
 			webhookName="fastpool-pox5-test"
 			attempts={attempts}
-			finding={null}
 		/>
 	);
 	if (!retried) return panel;
@@ -576,7 +573,6 @@ export function PayloadViewDemo({
 				onPick={() => {}}
 				webhookId="wh_story"
 				asleep
-				finding={null}
 			/>
 			{panel}
 		</>
@@ -771,12 +767,10 @@ export type OverviewDemoState =
 	| "today"
 	| "webhook-failing"
 	| "webhook-attention"
-	| "mixed-findings"
 	| "stack-stopped"
 	| "asleep"
 	| "with-subgraph"
 	| "no-keys"
-	| "our-errors"
 	| "many"
 	| "loading";
 
@@ -804,7 +798,6 @@ function exampleManyWebhooks(now: Date) {
 export function OverviewDemo({ state }: { state: OverviewDemoState }) {
 	const [now] = useState(() => new Date());
 	const subgraph = exampleSubgraph(now);
-	const failing = exampleWebhooks(now, { failing: true });
 	const props = {
 		today: exampleOverview(now),
 		"webhook-failing": exampleOverview(now, {
@@ -812,23 +805,6 @@ export function OverviewDemo({ state }: { state: OverviewDemoState }) {
 		}),
 		"webhook-attention": exampleOverview(now, {
 			rows: exampleWebhooks(now, { attention: true }),
-		}),
-		"mixed-findings": exampleOverview(now, {
-			rows: failing,
-			subgraphFindings: [exampleSubgraphFinding()],
-			inbox: [
-				...failing.flatMap((row) => row.insights),
-				exampleSubgraphFinding(),
-				serverErrorsInsight(),
-			],
-			subgraphs: (
-				<SubgraphRows
-					items={[subgraph.item]}
-					health={{ [subgraph.item.name]: subgraph.health }}
-					insights={[exampleSubgraphFinding()]}
-					head={SUBGRAPH_HEAD}
-				/>
-			),
 		}),
 		"stack-stopped": exampleOverview(now, {
 			stack: exampleStack("stopped", now),
@@ -849,9 +825,6 @@ export function OverviewDemo({ state }: { state: OverviewDemoState }) {
 			),
 		}),
 		"no-keys": exampleOverview(now, { keys: [] }),
-		"our-errors": exampleOverview(now, {
-			inbox: [serverErrorsInsight()],
-		}),
 		many: exampleOverview(now, {
 			rows: exampleManyWebhooks(now),
 			subgraphs: (
@@ -1205,7 +1178,6 @@ export function WebhooksIndexDemo({
 			}),
 			name === "bns-names" ? week(rate, 140) : week(rate + i),
 			FIXTURE_HOURS,
-			[],
 		),
 	);
 	return (

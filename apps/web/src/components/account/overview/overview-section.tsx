@@ -2,7 +2,6 @@
 
 import { Meter } from "@/components/dashboard/charts/meter";
 import { Ticks } from "@/components/dashboard/charts/ticks";
-import { InsightLine } from "@/components/dashboard/insight/insight-line";
 import {
 	Checklist,
 	type ChecklistStep,
@@ -29,8 +28,6 @@ import {
 } from "@/lib/account-data";
 import { daysLeft, daysLeftLabel } from "@/lib/account-health";
 import { useAuth } from "@/lib/auth";
-import { type Insight, rankInsights } from "@/lib/insights";
-import { forResource, useInsights } from "@/lib/insights-store";
 import {
 	type KeyState,
 	type OnboardingProgress,
@@ -183,33 +180,6 @@ function WebhookRow({
 	);
 }
 
-export function topFinding(insights: readonly Insight[]): Insight | undefined {
-	return rankInsights(insights).find((i) => i.severity !== "recovered");
-}
-
-export function overviewFindings(
-	webhooks: readonly Pick<WebhookRowModel, "insights">[],
-	subgraphs: readonly Insight[],
-): Insight[] {
-	const tops = webhooks.flatMap((w) => topFinding(w.insights) ?? []);
-	return rankInsights([...tops, ...subgraphs]);
-}
-
-export function findingsHeadline(findings: readonly Insight[]): string {
-	const first = findings[0];
-	if (!first) return "";
-	const failing = (i: Insight) => i.severity === "losing";
-	const same = findings.every(
-		(i) =>
-			i.resource.kind === first.resource.kind && failing(i) === failing(first),
-	);
-	const n = findings.length;
-	if (!same) return `${n.toLocaleString("en-US")} things need a look.`;
-	const noun = plural(n, first.resource.kind);
-	if (failing(first)) return `${noun} ${n === 1 ? "is" : "are"} failing.`;
-	return `${noun} ${n === 1 ? "needs" : "need"} a look.`;
-}
-
 function QuietGroup({ models }: { models: WebhookRowModel[] }) {
 	const [open, setOpen] = useState(false);
 	if (models.length === 0) return null;
@@ -350,7 +320,6 @@ export interface OverviewFirstWave {
 	asleep: boolean;
 	subgraphs: boolean;
 	rows: boolean;
-	insights: boolean;
 }
 
 export interface OverviewPending {
@@ -362,17 +331,13 @@ export interface OverviewPending {
 export function overviewPending(w: OverviewFirstWave): OverviewPending {
 	const stackless = w.stackState === "none";
 	return {
-		list:
-			!w.keys ||
-			!w.insights ||
-			!(stackless || ((w.webhooks || w.asleep) && w.subgraphs)),
-		strip: !w.insights,
+		list: !w.keys || !(stackless || ((w.webhooks || w.asleep) && w.subgraphs)),
+		strip: false,
 		all:
 			!w.keys &&
 			!w.billing &&
 			!w.service &&
 			!w.rows &&
-			!w.insights &&
 			!w.webhooks &&
 			!w.subgraphs,
 	};
@@ -394,8 +359,6 @@ export interface OverviewBodyProps {
 	subgraphs?: ReactNode;
 	keys?: ApiKey[] | null;
 	now?: Date;
-	subgraphFindings?: readonly Insight[];
-	inbox?: readonly Insight[];
 	asleep?: boolean;
 	storageDayUsdMicros?: string | null;
 	onboarding?: OverviewOnboarding | null;
@@ -410,15 +373,12 @@ export function OverviewBody({
 	subgraphs = <OverviewSubgraphsSlot />,
 	keys = null,
 	now = new Date(),
-	subgraphFindings = [],
-	inbox = [],
 	asleep = false,
 	storageDayUsdMicros = null,
 	onboarding = null,
 	pending = NOT_PENDING,
 }: OverviewBodyProps) {
 	const guide = onboarding && !onboarding.progress.complete ? onboarding : null;
-	const findings = overviewFindings(rows ?? [], subgraphFindings);
 	const active = (
 		rows?.filter((r) => r.webhook.lastDeliveryAt !== null) ?? []
 	).sort(
@@ -486,8 +446,6 @@ export function OverviewBody({
 				<StatusSentence sub={sub || undefined}>
 					Checking your account.
 				</StatusSentence>
-			) : findings.length > 0 ? (
-				<StatusSentence sub={sub}>{findingsHeadline(findings)}</StatusSentence>
 			) : rows.length === 0 ? (
 				<StatusSentence sub={sub}>No webhooks yet.</StatusSentence>
 			) : (
@@ -501,7 +459,6 @@ export function OverviewBody({
 				/>
 			) : (
 				<>
-					<InsightLine insights={inbox} inbox className="ov-inbox" />
 					<div key="ov-rows" className="dash-rows ov-table">
 						{active.length + quiet.length > 0 ? (
 							<ResourceRowHead labels={WEBHOOK_HEAD} />
@@ -653,7 +610,6 @@ export function OverviewSection({
 		? subgraphsListSeed(initial.subgraphs)
 		: undefined;
 	const { rows } = useWebhookRows(webhooksSeed);
-	const { data: insights, status: insightsStatus } = useInsights();
 	const month = monthParam(currentUtcMonth());
 	const [usageSeeded] = useState(usage[month] !== undefined);
 	const [rowsSeeded] = useState(rowsData !== null);
@@ -737,12 +693,7 @@ export function OverviewSection({
 		asleep,
 		subgraphs: subgraphs !== undefined,
 		rows: rowsData !== null,
-		insights: insightsStatus !== "idle",
 	});
-
-	const subgraphFindings = (subgraphs?.data ?? []).flatMap(
-		(item) => topFinding(forResource(insights, "subgraph", item.name)) ?? [],
-	);
 
 	return (
 		<OverviewBody
@@ -754,8 +705,6 @@ export function OverviewSection({
 			stack={service}
 			readUsage={rowsData}
 			keys={keys}
-			subgraphFindings={subgraphFindings}
-			inbox={insights.filter((i) => i.severity !== "recovered")}
 			asleep={asleep}
 			storageDayUsdMicros={latestStorageDayUsdMicros(daily[month] ?? [])}
 			onboarding={onboarding}
