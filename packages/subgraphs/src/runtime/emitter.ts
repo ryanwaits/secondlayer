@@ -15,12 +15,14 @@ import {
 } from "@secondlayer/shared/db/queries/webhooks";
 import { casTransition } from "@secondlayer/shared/db/transition";
 import { logger } from "@secondlayer/shared/logger";
+import { isSharedWebhookStack } from "@secondlayer/shared/mode";
 import { listen, targetListenerUrl } from "@secondlayer/shared/queue/listener";
 import {
 	type WebhookTestResult,
 	webhookTimeoutMsCeiling,
 } from "@secondlayer/shared/schemas/webhooks";
 import { type Kysely, sql } from "kysely";
+import { type AccountGate, accountGate } from "./account-gate.ts";
 import { buildForFormat } from "./formats/index.ts";
 import { recordDelivery } from "./meter-socket.ts";
 import { refreshReceiverCerts } from "./receiver-cert.ts";
@@ -29,6 +31,7 @@ const BATCH_SIZE = 50;
 const LIVE_SHARE = 0.9;
 const BACKOFF_SECONDS = [30, 120, 600, 3600, 21600, 86400, 259200];
 const CIRCUIT_THRESHOLD = 20;
+const HELD_RETRY_MS = 60_000;
 /**
  * When a batch is claimed the outbox row's `next_attempt_at` is pushed
  * `LOCK_WINDOW_MS` into the future. Any crash between claim + settle
@@ -54,6 +57,7 @@ interface SubQueue {
 	sub: Webhook;
 	queue: WebhookOutbox[];
 	inFlight: number;
+	repumpAt: number | null;
 }
 
 interface RunningState {
@@ -622,6 +626,7 @@ async function extendLease(
 async function settleDelivered(
 	db: Kysely<Database>,
 	outboxRow: WebhookOutbox,
+	accountId = "",
 ): Promise<void> {
 	await db.transaction().execute(async (tx) => {
 		outboxMachine.assert("pending", "delivered");
@@ -664,7 +669,7 @@ async function settleDelivered(
 		// never a retry (this function only runs on the successful outcome) and
 		// never a test delivery (`deliverTestEvent` never calls this). A no-op
 		// on self-host (WEBHOOK_METER_SOCKET unset).
-		recordDelivery();
+		recordDelivery(accountId);
 	});
 }
 
@@ -841,10 +846,11 @@ async function releaseClaimedRows(
 	db: Kysely<Database>,
 	ids: string[],
 	claimToken: string,
+	retryAt: Date = new Date(),
 ): Promise<void> {
 	await db
 		.updateTable("webhook_outbox")
-		.set({ next_attempt_at: new Date(), locked_by: null, locked_until: null })
+		.set({ next_attempt_at: retryAt, locked_by: null, locked_until: null })
 		.where("id", "in", ids)
 		.where("status", "=", "pending")
 		.where("locked_by", "=", claimToken)
@@ -864,6 +870,7 @@ export const __releaseClaimedRowsForTest: (
 export const __settleDeliveredForTest: (
 	db: Kysely<Database>,
 	outboxRow: WebhookOutbox,
+	accountId?: string,
 ) => Promise<void> = settleDelivered;
 
 export const __settleFailedForTest: (
@@ -989,6 +996,8 @@ async function claimAndDispatchOnce(
 	let dispatched = 0;
 	let released = 0;
 	const releasedIds: string[] = [];
+	const heldIds: string[] = [];
+	const gate = sharedGate();
 	for (const subId of subIds) {
 		const sub = subById.get(subId);
 		// biome-ignore lint/style/noNonNullAssertion: key came from bySubId itself
@@ -996,6 +1005,11 @@ async function claimAndDispatchOnce(
 		if (!sub || sub.status !== "active") {
 			released += rows.length;
 			releasedIds.push(...rows.map((r) => r.id));
+			continue;
+		}
+		if (gate?.isHeld(sub.account_id)) {
+			released += rows.length;
+			heldIds.push(...rows.map((r) => r.id));
 			continue;
 		}
 		dispatched += rows.length;
@@ -1007,6 +1021,9 @@ async function claimAndDispatchOnce(
 		// time we notice the release loses nothing waiting for LOCK_WINDOW_MS
 		// (up to several minutes) to expire on its own.
 		await releaseClaimedRows(db, releasedIds, claimToken);
+	}
+	if (heldIds.length > 0) {
+		await releaseClaimedRows(db, heldIds, claimToken, heldRetryAt());
 	}
 
 	const oldestCreatedAtMs = Math.min(
@@ -1057,7 +1074,7 @@ function enqueueForSub(
 ): void {
 	let sq = state.subQueues.get(sub.id);
 	if (!sq) {
-		sq = { sub, queue: [], inFlight: 0 };
+		sq = { sub, queue: [], inFlight: 0, repumpAt: null };
 		state.subQueues.set(sub.id, sq);
 	} else {
 		sq.sub = sub;
@@ -1082,20 +1099,91 @@ function pumpSub(
 	const sq = state.subQueues.get(subId);
 	if (!sq) return;
 	const cap = sq.sub.concurrency || 4;
+	const gate = sharedGate();
 	while (
 		state.running &&
 		sq.sub.status === "active" &&
 		sq.inFlight < cap &&
 		sq.queue.length > 0
 	) {
+		if (gate) {
+			const admission = gate.admit(sq.sub.account_id);
+			if (admission.kind === "held") {
+				releaseHeldQueue(db, sq);
+				break;
+			}
+			if (admission.kind === "full") break;
+			if (admission.kind === "wait") {
+				repumpLater(db, state, sq, admission.ms);
+				break;
+			}
+		}
 		const row = sq.queue.shift();
-		if (!row) break;
+		if (!row) {
+			gate?.release(sq.sub.account_id);
+			break;
+		}
 		sq.inFlight++;
 		const runPromise = runOne(db, state, sq, row);
 		state.inFlightRuns.add(runPromise);
 		void runPromise.finally(() => {
 			state.inFlightRuns.delete(runPromise);
 		});
+	}
+}
+
+function sharedGate(): AccountGate | null {
+	return isSharedWebhookStack() ? accountGate : null;
+}
+
+function heldRetryAt(): Date {
+	return new Date(Date.now() + HELD_RETRY_MS);
+}
+
+/** Hands a held account's queued rows back to the outbox, due again after
+ *  `HELD_RETRY_MS`, so they wait in Postgres rather than in memory. */
+function releaseHeldQueue(db: Kysely<Database>, sq: SubQueue): void {
+	const rows = sq.queue.splice(0);
+	const byClaim = new Map<string, string[]>();
+	for (const row of rows) {
+		const token = claimOf(row);
+		byClaim.set(token, [...(byClaim.get(token) ?? []), row.id]);
+	}
+	const retryAt = heldRetryAt();
+	for (const [token, ids] of byClaim) {
+		void releaseClaimedRows(db, ids, token, retryAt).catch((err) =>
+			logger.error("[emitter] held release failed", {
+				webhookId: sq.sub.id,
+				error: err instanceof Error ? err.message : String(err),
+			}),
+		);
+	}
+}
+
+function repumpLater(
+	db: Kysely<Database>,
+	state: RunningState,
+	sq: SubQueue,
+	ms: number,
+): void {
+	if (sq.repumpAt !== null) return;
+	sq.repumpAt = Date.now() + ms;
+	setTimeout(() => {
+		sq.repumpAt = null;
+		pumpSub(db, state, sq.sub.id);
+	}, ms);
+}
+
+/** After an account's delivery settles, its other webhooks may have room. */
+function pumpAccount(
+	db: Kysely<Database>,
+	state: RunningState,
+	accountId: string,
+): void {
+	for (const [subId, other] of state.subQueues) {
+		if (other.sub.account_id === accountId && other.queue.length > 0) {
+			pumpSub(db, state, subId);
+		}
 	}
 }
 
@@ -1115,7 +1203,7 @@ async function runOne(
 		}
 		const result = await dispatchOne(db, row, sq.sub);
 		if (result.ok) {
-			await settleDelivered(db, row);
+			await settleDelivered(db, row, sq.sub.account_id);
 		} else {
 			const err = result.error ?? `HTTP ${result.statusCode ?? "?"}`;
 			await settleFailed(db, row, sq.sub, err);
@@ -1133,7 +1221,13 @@ async function runOne(
 		);
 	} finally {
 		sq.inFlight--;
-		pumpSub(db, state, sq.sub.id);
+		const gate = sharedGate();
+		if (gate) {
+			gate.release(sq.sub.account_id);
+			pumpAccount(db, state, sq.sub.account_id);
+		} else {
+			pumpSub(db, state, sq.sub.id);
+		}
 	}
 }
 

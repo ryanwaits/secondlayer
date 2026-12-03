@@ -79,6 +79,7 @@ app.post("/", async (c) => {
 				{
 					...status,
 					memory_profile: accountTierLimits(tiers.get(id)).stackMemory,
+					account_tier: tiers.get(id) ?? "standard",
 					...(graceUntil ? { grace_until: graceUntil.toISOString() } : {}),
 				},
 			] as const;

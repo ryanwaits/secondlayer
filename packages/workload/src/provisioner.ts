@@ -189,6 +189,7 @@ export interface CreditsStatus {
 	reason: Exclude<StopReason, "idle"> | null;
 	graceUntil?: Date;
 	memoryProfile?: StackMemoryProfile;
+	accountTier?: string;
 }
 
 export type CheckCreditsOk = (
@@ -207,11 +208,17 @@ function parseCreditsStatus(value: unknown): CreditsStatus {
 		reason?: unknown;
 		grace_until?: unknown;
 		memory_profile?: unknown;
+		account_tier?: unknown;
 	} | null;
 	const ok = entry?.ok === true;
-	const memoryProfile = isStackMemoryProfile(entry?.memory_profile)
-		? { memoryProfile: entry.memory_profile }
-		: {};
+	const memoryProfile = {
+		...(isStackMemoryProfile(entry?.memory_profile)
+			? { memoryProfile: entry.memory_profile }
+			: {}),
+		...(typeof entry?.account_tier === "string"
+			? { accountTier: entry.account_tier }
+			: {}),
+	};
 	if (ok) return { ok, reason: null, ...memoryProfile };
 	const reason = entry?.reason === "cap" ? "cap" : "credits";
 	const graceUntil =
@@ -470,7 +477,7 @@ function resolveMintTenantKey(cfg: ProvisionerConfig): MintTenantKey {
 	);
 }
 
-function resolveCheckCreditsOk(cfg: ProvisionerConfig): CheckCreditsOk {
+export function resolveCheckCreditsOk(cfg: ProvisionerConfig): CheckCreditsOk {
 	if (cfg.checkCreditsOk) return cfg.checkCreditsOk;
 	if (!cfg.workloadHostKey) {
 		throw new Error(

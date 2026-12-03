@@ -1,3 +1,4 @@
+import { accountTierLimits } from "@secondlayer/platform/billing/account-tiers";
 import { getErrorMessage, logger } from "@secondlayer/shared";
 import { getSecondlayerWebhookSigner } from "@secondlayer/shared/crypto/secondlayer-webhook";
 import { getDb } from "@secondlayer/shared/db";
@@ -26,7 +27,10 @@ import {
 } from "@secondlayer/shared/db/queries/webhooks";
 import { casTransition } from "@secondlayer/shared/db/transition";
 import { ValidationError } from "@secondlayer/shared/errors";
-import { isTestnetWebhookStack } from "@secondlayer/shared/mode";
+import {
+	isSharedWebhookStack,
+	isTestnetWebhookStack,
+} from "@secondlayer/shared/mode";
 import {
 	type ChainTrigger,
 	CreateWebhookRequestSchema,
@@ -58,6 +62,7 @@ import {
 } from "../bitcoin/db.ts";
 import { getTenantScopedAccountId } from "../lib/request-scope.ts";
 import { InvalidJSONError, isUniqueViolation } from "../middleware/error.ts";
+import { ACCOUNT_TIER_HEADER } from "../middleware/shared-webhook-stack.ts";
 import { clampLimit, clampOffset } from "../parse-query.ts";
 
 /**
@@ -341,6 +346,10 @@ app.post("/", async (c) => {
 		const shapeError = testnetShapeError(input);
 		if (shapeError) return c.json(shapeError, 400);
 	}
+	const accountCap =
+		isSharedWebhookStack() && !testnet
+			? accountTierLimits(c.req.header(ACCOUNT_TIER_HEADER)).webhooks
+			: null;
 
 	// Outside the try/catch below: a bad/unknown rune is a client error
 	// (ValidationError → 400 via the global handler), not an internal one.
@@ -380,6 +389,27 @@ app.post("/", async (c) => {
 							body: {
 								error: "Testnet webhooks are at capacity, try again later",
 								code: "TESTNET_CAPACITY",
+							},
+						};
+					}
+				}
+				if (accountCap !== null) {
+					await sql`SELECT pg_advisory_xact_lock(hashtext(${`webhooks-account:${accountId}`}))`.execute(
+						trx,
+					);
+					const mine = await trx
+						.selectFrom("webhooks")
+						.select(sql<string>`count(*)`.as("count"))
+						.where("account_id", "=", accountId)
+						.executeTakeFirstOrThrow();
+					if (Number(mine.count) >= accountCap) {
+						return {
+							kind: "error" as const,
+							status: 400 as const,
+							body: {
+								error: `This account has ${accountCap} webhooks, the most its tier allows. Delete one to add another.`,
+								code: "WEBHOOK_LIMIT",
+								limit: accountCap,
 							},
 						};
 					}

@@ -59,10 +59,12 @@ import {
 	start as provisionStart,
 	up as provisionUp,
 	recoverInterruptedProvisions,
+	resolveCheckCreditsOk,
 	testnetStackFromEnv,
 } from "./provisioner.ts";
 import { createRateLimiter } from "./rate-limiter.ts";
 import { ReadCounter } from "./read-meter.ts";
+import { SharedWebhookAccounts } from "./shared-webhook-accounts.ts";
 import { createStackStateReporter } from "./stack-state-reporter.ts";
 import { TenantCache } from "./tenant-cache.ts";
 import { skipWhileRunning } from "./tick-guard.ts";
@@ -222,9 +224,14 @@ async function main(): Promise<void> {
 	// poll interval after a deploy. Never blocks boot.
 	void stackState.reconcile();
 
+	const sharedWebhookAccounts = new SharedWebhookAccounts(
+		provisionerCfg,
+		resolveCheckCreditsOk(provisionerCfg),
+	);
 	const meterSockets = createMeterSocketRegistry({
 		socketPathFor: (accountId) =>
 			join(secretsRoot, acct8For(accountId), "sockets", "meter.sock"),
+		sharedStacks: sharedWebhookAccounts,
 	});
 	try {
 		meterSockets.sync(
@@ -432,6 +439,7 @@ async function main(): Promise<void> {
 					error: err instanceof Error ? err.message : String(err),
 				});
 			});
+			await sharedWebhookAccounts.refresh();
 			await checkProcessors().catch((err) => {
 				logger.error("workload.processor.watch_failed", {
 					error: err instanceof Error ? err.message : String(err),

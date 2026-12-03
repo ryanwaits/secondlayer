@@ -7,6 +7,9 @@ export type AccountTierLimits = {
 	gatewayReadsPerMin: number;
 	streamConnections: number;
 	stackMemory: StackMemoryProfile;
+	webhooks: number;
+	webhookDeliveriesPerSecond: number;
+	webhookDeliveriesInFlight: number;
 };
 
 export const ACCOUNT_TIER_LIMITS: Record<AccountTier, AccountTierLimits> = {
@@ -14,16 +17,25 @@ export const ACCOUNT_TIER_LIMITS: Record<AccountTier, AccountTierLimits> = {
 		gatewayReadsPerMin: 600,
 		streamConnections: 3,
 		stackMemory: "standard",
+		webhooks: 100,
+		webhookDeliveriesPerSecond: 50,
+		webhookDeliveriesInFlight: 10,
 	},
 	production: {
 		gatewayReadsPerMin: 3_000,
 		streamConnections: 25,
 		stackMemory: "large",
+		webhooks: 1_000,
+		webhookDeliveriesPerSecond: 200,
+		webhookDeliveriesInFlight: 40,
 	},
 	production_xl: {
 		gatewayReadsPerMin: 3_000,
 		streamConnections: 25,
 		stackMemory: "xl",
+		webhooks: 1_000,
+		webhookDeliveriesPerSecond: 200,
+		webhookDeliveriesInFlight: 40,
 	},
 };
 

@@ -263,14 +263,58 @@ export interface MeterSocketServerHandle {
 	stop: () => void;
 }
 
+/** One account's delivery limits as a shared stack's emitter reads them. */
+export interface DeliveryLimitWire {
+	held: boolean;
+	in_flight: number;
+	per_second: number;
+}
+
+/** How a shared webhook stack's socket attributes per-account counts:
+ *  `per_account` bills each account (mainnet), `stack` sums them into the
+ *  stack's own account (testnet, free). */
+export interface PerAccountSocketPolicy {
+	attribution: "per_account" | "stack";
+	counterFor: (accountId: string) => EventCounter;
+	limitsFor: (accountIds: string[]) => Record<string, DeliveryLimitWire>;
+	observe?: (accountIds: string[]) => void;
+}
+
+const MAX_ACCOUNT_ID_LENGTH = 200;
+
+function parsePerAccountBody(body: {
+	delivered_events_by_account?: unknown;
+	account_ids?: unknown;
+}): { counts: [string, number][]; accountIds: string[] } | null {
+	const raw = body.delivered_events_by_account;
+	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+		return null;
+	}
+	const isAccountId = (id: unknown): id is string =>
+		typeof id === "string" &&
+		id.length > 0 &&
+		id.length <= MAX_ACCOUNT_ID_LENGTH;
+	const counts = Object.entries(raw).filter(
+		(entry): entry is [string, number] =>
+			isAccountId(entry[0]) && typeof entry[1] === "number",
+	);
+	const accountIds = Array.isArray(body.account_ids)
+		? body.account_ids.filter(isAccountId)
+		: [];
+	return { counts, accountIds };
+}
+
 /** Starts the unix-socket HTTP server for one tenant's event counter. Any
- *  POST body `{ "delivered_events": N }` adds `N` to `counter`; anything
- *  else (wrong method, bad body) is ignored, not fatal — a malformed push
- *  from a future webhook-service version should never crash the
- *  provisioner. */
+ *  POST body `{ "delivered_events": N }` adds `N` to `counter`. A body of
+ *  per-account counts (`delivered_events_by_account`) is accepted only on a
+ *  shared stack's socket (`policy`): any other tenant naming accounts is
+ *  refused, so no stack can bill another account. Anything else (wrong
+ *  method, bad body) is ignored, not fatal — a malformed push from a future
+ *  webhook-service version should never crash the provisioner. */
 export function startMeterSocketServer(
 	socketPath: string,
 	counter: EventCounter,
+	policy?: PerAccountSocketPolicy,
 ): MeterSocketServerHandle {
 	const server = Bun.serve({
 		unix: socketPath,
@@ -280,7 +324,40 @@ export function startMeterSocketServer(
 			}
 			const body = (await req.json().catch(() => null)) as {
 				delivered_events?: number;
+				delivered_events_by_account?: unknown;
+				account_ids?: unknown;
 			} | null;
+			if (body?.delivered_events_by_account !== undefined) {
+				if (!policy) {
+					logger.warn("workload.meters.per_account_refused", { socketPath });
+					return Response.json(
+						{ error: "per_account_attribution_refused" },
+						{ status: 403 },
+					);
+				}
+				const parsed = parsePerAccountBody(body);
+				if (!parsed) {
+					return Response.json({ error: "invalid_body" }, { status: 400 });
+				}
+				for (const [accountId, count] of parsed.counts) {
+					if (policy.attribution === "per_account") {
+						policy.counterFor(accountId).add(count);
+					} else {
+						counter.add(count);
+					}
+				}
+				const accountIds = [
+					...new Set([
+						...parsed.accountIds,
+						...parsed.counts.map(([accountId]) => accountId),
+					]),
+				];
+				policy.observe?.(accountIds);
+				return Response.json({
+					accepted: "by_account",
+					accounts: policy.limitsFor(accountIds),
+				});
+			}
 			if (typeof body?.delivered_events === "number") {
 				counter.add(body.delivered_events);
 			}
@@ -288,6 +365,19 @@ export function startMeterSocketServer(
 		},
 	});
 	return { stop: () => server.stop(true) };
+}
+
+/** Which tenants' sockets take per-account counts, and the limits each
+ *  account gets back. */
+export interface SharedStackSockets {
+	attributionFor: (
+		stackAccountId: string,
+	) => PerAccountSocketPolicy["attribution"] | null;
+	limitsFor: (
+		accountIds: string[],
+		billed: boolean,
+	) => Record<string, DeliveryLimitWire>;
+	observe?: (accountIds: string[]) => void;
 }
 
 export interface MeterSocketRegistry {
@@ -306,11 +396,33 @@ export interface MeterSocketRegistry {
 export function createMeterSocketRegistry(opts: {
 	socketPathFor: (accountId: string) => string;
 	start?: typeof startMeterSocketServer;
+	sharedStacks?: SharedStackSockets;
 }): MeterSocketRegistry {
 	const start = opts.start ?? startMeterSocketServer;
 	const counters = new Map<string, EventCounter>();
 	const servers = new Map<string, MeterSocketServerHandle>();
 	let running = new Set<string>();
+
+	function counterFor(accountId: string): EventCounter {
+		const existing = counters.get(accountId);
+		if (existing) return existing;
+		const counter = new EventCounter();
+		counters.set(accountId, counter);
+		return counter;
+	}
+
+	function policyFor(accountId: string): PerAccountSocketPolicy | undefined {
+		const shared = opts.sharedStacks;
+		const attribution = shared?.attributionFor(accountId);
+		if (!shared || !attribution) return undefined;
+		return {
+			attribution,
+			counterFor,
+			limitsFor: (accountIds) =>
+				shared.limitsFor(accountIds, attribution === "per_account"),
+			observe: attribution === "per_account" ? shared.observe : undefined,
+		};
+	}
 
 	function ensure(accountId: string): EventCounter | undefined {
 		if (servers.has(accountId)) return counters.get(accountId);
@@ -318,7 +430,7 @@ export function createMeterSocketRegistry(opts: {
 		const socketPath = opts.socketPathFor(accountId);
 		try {
 			rmSync(socketPath, { force: true });
-			servers.set(accountId, start(socketPath, counter));
+			servers.set(accountId, start(socketPath, counter, policyFor(accountId)));
 		} catch (err) {
 			logger.warn("workload.meters.socket_start_deferred", {
 				accountId,

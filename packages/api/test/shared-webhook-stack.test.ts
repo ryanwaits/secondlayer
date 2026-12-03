@@ -196,4 +196,62 @@ describe.skipIf(SKIP)("shared webhook stack", () => {
 		);
 		expect(mainnet.status).toBe(201);
 	});
+	test("a standard account stops at 100 webhooks on the mainnet shared stack", async () => {
+		await seed(ACCOUNT_A, 100);
+		const res = await app.request(
+			"/api/webhooks",
+			as(ACCOUNT_A, { method: "POST", body: createBody("one-too-many") }),
+		);
+		expect(res.status).toBe(400);
+		expect(await res.json()).toMatchObject({
+			code: "WEBHOOK_LIMIT",
+			limit: 100,
+		});
+
+		const other = await app.request(
+			"/api/webhooks",
+			as(ACCOUNT_B, { method: "POST", body: createBody("b-is-fine") }),
+		);
+		expect(other.status).toBe(201);
+	});
+
+	test("a production account goes past 100 and stops at 1,000", async () => {
+		await seed(ACCOUNT_A, 100);
+		const past = await app.request(
+			"/api/webhooks",
+			as(ACCOUNT_A, {
+				method: "POST",
+				body: createBody("hundred-and-one"),
+				tier: "production",
+			}),
+		);
+		expect(past.status).toBe(201);
+
+		await seed(ACCOUNT_B, 1_000);
+		const capped = await app.request(
+			"/api/webhooks",
+			as(ACCOUNT_B, {
+				method: "POST",
+				body: createBody("thousand-and-one"),
+				tier: "production_xl",
+			}),
+		);
+		expect(capped.status).toBe(400);
+		expect(await capped.json()).toMatchObject({ limit: 1_000 });
+	});
+
+	test("the testnet stack keeps its own 10-webhook cap", async () => {
+		process.env.STACKS_NETWORK = "testnet";
+		await seed(ACCOUNT_A, 10);
+		const res = await app.request(
+			"/api/webhooks",
+			as(ACCOUNT_A, {
+				method: "POST",
+				body: createBody("testnet-eleven"),
+				tier: "production",
+			}),
+		);
+		expect(res.status).toBe(400);
+		expect(await res.json()).toMatchObject({ code: "TESTNET_WEBHOOK_LIMIT" });
+	});
 });

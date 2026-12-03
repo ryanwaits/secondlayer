@@ -34,7 +34,12 @@ import {
 	startMeterSocketServer,
 	storageIdempotencyKey,
 } from "./meters.ts";
+import type { CreditsStatus } from "./provisioner.ts";
 import { ReadCounter } from "./read-meter.ts";
+import {
+	SharedWebhookAccounts,
+	deliveryLimitFor,
+} from "./shared-webhook-accounts.ts";
 
 describe("idempotency key shapes", () => {
 	const at = new Date("2026-09-25T14:37:12.000Z");
@@ -1396,5 +1401,139 @@ describe("createMeterSocketRegistry", () => {
 		} finally {
 			registry.stopAll();
 		}
+	});
+});
+
+describe("shared webhook stack meter sockets", () => {
+	const MAINNET = "mainnet-stack";
+	const TESTNET = "testnet-stack";
+
+	function setup(statuses: Record<string, CreditsStatus> = {}) {
+		const root = mkdtempSync(join(tmpdir(), "meter-shared-"));
+		const socketPathFor = (accountId: string) =>
+			join(root, accountId, "sockets", "meter.sock");
+		for (const id of [MAINNET, TESTNET, "tenant"]) {
+			mkdirSync(join(root, id, "sockets"), { recursive: true });
+		}
+		const checked: string[][] = [];
+		const shared = new SharedWebhookAccounts(
+			{
+				mainnetWebhookStackAccountId: MAINNET,
+				testnetStack: { accountId: TESTNET, apiUrl: "u", apiKey: "k" },
+			},
+			async (ids) => {
+				checked.push(ids);
+				return statuses;
+			},
+		);
+		const registry = createMeterSocketRegistry({
+			socketPathFor,
+			sharedStacks: shared,
+		});
+		registry.sync([MAINNET, TESTNET, "tenant"]);
+		const push = (stack: string, body: unknown) =>
+			fetch("http://localhost/", {
+				method: "POST",
+				body: JSON.stringify(body),
+				unix: socketPathFor(stack),
+			});
+		return { registry, shared, push, checked };
+	}
+
+	test("the mainnet shared stack's counts land on each webhook's own account", async () => {
+		const { registry, push } = setup();
+		try {
+			const res = await push(MAINNET, {
+				delivered_events_by_account: { a: 3, b: 1 },
+				account_ids: ["a", "b"],
+			});
+			expect(res.status).toBe(200);
+			expect(((await res.json()) as { accepted: string }).accepted).toBe(
+				"by_account",
+			);
+			expect(registry.counters.get("a")?.drain()).toBe(3);
+			expect(registry.counters.get("b")?.drain()).toBe(1);
+			expect(registry.counters.get(MAINNET)?.drain()).toBe(0);
+		} finally {
+			registry.stopAll();
+		}
+	});
+
+	test("an account's own stack cannot attribute deliveries to another account", async () => {
+		const { registry, push } = setup();
+		try {
+			const res = await push("tenant", {
+				delivered_events_by_account: { victim: 100 },
+				account_ids: ["victim"],
+			});
+			expect(res.status).toBe(403);
+			expect(registry.counters.get("victim")).toBeUndefined();
+			expect(registry.counters.get("tenant")?.drain()).toBe(0);
+		} finally {
+			registry.stopAll();
+		}
+	});
+
+	test("the free testnet stack's counts stay on its own internal account", async () => {
+		const { registry, push } = setup();
+		try {
+			const res = await push(TESTNET, {
+				delivered_events_by_account: { a: 2, b: 2 },
+				account_ids: ["a", "b"],
+			});
+			expect(res.status).toBe(200);
+			expect(registry.counters.get(TESTNET)?.drain()).toBe(4);
+			expect(registry.counters.get("a")).toBeUndefined();
+		} finally {
+			registry.stopAll();
+		}
+	});
+
+	test("an account out of credits is held while another keeps its tier's limits", async () => {
+		const { registry, shared, push, checked } = setup({
+			broke: { ok: false, reason: "credits" },
+			capped: { ok: false, reason: "cap", accountTier: "production" },
+			paying: { ok: true, reason: null, accountTier: "production" },
+			refilling: {
+				ok: false,
+				reason: "credits",
+				graceUntil: new Date(Date.now() + 60_000),
+			},
+		});
+		const ids = ["broke", "capped", "paying", "refilling"];
+		try {
+			await push(MAINNET, {
+				delivered_events_by_account: {},
+				account_ids: ids,
+			});
+			await shared.refresh();
+			expect(checked.at(-1)).toEqual(ids);
+			const res = await push(MAINNET, {
+				delivered_events_by_account: {},
+				account_ids: ids,
+			});
+			const { accounts } = (await res.json()) as {
+				accounts: Record<string, unknown>;
+			};
+			expect(accounts).toEqual({
+				broke: { held: true, in_flight: 10, per_second: 50 },
+				capped: { held: true, in_flight: 40, per_second: 200 },
+				paying: { held: false, in_flight: 40, per_second: 200 },
+				refilling: { held: false, in_flight: 10, per_second: 50 },
+			});
+		} finally {
+			registry.stopAll();
+		}
+	});
+
+	test("testnet accounts are never held", () => {
+		const { registry, shared } = setup();
+		registry.stopAll();
+		expect(shared.limitsFor(["a"], false)).toEqual({
+			a: { held: false, in_flight: 10, per_second: 50 },
+		});
+		expect(
+			deliveryLimitFor({ ok: false, reason: "credits" }, false, Date.now()),
+		).toMatchObject({ held: false });
 	});
 });
