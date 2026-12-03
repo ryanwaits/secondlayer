@@ -4,8 +4,10 @@ import { LazyBandBarChart } from "@/components/charts/lazy";
 import { Sparkline } from "@/components/dashboard/charts/sparkline";
 import { PlaceholderRows } from "@/components/dashboard/shell/onboarding";
 import { StatusSentence } from "@/components/dashboard/shell/status-sentence";
+import { notify } from "@/components/toast/notify";
 import {
 	CreateKeyError,
+	claimDocsKey,
 	ensureApps,
 	ensureKeys,
 	formatDate,
@@ -15,6 +17,7 @@ import {
 	rotateKey,
 	useAccountData,
 } from "@/lib/account-data";
+import { takeClaimableKey } from "@/lib/code/docs-key-store";
 import { barsRows } from "@/lib/dashboard-charts";
 import { keyCapLabel, keyScopeLabel } from "@/lib/key-access";
 import { keyState } from "@/lib/onboarding";
@@ -644,6 +647,22 @@ export function KeysScreen({ openNew = false }: { openNew?: boolean }) {
 		if (timer.current) clearTimeout(timer.current);
 		timer.current = setTimeout(() => setFreshPrefix(null), FRESH_MS);
 	}, []);
+
+	useEffect(() => {
+		if (!openNew) return;
+		const ghostKey = takeClaimableKey();
+		if (!ghostKey) return;
+		claimDocsKey(ghostKey).then(
+			({ key, name }) => {
+				markFresh(key);
+				dispatch({ type: "claimed", key, name });
+			},
+			(err: Error) =>
+				notify.fail("Couldn't carry over your docs key", {
+					desc: err.message,
+				}),
+		);
+	}, [openNew, markFresh, dispatch]);
 
 	const existingNames = groupKeys(keys, now)
 		.own.filter((k) => k.product !== "docs")

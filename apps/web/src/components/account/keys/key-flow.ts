@@ -11,7 +11,7 @@ export type KeyFlow =
 			step: "revealed";
 			key: string;
 			name: string;
-			source: "created" | "rotated";
+			source: "created" | "rotated" | "claimed";
 			copied: boolean;
 			warned: boolean;
 			waiting: readonly RevealedKey[];
@@ -23,6 +23,7 @@ export type KeyFlowEvent =
 	| { type: "created"; key: string; name: string }
 	| { type: "failed"; error: string }
 	| { type: "rotated"; key: string; name: string }
+	| { type: "claimed"; key: string; name: string }
 	| { type: "copied" }
 	| { type: "warn" }
 	| { type: "close"; force?: boolean };
@@ -32,7 +33,7 @@ export const KEY_FLOW_NAMING: KeyFlow = { step: "naming", error: null };
 
 const reveal = (
 	next: RevealedKey,
-	source: "created" | "rotated",
+	source: "created" | "rotated" | "claimed",
 	waiting: readonly RevealedKey[],
 ): KeyFlow => ({
 	step: "revealed",
@@ -73,7 +74,8 @@ export function keyFlowReducer(flow: KeyFlow, event: KeyFlowEvent): KeyFlow {
 			return flow.waiting.length > 0
 				? reveal(flow.waiting[0], "rotated", flow.waiting.slice(1))
 				: { step: "naming", error: event.error };
-		case "rotated": {
+		case "rotated":
+		case "claimed": {
 			const next = { key: event.key, name: event.name };
 			if (flow.step === "submitting") {
 				return { ...flow, waiting: [...flow.waiting, next] };
@@ -81,7 +83,7 @@ export function keyFlowReducer(flow: KeyFlow, event: KeyFlowEvent): KeyFlow {
 			if (flow.step === "revealed" && !flow.copied) {
 				return { ...flow, waiting: [...flow.waiting, next] };
 			}
-			return reveal(next, "rotated", []);
+			return reveal(next, event.type, []);
 		}
 		case "copied":
 			return flow.step === "revealed" ? { ...flow, copied: true } : flow;

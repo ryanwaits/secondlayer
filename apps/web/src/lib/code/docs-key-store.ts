@@ -24,3 +24,27 @@ export function dropAccountKey(): void {
 	} catch {}
 	window.dispatchEvent(new Event(DOCS_KEY_FORGET));
 }
+
+/** A signed-out reader's key, kept across sign-in so the keys page can swap it
+ *  for a lasting one. Separate from `DOCS_KEY_STORE`, which a sign-in clears. */
+export const DOCS_KEY_CLAIM = "sl-docs-key-claim";
+
+export function claimableKey(raw: string | null): string | null {
+	return raw?.startsWith("sk-sl_") ? raw : null;
+}
+
+export function stashClaimableKey(key: string): void {
+	try {
+		sessionStorage.setItem(DOCS_KEY_CLAIM, key);
+	} catch {}
+}
+
+export function takeClaimableKey(): string | null {
+	try {
+		const raw = sessionStorage.getItem(DOCS_KEY_CLAIM);
+		sessionStorage.removeItem(DOCS_KEY_CLAIM);
+		return claimableKey(raw);
+	} catch {
+		return null;
+	}
+}

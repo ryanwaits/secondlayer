@@ -277,12 +277,14 @@ export function RevealStep({
 	initialTab = "cli",
 	copied = false,
 	warned = false,
+	claimed = false,
 	onCopied,
 	onWarn,
 	onDone,
 }: {
 	value: string;
 	name: string;
+	claimed?: boolean;
 	initialTab?: UseItTab;
 	/** The key reached the clipboard. Owned by the flow, so it survives a remount. */
 	copied?: boolean;
@@ -314,8 +316,10 @@ export function RevealStep({
 			}}
 		>
 			<p className="nk-lead">
-				<strong>Copy it now.</strong> This is the only time you'll see the whole
-				key.
+				<strong>Copy it now.</strong>{" "}
+				{claimed
+					? "It replaces your docs key, which has stopped working. It reads what the docs key did, on your account, and never expires. This is the only time you'll see the whole key."
+					: "This is the only time you'll see the whole key."}
 			</p>
 			<div className="nk-key">
 				<span className="nk-key-name">{name}</span>
@@ -414,6 +418,7 @@ export function NewKeyFlow({
 			<RevealStep
 				value={flow.key}
 				name={flow.name}
+				claimed={flow.source === "claimed"}
 				copied={flow.copied}
 				warned={flow.warned}
 				onCopied={() => dispatch({ type: "copied" })}

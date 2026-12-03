@@ -20,6 +20,7 @@ import {
 	ANON_OWNER,
 	DOCS_KEY_FORGET,
 	DOCS_KEY_STORE,
+	stashClaimableKey,
 } from "@/lib/code/docs-key-store";
 import { rememberNext } from "@/lib/safe-next";
 
@@ -325,6 +326,8 @@ async function sendLink(event: SubmitEvent) {
 	const { login, navigate } = reader;
 	dispatch({ type: "sendStart" });
 	rememberNext(LASTING_KEY_NEXT);
+	const held = heldKey();
+	if (signedOut() && held) stashClaimableKey(held.key);
 	try {
 		await login(email, "lasting_key");
 	} catch (err) {

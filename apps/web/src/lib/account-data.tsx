@@ -435,6 +435,31 @@ export async function createKey(input: NewKeyInput): Promise<string> {
 	return data.key;
 }
 
+export async function claimDocsKey(
+	ghostKey: string,
+): Promise<{ key: string; name: string; rowsRead: number }> {
+	const res = await fetch("/api/keys/claim", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ ghostKey }),
+	});
+	const data = (await res.json().catch(() => ({}))) as {
+		key?: string;
+		name?: string;
+		rowsRead?: number;
+		error?: string;
+	};
+	if (!res.ok || !data.key) {
+		throw new Error(data.error ?? "Couldn't carry over your docs key");
+	}
+	await refreshKeys();
+	return {
+		key: data.key,
+		name: data.name ?? "Claimed docs key",
+		rowsRead: data.rowsRead ?? 0,
+	};
+}
+
 export async function revokeKey(id: string): Promise<void> {
 	const res = await fetch(`/api/keys/${id}`, { method: "DELETE" });
 	if (!res.ok) {

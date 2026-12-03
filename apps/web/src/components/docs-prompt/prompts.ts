@@ -28,8 +28,19 @@ const SKILL =
 const agentsNote = (page: PromptProductId) =>
 	`Add a note to \`AGENTS.md\`, creating it if needed: before using Secondlayer, follow the secondlayer skill if it's installed, and read https://www.secondlayer.tools/llms.txt. Before writing code, read https://www.secondlayer.tools/docs/${page}.md. Any docs page opens as Markdown when you add \`.md\` to its URL.`;
 
+const DOCS_KEY =
+	"Until I give you one, read with a free docs key: `curl -X POST https://api.secondlayer.tools/api/public/docs-key` returns `{ key }`, read-only for Streams and Index, good for 24 hours and 100,000 rows. Keep it out of git too.";
+
+const READS_WITH_DOCS_KEY: ReadonlySet<PromptProductId> = new Set([
+	"index",
+	"streams",
+]);
+
+const keyStep = (id: PromptProductId): string =>
+	READS_WITH_DOCS_KEY.has(id) ? `${KEY} ${DOCS_KEY}` : KEY;
+
 const setup = (id: PromptProductId, intro: string, packages: string): string =>
-	`Set up Secondlayer ${PROMPT_LABELS[id]} in this project. ${intro}\n\n1. Install ${packages} with the project's package manager. ${BLOCK}\n2. ${KEY}\n3. ${agentsNote(id)}\n4. ${SKILL}`;
+	`Set up Secondlayer ${PROMPT_LABELS[id]} in this project. ${intro}\n\n1. Install ${packages} with the project's package manager. ${BLOCK}\n2. ${keyStep(id)}\n3. ${agentsNote(id)}\n4. ${SKILL}`;
 
 const PROMPT_LABELS: Record<PromptProductId, string> = {
 	index: "Index",

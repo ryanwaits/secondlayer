@@ -10,6 +10,7 @@ import { AuthorizationError, RateLimitError } from "@secondlayer/shared/errors";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { trackProductEvent } from "../lib/product-events.ts";
+import { claimGhostKey } from "./claim-ghost.ts";
 import { getClientIp } from "./http.ts";
 import { notExpiredWhere } from "./key-state.ts";
 import { requireAuth } from "./middleware.ts";
@@ -134,6 +135,33 @@ app.post("/docs", requireAuth(), async (c) => {
 		{ key: minted.key, prefix: minted.prefix, expiresAt: minted.expiresAt },
 		201,
 	);
+});
+
+const ClaimGhostSchema = z.object({
+	ghostKey: z.string().startsWith("sk-sl_").max(128),
+});
+
+app.post("/claim", requireAuth(), async (c) => {
+	// biome-ignore lint/suspicious/noExplicitAny: interop boundary or dynamic-shape value where typing adds friction without runtime safety
+	const ctx = c as any;
+	c.header("Cache-Control", "no-store");
+	if (!ctx.get("session")) {
+		throw new AuthorizationError(
+			"Claiming a docs key needs a signed-in session, not an API key.",
+		);
+	}
+	const accountId = ctx.get("accountId") as string;
+	const { ghostKey } = ClaimGhostSchema.parse(
+		await c.req.json().catch(() => ({})),
+	);
+	await assertKeyCreateLimit(c, accountId);
+	const result = await claimGhostKey(getDb(), {
+		accountId,
+		ghostKey,
+		ip: getClientIp(c),
+	});
+	if (!result.ok) return c.json({ error: result.error }, result.status);
+	return c.json(result.claimed, 201);
 });
 
 // Rotate: revoke and re-mint in one transaction, keeping the name. Same

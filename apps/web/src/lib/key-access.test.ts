@@ -43,3 +43,12 @@ describe("keyCapLabel", () => {
 		expect(keyCapLabel(150)).toBe("$1.50 a month");
 	});
 });
+
+describe("claimableKey", () => {
+	test("keeps only a key-shaped value", async () => {
+		const { claimableKey } = await import("./code/docs-key-store");
+		expect(claimableKey("sk-sl_abc")).toBe("sk-sl_abc");
+		expect(claimableKey(null)).toBeNull();
+		expect(claimableKey("ss-sl_session")).toBeNull();
+	});
+});

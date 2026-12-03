@@ -159,6 +159,7 @@ export const OPERATION_IDS: Record<string, string> = {
 	"POST /api/keys/docs": "createDocsKey",
 	"DELETE /api/keys/{id}": "revokeApiKey",
 	"POST /api/keys/{id}/rotate": "rotateApiKey",
+	"POST /api/keys/claim": "claimDocsKey",
 };
 
 const HTTP_METHODS = ["get", "post", "put", "patch", "delete"] as const;
@@ -723,7 +724,8 @@ function platformSpec(): typeof OPENAPI_SPEC {
 			},
 			{
 				name: "keys",
-				description: "Account keys: list, create, revoke and rotate.",
+				description:
+					"Account keys: list, create, revoke, rotate, and claim a signed-out docs key.",
 			},
 		],
 		components: {
@@ -1262,6 +1264,68 @@ function platformKeysPaths(): Record<string, unknown> {
 					"403": jsonError(
 						"Not an admin credential, a capped key, or 50 active keys",
 					),
+					"429": jsonError("Too many new keys; retry after `Retry-After`"),
+				},
+			},
+		},
+		"/api/keys/claim": {
+			post: {
+				tags: ["keys"],
+				summary: "Claim a signed-out docs key",
+				"x-nav-title": "Claim a docs key",
+				description:
+					"A signed-in session only: an API key gets 403. Revokes a docs key made while signed out and returns a `read-only` account key in its place, once. Its rows read so far come back as `claimedFrom.rowsRead`.",
+				security: WRITE_SECURITY,
+				requestBody: jsonBody({
+					type: "object",
+					required: ["ghostKey"],
+					properties: {
+						ghostKey: {
+							type: "string",
+							description: "The signed-out docs key (`sk-sl_*`).",
+						},
+					},
+					example: { ghostKey: "sk-sl_9f8e7d6c5b4a39281706f5e4d3c2b1a0" },
+				}),
+				responses: {
+					"201": json200(
+						{
+							type: "object",
+							properties: {
+								...MINTED_PROPERTIES,
+								name: { type: "string", description: "`Claimed docs key`." },
+								claimedFrom: {
+									type: "object",
+									description: "The docs key this one replaces.",
+									properties: {
+										prefix: {
+											type: "string",
+											description: "The docs key's prefix.",
+										},
+										rowsRead: {
+											type: "integer",
+											description: "Rows the docs key read.",
+										},
+									},
+								},
+							},
+							example: {
+								...MINTED_EXAMPLE,
+								scopes: ["read"],
+								monthlyCapCents: null,
+								name: "Claimed docs key",
+								claimedFrom: { prefix: "sk-sl_9f8e7d6c", rowsRead: 1200 },
+							},
+						},
+						"Created. The body carries the full key, once",
+					),
+					"400": jsonError(ERROR_400),
+					"401": jsonError(ERROR_401),
+					"403": jsonError(
+						"Not a session, or not a docs key made while signed out",
+					),
+					"404": jsonError("Unknown docs key"),
+					"409": jsonError("Already claimed or revoked"),
 					"429": jsonError("Too many new keys; retry after `Retry-After`"),
 				},
 			},
