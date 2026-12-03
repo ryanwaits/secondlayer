@@ -9,7 +9,7 @@ import webhooks from "./webhooks.ts";
 const ENV_KEYS = [
 	"SECONDLAYER_WEBHOOK_SIGNING_PRIVATE_KEY",
 	"STREAMS_SIGNING_PRIVATE_KEY",
-	"TESTNET_WEBHOOK_STACK",
+	"SHARED_WEBHOOK_STACK",
 ] as const;
 
 describe("GET /api/webhooks/signing-key", () => {
@@ -54,14 +54,14 @@ describe("GET /api/webhooks/signing-key", () => {
 		expect(res.status).toBe(503);
 	});
 
-	test("the shared testnet stack refuses a request with no account", async () => {
-		process.env.TESTNET_WEBHOOK_STACK = "true";
+	test("a shared webhook stack refuses a request with no account", async () => {
+		process.env.SHARED_WEBHOOK_STACK = "true";
 		const res = await webhooks.request("/signing-key");
 		expect(res.status).toBe(401);
 	});
 
-	test("the shared testnet stack serves its key to an account", async () => {
-		process.env.TESTNET_WEBHOOK_STACK = "true";
+	test("a shared webhook stack serves its key to an account", async () => {
+		process.env.SHARED_WEBHOOK_STACK = "true";
 		process.env.SECONDLAYER_WEBHOOK_SIGNING_PRIVATE_KEY =
 			generateEd25519KeyPair().privateKeyPem;
 		const res = await webhooks.request("/signing-key", {

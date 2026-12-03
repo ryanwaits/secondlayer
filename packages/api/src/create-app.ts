@@ -15,7 +15,7 @@ import { errorHandler } from "./middleware/error.ts";
 import { requestLogger } from "./middleware/logging.ts";
 import { requestId } from "./middleware/request-id.ts";
 import { requestLog } from "./middleware/request-log.ts";
-import { testnetStackGuard } from "./middleware/testnet-stack.ts";
+import { sharedWebhookStackGuard } from "./middleware/shared-webhook-stack.ts";
 import accountsRouter from "./routes/accounts.ts";
 import archiveVerifyRouter from "./routes/archive-verify.ts";
 import archiveRouter from "./routes/archive.ts";
@@ -144,7 +144,7 @@ export function createApiApp(mode: InstanceMode): Hono {
 					: undefined,
 		}),
 	);
-	if (mode !== "platform") app.use("*", testnetStackGuard());
+	if (mode !== "platform") app.use("*", sharedWebhookStackGuard());
 	// Hosted: 7-day log of account-attributed Index/Streams reads. A new
 	// account-attributed /v1 read surface must be added here.
 	if (mode === "platform") {

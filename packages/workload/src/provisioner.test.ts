@@ -35,7 +35,7 @@ import {
 	type ProvisionerConfig,
 	TENANT_NETWORK_CAPACITY,
 	type TenantKeyName,
-	assertTestnetFlag,
+	assertSharedFlag,
 	buildTenantEnv,
 	destroy,
 	ensureTenantEnv,
@@ -729,9 +729,11 @@ describe.skipIf(!HAS_DB)("provisioner up/stop/start/destroy", () => {
 			);
 			expect(env.HOSTED_API_URL).toBe(TESTNET.apiUrl);
 			expect(env.TENANT_HOSTED_READ_KEY).toBe(TESTNET.apiKey);
-			expect(env.TESTNET_WEBHOOK_STACK).toBe("true");
+			expect(env.SHARED_WEBHOOK_STACK).toBe("true");
+			expect(env.STACKS_NETWORK).toBe("testnet");
 			// Compose gets the same values, so the first boot has the flag.
-			expect(composeCalls[0]?.env.TESTNET_WEBHOOK_STACK).toBe("true");
+			expect(composeCalls[0]?.env.SHARED_WEBHOOK_STACK).toBe("true");
+			expect(composeCalls[0]?.env.STACKS_NETWORK).toBe("testnet");
 			expect(composeCalls[0]?.env.HOSTED_API_URL).toBe(TESTNET.apiUrl);
 
 			await deleteTenant(db, accountId);
@@ -746,7 +748,8 @@ describe.skipIf(!HAS_DB)("provisioner up/stop/start/destroy", () => {
 			const env = parseEnvFile(readFileSync(envPath, "utf8"));
 			expect(env.HOSTED_API_URL).toBe(TESTNET.apiUrl);
 			expect(env.TENANT_HOSTED_READ_KEY).toBe(TESTNET.apiKey);
-			expect(env.TESTNET_WEBHOOK_STACK).toBe("true");
+			expect(env.SHARED_WEBHOOK_STACK).toBe("true");
+			expect(env.STACKS_NETWORK).toBe("testnet");
 			expect(env.POSTGRES_PASSWORD).toBe("pw");
 
 			const before = readFileSync(envPath, "utf8");
@@ -756,21 +759,38 @@ describe.skipIf(!HAS_DB)("provisioner up/stop/start/destroy", () => {
 			await deleteTenant(db, accountId);
 		});
 
-		test("a testnet stack's env without the flag is refused, any other stack's is not", () => {
+		test("ensureTenantEnv drops the retired testnet flag from an env rendered before the rename", async () => {
+			secretsRoot = mkdtempSync(join(tmpdir(), "workload-secrets-"));
+			const { accountId, envPath } = await seedOldTenant();
+			writeFileSync(
+				envPath,
+				`${readFileSync(envPath, "utf8")}TESTNET_WEBHOOK_STACK=true\n`,
+			);
+
+			await ensureTenantEnv(testnetCfg(accountId), accountId);
+
+			const env = parseEnvFile(readFileSync(envPath, "utf8"));
+			expect(env.TESTNET_WEBHOOK_STACK).toBeUndefined();
+			expect(env.SHARED_WEBHOOK_STACK).toBe("true");
+
+			await deleteTenant(db, accountId);
+		});
+
+		test("a shared stack's env without the flag is refused, any other stack's is not", () => {
 			const accountId = crypto.randomUUID();
 			const testnet = testnetCfg(accountId);
-			expect(() => assertTestnetFlag(testnet, accountId, {})).toThrow(
-				/without TESTNET_WEBHOOK_STACK=true/,
+			expect(() => assertSharedFlag(testnet, accountId, {})).toThrow(
+				/without SHARED_WEBHOOK_STACK=true/,
 			);
 			expect(() =>
-				assertTestnetFlag(testnet, accountId, {
-					TESTNET_WEBHOOK_STACK: "true",
+				assertSharedFlag(testnet, accountId, {
+					SHARED_WEBHOOK_STACK: "true",
 				}),
 			).not.toThrow();
 			expect(() =>
-				assertTestnetFlag(testnet, crypto.randomUUID(), {}),
+				assertSharedFlag(testnet, crypto.randomUUID(), {}),
 			).not.toThrow();
-			expect(() => assertTestnetFlag(cfg(), accountId, {})).not.toThrow();
+			expect(() => assertSharedFlag(cfg(), accountId, {})).not.toThrow();
 		});
 
 		test("another account's env is unchanged when a testnet stack is configured", async () => {
@@ -785,15 +805,15 @@ describe.skipIf(!HAS_DB)("provisioner up/stop/start/destroy", () => {
 			);
 			expect(env.HOSTED_API_URL).toBe("https://api.secondlayer.tools");
 			expect(env.TENANT_HOSTED_READ_KEY).toBe(MINTED_KEY);
-			expect(env.TESTNET_WEBHOOK_STACK).toBeUndefined();
+			expect(env.SHARED_WEBHOOK_STACK).toBeUndefined();
 
 			const old = await seedOldTenant();
 			const before = readFileSync(old.envPath, "utf8");
 			await ensureTenantEnv(testnetCfg(testnetAccount), old.accountId);
 			const after = parseEnvFile(readFileSync(old.envPath, "utf8"));
-			expect(after.TESTNET_WEBHOOK_STACK).toBeUndefined();
+			expect(after.SHARED_WEBHOOK_STACK).toBeUndefined();
 			expect(after.TENANT_HOSTED_READ_KEY).toBe("sk-sl_internal");
-			expect(before).not.toContain("TESTNET_WEBHOOK_STACK");
+			expect(before).not.toContain("SHARED_WEBHOOK_STACK");
 
 			await deleteTenant(db, other);
 			await deleteTenant(db, old.accountId);

@@ -365,7 +365,8 @@ describe("chain evaluator on the shared testnet stack", () => {
 	const savedEnv = {
 		SUBGRAPH_SOURCE: process.env.SUBGRAPH_SOURCE,
 		SUBGRAPH_INDEX_API_URL: process.env.SUBGRAPH_INDEX_API_URL,
-		TESTNET_WEBHOOK_STACK: process.env.TESTNET_WEBHOOK_STACK,
+		SHARED_WEBHOOK_STACK: process.env.SHARED_WEBHOOK_STACK,
+		STACKS_NETWORK: process.env.STACKS_NETWORK,
 	};
 	const FRESH = () => new Date().toISOString();
 	const OLD = "2026-01-01T00:00:00.000Z";
@@ -448,8 +449,13 @@ describe("chain evaluator on the shared testnet stack", () => {
 	}
 
 	function testnet(on: boolean): void {
-		if (on) process.env.TESTNET_WEBHOOK_STACK = "true";
-		else delete process.env.TESTNET_WEBHOOK_STACK;
+		if (on) {
+			process.env.SHARED_WEBHOOK_STACK = "true";
+			process.env.STACKS_NETWORK = "testnet";
+		} else {
+			delete process.env.SHARED_WEBHOOK_STACK;
+			delete process.env.STACKS_NETWORK;
+		}
 	}
 
 	beforeEach(async () => {

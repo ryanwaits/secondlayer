@@ -50,7 +50,7 @@ const WAIT_SECONDS = 20;
 const BATCH = 200;
 const MAX_BLOCKS_PER_TICK = 2_000;
 
-// Shared testnet stack rules (TESTNET_WEBHOOK_STACK=true only). Testnet is
+// Shared testnet stack rules (SHARED_WEBHOOK_STACK=true on testnet only). Testnet is
 // free and has no backfill, so the loop protects itself and the host the
 // paying tenants share.
 const TESTNET_WIPE_GAP = 1_000;

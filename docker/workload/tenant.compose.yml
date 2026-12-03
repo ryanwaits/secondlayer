@@ -133,7 +133,8 @@ services:
     platform: linux/amd64
     environment:
       INSTANCE_MODE: oss
-      TESTNET_WEBHOOK_STACK: ${TESTNET_WEBHOOK_STACK:-}
+      SHARED_WEBHOOK_STACK: ${SHARED_WEBHOOK_STACK:-}
+      STACKS_NETWORK: ${STACKS_NETWORK:-mainnet}
       DATABASE_URL: postgres://secondlayer:${POSTGRES_PASSWORD:?tenant secret required}@postgres:5432/secondlayer
       DATABASE_POOL_MAX: "5"
       PORT: 3800
@@ -216,7 +217,8 @@ services:
     mem_limit: 256m
     environment:
       INSTANCE_MODE: oss
-      TESTNET_WEBHOOK_STACK: ${TESTNET_WEBHOOK_STACK:-}
+      SHARED_WEBHOOK_STACK: ${SHARED_WEBHOOK_STACK:-}
+      STACKS_NETWORK: ${STACKS_NETWORK:-mainnet}
       DATABASE_URL: postgres://secondlayer:${POSTGRES_PASSWORD:?tenant secret required}@postgres:5432/secondlayer
       DATABASE_POOL_MAX: "5"
       LOG_LEVEL: ${LOG_LEVEL:-info}

@@ -371,11 +371,11 @@ export function isTestnetStackAccount(
 	return cfg.testnetStack?.accountId === accountId;
 }
 
-/** Env that points the testnet stack at the testnet API and turns on its
- *  per-account webhook rules. `{}` for every other tenant, so their rendered
- *  `.env` is unchanged. Spread in BOTH writers of a tenant `.env`: `up()` and
- *  `ensureTenantEnv`. */
-export function testnetEnvOverride(
+/** Env that turns on a shared stack's per-account webhook rules and, for the
+ *  testnet stack, points it at the testnet API. `{}` for every other tenant,
+ *  so their rendered `.env` is unchanged. Spread in BOTH writers of a tenant
+ *  `.env`: `up()` and `ensureTenantEnv`. */
+export function sharedStackEnvOverride(
 	cfg: Pick<ProvisionerConfig, "testnetStack">,
 	accountId: string,
 ): Record<string, string> {
@@ -384,24 +384,25 @@ export function testnetEnvOverride(
 	return {
 		HOSTED_API_URL: stack.apiUrl,
 		TENANT_HOSTED_READ_KEY: stack.apiKey,
-		TESTNET_WEBHOOK_STACK: "true",
+		SHARED_WEBHOOK_STACK: "true",
+		STACKS_NETWORK: "testnet",
 	};
 }
 
-/** The flag the stack's API reads to scope webhooks per account. A testnet
+/** The flag the stack's API reads to scope webhooks per account. A shared
  *  stack booted without it would serve every account's webhooks to any caller,
  *  so the env is checked before it is written, not trusted. */
-export function assertTestnetFlag(
+export function assertSharedFlag(
 	cfg: Pick<ProvisionerConfig, "testnetStack">,
 	accountId: string,
 	env: Record<string, string>,
 ): void {
 	if (
 		isTestnetStackAccount(cfg, accountId) &&
-		env.TESTNET_WEBHOOK_STACK !== "true"
+		env.SHARED_WEBHOOK_STACK !== "true"
 	) {
 		throw new Error(
-			`testnet stack ${accountId} would boot without TESTNET_WEBHOOK_STACK=true`,
+			`shared webhook stack ${accountId} would boot without SHARED_WEBHOOK_STACK=true`,
 		);
 	}
 }
@@ -592,8 +593,9 @@ export async function ensureTenantEnv(
 		const acct8 = acct8For(accountId);
 		const envPath = join(tenantDir(cfg, acct8), ".env");
 		const current = parseEnvFile(readFileSync(envPath, "utf8"));
-		const next = { ...current, ...testnetEnvOverride(cfg, accountId) };
-		assertTestnetFlag(cfg, accountId, next);
+		const { TESTNET_WEBHOOK_STACK: _retired, ...kept } = current;
+		const next = { ...kept, ...sharedStackEnvOverride(cfg, accountId) };
+		assertSharedFlag(cfg, accountId, next);
 
 		const network = tenantNetwork(row.subnet_idx);
 		next.TENANT_SUBNET ||= network.subnet;
@@ -763,9 +765,9 @@ async function provisionStack(
 				apiPort,
 				subnetIdx,
 			}),
-			...testnetEnvOverride(cfg, accountId),
+			...sharedStackEnvOverride(cfg, accountId),
 		};
-		assertTestnetFlag(cfg, accountId, env);
+		assertSharedFlag(cfg, accountId, env);
 		writeSecretsToDisk(dir, socketDir, renderEnvFile(env));
 
 		const result = await runCompose(

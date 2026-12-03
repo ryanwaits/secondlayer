@@ -417,7 +417,8 @@ webhook for free. Customers use `https://api.secondlayer.tools/testnet` with
 their own key; the workload gateway checks it, skips the credit gate, and
 forwards `/testnet/api/webhooks*` to the shared stack with the caller's account
 in `x-secondlayer-account-id`. The stack reads the testnet API above, keeps its
-own Postgres and cursor, and runs with `TESTNET_WEBHOOK_STACK=true`. Every
+own Postgres and cursor, and runs with `SHARED_WEBHOOK_STACK=true` and
+`STACKS_NETWORK=testnet` (the testnet-only rules key off the network). Every
 other tenant is unchanged. Testnet has no outage emails or pushes (the incident
 and push watches skip it). Capacity: 10 webhooks per account, 500 in total
 (`TESTNET_CAPACITY`); nothing reclaims abandoned accounts, so to free room
@@ -432,7 +433,8 @@ Do this after the testnet stack is at tip and this is deployed:
    `TESTNET_API_KEY=<testnet INSTANCE_TOKEN>`. Restart the workload service.
    All three or none: a partial set is logged and ignored.
 3. Provision by internal call, not a customer POST. Before anything else,
-   confirm `TESTNET_WEBHOOK_STACK=true` and the testnet URL are in both `api`
+   confirm `SHARED_WEBHOOK_STACK=true`, `STACKS_NETWORK=testnet` and the testnet
+   URL are in both `api`
    and `webhook-service` env (names and booleans only).
 4. Live test: a `print_event` webhook on an `ST...` contract, a receiver you
    control, a delivery within minutes; a second account cannot list it; the

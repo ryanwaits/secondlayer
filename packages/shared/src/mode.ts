@@ -11,6 +11,8 @@
  *   tier plus first-party internal service credentials.
  */
 
+import { stacksNetwork } from "./env.ts";
+
 export type InstanceMode = "oss" | "platform";
 
 const VALID_MODES: readonly InstanceMode[] = ["oss", "platform"];
@@ -39,12 +41,19 @@ export function isOssMode(): boolean {
 	return getInstanceMode() === "oss";
 }
 
-/** The one shared testnet webhook stack (hosted). Off everywhere else. */
-export function isTestnetWebhookStack(): boolean {
-	return process.env.TESTNET_WEBHOOK_STACK === "true";
+/** A hosted webhook stack shared by many accounts, scoped per request by the
+ *  gateway's account header. Off everywhere else. */
+export function isSharedWebhookStack(): boolean {
+	return process.env.SHARED_WEBHOOK_STACK === "true";
 }
 
-/** Webhook rows are per-account: platform, or the shared testnet stack. */
+/** The shared stack serving testnet. Testnet is free, so it carries the
+ *  testnet-only rules (trigger allowlist, caps, no replay). */
+export function isTestnetWebhookStack(): boolean {
+	return isSharedWebhookStack() && stacksNetwork() === "testnet";
+}
+
+/** Webhook rows are per-account: platform, or a shared webhook stack. */
 export function isWebhookAccountScoped(): boolean {
-	return isPlatformMode() || isTestnetWebhookStack();
+	return isPlatformMode() || isSharedWebhookStack();
 }
