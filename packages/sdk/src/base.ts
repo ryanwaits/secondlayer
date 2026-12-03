@@ -174,7 +174,7 @@ export function resolveApiKey(
 	return process.env?.[name] || undefined;
 }
 
-/** Resolve the hosted account key for archive quote/fetch/credits.
+/** Resolve the hosted account key for archive fetch and credits.
  *  Precedence: explicit `accountKey` → `SECONDLAYER_API_KEY`. Does not read
  *  `INSTANCE_TOKEN`. */
 export function resolveAccountKey(accountKey?: string): string | undefined {

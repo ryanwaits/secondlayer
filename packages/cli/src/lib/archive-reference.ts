@@ -230,7 +230,7 @@ async function fetchViaGate(
  * signed manifest declares. This is the step that makes repair safe: data only
  * enters a live database after proving it is the data the archive signed.
  *
- * `gate`, when present, replaces the free remote fetch with a metered one —
+ * `gate`, when present, replaces the direct remote fetch with a presigned one:
  * bytes come from `gate.getUrl(partition.path)` (a presigned R2 URL) instead
  * of `reference.root + path`. Everything else, including the digest check
  * below, is unchanged; a presigned URL serving wrong bytes must still fail

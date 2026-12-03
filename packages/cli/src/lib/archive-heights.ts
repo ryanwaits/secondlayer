@@ -20,9 +20,9 @@ import { readPartitionRows } from "./parquet-rows.ts";
  * these 50k blocks"; the archive's per-height digest sidecar (`digest_index[]`
  * in the signed manifest) says which heights, and which part of each height.
  *
- * Sidecars are read from the reference root with the plain, unmetered fetch
- * and checked against the manifest's sha256. They never go through the
- * metered fetch gate, even for the official host: verifying stays free.
+ * Sidecars are read from the reference root with the plain fetch and checked
+ * against the manifest's sha256. They never go through the presign gate, even
+ * for the official host.
  */
 
 type Db = ReturnType<typeof getDb>;

@@ -4,7 +4,10 @@ import { createArchiveClient } from "./client.ts";
 
 function recorder(respond: (body: { paths: string[] }) => Response) {
 	const requests: Array<{ url: string; authorization: string | null }> = [];
-	const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit) => {
+	const fetchImpl = async (
+		input: string | URL | Request,
+		init?: RequestInit,
+	) => {
 		const headers = new Headers(init?.headers);
 		requests.push({
 			url: String(input),
