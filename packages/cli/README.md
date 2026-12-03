@@ -15,8 +15,9 @@ secondlayer --version
 Default API is `http://127.0.0.1:3800`, or the hosted API when only `SECONDLAYER_API_KEY` is set. Override with `SECONDLAYER_API_URL`.
 
 Writes against a published bind use `INSTANCE_TOKEN` from `secondlayer init`.
-Loopback reads need no token. Your hosted account (credits, archive fetches)
-uses `secondlayer login` or `SECONDLAYER_API_KEY` (`sk-sl_*`).
+Loopback reads need no token. Your hosted account (credits, hosted reads)
+uses `secondlayer login` or `SECONDLAYER_API_KEY` (`sk-sl_*`). Archive fetches
+need neither.
 
 ```bash
 export SECONDLAYER_API_URL=http://127.0.0.1:3800
@@ -62,12 +63,10 @@ To run your own instance, follow [Self-host](https://www.secondlayer.tools/docs/
 `secondlayer archive` groups the history-plane verbs. `archive bootstrap`,
 `archive verify`, and `archive repair` are the same commands as the top-level
 `bootstrap` / `verify` / `repair` (golden-path aliases stay). `archive latest`
-shows the official tip; `archive quote --against <manifest>` prices a fetch
-without charging.
+shows the official tip.
 
 ```bash
 secondlayer archive latest
-secondlayer archive quote --against https://archive.secondlayer.tools/latest.json
 secondlayer archive bootstrap --against https://archive.secondlayer.tools/latest.json
 ```
 
@@ -87,45 +86,34 @@ No account. Writes `.env.local`, restores history, prints the Stacks observer st
 | `secondlayer repair --against <archive> [--apply] [-y]` | Plan (default) or apply an archive repair. A fixed block is rewritten with its transactions and events from the archive; when the reference has no child partition for a height, the block is rewritten alone, the height is named with a `bootstrap --from-block H --to-block H` remedy, and the exit is `1`. Partition fetches retry like `bootstrap`; a link that stays down exits `1` with a re-run hint, and heights already repaired are kept |
 
 Bootstrap and repair against the official hosted archive (`archive.secondlayer.tools`)
-are metered per partition; against any other manifest (a mirror, a teammate's
-box, a local file) they are free. See [Metered fetches](#metered-fetches).
+need no login and cost nothing. See [Archive fetches](#archive-fetches).
 
-### Metered fetches
+### Archive fetches
 
 `secondlayer bootstrap` and `secondlayer repair` pull partitions from the
-signed archive instead of replaying the chain, and that pull costs money only
-when it targets the official hosted archive. Point `--against` at a mirror or
-a local manifest and nothing is charged, nothing is even contacted beyond
-that manifest, because self-hosting the archive is a supported way to use
-these commands, not a workaround.
+signed archive instead of replaying the chain. Against the official host,
+blocks, transactions and events are free and need no account; requests are
+limited per IP. Point `--against` at a mirror or a local manifest and nothing
+is contacted beyond that manifest.
 
-Against the official host, both commands quote before they charge:
+`state_writes` partitions need the Contract state plan. Sign in with an account
+on the plan (`secondlayer login` or `SECONDLAYER_API_KEY`) to fetch them.
+Without the plan the command prints one line, skips `state_writes` and treats it
+as not published, so `bootstrap`, `repair` and `verify` do not report it
+missing:
 
-1. The manifest's partition list is priced with a free, no-write call
-   (`POST /api/archive/quote`).
-2. The quote prints into the existing plan output, for example
-   `metered: 528 partitions ≈ $44.00 · balance $50.00`, or for `repair`
-   inside its monthly allowance, `metered: free (4 of 6 monthly repair
-   fetches remaining)`.
-3. You confirm, or pass `-y` to skip the prompt. `-y` never skips the quote
-   or the balance check: if the balance is short, the command exits before
-   any partition is fetched and prints the shortfall and
-   `secondlayer credits buy`. `--json` never stands in for `-y`: without
-   `-y` it prints `{"code":"CONFIRMATION_REQUIRED","quote":…}` to stdout
-   and exits 2 so a script can read the price, then re-run with `-y`.
-   Without a TTY on stdin every confirmation exits 1 rather than letting an
-   empty pipe answer it.
-4. Only then does the command fetch, and only the partitions it actually
-   reads are charged.
+```
+State writes need the Contract state plan: https://www.secondlayer.tools/pricing#plans. Skipped.
+```
 
-A partition already charged in the last 24 hours re-presigns for free, so a
-resumed or retried bootstrap never pays twice for the same bytes. `repair`
-gets 6 free range-bundles a month; `bootstrap` does not, since it is the
-whole-chain operation the free tier exists to not subsidize.
+`bootstrap` confirms before it restores, and `repair --apply` confirms before it
+fetches. Pass `-y` to skip the prompt. `--json` never stands in for `-y`:
+without `-y` it prints `{"code":"CONFIRMATION_REQUIRED",...}` to stdout and
+exits 2. Without a TTY on stdin every confirmation exits 1 rather than letting
+an empty pipe answer it.
 
-`secondlayer verify` is unaffected: it reads manifests and digests, never
-partition bytes, and stays free and anonymous no matter which archive it
-points at.
+`secondlayer verify` reads manifests and digests, never partition bytes, and
+stays free and anonymous no matter which archive it points at.
 
 ### Subgraphs
 

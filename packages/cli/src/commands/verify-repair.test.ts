@@ -11,14 +11,15 @@ import { createHash, generateKeyPairSync } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { manifestPublishes } from "@secondlayer/shared/archive/datasets";
 import { closeDb, getDb, sql } from "@secondlayer/shared/db";
 import {
 	type ArchiveGateDeps,
+	STATE_WRITES_SKIPPED_NOTE,
+	confirmationRequiredPayload,
 	createGatedFetcher,
-	formatInsufficientMessage,
 	isOfficialArchive,
-	quoteArchiveFetch,
-	shouldPromptForGatedFetch,
+	withoutStateWritesUnlessPlan,
 } from "../lib/archive-gate.ts";
 import {
 	type ArchivePartition,
@@ -34,6 +35,7 @@ import {
 	seedChain,
 	writeArchive,
 } from "../lib/archive-test-fixture.ts";
+import { CliHttpError } from "../lib/http.ts";
 import { planChildRewrite } from "./repair.ts";
 
 const HAS_DB = !!process.env.DATABASE_URL;
@@ -501,31 +503,16 @@ describe("bootstrap live seam", () => {
 	});
 });
 
-/**
- * feat-f091: the archive fetch gate wired into bootstrap/repair's shared
- * fetch choke point (`fetchVerifiedPartition`) and the quote/confirm
- * decision both commands make (`../lib/archive-gate.ts`).
- *
- * `bootstrap.ts`/`repair.ts` are not exercised end-to-end here — their
- * `.action()` reaches a real Postgres connection before the gate logic even
- * runs (index_progress/blocks reads), and per this file's own boundary
- * (see the top comment) that database path belongs to the archive suites
- * in `@secondlayer/indexer`, not the CLI package. What matters here, and
- * what these tests prove instead: the two primitives the commands compose
- * — `fetchVerifiedPartition`'s gate seam and `archive-gate.ts`'s quote
- * client — behave exactly as the DX contract requires, pure-logic style,
- * with no database.
- */
 function stubGateDeps(
-	impl: (path: string, opts?: unknown) => Promise<unknown>,
-): ArchiveGateDeps & { calls: string[] } {
-	const calls: string[] = [];
+	impl: (body: { paths: string[]; flow: string }) => Promise<unknown>,
+): ArchiveGateDeps & { calls: string[][] } {
+	const calls: string[][] = [];
 	return {
 		calls,
-		httpArchiveOps: (async (path: string, opts?: unknown) => {
-			calls.push(path);
-			return impl(path, opts);
-		}) as ArchiveGateDeps["httpArchiveOps"],
+		postArchiveFetch: (async (body: { paths: string[]; flow: string }) => {
+			calls.push(body.paths);
+			return impl(body);
+		}) as ArchiveGateDeps["postArchiveFetch"],
 	};
 }
 
@@ -574,8 +561,8 @@ describe("archive fetch gate — case 1: mirror never reaches the gate", () => {
 	});
 });
 
-describe("archive fetch gate — case 2: official host, sufficient balance", () => {
-	test("gated fetch resolves a presigned URL and still digest-verifies the bytes", async () => {
+describe("archive fetch gate — case 2: official host", () => {
+	test("an anonymous fetch resolves a presigned URL and still digest-verifies the bytes", async () => {
 		const bytes = Buffer.from("gated-partition-bytes");
 		const digest = createHash("sha256").update(bytes).digest("hex");
 		const server = Bun.serve({
@@ -587,40 +574,13 @@ describe("archive fetch gate — case 2: official host, sufficient balance", () 
 				path: "blocks/0-49999-0000000000000002.parquet",
 				sha256: digest,
 			});
-			const deps = stubGateDeps(async (path, opts) => {
-				if (path === "/api/archive/quote") {
-					return {
-						partitions: 1,
-						bundles: 1,
-						usd_micros: 50_000,
-						usd: "0.05",
-						free_allowance_applied_micros: 0,
-						allowance_remaining_bundles: 6,
-						balance_usd_micros: 10_000_000,
-						sufficient: true,
-					};
-				}
-				const requested = (opts as { body: { paths: string[] } }).body.paths;
-				return {
-					urls: requested.map((p) => ({
-						path: p,
-						url: `http://127.0.0.1:${server.port}/${p}`,
-						expires_at: new Date(Date.now() + 900_000).toISOString(),
-						charged_usd_micros: 50_000,
-					})),
-					charged_total_usd_micros: 50_000,
-					balance_after_usd_micros: 9_950_000,
-				};
-			});
-
-			const quoteResult = await quoteArchiveFetch(
-				[partition.path],
-				"bootstrap",
-				deps,
-			);
-			expect(quoteResult.ok).toBe(true);
-			if (!quoteResult.ok) throw new Error("expected an ok quote");
-			expect(quoteResult.quote.sufficient).toBe(true);
+			const deps = stubGateDeps(async ({ paths }) => ({
+				urls: paths.map((p) => ({
+					path: p,
+					url: `http://127.0.0.1:${server.port}/${p}`,
+					expires_at: new Date(Date.now() + 900_000).toISOString(),
+				})),
+			}));
 
 			const gate = createGatedFetcher([partition.path], "bootstrap", deps);
 			const reference = {
@@ -633,49 +593,105 @@ describe("archive fetch gate — case 2: official host, sufficient balance", () 
 
 			const result = await fetchVerifiedPartition(reference, partition, gate);
 			expect(result.equals(bytes)).toBe(true);
-			expect(deps.calls).toEqual(["/api/archive/quote", "/api/archive/fetch"]);
+			expect(deps.calls).toEqual([[partition.path]]);
 		} finally {
 			server.stop(true);
 		}
 	});
 });
 
-describe("archive fetch gate — case 3: insufficient balance exits before any /fetch call", () => {
-	test("sufficient:false never triggers a /fetch call; the message carries the shortfall and the buy command", async () => {
-		const deps = stubGateDeps(async (path) => {
-			if (path === "/api/archive/quote") {
-				return {
-					partitions: 1,
-					bundles: 1,
-					usd_micros: 150_000,
-					usd: "0.15",
-					free_allowance_applied_micros: 0,
-					allowance_remaining_bundles: 6,
-					balance_usd_micros: 10_000,
-					sufficient: false,
-				};
-			}
-			throw new Error("must not call /fetch when the quote is insufficient");
+describe("archive fetch gate — case 3: state writes need the Contract state plan", () => {
+	const officialReference = (partitions: ArchivePartition[]) => ({
+		manifest: {
+			partitions,
+			zero_record_ranges: [
+				{ dataset: "state_writes", from_block: 0, to_block: 9 },
+				{ dataset: "events", from_block: 0, to_block: 9 },
+			],
+		},
+		origin: "https://archive.secondlayer.tools/latest.json",
+		root: "https://archive.secondlayer.tools",
+		isRemote: true,
+	});
+	const planRefusal = () =>
+		new CliHttpError(
+			402,
+			"HTTP_402",
+			{ error: "contract_state_plan_required" },
+			"State writes need the Contract state plan",
+		);
+
+	test("a refused probe drops every state_writes partition and range, leaving the dataset unpublished", async () => {
+		const reference = officialReference([
+			testPartition({ path: "blocks/0-9-0000000000000001.parquet" }),
+			testPartition({
+				dataset: "state_writes",
+				path: "state_writes/0-9-0000000000000002.parquet",
+			}),
+		]);
+		const deps = stubGateDeps(async () => {
+			throw planRefusal();
 		});
+		const lines: string[] = [];
+		const original = console.error;
+		console.error = (line?: unknown) => lines.push(String(line));
+		try {
+			const reduced = await withoutStateWritesUnlessPlan(reference, deps);
+			expect(manifestPublishes(reduced.manifest, "state_writes")).toBe(false);
+			expect(manifestPublishes(reduced.manifest, "events")).toBe(true);
+			expect(reduced.manifest.partitions?.map((p) => p.dataset)).toEqual([
+				"blocks",
+			]);
+		} finally {
+			console.error = original;
+		}
+		expect(lines.join("\n")).toContain(STATE_WRITES_SKIPPED_NOTE);
+		expect(deps.calls).toEqual([["state_writes/0-9-0000000000000002.parquet"]]);
+	});
 
-		const result = await quoteArchiveFetch(
-			["events/0-49999-0000000000000003.parquet"],
-			"bootstrap",
-			deps,
+	test("an accepted probe leaves the manifest unchanged", async () => {
+		const reference = officialReference([
+			testPartition({
+				dataset: "state_writes",
+				path: "state_writes/0-9-0000000000000002.parquet",
+			}),
+		]);
+		const deps = stubGateDeps(async () => ({ urls: [] }));
+		const reduced = await withoutStateWritesUnlessPlan(reference, deps);
+		expect(reduced).toBe(reference);
+	});
+
+	test("a mirror never probes", async () => {
+		const reference = {
+			...officialReference([
+				testPartition({
+					dataset: "state_writes",
+					path: "state_writes/0-9-0000000000000002.parquet",
+				}),
+			]),
+			origin: "https://mirror.example/latest.json",
+			root: "https://mirror.example",
+		};
+		const deps = stubGateDeps(async () => {
+			throw new Error("a mirror must not reach the archive API");
+		});
+		expect(await withoutStateWritesUnlessPlan(reference, deps)).toBe(reference);
+		expect(deps.calls).toEqual([]);
+	});
+
+	test("any other failure is not swallowed", async () => {
+		const reference = officialReference([
+			testPartition({
+				dataset: "state_writes",
+				path: "state_writes/0-9-0000000000000002.parquet",
+			}),
+		]);
+		const deps = stubGateDeps(async () => {
+			throw new CliHttpError(503, "HTTP_503", {}, "unavailable");
+		});
+		await expect(withoutStateWritesUnlessPlan(reference, deps)).rejects.toThrow(
+			"unavailable",
 		);
-		expect(result.ok).toBe(true);
-		if (!result.ok) throw new Error("expected an ok quote");
-		expect(result.quote.sufficient).toBe(false);
-
-		const message = formatInsufficientMessage(result.quote);
-		expect(message).toContain("secondlayer credits buy");
-		expect(message).toBe(
-			"Insufficient credits: quote $0.15, balance $0.01, short $0.14. Buy more with `secondlayer credits buy`.",
-		);
-
-		// The whole point: only the free quote ran. No gate was ever built, so
-		// no `/api/archive/fetch` call — and therefore no charge — happened.
-		expect(deps.calls).toEqual(["/api/archive/quote"]);
 	});
 });
 
@@ -748,20 +764,12 @@ describe("archive fetch gate — case 4: expired presigned URL recovers once", (
 	});
 });
 
-describe("archive fetch gate — case 5: -y skips only the prompt, never the quote", () => {
-	test("only -y waives confirmation; --json still owes consent", () => {
-		// The quote line and the sufficiency check run unconditionally, above
-		// and before this decision is even consulted (see bootstrap.ts/
-		// repair.ts: `quoteArchiveFetch` + `formatQuoteValue` are called before
-		// this guard, never inside it) — this function controls ONLY whether
-		// confirmation is still owed. `--json` is not consent: the command
-		// then emits `confirmationRequiredPayload` and exits instead of
-		// charging.
-		expect(shouldPromptForGatedFetch({})).toBe(true);
-		expect(shouldPromptForGatedFetch({ yes: true })).toBe(false);
-		const jsonOnly: { yes?: boolean; json: boolean } = { json: true };
-		expect(shouldPromptForGatedFetch(jsonOnly)).toBe(true);
-		expect(shouldPromptForGatedFetch({ ...jsonOnly, yes: true })).toBe(false);
+describe("archive fetch gate — case 5: --json never stands in for -y", () => {
+	test("the confirmation payload names -y and carries no price", () => {
+		const payload = confirmationRequiredPayload();
+		expect(payload.code).toBe("CONFIRMATION_REQUIRED");
+		expect(payload.message).toContain("-y");
+		expect(Object.keys(payload)).toEqual(["code", "message"]);
 	});
 });
 

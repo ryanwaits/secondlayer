@@ -246,7 +246,7 @@ export function registerCreditsCommand(program: Command): void {
 
 	credits
 		.command("balance")
-		.description("Show prepaid archive credit balance")
+		.description("Show prepaid credit balance")
 		.option("--json", "Output as JSON")
 		.action((opts: { json?: boolean }) => runBalance(opts));
 

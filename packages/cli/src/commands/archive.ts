@@ -1,71 +1,28 @@
-import {
-	type ArchivePartition,
-	type LoadedArchive,
-	SecondLayer,
-	resolveAccountKey,
-} from "@secondlayer/sdk";
+import { type LoadedArchive, SecondLayer } from "@secondlayer/sdk";
 import type { Command } from "commander";
-import {
-	ARCHIVE_GATE_NOT_CONFIGURED_MESSAGE,
-	type ArchiveFlow,
-	formatInsufficientMessage,
-	quoteArchiveFetch,
-} from "../lib/archive-gate.ts";
-import { parseBlockRange } from "../lib/block-range.ts";
 import { resolveArchiveOpsUrl } from "../lib/http.ts";
-import { formatKeyValue, note, output, printError } from "../lib/output.ts";
+import { formatKeyValue, output, printError } from "../lib/output.ts";
 import { attachBootstrapCommand } from "./bootstrap.ts";
 import { attachRepairCommand } from "./repair.ts";
 import { attachVerifyCommand } from "./verify.ts";
 
-const ARCHIVE_KEY_HINT =
-	"set SECONDLAYER_API_KEY (sk-sl_*) for archive latest/quote; INSTANCE_TOKEN is the instance";
-
 type ArchiveOps = {
 	latest(against?: string): Promise<LoadedArchive>;
-	load(against: string): Promise<LoadedArchive>;
-	partitions(
-		ref: LoadedArchive,
-		filter?: { fromBlock?: number; toBlock?: number },
-	): ArchivePartition[];
 };
 
-/** Injectable seams for unit tests — production uses the real SDK + gate. */
 export type ArchiveCommandDeps = {
-	resolveAccountKey?: () => string | undefined;
-	archive?: (accountKey: string) => ArchiveOps;
-	quoteArchiveFetch?: typeof quoteArchiveFetch;
+	archive?: () => ArchiveOps;
 };
 
-function parseFlow(raw: string): ArchiveFlow {
-	if (raw === "bootstrap" || raw === "repair") return raw;
-	throw new Error(`--flow must be bootstrap or repair, got "${raw}"`);
-}
-
-function requireAccountKey(
-	resolve: () => string | undefined = resolveAccountKey,
-): string {
-	const accountKey = resolve();
-	if (!accountKey) {
-		printError(ARCHIVE_KEY_HINT);
-		process.exit(1);
-	}
-	return accountKey;
-}
-
-function defaultArchive(accountKey: string): ArchiveOps {
-	return new SecondLayer({
-		accountKey,
-		archiveOpsUrl: resolveArchiveOpsUrl(),
-	}).archive;
+function defaultArchive(): ArchiveOps {
+	return new SecondLayer({ archiveOpsUrl: resolveArchiveOpsUrl() }).archive;
 }
 
 export async function runLatest(
 	opts: { against?: string; json?: boolean },
 	deps: ArchiveCommandDeps = {},
 ): Promise<void> {
-	const accountKey = requireAccountKey(deps.resolveAccountKey);
-	const archive = (deps.archive ?? defaultArchive)(accountKey);
+	const archive = (deps.archive ?? defaultArchive)();
 	const loaded = await archive.latest(opts.against);
 	const coverage = loaded.manifest.coverage;
 	const fromBlock = coverage?.from_block ?? "unknown";
@@ -105,76 +62,10 @@ export async function runLatest(
 	});
 }
 
-export async function runQuote(
-	opts: {
-		against: string;
-		fromBlock?: string;
-		toBlock?: string;
-		flow: string;
-		json?: boolean;
-	},
-	deps: ArchiveCommandDeps = {},
-): Promise<void> {
-	const accountKey = requireAccountKey(deps.resolveAccountKey);
-	const flow = parseFlow(opts.flow);
-	const { fromBlock, toBlock } = parseBlockRange(opts);
-
-	const archive = (deps.archive ?? defaultArchive)(accountKey);
-	const loaded = await archive.load(opts.against);
-	const partitions = archive.partitions(loaded, { fromBlock, toBlock });
-	if (partitions.length === 0) {
-		printError("no partitions in range");
-		process.exit(1);
-	}
-
-	const quoteFn = deps.quoteArchiveFetch ?? quoteArchiveFetch;
-	const result = await quoteFn(
-		partitions.map((p) => p.path),
-		flow,
-	);
-	if (!result.ok) {
-		if (result.kind === "not_authed") {
-			printError(ARCHIVE_KEY_HINT);
-			process.exit(1);
-		}
-		if (result.kind === "not_configured") {
-			printError(ARCHIVE_GATE_NOT_CONFIGURED_MESSAGE);
-			process.exit(1);
-		}
-		printError(result.message);
-		process.exit(1);
-	}
-
-	const { quote } = result;
-	output({
-		json: opts.json,
-		data: quote,
-		human: () => {
-			console.error(
-				formatKeyValue([
-					["Partitions", String(quote.partitions)],
-					["Bundles", String(quote.bundles)],
-					["USD", quote.usd],
-					["Sufficient", quote.sufficient ? "yes" : "no"],
-				]),
-			);
-			if (!quote.sufficient) {
-				note(formatInsufficientMessage(quote));
-			}
-		},
-	});
-
-	if (!quote.sufficient) {
-		process.exit(2);
-	}
-}
-
 export function registerArchiveCommand(program: Command): void {
 	const archive = program
 		.command("archive")
-		.description(
-			"Verified chain history: bootstrap, verify, repair, price a fetch",
-		);
+		.description("Verified chain history: bootstrap, verify, repair");
 
 	attachVerifyCommand(
 		archive
@@ -197,36 +88,6 @@ export function registerArchiveCommand(program: Command): void {
 				"Restore chain history from a verified archive instead of syncing from genesis",
 			),
 	);
-
-	archive
-		.command("quote")
-		.description("Price a hosted archive fetch without charging")
-		.requiredOption("--against <manifest>", "archive manifest: an https URL")
-		.option("--from-block <n>", "first height to price")
-		.option("--to-block <n>", "last height to price")
-		.option(
-			"--flow <bootstrap|repair>",
-			"pricing flow (bootstrap or repair)",
-			"bootstrap",
-		)
-		.option("--json", "Output as JSON")
-		.action(
-			async (opts: {
-				against: string;
-				fromBlock?: string;
-				toBlock?: string;
-				flow: string;
-				json?: boolean;
-			}) => {
-				try {
-					await runQuote(opts);
-				} catch (err) {
-					const message = err instanceof Error ? err.message : String(err);
-					printError(message);
-					process.exit(1);
-				}
-			},
-		);
 
 	archive
 		.command("latest")

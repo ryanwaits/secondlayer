@@ -21,15 +21,11 @@ import {
 import { getDb, getRawClient } from "@secondlayer/shared/db";
 import type { Command } from "commander";
 import {
-	ARCHIVE_GATE_NOT_CONFIGURED_MESSAGE,
 	type ArchiveGate,
 	confirmationRequiredPayload,
 	createGatedFetcher,
-	formatInsufficientMessage,
-	formatQuoteValue,
 	isOfficialArchive,
-	quoteArchiveFetch,
-	shouldPromptForGatedFetch,
+	withoutStateWritesUnlessPlan,
 } from "../lib/archive-gate.ts";
 import {
 	ArchiveFetchError,
@@ -699,12 +695,10 @@ async function applyChildRangeFix(
 
 /**
  * The whole repair flow for the case where blocks already match the archive
- * and only child rows diverge — quote, confirm, apply, re-verify, report,
- * exit. Kept apart from the block-fix flow above: that flow always has bytes
- * to fetch to plan a block replace/insert, so its quote covers dry-run too;
- * this one can plan for free (the mismatch is a local row-count check
- * against the manifest, no partition bytes needed) and only meters when
- * `--apply` actually fetches anything.
+ * and only child rows diverge — confirm, apply, re-verify, report, exit.
+ * Kept apart from the block-fix flow: that flow always has bytes to fetch to
+ * plan a block replace/insert, while this one plans from a local row-count
+ * check against the manifest and fetches only when `--apply` runs.
  */
 async function runChildOnlyRepair(params: {
 	reference: LoadedReference;
@@ -734,26 +728,10 @@ async function runChildOnlyRepair(params: {
 	);
 
 	let gate: ArchiveGate | undefined;
-	let quoteLine: string | undefined;
 	if (apply && isOfficialArchive(reference)) {
-		const result = await quoteArchiveFetch(fetchPaths, "repair");
-		if (!result.ok) {
-			printError(
-				result.kind === "not_configured"
-					? ARCHIVE_GATE_NOT_CONFIGURED_MESSAGE
-					: result.message,
-			);
-			process.exit(REPAIR_EXIT.UNANCHORED);
-		}
-		if (!result.quote.sufficient) {
-			printError(formatInsufficientMessage(result.quote));
-			process.exit(REPAIR_EXIT.UNANCHORED);
-		}
-		quoteLine = formatQuoteValue(result.quote, "repair");
-		note(`  metered: ${quoteLine}`);
-		if (shouldPromptForGatedFetch({ yes })) {
+		if (!yes) {
 			if (json) {
-				writeData(JSON.stringify(confirmationRequiredPayload(result.quote)));
+				writeData(JSON.stringify(confirmationRequiredPayload()));
 				process.exit(REPAIR_EXIT.UNANCHORED);
 			}
 			const proceed = await confirmDestructive({
@@ -826,7 +804,6 @@ async function runChildOnlyRepair(params: {
 		heights_missing_child_partitions: [] as number[],
 		child_partition_mismatches: childMismatches,
 		fixes: [] as BlockFix[],
-		metered: quoteLine ?? null,
 		...(vmEvents.restored + vmEvents.dropped > 0
 			? { vm_events: vmEvents }
 			: {}),
@@ -901,7 +878,7 @@ export function attachRepairCommand(cmd: Command): Command {
 			"--public-key <pem>",
 			"pin a signing key; default is the archive key built into this release",
 		)
-		.option("-y, --yes", "skip the confirmation prompt for a metered fetch")
+		.option("-y, --yes", "skip the confirmation prompt")
 		.option("--json", "Output as JSON")
 		.addHelpText(
 			"after",
@@ -938,10 +915,14 @@ Exit codes:
 						process.env.STREAMS_SIGNING_PUBLIC_KEY,
 					allowHostedApi: !isOssMode(),
 				});
-				const reference = await loadReference(opts.against, {
+				const signedReference = await loadReference(opts.against, {
 					publicKeyPem: publicKey,
 				});
-				const signature = checkSignature(reference.manifest, publicKey, false);
+				const signature = checkSignature(
+					signedReference.manifest,
+					publicKey,
+					false,
+				);
 				// Repair writes to a live database. Unlike verify, there is no
 				// --insecure escape hatch: unverified data must never be written.
 				if (!signature.verified) {
@@ -953,6 +934,8 @@ Exit codes:
 					);
 					process.exit(REPAIR_EXIT.UNANCHORED);
 				}
+
+				const reference = await withoutStateWritesUnlessPlan(signedReference);
 
 				const db = getDb();
 				const inRange = (from: number, to: number) =>
@@ -1026,7 +1009,7 @@ Exit codes:
 						),
 				);
 				// `--apply` also rewrites the child rows at every fixed height, so
-				// the quote covers the child partitions that overlap the divergent
+				// the fetch covers the child partitions that overlap the divergent
 				// ranges. A dry-run reads blocks only.
 				const childPartitions = opts.apply
 					? (reference.manifest.partitions ?? []).filter(
@@ -1042,36 +1025,11 @@ Exit codes:
 					(p) => p.path,
 				);
 
-				// Metered fetches apply ONLY against the official hosted archive. A
-				// mirror, a teammate's box, or a local directory never reaches this
-				// module's HTTP seam — self-hosting is the product working as
-				// designed, not a billing leak. Repair reads partition bytes to
-				// build the plan even in dry-run, so the gate engages here, before
-				// any partition is read — not only when `--apply` writes.
 				let gate: ArchiveGate | undefined;
-				let quoteLine: string | undefined;
 				if (isOfficialArchive(reference)) {
-					const paths = fetchPaths;
-					const result = await quoteArchiveFetch(paths, "repair");
-					if (!result.ok) {
-						printError(
-							result.kind === "not_configured"
-								? ARCHIVE_GATE_NOT_CONFIGURED_MESSAGE
-								: result.message,
-						);
-						process.exit(REPAIR_EXIT.UNANCHORED);
-					}
-					if (!result.quote.sufficient) {
-						printError(formatInsufficientMessage(result.quote));
-						process.exit(REPAIR_EXIT.UNANCHORED);
-					}
-					quoteLine = formatQuoteValue(result.quote, "repair");
-					note(`  metered: ${quoteLine}`);
-					if (shouldPromptForGatedFetch(opts)) {
+					if (opts.apply && !opts.yes) {
 						if (opts.json) {
-							writeData(
-								JSON.stringify(confirmationRequiredPayload(result.quote)),
-							);
+							writeData(JSON.stringify(confirmationRequiredPayload()));
 							process.exit(REPAIR_EXIT.UNANCHORED);
 						}
 						const proceed = await confirmDestructive({
@@ -1083,7 +1041,7 @@ Exit codes:
 							process.exit(REPAIR_EXIT.UNANCHORED);
 						}
 					}
-					gate = createGatedFetcher(paths, "repair");
+					gate = createGatedFetcher(fetchPaths, "repair");
 				}
 
 				const allFixes: BlockFix[] = [];
@@ -1187,7 +1145,6 @@ Exit codes:
 					heights_missing_child_partitions: missingHeights,
 					remaining_by_dataset: remainingByDataset,
 					fixes: allFixes,
-					metered: quoteLine ?? null,
 				};
 
 				// The remedy prints on stderr in every output mode: a script reading

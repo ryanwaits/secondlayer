@@ -18,16 +18,11 @@ import { getDb, getRawClient, sql } from "@secondlayer/shared/db";
 import { upsertSyncScope } from "@secondlayer/shared/db/queries/sync-scope";
 import type { Command } from "commander";
 import {
-	ARCHIVE_GATE_NOT_CONFIGURED_MESSAGE,
 	type ArchiveGate,
-	type ArchiveQuote,
 	confirmationRequiredPayload,
 	createGatedFetcher,
-	formatInsufficientMessage,
-	formatQuoteValue,
 	isOfficialArchive,
-	quoteArchiveFetch,
-	shouldPromptForGatedFetch,
+	withoutStateWritesUnlessPlan,
 } from "../lib/archive-gate.ts";
 import {
 	ArchiveFetchError,
@@ -188,7 +183,7 @@ const LOAD_ORDER: readonly ArchiveDataset[] = ARCHIVE_DATASETS;
 
 /**
  * Partitions in the exact order the load consumes them: dataset by dataset,
- * ascending height. The gate's quote and presign batches follow this order so
+ * ascending height. The gate's presign batches follow this order so
  * a charge lands right before its bytes are used.
  */
 export function loadOrder<T extends { dataset: string; from_block: number }>(
@@ -285,14 +280,13 @@ Exit codes:
 						process.env.STREAMS_SIGNING_PUBLIC_KEY,
 					allowHostedApi: !isOssMode(),
 				});
-				const reference = await loadReference(opts.against, {
+				const signedReference = await loadReference(opts.against, {
 					publicKeyPem: publicKey,
 				});
-				const signature = checkSignature(reference.manifest, publicKey, false);
-				// Only datasets the archive publishes: one cut before `state_writes`
-				// was collected verifies (and reports) exactly as it always did.
-				const verifyDatasets = requestedVerify.filter((d) =>
-					manifestPublishes(reference.manifest, d),
+				const signature = checkSignature(
+					signedReference.manifest,
+					publicKey,
+					false,
 				);
 				// No --insecure here. Bootstrap writes an entire chain history into a
 				// database; doing that from an unverified source would poison the
@@ -306,6 +300,11 @@ Exit codes:
 					);
 					process.exit(BOOTSTRAP_EXIT.REFUSED);
 				}
+
+				const reference = await withoutStateWritesUnlessPlan(signedReference);
+				const verifyDatasets = requestedVerify.filter((d) =>
+					manifestPublishes(reference.manifest, d),
+				);
 
 				const db = getDb();
 				const progress = await db
@@ -327,8 +326,8 @@ Exit codes:
 						(fromBlock === undefined || p.from_block >= fromBlock),
 				);
 				// A dataset this release does not know (a newer archive's) is left
-				// out of everything — the quote, the totals and the load — so the
-				// operator is never charged or told about rows it will not load.
+				// out of everything — the totals and the load — so the operator is
+				// never told about rows it will not load.
 				const unknown = [
 					...new Set(
 						inScope.map((p) => p.dataset).filter((d) => !isArchiveDataset(d)),
@@ -407,37 +406,13 @@ Exit codes:
 				const restoreSeconds = totalRows / RESTORE_ROWS_PER_SECOND;
 				const genesisSeconds = (tipHeight / BLOCKS_PER_DAY_ESTIMATE) * 86_400;
 
-				// Metered fetches apply ONLY against the official hosted archive. A
-				// mirror, a teammate's box, or a local directory never reaches this
-				// module's HTTP seam — self-hosting is the product working as
-				// designed, not a billing leak.
-				const gated = isOfficialArchive(reference);
-				let quoteLine: string | undefined;
-				let quote: ArchiveQuote | null = null;
-				let gate: ArchiveGate | undefined;
-				if (gated && partitions.length > 0) {
-					// Paths in the order the load consumes them, so each 16-path
-					// charge+presign batch is used up before the next one is issued
-					// and no presigned URL for events sits expiring while blocks
-					// are still being copied.
-					const paths = loadOrder(partitions).map((p) => p.path);
-					const result = await quoteArchiveFetch(paths, "bootstrap");
-					if (!result.ok) {
-						printError(
-							result.kind === "not_configured"
-								? ARCHIVE_GATE_NOT_CONFIGURED_MESSAGE
-								: result.message,
-						);
-						process.exit(BOOTSTRAP_EXIT.REFUSED);
-					}
-					if (!result.quote.sufficient) {
-						printError(formatInsufficientMessage(result.quote));
-						process.exit(BOOTSTRAP_EXIT.REFUSED);
-					}
-					quote = result.quote;
-					quoteLine = formatQuoteValue(result.quote, "bootstrap");
-					gate = createGatedFetcher(paths, "bootstrap");
-				}
+				const gate: ArchiveGate | undefined =
+					isOfficialArchive(reference) && partitions.length > 0
+						? createGatedFetcher(
+								loadOrder(partitions).map((p) => p.path),
+								"bootstrap",
+							)
+						: undefined;
 
 				if (!opts.json) {
 					console.error("");
@@ -451,9 +426,6 @@ Exit codes:
 							["rows", totalRows.toLocaleString()],
 							["download", `${(totalBytes / 1e9).toFixed(1)} GB`],
 							["signature", "verified"],
-							...(quoteLine
-								? ([["metered", quoteLine]] as [string, string][])
-								: []),
 						]),
 					);
 					console.error("");
@@ -468,13 +440,9 @@ Exit codes:
 
 				// Nothing left to fetch or write means nothing to consent to: the
 				// confirm guards the restore, and a zero-row restore is not one.
-				if (partitions.length > 0 && shouldPromptForGatedFetch(opts)) {
+				if (partitions.length > 0 && !opts.yes) {
 					if (opts.json) {
-						// `--json` shapes the output; it never stands in for `-y`. The
-						// quote goes to stderr as chrome and to stdout as data, so a
-						// script sees the price before anything is charged or written.
-						if (quoteLine) note(`  metered: ${quoteLine}`);
-						writeData(JSON.stringify(confirmationRequiredPayload(quote)));
+						writeData(JSON.stringify(confirmationRequiredPayload()));
 						process.exit(BOOTSTRAP_EXIT.REFUSED);
 					}
 					const proceed = await confirmDestructive({
@@ -625,7 +593,6 @@ Exit codes:
 					resume_from: tipHeight + 1,
 					node_tip_at_start: nodeTipAtStart,
 					catch_up_blocks: seam?.gap ?? null,
-					metered: quoteLine ?? null,
 				};
 
 				output({
