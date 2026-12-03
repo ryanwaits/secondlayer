@@ -52,7 +52,6 @@ import publicContactRouter from "./routes/public-contact.ts";
 import publicCreditsRouter from "./routes/public-credits.ts";
 import publicDataRouter from "./routes/public-data.ts";
 import publicDocsKeyRouter from "./routes/public-docs-key.ts";
-import publicUpdatesRouter from "./routes/public-updates.ts";
 import publicWaitlistRouter from "./routes/public-waitlist.ts";
 import pushRouter from "./routes/push.ts";
 import statusRouter from "./routes/status.ts";
@@ -219,8 +218,6 @@ export function createApiApp(mode: InstanceMode): Hono {
 		);
 		app.route("/api/public/waitlist", publicWaitlistRouter);
 		app.route("/api/public/contact", publicContactRouter);
-		app.use("/api/public/updates/*", ipRateLimit(60, "public-updates"));
-		app.route("/api/public/updates", publicUpdatesRouter);
 		app.route("/api/public/docs-key", publicDocsKeyRouter);
 	}
 

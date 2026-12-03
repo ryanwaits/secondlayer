@@ -14,8 +14,6 @@ const SENSITIVE_REPLAY_PATHS = [
 	"/api/keys",
 	"/api/public/docs-key",
 	"/api/auth/",
-	"/api/updates",
-	"/api/public/updates",
 ];
 
 type Job = (client: PostHog) => void;

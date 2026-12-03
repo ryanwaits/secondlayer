@@ -160,7 +160,7 @@ describe("/ingest/[...path] route", () => {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
-				referer: "https://www.secondlayer.tools/updates/confirm?t=secret",
+				referer: "https://www.secondlayer.tools/account/keys?t=secret",
 			},
 			body: '{"event":"pageview"}',
 		});
