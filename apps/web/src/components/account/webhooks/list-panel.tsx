@@ -9,7 +9,6 @@ import {
 import { HourRibbon } from "@/components/dashboard/charts/hour-ribbon";
 import { InsightLine } from "@/components/dashboard/insight/insight-line";
 import { StatusSentence } from "@/components/dashboard/shell/status-sentence";
-import { useCompact } from "@/components/mobile/use-compact";
 import { getAgentPrompt } from "@/lib/agent-prompts";
 import { heatGrid } from "@/lib/dashboard-charts";
 import type { IndexView } from "@/lib/index-view";
@@ -37,7 +36,6 @@ import {
 	webhookStatus,
 	webhookWhyLine,
 } from "../index-rows/status";
-import { WebhooksCompactList } from "./compact-list";
 import { changePause, pauseTargetOf } from "./pause-action";
 import { type WebhookRowModel, useWebhookRows } from "./rows";
 import { countByDisplayStatus, shortenName } from "./shared";
@@ -419,7 +417,6 @@ export function WebhooksListSection({
 	// holds its space with HeatStripSkeleton and the state line says
 	// "Counting…", so nothing moves when the summary or insights arrive.
 	const { data: insights } = useInsights();
-	const compact = useCompact();
 	const [busyId, setBusyId] = useState<string | null>(null);
 
 	async function onTogglePause(row: WebhookRowModel) {
@@ -429,35 +426,6 @@ export function WebhooksListSection({
 		setBusyId(null);
 	}
 
-	if (compact) {
-		if (rows === null && notice?.kind === "asleep") return <AsleepState />;
-		if (rows === null && notice?.kind === "no_credits") {
-			return (
-				<Notice tone="stop" title="Deliveries are paused until you add credits">
-					Your webhooks are kept; delivery resumes where it stopped.
-				</Notice>
-			);
-		}
-		if (rows === null && notice?.kind === "error") {
-			return <p className="acct-error">{notice.message}</p>;
-		}
-		return (
-			<WebhooksCompactList
-				rows={rows}
-				failing={
-					rows
-						? countByDisplayStatus(
-								rows.map((r) => r.webhook),
-								"error",
-							)
-						: 0
-				}
-				busyId={busyId}
-				onOpen={(id) => router.push(`/account/webhooks/${id}`)}
-				onTogglePause={onTogglePause}
-			/>
-		);
-	}
 	return (
 		<WebhooksListBody
 			pageInsights={forAccountRules(

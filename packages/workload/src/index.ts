@@ -60,7 +60,6 @@ import {
 	recoverInterruptedProvisions,
 	testnetStackFromEnv,
 } from "./provisioner.ts";
-import { createPushWatch, createStoppedReporter } from "./push-watch.ts";
 import { createRateLimiter } from "./rate-limiter.ts";
 import { ReadCounter } from "./read-meter.ts";
 import { createStackStateReporter } from "./stack-state-reporter.ts";
@@ -77,7 +76,6 @@ const METER_FLUSH_INTERVAL_MS = 60_000;
 const MEMORY_FLUSH_INTERVAL_MS = 60 * 60_000;
 const CREDITS_POLL_INTERVAL_MS = 5 * 60_000;
 const WEBHOOK_INCIDENT_INTERVAL_MS = 60_000;
-const PUSH_WATCH_INTERVAL_MS = 60_000;
 const SHUTDOWN_FLUSH_TIMEOUT_MS = 5_000;
 /** Longest shutdown waits for an in-flight tenant upgrade round: one
  *  `docker compose up -d --wait` plus a rollback up. Must stay below the
@@ -198,10 +196,7 @@ async function main(): Promise<void> {
 	);
 	const checkProcessors = createProcessorWatch(
 		provisionerCfg,
-		{
-			...processorDeps,
-			onStopped: createStoppedReporter({ appServerUrl, workloadHostKey }),
-		},
+		processorDeps,
 		processorReconciler,
 	);
 
@@ -472,22 +467,6 @@ async function main(): Promise<void> {
 		WEBHOOK_INCIDENT_INTERVAL_MS,
 	);
 
-	const checkPushWatch = createPushWatch(provisionerCfg, {
-		appServerUrl,
-		workloadHostKey,
-	});
-	const pushWatchTick = skipWhileRunning(
-		async () => {
-			await checkPushWatch().catch((err) => {
-				logger.error("workload.push_watch.tick_failed", {
-					error: err instanceof Error ? err.message : String(err),
-				});
-			});
-		},
-		() => logger.warn("workload.push_watch.skipped_overlap"),
-	);
-	const pushWatchLoop = setInterval(pushWatchTick, PUSH_WATCH_INTERVAL_MS);
-
 	let shuttingDown = false;
 	const shutdown = async () => {
 		if (shuttingDown) return;
@@ -500,7 +479,6 @@ async function main(): Promise<void> {
 		if (backupLoop) clearInterval(backupLoop);
 		clearInterval(creditsPollLoop);
 		clearInterval(webhookIncidentLoop);
-		clearInterval(pushWatchLoop);
 		stackState.stop();
 		await stopFailedRequests();
 		// Before anything else stops: a tenant upgrade round is a child

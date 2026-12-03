@@ -102,9 +102,6 @@ services:
       STACKS_NETWORK: ${STACKS_NETWORK:-mainnet}
       DATA_DIR: /data
       RESEND_API_KEY: ${RESEND_API_KEY:-}
-      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
-      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
-      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       EMAIL_FROM: ${EMAIL_FROM:-secondlayer <noreply@secondlayer.tools>}
       CONTACT_NOTIFY_EMAIL: ${CONTACT_NOTIFY_EMAIL:-}
       # Funnel events (signin_link_sent, account_created, api_key_created,
@@ -369,9 +366,6 @@ services:
       # the api service uses. Unset RESEND_API_KEY → every alert job skips
       # sending and logs a warning, never throws.
       RESEND_API_KEY: ${RESEND_API_KEY:-}
-      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
-      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
-      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       EMAIL_FROM: ${EMAIL_FROM:-secondlayer <noreply@secondlayer.tools>}
       # Feedback-ticket classifier (shared classify). Unset → offline rules:
       # undecided tickets route to human with no model answers stored.

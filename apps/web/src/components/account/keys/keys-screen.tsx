@@ -5,8 +5,6 @@ import { Sparkline } from "@/components/dashboard/charts/sparkline";
 import { InsightLine } from "@/components/dashboard/insight/insight-line";
 import { PlaceholderRows } from "@/components/dashboard/shell/onboarding";
 import { StatusSentence } from "@/components/dashboard/shell/status-sentence";
-import { Sheet } from "@/components/mobile/sheet";
-import { useCompact } from "@/components/mobile/use-compact";
 import {
 	CreateKeyError,
 	ensureApps,
@@ -27,10 +25,8 @@ import type { ApiKey, ConnectedApp } from "@/lib/types";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AccountCompactHeader } from "../compact-account";
 import { LoadFailed } from "../load-failed";
 import { AppsPanel } from "./apps-panel";
-import { KeysCompact } from "./compact-keys";
 import {
 	KEY_FLOW_IDLE,
 	KEY_FLOW_NAMING,
@@ -617,7 +613,6 @@ const KEY_RULES = rulesHomedAt("/account/keys");
 export function KeysScreen({ openNew = false }: { openNew?: boolean }) {
 	const { keys, apps, status } = useAccountData();
 	const { data: allInsights } = useInsights();
-	const compact = useCompact();
 	const router = useRouter();
 	const now = new Date();
 	const firstRun = keyState(keys, now) === "first";
@@ -664,28 +659,6 @@ export function KeysScreen({ openNew = false }: { openNew?: boolean }) {
 			onCreated={markFresh}
 		/>
 	);
-
-	// Phones list keys and leave making them to desktop, except where there is
-	// no other way on: `?new=1` from the docs, or an account with no key yet.
-	// Then the same flow opens in a sheet.
-	if (compact) {
-		return (
-			<>
-				<AccountCompactHeader current="keys" />
-				<KeysCompact keys={keys} now={now} />
-				{flowOpen ? (
-					<Sheet
-						open
-						onClose={() => dispatch({ type: "close" })}
-						eyebrow="API key"
-						title="New key"
-					>
-						{newKeyFlow}
-					</Sheet>
-				) : null}
-			</>
-		);
-	}
 
 	return (
 		<KeysBody

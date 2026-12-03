@@ -294,7 +294,6 @@ describe("route-vs-OpenAPI parity", () => {
 		"DELETE /api/accounts/insights/{}/dismiss",
 		"DELETE /api/accounts/insights/{}/expected",
 		"DELETE /api/accounts/insights/{}/snooze",
-		"DELETE /api/push/subscriptions",
 		"GET /api/accounts/insights",
 		"GET /api/accounts/me",
 		"GET /api/billing/alerts",
@@ -306,7 +305,6 @@ describe("route-vs-OpenAPI parity", () => {
 		"GET /api/oauth/requests/{}",
 		"GET /api/public/credits/packs",
 		"GET /api/public/waitlist/{}/demand",
-		"GET /api/push/prefs",
 		"PATCH /api/accounts/me",
 		"PATCH /api/billing/caps",
 		"POST /api/accounts/insights/{}/dismiss",
@@ -326,10 +324,8 @@ describe("route-vs-OpenAPI parity", () => {
 		"POST /api/public/contact",
 		"POST /api/public/docs-key",
 		"POST /api/public/waitlist",
-		"POST /api/push/subscriptions",
 		"POST /v1/chain-read/v2/contracts/call-read/{}/{}/{}",
 		"PUT /api/billing/alerts",
-		"PUT /api/push/prefs",
 	]);
 
 	test("every mounted platform /v1/* and /api/* route is documented in OpenAPI or explicitly allowlisted", () => {

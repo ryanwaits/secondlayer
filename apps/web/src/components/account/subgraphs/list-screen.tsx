@@ -15,7 +15,6 @@ import {
 	type ResourceRowLabels,
 } from "@/components/dashboard/shell/resource-row";
 import { StatusSentence } from "@/components/dashboard/shell/status-sentence";
-import { useCompact } from "@/components/mobile/use-compact";
 import { alignToWindow } from "@/lib/dashboard-charts";
 import type { IndexView } from "@/lib/index-view";
 import { type Insight, rulesHomedAt } from "@/lib/insights";
@@ -60,8 +59,6 @@ import {
 } from "../index-rows/status";
 import { insightRowState } from "../webhooks/rows";
 import { ageShort } from "../webhooks/view";
-import { SubgraphsCompactList } from "./compact-list";
-import { SubgraphSheet } from "./compact-sheet";
 import { SubgraphsEmptyState } from "./empty-state";
 
 const LIST_POLL_MS = 30_000;
@@ -496,24 +493,6 @@ export function SubgraphsListSection({
 		initial ? listSeed(initial) : undefined,
 	);
 	const { data: insights } = useInsights();
-	const compact = useCompact();
-	const [open, setOpen] = useState<string | null>(null);
-	if (compact) {
-		return (
-			<>
-				<SubgraphsCompactList
-					items={list?.data ?? null}
-					health={healthByName(health)}
-					insights={insights}
-					notice={notice}
-					onOpen={setOpen}
-				/>
-				{open ? (
-					<SubgraphSheet name={open} onClose={() => setOpen(null)} />
-				) : null}
-			</>
-		);
-	}
 	return (
 		<SubgraphsListBody
 			items={list?.data ?? null}

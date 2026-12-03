@@ -14,7 +14,6 @@ import { Choice } from "@/components/choice";
 import { Legend } from "@/components/dashboard/charts/legend";
 import { InsightLine } from "@/components/dashboard/insight/insight-line";
 import { Breadcrumb } from "@/components/dashboard/shell/breadcrumb";
-import { useCompact } from "@/components/mobile/use-compact";
 import { notify } from "@/components/toast/notify";
 import { barsRows } from "@/lib/dashboard-charts";
 import { type WebhooksResult, initialNotice } from "@/lib/dashboard-results";
@@ -47,7 +46,6 @@ import type {
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { WebhookCompactDetail } from "./compact-detail";
 import { DeliveriesChart } from "./deliveries-chart";
 import {
 	FAILURE_RULES,
@@ -753,7 +751,6 @@ export function WebhookDetailSection({
 	const range: Range = pickedRange ?? (outage === null ? "7d" : "48h");
 
 	const [pauseBusy, setPauseBusy] = useState(false);
-	const compact = useCompact();
 	const [test, setTest] = useState<{
 		busy: boolean;
 		result: WebhookTestResult | null;
@@ -924,20 +921,6 @@ export function WebhookDetailSection({
 			retry: () => onRename(name),
 		});
 		return false;
-	}
-
-	if (compact) {
-		return (
-			<WebhookCompactDetail
-				webhook={webhook}
-				activity={activity}
-				deliveries={deliveries}
-				pauseBusy={pauseBusy}
-				onTogglePause={onTogglePause}
-				test={test}
-				onTest={onTest}
-			/>
-		);
 	}
 
 	return (

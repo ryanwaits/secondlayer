@@ -75,7 +75,6 @@ export interface SubgraphCursor {
 const isBillingPaused = (sub: SubgraphCursor): boolean =>
 	Boolean(sub.billingPausedCode);
 
-/** A hosted subgraph went from running to stopped. Push-only (plan 309); never an insight. */
 export interface SubgraphStoppedEvent {
 	accountId: string;
 	subgraph: string;

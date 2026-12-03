@@ -6,7 +6,6 @@ import { Legend } from "@/components/dashboard/charts/legend";
 import { InsightLine } from "@/components/dashboard/insight/insight-line";
 import { Mark } from "@/components/dashboard/shell/mark";
 import { StatusSentence } from "@/components/dashboard/shell/status-sentence";
-import { useCompact } from "@/components/mobile/use-compact";
 import { notify } from "@/components/toast/notify";
 import {
 	type Billing,
@@ -53,7 +52,6 @@ import {
 } from "@/lib/usage";
 import { poll } from "@/lib/webhooks-store";
 import { type ReactNode, useEffect, useState } from "react";
-import { AccountCompactHeader } from "../compact-account";
 import {
 	AddCredits,
 	ReturnNotice,
@@ -61,7 +59,6 @@ import {
 	useTopupReturn,
 } from "../credits-panel";
 import { ByUnitTable } from "./by-unit-table";
-import { UsageCompact } from "./compact-usage";
 import { CreditsAddedTable } from "./credits-added";
 import { LimitsAndEmails } from "./limits-and-emails";
 
@@ -292,7 +289,6 @@ export function BillingScreen({ ret }: { ret: TopupReturn | null }) {
 	const { data: allInsights } = useInsights();
 	const st = useTopupReturn(ret);
 	const co = useCheckout();
-	const compact = useCompact();
 	const capSave = useSave<number | null>((next) =>
 		updateCap(next == null ? null : next * 100),
 	);
@@ -355,27 +351,6 @@ export function BillingScreen({ ret }: { ret: TopupReturn | null }) {
 				undo: () => changeCap(prev),
 				quick: true,
 			},
-		);
-	}
-
-	if (compact) {
-		return (
-			<>
-				<AccountCompactHeader current="usage" />
-				<UsageCompact
-					now={now}
-					billing={billing}
-					capUsd={capUsd}
-					capPending={caps === null}
-					alertPct={caps?.alertThresholdPct}
-					usage={usage[month]}
-					daily={daily[month]}
-					burn={burn}
-					service={service}
-					notice={st ? <ReturnNotice st={st} billing={billing} /> : null}
-					co={co}
-				/>
-			</>
 		);
 	}
 

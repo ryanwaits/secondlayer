@@ -12,7 +12,6 @@ export const STORY_INDEX = [
 	{ id: "account-menu", group: "Controls", title: "Account menu" },
 	{ id: "toasts", group: "Controls", title: "Toasts" },
 	{ id: "dashboard-shell", group: "Dashboard", title: "Dashboard shell" },
-	{ id: "mobile-shell", group: "Dashboard", title: "Mobile shell" },
 	{ id: "chain-status", group: "Dashboard", title: "Chain status" },
 	{ id: "view-command", group: "Dashboard", title: "View command" },
 	{ id: "breadcrumb", group: "Dashboard", title: "Breadcrumb" },
@@ -37,13 +36,6 @@ export const STORY_INDEX = [
 	{ id: "charts-small", group: "Dashboard", title: "Small charts" },
 	{ id: "webhooks-list", group: "Dashboard", title: "Webhooks index" },
 	{ id: "subgraphs-list", group: "Dashboard", title: "Subgraphs index" },
-	{ id: "mobile-pulse", group: "Dashboard", title: "Mobile pulse" },
-	{ id: "mobile-insights", group: "Dashboard", title: "Mobile insights" },
-	{ id: "mobile-webhooks", group: "Dashboard", title: "Mobile webhooks" },
-	{ id: "mobile-subgraphs", group: "Dashboard", title: "Mobile subgraphs" },
-	{ id: "mobile-replay", group: "Dashboard", title: "Replay (phone)" },
-	{ id: "mobile-account", group: "Dashboard", title: "Account (phone)" },
-	{ id: "mobile-share", group: "Dashboard", title: "Mobile share fix" },
 	{ id: "insight-card", group: "Dashboard", title: "Insight card" },
 	{ id: "insight-line", group: "Dashboard", title: "Insight line" },
 	{ id: "handoff", group: "Dashboard", title: "Hand off" },
@@ -52,9 +44,6 @@ export const STORY_INDEX = [
 	{ id: "subgraph-use", group: "Content", title: "Subgraph use in your app" },
 	{ id: "subgraph-rows", group: "Content", title: "Subgraph rows" },
 	{ id: "eyebrow-facts", group: "Content", title: "Eyebrow, facts, status" },
-	{ id: "mobile-sheet", group: "Mobile", title: "Sheet" },
-	{ id: "mobile-swipe-row", group: "Mobile", title: "Swipe row" },
-	{ id: "mobile-hold-button", group: "Mobile", title: "Hold to confirm" },
 ] as const;
 
 export type StoryId = (typeof STORY_INDEX)[number]["id"];

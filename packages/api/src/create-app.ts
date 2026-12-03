@@ -38,7 +38,6 @@ import internalAccountsCreditsRouter from "./routes/internal-accounts-credits.ts
 import internalFailedRequestsRouter from "./routes/internal-failed-requests.ts";
 import internalIntrospectRouter from "./routes/internal-introspect.ts";
 import internalMetersRouter from "./routes/internal-meters.ts";
-import internalPushRouter from "./routes/internal-push.ts";
 import internalSentinelRouter from "./routes/internal-sentinel.ts";
 import internalStackStateRouter from "./routes/internal-stack-state.ts";
 import internalTenantKeyRouter from "./routes/internal-tenant-key.ts";
@@ -53,7 +52,6 @@ import publicCreditsRouter from "./routes/public-credits.ts";
 import publicDataRouter from "./routes/public-data.ts";
 import publicDocsKeyRouter from "./routes/public-docs-key.ts";
 import publicWaitlistRouter from "./routes/public-waitlist.ts";
-import pushRouter from "./routes/push.ts";
 import statusRouter from "./routes/status.ts";
 import streamsRouter from "./routes/streams.ts";
 import subgraphsRouter from "./routes/subgraphs.ts";
@@ -82,8 +80,6 @@ const ACCOUNT_PATHS = [
 	"/api/accounts/*",
 	"/api/billing",
 	"/api/billing/*",
-	"/api/push",
-	"/api/push/*",
 	"/api/archive",
 	"/api/archive/*",
 	"/api/auth/logout",
@@ -235,7 +231,6 @@ export function createApiApp(mode: InstanceMode): Hono {
 		for (const path of ACCOUNT_PATHS) app.use(path, resourceAuth);
 		app.route("/api/accounts", accountsRouter);
 		app.route("/api/billing", billingRouter);
-		app.route("/api/push", pushRouter);
 		app.route("/api/archive", archiveRouter);
 		app.use("/v1/feedback", requireJsonWrites());
 		app.use("/v1/feedback", resourceAuth);
@@ -247,7 +242,6 @@ export function createApiApp(mode: InstanceMode): Hono {
 		app.route("/internal/meters", internalMetersRouter);
 		app.route("/internal/failed-requests", internalFailedRequestsRouter);
 		app.route("/internal/webhook-incidents", internalWebhookIncidentsRouter);
-		app.route("/internal/push", internalPushRouter);
 		app.route("/internal/keys/introspect", internalIntrospectRouter);
 		app.route("/internal/keys/tenant", internalTenantKeyRouter);
 		app.route("/internal/accounts/credits", internalAccountsCreditsRouter);

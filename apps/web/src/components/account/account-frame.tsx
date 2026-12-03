@@ -1,6 +1,5 @@
 "use client";
 
-import { MobileShell } from "@/components/mobile/mobile-shell";
 import { SessionUnreachable } from "@/components/session-unreachable";
 import { useAuth } from "@/lib/auth";
 import { insightsSnapshot, startInsightsPolling } from "@/lib/insights-store";
@@ -58,9 +57,7 @@ export function AccountFrame({
 
 	return (
 		<div className="acct-page">
-			<MobileShell>
-				<main className="acct-main">{children}</main>
-			</MobileShell>
+			<main className="acct-main">{children}</main>
 		</div>
 	);
 }

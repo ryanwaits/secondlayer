@@ -1,4 +1,4 @@
-/* The app icon: the mark on a paper square. Light colors only; an installed icon has no color scheme. */
+/* The home-screen icon: the mark on a paper square. */
 const MARK = [
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">',
 	'<polygon points="8,23 28,15 40,23 20,31" fill="#111111" opacity="0.24"/>',
