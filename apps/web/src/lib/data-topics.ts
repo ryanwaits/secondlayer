@@ -15,8 +15,10 @@ const sl = new SecondLayer({ apiKey: process.env.SECONDLAYER_API_KEY });
 
 `;
 
+export type LiveStats = "sbtc" | "pox" | "runes";
+
 export type DataTopic = {
-	slug: "pox5" | "sbtc" | "runes";
+	slug: "pox5" | "sbtc" | "runes" | "contract-state";
 	eyebrow: string;
 	title: string;
 	metaTitle: string;
@@ -31,7 +33,7 @@ export type DataTopic = {
 	apiHref: string;
 	libraryHref?: string;
 	extraLine?: { text: string; link?: { label: string; href: string } };
-	stats: "sbtc" | "pox" | "runes";
+	stats: LiveStats | null;
 	live: boolean;
 };
 
@@ -324,6 +326,119 @@ await sl.webhooks.create({
 		stats: "runes",
 		live: true,
 	},
+	{
+		slug: "contract-state",
+		eyebrow: "Contract state",
+		title:
+			"Know what changed in any Stacks contract, when, and who changed it.",
+		metaTitle:
+			"Stacks contract state: inner calls and map writes per transaction",
+		description:
+			"The calls that ran inside a Stacks transaction and every map and variable entry they wrote, decoded through one API. A real ALEX swap, row by row.",
+		lede: "The calls that ran inside a transaction and every map and variable entry they wrote. One key, one call.",
+		liveLede:
+			"One ALEX swap names a single call. Index shows the calls that ran inside it, as which contract, and every entry they changed.",
+		pick: {
+			heading: "Read it yourself",
+			lede: "A block's proven writes need no key. Add a key for the calls inside a transaction and the entries it wrote, decoded.",
+		},
+		examples: {
+			free: {
+				code: `curl -s https://api.secondlayer.tools/v1/proofs/writes/1508068 \\
+  | jq '[.state_writes[].key | select(contains(".amm-")) | split("::")[0:4] | join("::")]'`,
+				output: `[
+  "vm-account::SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-vault-v2-01::19",
+  "vm-account::SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-vault-v2-01::19",
+  "vm::SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-vault-v2-01::0::reserve",
+  "vm::SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-registry-v2-01::0::pools-data-map"
+]`,
+			},
+			ts: {
+				code: `${CLIENT}const { events } = await sl.index.events.list({
+  eventType: "nested_contract_call",
+  txId: "0xe8b2ac705dcbb35d487a4efd7a0fe384bbad1d1d97ea970410ad82a3cd0d9daf",
+  sender: "SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-vault-v2-01",
+});
+for (const call of events.filter((c) => c.sender !== c.caller)) {
+  console.log(call.contract_id, call.function_name);
+}`,
+				output: `SP2XD…X1NK.token-abtc    get-balance-fixed
+SP2XD…X1NK.token-abtc    transfer-fixed
+SM3VD…JFQ4.sbtc-token    get-balance-available
+SM3VD…JFQ4.sbtc-token    transfer
+SP102…T0AM.token-alex    get-balance-fixed
+SP102…T0AM.token-alex    transfer-fixed
+SP2XD…X1NK.token-susdt   get-balance-fixed
+SP2XD…X1NK.token-susdt   transfer-fixed`,
+			},
+			curl: {
+				code: `curl -s "https://api.secondlayer.tools/v1/index/events?event_type=map_set&tx_id=0xe8b2ac705dcbb35d487a4efd7a0fe384bbad1d1d97ea970410ad82a3cd0d9daf" \\
+  -H "Authorization: Bearer $SECONDLAYER_API_KEY" \\
+  | jq '.events[] | {map, key: .decoded.key}'`,
+				output: `{
+  "map": "reserve",
+  "key": "SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.token-wstx-v2"
+}
+{
+  "map": "pools-data-map",
+  "key": {
+    "factor": "100000000",
+    "token-x": "SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.token-wstx-v2",
+    "token-y": "SP2VCNXGRZCBTP8E9MQ6DJPFVXRBPWBN63FE06A1M.ssl-labubu-672d3"
+  }
+}`,
+			},
+		},
+		recipes: [
+			{
+				label: "Every call a contract made",
+				code: `const { events } = await sl.index.events.list({
+  eventType: "nested_contract_call",
+  sender: "SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-vault-v2-01",
+  fromHeight: 1508068,
+  toHeight: 1508068,
+});
+const asAnother = events.filter((c) => c.sender !== c.caller);
+console.log(events.length, asAnother.length);`,
+				output: "9 8",
+			},
+			{
+				label: "One map entry over time",
+				code: `const { events } = await sl.index.events.list({
+  eventType: "map_set",
+  contractId: "SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-registry-v2-01",
+  map: "pools-data-map",
+  fromHeight: 1508061,
+  toHeight: 1508068,
+});
+for (const write of events.slice(-2)) {
+  const value = write.decoded.value as { "balance-y": string };
+  console.log(write.block_height, value["balance-y"]);
+}`,
+				output: `1508061 10000000000000
+1508068 9995002498751`,
+			},
+		],
+		webhook: {
+			lede: "Get a POST when the vault makes a call or writes a map entry. Try the same triggers on past blocks first with secondlayer webhooks simulate.",
+			code: `import { trigger } from "@secondlayer/sdk";
+
+const vault = "SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-vault-v2-01";
+
+await sl.webhooks.create({
+  name: "vault-watch",
+  url: "https://my-app.com/webhook",
+  triggers: [
+    trigger.nestedContractCall({ sender: vault }),
+    trigger.mapSet({ contractId: vault }),
+  ],
+});`,
+		},
+		docsHref: "/docs/contract-state",
+		apiHref: "/docs/api-reference#list-events",
+		stats: null,
+		live: true,
+	},
 ];
 
 export const liveDataTopics = (): DataTopic[] =>
@@ -334,5 +449,5 @@ export const dataTopic = (slug: string): DataTopic | undefined =>
 
 export const dataPath = (topic: DataTopic) => `/data/${topic.slug}`;
 
-export const liveDataUrl = (stats: "sbtc" | "pox" | "runes") =>
+export const liveDataUrl = (stats: LiveStats) =>
 	`https://api.secondlayer.tools/public/data/${stats}`;

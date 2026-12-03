@@ -7,7 +7,7 @@ import {
 	Highlight,
 } from "@/components/site";
 import { VerifyChainArt } from "@/components/site/assets";
-import { BlockChecker } from "@/components/verify/block-checker";
+import { VerifyTry } from "@/components/verify/verify-try";
 import { socialMeta } from "@/lib/og";
 import type { Metadata } from "next";
 
@@ -208,8 +208,22 @@ export default function VerifyPage() {
 					<div className="sec-head">
 						<Eyebrow noun="Try it" />
 						<h2>Check a block in your browser.</h2>
+						<p className="lede">
+							Prove a block against Bitcoin, or inspect what one block or
+							transaction changed: the calls that ran inside it and the state it
+							wrote.
+						</p>
 					</div>
-					<BlockChecker />
+					<VerifyTry
+						keyless={
+							<Code
+								lang="bash"
+								title="Index read"
+								code={`curl "https://api.secondlayer.tools/v1/index/events?event_type=nested_contract_call&tx_id=0xe8b2ac705dcbb35d487a4efd7a0fe384bbad1d1d97ea970410ad82a3cd0d9daf" \\
+  -H "Authorization: Bearer $SECONDLAYER_API_KEY"`}
+							/>
+						}
+					/>
 				</div>
 			</div>
 

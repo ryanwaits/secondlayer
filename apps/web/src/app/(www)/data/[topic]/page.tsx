@@ -1,5 +1,6 @@
 import { Code } from "@/components/code/code";
 import { CodeTabs } from "@/components/code/code-tabs";
+import { ContractStateCase } from "@/components/data/contract-state-case";
 import { ExamplePicker } from "@/components/data/example-picker";
 import { RunesTable } from "@/components/data/runes-table";
 import { SignerTable } from "@/components/data/signer-table";
@@ -192,6 +193,7 @@ export default async function DataTopicPage({ params }: Props) {
 	if (!topic) notFound();
 	const stats = await getTopicStats(topic);
 	const { webhook } = topic;
+	const caseStudy = topic.slug === "contract-state";
 	return (
 		<main className="site product">
 			{stats ? (
@@ -202,9 +204,14 @@ export default async function DataTopicPage({ params }: Props) {
 					</div>
 				</>
 			) : null}
-			<div className={stats ? "band-ruled" : undefined}>
+			{caseStudy ? (
 				<div className="shell">
-					{stats ? null : (
+					<ContractStateCase topic={topic} />
+				</div>
+			) : null}
+			<div className={stats || caseStudy ? "band-ruled" : undefined}>
+				<div className="shell">
+					{stats || caseStudy ? null : (
 						<div className="pick-head pick-top">
 							<Eyebrow noun={topic.eyebrow} />
 							<h1>{topic.title}</h1>

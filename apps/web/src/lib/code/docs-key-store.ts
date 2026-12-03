@@ -48,3 +48,26 @@ export function takeClaimableKey(): string | null {
 		return null;
 	}
 }
+
+export function liveStoredKey(
+	raw: string | null,
+	now = Date.now(),
+): string | null {
+	if (!raw) return null;
+	try {
+		const held = JSON.parse(raw) as { key?: unknown; expiresAt?: unknown };
+		if (typeof held.key !== "string" || typeof held.expiresAt !== "string")
+			return null;
+		return Date.parse(held.expiresAt) > now ? held.key : null;
+	} catch {
+		return null;
+	}
+}
+
+export function readDocsKey(): string | null {
+	try {
+		return liveStoredKey(sessionStorage.getItem(DOCS_KEY_STORE));
+	} catch {
+		return null;
+	}
+}

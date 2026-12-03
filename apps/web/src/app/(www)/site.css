@@ -1149,6 +1149,8 @@
 	border-bottom: 1px solid var(--line);
 }
 .site .handoff button {
+	border-width: 0 0 1px;
+	border-style: solid;
 	background: none;
 	padding: 0;
 	cursor: pointer;
@@ -2774,6 +2776,47 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
+/* ── contract state case (/data/contract-state) ─────────────────────── */
+.site .cs-case {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 40px 48px;
+}
+.site .cs-part {
+	display: grid;
+	gap: 10px;
+	align-content: start;
+	min-width: 0;
+}
+.site .cs-h {
+	margin: 0;
+	font-size: 18px;
+	font-weight: 500;
+}
+.site .cs-sub {
+	margin: 0;
+	color: var(--sub);
+	font-size: 14.5px;
+}
+.site .cs-mono,
+.site .cs-case td {
+	font-family: var(--font-mono-stack);
+	font-size: 12.5px;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.site .cs-case .num {
+	white-space: nowrap;
+}
+.site .cs-flag td:nth-child(3) {
+	color: var(--alarm);
+}
+@media (max-width: 900px) {
+	.site .cs-case {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
 /* ── runes table (/data/runes) ─────────────────────────────────────── */
 .site .rune-glyph {
 	display: inline-grid;
@@ -3865,6 +3908,47 @@
 	.site .bc-rows td:last-child {
 		grid-column: 2;
 		width: auto;
+	}
+}
+
+/* ── verify modes: check a block, or inspect what it changed ── */
+.site .verify-modes {
+	margin-top: 24px;
+}
+.site .si-rows {
+	margin-top: 18px;
+}
+.site .si-rows td {
+	white-space: normal;
+	overflow-wrap: anywhere;
+	font-family: var(--font-mono-stack);
+	font-size: 12.5px;
+	color: var(--sub);
+}
+.site .si-rows td:first-child,
+.site .si-rows td:nth-child(2) {
+	width: auto;
+	color: var(--ink);
+}
+.site .si-rows .si-flag td:nth-child(3) {
+	color: var(--alarm);
+}
+.site .si-key {
+	display: grid;
+	gap: 12px;
+	margin-top: 14px;
+}
+@media (max-width: 600px) {
+	.site .si-rows thead {
+		display: table-header-group;
+	}
+	.site .si-rows tr {
+		display: table-row;
+		border: 0;
+	}
+	.site .si-rows td {
+		padding: 6px 8px 6px 0;
+		border-bottom: 1px solid var(--line);
 	}
 }
 

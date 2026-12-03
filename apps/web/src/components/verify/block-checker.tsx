@@ -163,8 +163,16 @@ function Row({
 	);
 }
 
-export function BlockChecker({ source }: { source?: ProofSource }) {
-	const [input, setInput] = useState(DEFAULT_REF);
+export function BlockChecker({
+	source,
+	initialRef = DEFAULT_REF,
+	autoCheck = false,
+}: {
+	source?: ProofSource;
+	initialRef?: string;
+	autoCheck?: boolean;
+}) {
+	const [input, setInput] = useState(initialRef);
 	const [view, setView] = useState<View>({ kind: "idle" });
 	const alive = useRef(true);
 	useEffect(() => {
@@ -172,6 +180,10 @@ export function BlockChecker({ source }: { source?: ProofSource }) {
 		return () => {
 			alive.current = false;
 		};
+	}, []);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: runs once, for the block the inspector handed over
+	useEffect(() => {
+		if (autoCheck) check(initialRef);
 	}, []);
 	const running = view.kind === "running";
 	const next =
@@ -186,10 +198,13 @@ export function BlockChecker({ source }: { source?: ProofSource }) {
 				]
 			: undefined;
 
-	async function check(e: FormEvent) {
+	function submit(e: FormEvent) {
 		e.preventDefault();
-		if (running) return;
-		const ref = parseRef(input.trim());
+		if (!running) check(input);
+	}
+
+	async function check(raw: string) {
+		const ref = parseRef(raw.trim());
 		if (ref === null) {
 			setView({
 				kind: "idle",
@@ -276,7 +291,7 @@ export function BlockChecker({ source }: { source?: ProofSource }) {
 
 	return (
 		<div className="site block-checker">
-			<form className="bc-form" onSubmit={check}>
+			<form className="bc-form" onSubmit={submit}>
 				<label htmlFor={inputId}>Block</label>
 				<input
 					id={inputId}

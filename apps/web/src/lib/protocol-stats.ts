@@ -277,6 +277,8 @@ export async function getTopicStats(
 			const data = await getRunesStats();
 			return data ? { kind: "runes", data } : null;
 		}
+		case null:
+			return null;
 		default:
 			return assertNever(topic.stats);
 	}
