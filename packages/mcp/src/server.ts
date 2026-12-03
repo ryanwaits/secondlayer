@@ -53,9 +53,6 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
 	});
 	const deps: ToolDeps = {
 		clientProvider: options.clientProvider ?? ENV_TOOL_DEPS.clientProvider,
-		archiveOpsClientProvider:
-			options.archiveOpsClientProvider ??
-			ENV_TOOL_DEPS.archiveOpsClientProvider,
 		apiRequest: options.apiRequest ?? ENV_TOOL_DEPS.apiRequest,
 	};
 

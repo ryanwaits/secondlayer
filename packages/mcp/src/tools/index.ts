@@ -7,7 +7,7 @@ import { DECODED_EVENT_TYPES, VM_EVENT_TYPES } from "@secondlayer/shared";
 import { z } from "zod";
 import { getClient } from "../lib/client.ts";
 import { jsonResponse } from "../lib/format.ts";
-import { contractIdSchema, runeIdSchema } from "../lib/ids.ts";
+import { contractIdSchema } from "../lib/ids.ts";
 import { defineTool } from "../lib/tool.ts";
 
 type ClientProvider = typeof getClient;
@@ -46,81 +46,10 @@ const RUNES_AUTH =
 
 const RUNES_NOTE = `${RUNES_AUTH} \`notes\` says when Runes is not configured.`;
 
-const heightFilters = {
-	fromHeight: rangeFilters.fromHeight,
-	toHeight: rangeFilters.toHeight,
-	cursor: rangeFilters.cursor,
-	limit: rangeFilters.limit,
-};
-
 export function registerIndexTools(
 	server: McpServer,
 	clientProvider: ClientProvider = getClient,
 ) {
-	defineTool<{
-		contractId?: string;
-		sender?: string;
-		recipient?: string;
-		assetIdentifier?: string;
-		fromHeight?: number;
-		toHeight?: number;
-		cursor?: string;
-		limit?: number;
-		order?: "asc" | "desc";
-	}>(
-		server,
-		"index_ft_transfers",
-		"List decoded SIP-010 fungible-token transfers from Index. Keyless on OSS loopback; otherwise needs INSTANCE_TOKEN (OSS) or SECONDLAYER_API_KEY (hosted).",
-		{
-			...rangeFilters,
-			...orderFilter,
-			sender: z.string().optional().describe("Filter by sender principal"),
-			recipient: z
-				.string()
-				.optional()
-				.describe("Filter by recipient principal"),
-			assetIdentifier: z
-				.string()
-				.optional()
-				.describe(
-					"Filter by asset identifier (contract::asset), e.g. SP…sbtc-token::sbtc-token",
-				),
-		},
-		async (params) =>
-			jsonResponse(await clientProvider().index.ftTransfers.list(params)),
-	);
-
-	defineTool<{
-		contractId?: string;
-		sender?: string;
-		recipient?: string;
-		assetIdentifier?: string;
-		fromHeight?: number;
-		toHeight?: number;
-		cursor?: string;
-		limit?: number;
-		order?: "asc" | "desc";
-	}>(
-		server,
-		"index_nft_transfers",
-		"List decoded SIP-009 non-fungible-token transfers from Index. Keyless on OSS loopback; otherwise needs INSTANCE_TOKEN (OSS) or SECONDLAYER_API_KEY (hosted).",
-		{
-			...rangeFilters,
-			...orderFilter,
-			sender: z.string().optional().describe("Filter by sender principal"),
-			recipient: z
-				.string()
-				.optional()
-				.describe("Filter by recipient principal"),
-			assetIdentifier: z
-				.string()
-				.optional()
-				.describe("Filter by asset identifier (contract::asset)"),
-		},
-		async (params) =>
-			jsonResponse(await clientProvider().index.nftTransfers.list(params)),
-	);
-
 	defineTool<{
 		eventType: (typeof INDEX_EVENT_TYPES)[number];
 		contractId?: string;
@@ -142,7 +71,7 @@ export function registerIndexTools(
 	}>(
 		server,
 		"index_events",
-		"List chain events from the Index by event type. Use this for event types without a dedicated tool (stx_*, ft_mint/burn, nft_mint/burn, print), and for trait-scoped queries: set `trait` (e.g. sip-010) to match all contracts conforming to a standard — pair with contracts_find to discover traits. For ft/nft transfers without a trait prefer index_ft_transfers / index_nft_transfers. Contract state types (nested_contract_call, var_set, map_set, map_insert, map_delete) show what a transaction did inside contracts: every inner contract-call? and every data-var and map write, from genesis on hosted mainnet.",
+		"List chain events from the Index by event type. Use this for every event type (transfers, mints, burns, print, stx_*), and for trait-scoped queries: set `trait` (e.g. sip-010) to match all contracts conforming to a standard — pair with contracts_find to discover traits. Contract state types (nested_contract_call, var_set, map_set, map_insert, map_delete) show what a transaction did inside contracts: every inner contract-call? and every data-var and map write, from genesis on hosted mainnet.",
 		{
 			eventType: z
 				.enum(INDEX_EVENT_TYPES)
@@ -223,72 +152,6 @@ export function registerIndexTools(
 			jsonResponse(await clientProvider().index.stateWrites.list(params)),
 	);
 
-	defineTool<{
-		contractId?: string;
-		functionName?: string;
-		sender?: string;
-		trait?: string;
-		fromHeight?: number;
-		toHeight?: number;
-		cursor?: string;
-		limit?: number;
-	}>(
-		server,
-		"index_contract_calls",
-		"List decoded contract calls from the Index (function name, args, result). Set `trait` (e.g. sip-010) to match calls to all contracts conforming to a standard. Note: contract-call cursors are a SEPARATE keyspace from event cursors — they are not interchangeable.",
-		{
-			...rangeFilters,
-			functionName: z
-				.string()
-				.optional()
-				.describe("Filter by called function name"),
-			sender: z.string().optional().describe("Filter by caller principal"),
-			trait: z
-				.string()
-				.optional()
-				.describe(
-					"Match contracts conforming to a trait/standard (e.g. sip-010). Mutually exclusive with contractId.",
-				),
-		},
-		async (params) =>
-			jsonResponse(await clientProvider().index.contractCalls.list(params)),
-	);
-
-	defineTool<{
-		fromHeight?: number;
-		toHeight?: number;
-		cursor?: string;
-		limit?: number;
-	}>(
-		server,
-		"index_blocks",
-		"List decoded blocks from Index. Keyless on OSS loopback; otherwise needs INSTANCE_TOKEN (OSS) or SECONDLAYER_API_KEY (hosted).",
-		{ ...heightFilters },
-		async (params) =>
-			jsonResponse(await clientProvider().index.blocks.list(params)),
-	);
-
-	defineTool<{
-		type?: string;
-		sender?: string;
-		contractId?: string;
-		fromHeight?: number;
-		toHeight?: number;
-		cursor?: string;
-		limit?: number;
-	}>(
-		server,
-		"index_transactions",
-		"List decoded transactions from Index. Filter by type, sender, or contract. Keyless on OSS loopback; otherwise needs INSTANCE_TOKEN (OSS) or SECONDLAYER_API_KEY (hosted).",
-		{
-			...rangeFilters,
-			type: z.string().optional().describe("Filter by transaction type"),
-			sender: z.string().optional().describe("Filter by sender principal"),
-		},
-		async (params) =>
-			jsonResponse(await clientProvider().index.transactions.list(params)),
-	);
-
 	defineTool<{ contractId: string }>(
 		server,
 		"index_print_schema",
@@ -300,14 +163,6 @@ export function registerIndexTools(
 		},
 		async (params) =>
 			jsonResponse(await clientProvider().index.printSchema(params.contractId)),
-	);
-
-	defineTool<Record<string, never>>(
-		server,
-		"index_discover",
-		"Discover the Index vocabulary: every event type and its columns, allowed/equality filters, and required-non-null fields (and which types accept `trait`). Read this before building Index queries instead of guessing filters. Keyless on OSS loopback; otherwise needs INSTANCE_TOKEN (OSS) or SECONDLAYER_API_KEY (hosted).",
-		{},
-		async () => jsonResponse(await clientProvider().index.discover()),
 	);
 
 	defineTool<{
@@ -335,19 +190,6 @@ export function registerIndexTools(
 		},
 		async (params) =>
 			jsonResponse(await clientProvider().index.runes.list(params)),
-	);
-
-	defineTool<{ rune: string }>(
-		server,
-		"index_rune",
-		`Get one Bitcoin Rune by id or name. Returns null when not found or Runes is not configured. ${RUNES_AUTH}`,
-		{
-			rune: runeIdSchema.describe(
-				"Rune id (840000:3) or name, any case, with or without spacers",
-			),
-		},
-		async (params) =>
-			jsonResponse(await clientProvider().index.runes.get(params.rune)),
 	);
 
 	defineTool<{

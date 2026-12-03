@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { _resetRateLimitStoreForTests } from "../auth/rate-limit-store.ts";
-import { createApiApp } from "../create-app.ts";
+import { OAUTH_READABLE_PATHS, createApiApp } from "../create-app.ts";
+import { allowedInnerPath } from "./mcp.ts";
 
 describe("/mcp rate limit", () => {
 	let prevMode: string | undefined;
@@ -60,5 +61,35 @@ describe("/mcp rate limit", () => {
 			body: payload,
 		});
 		expect(otherIp.status).toBe(401);
+	});
+});
+
+describe("hosted /mcp inner paths", () => {
+	test("billing status and usage are readable with GET only", () => {
+		for (const path of ["/api/billing/status", "/api/billing/usage"]) {
+			expect(allowedInnerPath(path, "GET"), path).toBe(true);
+			expect(allowedInnerPath(path, "POST"), path).toBe(false);
+			expect(OAUTH_READABLE_PATHS.has(path), path).toBe(true);
+		}
+	});
+
+	test("other billing, key and grant routes stay unreachable", () => {
+		for (const path of [
+			"/api/billing/topup",
+			"/api/billing/refill",
+			"/api/billing/caps",
+			"/api/keys",
+			"/api/keys/abc/rotate",
+			"/api/oauth/grants",
+			"/mcp",
+		]) {
+			expect(allowedInnerPath(path, "GET"), path).toBe(false);
+			expect(allowedInnerPath(path, "POST"), path).toBe(false);
+			expect(OAUTH_READABLE_PATHS.has(path), path).toBe(false);
+		}
+	});
+
+	test("proofs ride the /v1 read planes", () => {
+		expect(allowedInnerPath("/v1/proofs/writes/9137005", "GET")).toBe(true);
 	});
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { contractIdSchema, runeIdSchema } from "./ids.ts";
+import { contractIdSchema } from "./ids.ts";
 
 describe("contractIdSchema", () => {
 	it("accepts valid Stacks contract ids", () => {
@@ -29,41 +29,6 @@ describe("contractIdSchema", () => {
 			"SP2C2YFP12AJZB4MABJBAJ55XECVS7E4PMMZ89YZR...",
 		]) {
 			expect(contractIdSchema.safeParse(invalid).success, invalid).toBe(false);
-		}
-	});
-});
-
-describe("runeIdSchema", () => {
-	it("accepts valid Bitcoin Rune ids and names", () => {
-		for (const valid of [
-			"DOG•GO•TO•THE•MOON",
-			"840000:3",
-			"1:0",
-			"UNCOMMON•GOODS",
-			"dog.go.to.the.moon",
-			"doggotothemoon",
-			"A",
-		]) {
-			expect(runeIdSchema.safeParse(valid).success, valid).toBe(true);
-		}
-	});
-
-	it("rejects traversal, delimiters, and whitespace", () => {
-		for (const invalid of [
-			"",
-			".",
-			"..",
-			"a/b",
-			"a\\b",
-			"a?x=1",
-			"a#frag",
-			"DOG GO",
-			"840000:3/extra",
-			"DOG..MOON",
-			".DOG",
-			"DOG.",
-		]) {
-			expect(runeIdSchema.safeParse(invalid).success, invalid).toBe(false);
 		}
 	});
 });

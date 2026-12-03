@@ -36,15 +36,22 @@ import { isStreamingPath } from "./batch.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
+const READ_ONLY_BILLING_PATHS = new Set([
+	"/api/billing/status",
+	"/api/billing/usage",
+]);
+
 /** In-process paths a hosted tool may reach: the read planes, the Streams
- *  signing key, and the account identity for `account_whoami`. Never key or
- *  grant management, never `/mcp` itself. */
-function allowedInnerPath(path: string): boolean {
+ *  signing key, the account identity for `account_whoami` and the read-only
+ *  billing state for `billing_status`. Never key or grant management, never
+ *  `/mcp` itself. */
+export function allowedInnerPath(path: string, method: string): boolean {
 	if (isStreamingPath(path)) return false;
 	return (
 		path.startsWith("/v1/") ||
 		path === "/api/accounts/me" ||
-		path === "/public/streams/signing-key"
+		path === "/public/streams/signing-key" ||
+		(method === "GET" && READ_ONLY_BILLING_PATHS.has(path))
 	);
 }
 
@@ -106,18 +113,6 @@ const signInFirst = (): never => {
 	throw new Error("Sign in to call tools.");
 };
 
-/** The dumps manifest lives off the API (a public bucket): its one origin
- *  is fetched over the network, nothing else is. */
-function dumpsOrigin(): string | null {
-	const raw = process.env.STREAMS_BULK_PUBLIC_BASE_URL?.trim();
-	if (!raw) return null;
-	try {
-		return new URL(raw).origin;
-	} catch {
-		return null;
-	}
-}
-
 async function serve(
 	c: Context,
 	body: ArrayBuffer,
@@ -171,7 +166,6 @@ export function createMcpRouter(
 				createServer({
 					hosted: true,
 					clientProvider: signInFirst,
-					archiveOpsClientProvider: signInFirst,
 					apiRequest: signInFirst,
 				}),
 			);
@@ -179,16 +173,17 @@ export function createMcpRouter(
 
 		const origin = issuerOrigin();
 		const callerIp = getClientIp(c);
-		const dumps = dumpsOrigin();
 		const inProcess = (async (
 			input: string | URL | Request,
 			init?: RequestInit,
 		) => {
 			const url = new URL(input instanceof Request ? input.url : String(input));
-			if (dumps && url.origin === dumps) return fetch(url, init);
+			const method = (
+				init?.method ?? (input instanceof Request ? input.method : "GET")
+			).toUpperCase();
 			if (
 				url.origin !== new URL(origin).origin ||
-				!allowedInnerPath(url.pathname)
+				!allowedInnerPath(url.pathname, method)
 			)
 				return Response.json(
 					{ error: "Not reachable from the hosted MCP.", code: "FORBIDDEN" },
@@ -209,9 +204,6 @@ export function createMcpRouter(
 			fetchImpl: inProcess,
 			// A fresh client per request: nothing cached across callers.
 			etagCache: false,
-			...(process.env.STREAMS_BULK_PUBLIC_BASE_URL
-				? { dumpsBaseUrl: process.env.STREAMS_BULK_PUBLIC_BASE_URL }
-				: {}),
 		});
 		return serve(
 			c,
@@ -219,7 +211,6 @@ export function createMcpRouter(
 			createServer({
 				hosted: true,
 				clientProvider: () => client,
-				archiveOpsClientProvider: () => client,
 				apiRequest: createApiRequest({
 					baseUrl: origin,
 					apiKey: token,

@@ -1,19 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { SecondLayer } from "@secondlayer/sdk";
-import {
-	type ApiRequest,
-	apiRequest,
-	getArchiveOpsClient,
-	getClient,
-} from "./lib/client.ts";
+import { type ApiRequest, apiRequest, getClient } from "./lib/client.ts";
 import { registerAccountTools } from "./tools/account.ts";
-import { registerArchiveCliTools } from "./tools/archive-cli.ts";
-import { registerArchiveTools } from "./tools/archive.ts";
-import { registerCodegenTools } from "./tools/codegen.ts";
 import { registerContractTools } from "./tools/contracts.ts";
 import { registerIndexTools } from "./tools/index.ts";
-import { registerInstanceTools } from "./tools/instance.ts";
-import { registerScaffoldTools } from "./tools/scaffold.ts";
+import { registerProofTools } from "./tools/proofs.ts";
 import { registerStreamsTools } from "./tools/streams.ts";
 import { registerSubgraphTools } from "./tools/subgraphs.ts";
 import { registerWebhookTools } from "./tools/webhooks.ts";
@@ -22,13 +13,11 @@ import { registerWebhookTools } from "./tools/webhooks.ts";
  *  (the stdio and self-host servers). */
 export interface ToolDeps {
 	clientProvider: () => SecondLayer;
-	archiveOpsClientProvider: () => SecondLayer;
 	apiRequest: ApiRequest;
 }
 
 export const ENV_TOOL_DEPS: ToolDeps = {
 	clientProvider: getClient,
-	archiveOpsClientProvider: getArchiveOpsClient,
 	apiRequest,
 };
 
@@ -54,23 +43,15 @@ export interface ToolGroup {
  */
 export const TOOL_GROUPS: readonly ToolGroup[] = [
 	{
-		group: "scaffold",
-		register: (s, d = ENV_TOOL_DEPS) =>
-			registerScaffoldTools(s, d.clientProvider),
-		hosted: true,
-	},
-	{
 		group: "subgraphs",
 		register: (s, d = ENV_TOOL_DEPS) =>
 			registerSubgraphTools(s, d.clientProvider),
-		// Deploy/test write temp files, and hosted runs no subgraphs.
 		hosted: false,
 	},
 	{
 		group: "webhooks",
 		register: (s, d = ENV_TOOL_DEPS) =>
 			registerWebhookTools(s, d.clientProvider),
-		// Webhook routes are self-host only on this API.
 		hosted: false,
 	},
 	{
@@ -90,31 +71,16 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			registerContractTools(s, d.clientProvider),
 		hosted: true,
 	},
-	{ group: "codegen", register: (s) => registerCodegenTools(s), hosted: false },
 	{
-		group: "instance",
-		register: (s, d = ENV_TOOL_DEPS) =>
-			registerInstanceTools(s, d.clientProvider),
-		hosted: false,
-	},
-	{
-		group: "archive",
-		register: (s, d = ENV_TOOL_DEPS) =>
-			registerArchiveTools(s, d.clientProvider, d.archiveOpsClientProvider),
-		hosted: false,
-	},
-	{
-		group: "archive",
-		// Spawns the local CLI.
-		register: (s) => registerArchiveCliTools(s),
-		hosted: false,
+		group: "proofs",
+		register: (s, d = ENV_TOOL_DEPS) => registerProofTools(s, d.apiRequest),
+		hosted: true,
 	},
 	{
 		group: "account",
 		register: (s, d = ENV_TOOL_DEPS) => registerAccountTools(s, d.apiRequest),
 		hostedOnly: true,
-		// Never `account_create_key`: an app must not mint a durable key.
-		hosted: ["account_whoami"],
+		hosted: ["account_whoami", "billing_status"],
 	},
 ];
 

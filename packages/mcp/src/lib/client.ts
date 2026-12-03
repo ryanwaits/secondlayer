@@ -1,17 +1,11 @@
 import {
 	SecondLayer,
 	isHostedApiUrl,
-	resolveAccountKey,
 	resolveApiKey,
 	resolveBaseUrl,
-	resolveIdentity,
 } from "@secondlayer/sdk";
 
 let instance: SecondLayer | null = null;
-
-/** Hosted archive ops (credits/quote/latest). Never INSTANCE_TOKEN. */
-export const HOSTED_KEY_HINT =
-	"set SECONDLAYER_API_KEY (sk-sl_*) for credits; INSTANCE_TOKEN is the instance";
 
 /**
  * Read the request credential for the resolved API host: `SECONDLAYER_API_KEY`
@@ -32,37 +26,13 @@ export function getClient(): SecondLayer {
 	if (!instance) {
 		const apiKey = readApiKey();
 		const baseUrl = resolveBaseUrl();
-		const dumpsBaseUrl = process.env.SL_STREAMS_DUMPS_URL;
 		instance = new SecondLayer({
 			...(apiKey ? { apiKey } : {}),
 			origin: "mcp",
 			baseUrl,
-			...(dumpsBaseUrl ? { dumpsBaseUrl } : {}),
 		});
 	}
 	return instance;
-}
-
-/** `sk-sl_*` for api.secondlayer.tools. Empty/unset is missing — never fall
- *  back to INSTANCE_TOKEN. Reads SECONDLAYER_API_KEY via the SDK helper. */
-export function readArchiveApiKey(): string | undefined {
-	return resolveAccountKey();
-}
-
-/**
- * Separate client for hosted archive ops. `archiveOpsUrl` defaults to
- * `https://api.secondlayer.tools`. Bearer is the hosted account key.
- */
-export function getArchiveOpsClient(): SecondLayer {
-	const { token, url } = resolveIdentity("account");
-	if (!token) {
-		throw new Error(HOSTED_KEY_HINT);
-	}
-	return new SecondLayer({
-		accountKey: token,
-		origin: "mcp",
-		archiveOpsUrl: url,
-	});
 }
 
 export function keyHint(baseUrl: string = resolveBaseUrl()): string {

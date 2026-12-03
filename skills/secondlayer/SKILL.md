@@ -38,7 +38,7 @@ Before doing the task, load the smallest set of reference files that cover it. R
 | Read or call a Clarity contract, sign STX/contract transactions, work with Clarity values, post-conditions, accounts, transports | `references/stacks.md` |
 | Use BNS, PoX/stacking, sBTC, or StackingDAO | `references/stacks-extensions.md` |
 | Hit the REST API from a language without an SDK (curl, Python, Go) | `references/api-rest.md` |
-| Set up MCP for an agent to manage subgraphs/webhooks | `references/mcp.md` |
+| Set up MCP for an agent to read Index data and test subgraphs | `references/mcp.md` |
 | Diagnose a stalled subgraph, a paused/failing webhook, dead letters, replays | `references/troubleshooting.md` |
 | Build a dashboard or UI for their webhooks, subgraphs or usage | `references/dash.md` |
 

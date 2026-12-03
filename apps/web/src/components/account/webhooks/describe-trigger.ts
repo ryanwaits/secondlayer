@@ -562,7 +562,7 @@ How changes work
   - Names are unique: pick a new name, or delete this one first.
   - The new webhook gets a new signing secret, shown once. The receiver must switch to it.
   - Events that land between the delete and the create can be sent with secondlayer webhooks replay <name> --from-block <n> --to-block <n>.
-- Before creating a new trigger, check what it matches: MCP index_print_schema or index_discover, then secondlayer webhooks test.
+- Before creating a new trigger, check what it matches: MCP index_print_schema or index_events, then secondlayer webhooks test.
 
 Tools
 - MCP (@secondlayer/mcp): webhooks_get, webhooks_update, webhooks_create, webhooks_delete, webhooks_replay, index_print_schema

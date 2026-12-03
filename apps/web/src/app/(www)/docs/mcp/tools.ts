@@ -17,15 +17,12 @@ export function toolNote(tool: McpTool): string {
 }
 
 const GROUP_TITLES: Record<string, string> = {
-	scaffold: "Scaffold",
 	subgraphs: "Subgraphs",
 	webhooks: "Webhooks",
 	index: "Index",
 	streams: "Streams",
 	contracts: "Contracts",
-	codegen: "Codegen",
-	instance: "Instance",
-	archive: "Archive",
+	proofs: "Proofs",
 	account: "Account",
 };
 

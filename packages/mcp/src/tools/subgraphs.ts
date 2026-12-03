@@ -10,12 +10,7 @@ import {
 import { deriveVerification } from "@secondlayer/subgraphs/verification";
 import { z } from "zod";
 import { getClient } from "../lib/client.ts";
-import {
-	formatSubgraphSummary,
-	jsonResponse,
-	textResponse,
-	withCap,
-} from "../lib/format.ts";
+import { formatSubgraphSummary, jsonResponse, withCap } from "../lib/format.ts";
 import { subgraphNameSchema, tableNameSchema } from "../lib/ids.ts";
 import { defineTool } from "../lib/tool.ts";
 
@@ -57,29 +52,6 @@ export function registerSubgraphTools(
 		async ({ name }) => {
 			const detail = await clientProvider().subgraphs.status(name);
 			return jsonResponse(detail);
-		},
-	);
-
-	defineTool<{ name: string; format?: "agent" | "openapi" | "markdown" }>(
-		server,
-		"subgraphs_spec",
-		"Fetch a subgraph's self-describing spec — the tables, columns, filters, and read URLs a consumer needs, without guessing. `agent` (default) returns the compact JSON schema built for tool use, `openapi` the OpenAPI document for the subgraph's read routes, `markdown` human-readable docs. Read it before writing queries against an unfamiliar subgraph.",
-		{
-			name: subgraphNameSchema,
-			format: z
-				.enum(["agent", "openapi", "markdown"])
-				.optional()
-				.describe(
-					"agent = JSON schema for tool use (default), openapi = OpenAPI JSON, markdown = docs.md",
-				),
-		},
-		async ({ name, format }) => {
-			const client = clientProvider();
-			if (format === "openapi")
-				return jsonResponse(await client.subgraphs.openapi(name));
-			if (format === "markdown")
-				return textResponse(await client.subgraphs.markdown(name));
-			return jsonResponse(await client.subgraphs.schema(name));
 		},
 	);
 
@@ -165,124 +137,6 @@ export function registerSubgraphTools(
 		},
 	);
 
-	defineTool<{ name: string }>(
-		server,
-		"subgraphs_reindex",
-		"Reindex a subgraph: drops and rebuilds the whole subgraph from its start block to chain tip. Takes no block range — use subgraphs_backfill to process a specific range. Returns an operationId — check subgraphs_status (health) or the REST operations endpoint to track progress to completion.",
-		{
-			name: subgraphNameSchema,
-		},
-		async ({ name }) => {
-			const result = await clientProvider().subgraphs.reindex(name);
-			return jsonResponse(result);
-		},
-	);
-
-	defineTool<{ name: string; fromBlock: number; toBlock: number }>(
-		server,
-		"subgraphs_backfill",
-		"Backfill a subgraph over a block range. Non-destructive forward fill (does not drop existing data) — unlike subgraphs_reindex, and the only data-fill path for BYO subgraphs (reindex is blocked there). Both blocks required. Returns an operationId — check subgraphs_status (health) or the REST operations endpoint to track progress.",
-		{
-			name: subgraphNameSchema,
-			fromBlock: z
-				.number()
-				.int()
-				.nonnegative()
-				.describe("Start block (inclusive)"),
-			toBlock: z.number().int().nonnegative().describe("End block (inclusive)"),
-		},
-		async ({ name, fromBlock, toBlock }) => {
-			const result = await clientProvider().subgraphs.backfill(name, {
-				fromBlock,
-				toBlock,
-			});
-			return jsonResponse(result);
-		},
-	);
-
-	defineTool<{ name: string }>(
-		server,
-		"subgraphs_stop",
-		"Cancel an in-flight reindex or backfill operation for a subgraph. Returns the stop request status; check subgraphs_status (health) or the REST operations endpoint to confirm it reaches a terminal state.",
-		{ name: subgraphNameSchema },
-		async ({ name }) => {
-			const result = await clientProvider().subgraphs.stop(name);
-			return jsonResponse(result);
-		},
-	);
-
-	defineTool<{
-		name: string;
-		limit?: number;
-		offset?: number;
-		resolved?: boolean;
-	}>(
-		server,
-		"subgraphs_gaps",
-		"List indexing gaps (missing block ranges) for a subgraph. Each gap reports start/end/size, reason, and detected/resolved timestamps. Feed an unresolved gap's range into subgraphs_backfill to fill it. Defaults to unresolved gaps.",
-		{
-			name: subgraphNameSchema,
-			limit: z
-				.number()
-				.int()
-				.positive()
-				.optional()
-				.describe("Max gaps to return"),
-			offset: z
-				.number()
-				.int()
-				.nonnegative()
-				.optional()
-				.describe("Pagination offset"),
-			resolved: z
-				.boolean()
-				.optional()
-				.describe("Filter by resolved state (omit for unresolved only)"),
-		},
-		async ({ name, limit, offset, resolved }) => {
-			const result = await clientProvider().subgraphs.gaps(name, {
-				limit,
-				offset,
-				resolved,
-			});
-			return jsonResponse(result);
-		},
-	);
-
-	defineTool<{ name: string; operationId?: string }>(
-		server,
-		"subgraphs_operations",
-		"Operation history for a subgraph (deploy/reindex/backfill/stop), newest first — status, block range, progress, and error. THIS IS THE VERIFY CALL: after subgraphs_deploy, subgraphs_reindex, subgraphs_backfill, or subgraphs_stop, poll it with the returned operationId until `status` is terminal (completed/failed/cancelled) before reporting success. Omit operationId for the recent history.",
-		{
-			name: subgraphNameSchema,
-			operationId: z
-				.string()
-				.optional()
-				.describe(
-					"Fetch one operation by id (the operationId returned by reindex/backfill/stop); omit for recent history",
-				),
-		},
-		async ({ name, operationId }) => {
-			const client = clientProvider();
-			return jsonResponse(
-				operationId
-					? await client.subgraphs.getOperation(name, operationId)
-					: await client.subgraphs.operations(name),
-			);
-		},
-	);
-
-	defineTool<{ name: string }>(
-		server,
-		"subgraphs_delete",
-		"Delete a subgraph permanently.",
-		{ name: subgraphNameSchema },
-		async ({ name }) => {
-			const result = await clientProvider().subgraphs.delete(name);
-			return textResponse(result.message);
-		},
-	);
-
 	defineTool<{
 		code: string;
 		startBlock?: number;
@@ -290,7 +144,7 @@ export function registerSubgraphTools(
 	}>(
 		server,
 		"subgraphs_deploy",
-		"Deploy a subgraph from TypeScript code. Pass the full defineSubgraph() source — it will be bundled, validated, and deployed. Optional startBlock overrides the source definition for this deploy. dryRun validates schema/DDL only and does not run handlers — call subgraphs_test first and deploy only when it returns ok: true with written >= 1. Call subgraphs_reindex separately if you need a forced reindex.",
+		"Deploy a subgraph from TypeScript code. Pass the full defineSubgraph() source — it will be bundled, validated, and deployed. Optional startBlock overrides the source definition for this deploy. dryRun validates schema/DDL only and does not run handlers — call subgraphs_test first and deploy only when it returns ok: true with written >= 1.",
 		{
 			code: z
 				.string()

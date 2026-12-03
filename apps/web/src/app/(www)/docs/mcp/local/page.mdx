@@ -1,6 +1,6 @@
 # Local Server
 
-The `@secondlayer/mcp` package runs the server over stdio, with every tool.
+The `@secondlayer/mcp` package runs the server over stdio, with all 20 tools.
 
 ```json .mcp.json
 {
@@ -32,10 +32,10 @@ On your box, set these instead of the key ([Self-host](/docs/self-host#use-these
 
 The same package's `secondlayer-mcp-http` command serves it over HTTP behind your own URL, with sessions and an optional `SECONDLAYER_MCP_SECRET` bearer.
 
-The local server runs every tool, including deploys and webhook writes: [Sign-in and Permissions](/docs/mcp/permissions) says what each key allows.
+The local server runs every tool, including subgraph deploys: [Sign-in and Permissions](/docs/mcp/permissions) says what each key allows.
 
 export const agent = `
-- Install: 'bunx @secondlayer/mcp' (or npx -y) with SECONDLAYER_API_URL and INSTANCE_TOKEN for the instance. For hosted archive and credits tools also set SECONDLAYER_API_KEY.
+- Install: 'bunx @secondlayer/mcp' (or npx -y) with SECONDLAYER_API_URL and INSTANCE_TOKEN for the instance. For hosted account tools also set SECONDLAYER_API_KEY.
 - 'secondlayer-mcp-http' serves the same tools over HTTP; set SECONDLAYER_MCP_SECRET or authentication is disabled.
 `;
 

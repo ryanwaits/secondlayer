@@ -90,6 +90,12 @@ const ACCOUNT_PATHS = [
 	"/api/auth/logout",
 ];
 
+export const OAUTH_READABLE_PATHS = new Set([
+	"/api/accounts/me",
+	"/api/billing/status",
+	"/api/billing/usage",
+]);
+
 const PUBLIC_EXPOSE_HEADERS = [
 	"X-RateLimit-Limit",
 	"X-RateLimit-Remaining",
@@ -181,14 +187,14 @@ export function createApiApp(mode: InstanceMode): Hono {
 		c.json({ error: "Not Found", code: "NOT_FOUND", path: c.req.path }, 404),
 	);
 
-	// The hosted MCP's `account_whoami` reads `/api/accounts/me` with the
-	// app's OAuth token; no other account route takes one.
+	// The hosted MCP's `account_whoami` and `billing_status` read these
+	// routes with the app's OAuth token; no other account route takes one.
 	const resourceAuth: MiddlewareHandler =
 		mode === "oss"
 			? instanceTokenAuth()
 			: requireAuth({
 					oauth: (c) =>
-						c.req.method === "GET" && c.req.path === "/api/accounts/me",
+						c.req.method === "GET" && OAUTH_READABLE_PATHS.has(c.req.path),
 				});
 
 	if (mode === "platform") {

@@ -46,7 +46,7 @@ export function registerContractTools(
 	defineTool<{ contractId: string }>(
 		server,
 		"contracts_get_abi",
-		"Fetch a single deployed contract's ABI from the registry (prod-safe). Returns the contract's metadata + full ABI (functions, maps, variables, fungible/non-fungible tokens). Returns not_found if the contract isn't in the registry. Use it to inspect a contract before subgraphs_scaffold.",
+		"Fetch a single deployed contract's ABI from the registry (prod-safe). Returns the contract's metadata + full ABI (functions, maps, variables, fungible/non-fungible tokens). Returns not_found if the contract isn't in the registry. Use it to inspect a contract before writing a subgraph.",
 		{
 			contractId: contractIdSchema.describe(
 				"Fully qualified contract id (e.g. SP….amm-pool-v2-01)",

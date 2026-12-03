@@ -1,11 +1,13 @@
 # Sign-in and Permissions
 
-An agent reads with browser sign-in or a key, and writes only on the local server.
+An agent reads with browser sign-in or a key, and deploys subgraphs only on the local server.
 
 | Surface | Reads | Writes |
 | --- | --- | --- |
-| Index, Streams, Contracts, Scaffold | Hosted: `SECONDLAYER_API_KEY`. Self-host: open on loopback | — |
-| Subgraphs, Webhooks | Hosted: `SECONDLAYER_API_KEY`. Self-host: open on loopback | Hosted: `SECONDLAYER_API_KEY`. Self-host: `INSTANCE_TOKEN` |
+| Index, Streams, Contracts | Hosted: `SECONDLAYER_API_KEY`. Self-host: open on loopback | — |
+| Proofs | Free, no key | — |
+| Account (`account_whoami`, `billing_status`) | Hosted: sign-in or `SECONDLAYER_API_KEY` | — |
+| Subgraphs, Webhooks | Hosted: `SECONDLAYER_API_KEY`. Self-host: open on loopback | `subgraphs_deploy` only. Hosted: `SECONDLAYER_API_KEY`. Self-host: `INSTANCE_TOKEN` |
 
 A token sent on a loopback read that did not need it is ignored, never rejected.
 
@@ -13,11 +15,10 @@ A token sent on a loopback read that did not need it is ignored, never rejected.
 
 - An app can't make, rotate or revoke keys.
 - Revoke an app under Apps on [/account/keys](/account/keys).
-- `webhooks_create` returns its signing secret exactly once: forward it to the user.
 
 export const agent = `
-- subgraphs_deploy: run with dryRun first to preview the DDL. webhooks_create returns a one-time signingSecret; capture it and hand it to the person.
-- Webhook and subgraph tools: list, get, query, deploy, create, update, pause, resume, rotate-secret, deliveries, dead, requeue, replay.
+- subgraphs_deploy: run subgraphs_test first, then dryRun to preview the DDL.
+- Subgraph tools: list, status, query, test, deploy. Webhook tools: list, deliveries. Webhook writes are CLI --json.
 - An app signed in over OAuth cannot create, rotate or revoke keys.
 `;
 

@@ -300,65 +300,27 @@ describe("filters ↔ subgraphs SubgraphFilter validator", () => {
 // channel exposing golden-path tools only; the periphery lives behind REST /v1
 // + OpenAPI). Adding or removing a tool must update this list deliberately.
 const GOLDEN_PATH_TOOLS = [
-	// index reads
 	"batch_query",
-	"codegen_index_schema",
-	"index_blocks",
-	"index_contract_calls",
-	"index_discover",
+	"contracts_find",
+	"contracts_get_abi",
 	"index_events",
-	"index_ft_transfers",
-	"index_nft_transfers",
 	"index_print_schema",
-	"index_rune",
 	"index_rune_activity",
 	"index_rune_balances",
 	"index_runes",
 	"index_state_writes",
-	"index_transactions",
-	// contracts
-	"contracts_find",
-	"contracts_get_abi",
-	// streams
-	"streams_dumps",
+	"proofs_verify_block",
 	"streams_tip",
-	// subgraphs lifecycle
-	"subgraphs_backfill",
-	"subgraphs_delete",
 	"subgraphs_deploy",
-	"subgraphs_gaps",
-	"subgraphs_status",
 	"subgraphs_list",
-	"subgraphs_operations",
 	"subgraphs_query",
-	"subgraphs_reindex",
-	"subgraphs_scaffold",
-	"subgraphs_spec",
-	"subgraphs_stop",
+	"subgraphs_status",
 	"subgraphs_test",
-	// webhooks
-	"webhooks_create",
-	"webhooks_dead",
 	"webhooks_deliveries",
-	"webhooks_delete",
-	"webhooks_get",
 	"webhooks_list",
-	"webhooks_pause",
-	"webhooks_replay",
-	"webhooks_requeue",
-	"webhooks_resume",
-	"webhooks_rotate_secret",
-	"webhooks_test",
-	"webhooks_update",
-	// instance / archive bootstrap
-	"archive_bootstrap",
-	"archive_latest",
-	"archive_quote",
-	"archive_repair",
-	"archive_verify",
-	"credits_balance",
-	"instance_status",
 ];
+
+const MAX_TOOLS = 20;
 
 describe("capabilities ↔ tool registry", () => {
 	// Guards against CAPABILITIES drifting behind the tool surface: every tool
@@ -371,6 +333,10 @@ describe("capabilities ↔ tool registry", () => {
 		const listed = buildCapabilities().products.join(" ");
 		const missing = names.filter((n) => !listed.includes(n));
 		expect(missing).toEqual([]);
+	});
+
+	it("keeps the tool list under the ceiling", () => {
+		expect(getRegisteredToolNames().length).toBeLessThanOrEqual(MAX_TOOLS);
 	});
 
 	it("registers exactly the golden-path tool set", () => {

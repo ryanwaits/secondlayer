@@ -73,9 +73,8 @@ describe("createServer account tools", () => {
 	it("omits account tools on the default loopback base", async () => {
 		const names = await createServerToolNames({});
 		expect(names).not.toContain("account_whoami");
-		expect(names).not.toContain("account_create_key");
-		expect(names).not.toContain("account_list_keys");
-		expect(names).not.toContain("account_rotate_key");
+		expect(names).not.toContain("billing_status");
+		expect(names).toContain("proofs_verify_block");
 	});
 
 	it("registers account tools when pointed at the hosted archive", async () => {
@@ -83,8 +82,18 @@ describe("createServer account tools", () => {
 			SECONDLAYER_API_URL: "https://api.secondlayer.tools",
 		});
 		expect(names).toContain("account_whoami");
-		expect(names).toContain("account_create_key");
-		expect(names).toContain("account_list_keys");
-		expect(names).toContain("account_rotate_key");
+		expect(names).toContain("billing_status");
+		expect(names).not.toContain("account_create_key");
+		expect(names).not.toContain("account_list_keys");
+		expect(names).not.toContain("account_rotate_key");
+	});
+});
+
+describe("createServer tool ceiling", () => {
+	it("stays at 20 tools or fewer on the hosted archive", async () => {
+		const names = await createServerToolNames({
+			SECONDLAYER_API_URL: "https://api.secondlayer.tools",
+		});
+		expect(names.length).toBeLessThanOrEqual(20);
 	});
 });

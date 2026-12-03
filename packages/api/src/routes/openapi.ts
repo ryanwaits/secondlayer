@@ -958,7 +958,7 @@ function platformConnectedAppsPaths(): Record<string, unknown> {
 				summary: "Hosted MCP endpoint",
 				"x-nav-title": "Hosted MCP",
 				description:
-					"Model Context Protocol over Streamable HTTP, stateless: send one JSON-RPC message per POST and read a JSON reply, with no session header. The bearer is an OAuth access token from the browser sign-in (`oat-sl_*`) or an account key (`sk-sl_*`). Without one, the 401 carries `WWW-Authenticate` naming `/.well-known/oauth-protected-resource/mcp`, which MCP clients use to start the sign-in. Tool calls read Index and Streams and are metered like any read. Body up to 1 MB.",
+					"Model Context Protocol over Streamable HTTP, stateless: send one JSON-RPC message per POST and read a JSON reply, with no session header. The bearer is an OAuth access token from the browser sign-in (`oat-sl_*`) or an account key (`sk-sl_*`). Without one, the 401 carries `WWW-Authenticate` naming `/.well-known/oauth-protected-resource/mcp`, which MCP clients use to start the sign-in. Tool calls read Index, Streams and proofs, plus the account's identity and credits, and are metered like any read. Body up to 1 MB.",
 				security: WRITE_SECURITY,
 				requestBody: jsonBody({
 					type: "object",

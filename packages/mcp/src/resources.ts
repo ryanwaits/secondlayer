@@ -59,18 +59,13 @@ export const COLUMN_TYPES: Array<Record<string, unknown>> = [
 ];
 
 const PRODUCT_BLURBS: Record<string, string> = {
-	index: "decoded events, transfers, contract calls, blocks, transactions",
-	streams:
-		"raw chain event firehose — cursor-paginated reads, tip/canonical/reorg checks, bulk parquet dumps",
+	index: "decoded events, state writes, print schemas, Runes",
+	streams: "raw chain tip",
 	contracts: "trait-based contract discovery and ABIs",
-	subgraphs: "author/scaffold/deploy/query custom indexes",
-	webhooks:
-		"a signed POST to a URL you run, on subgraph rows or raw chain events",
-	account: "identity and self-provisioned API keys",
-	codegen: "ORM schemas for the tables you read",
-	instance: "decoder health and empty-index diagnosis",
-	archive: "signed archive verify, bootstrap/repair, quote, latest pointer",
-	credits: "archive credits balance at api.secondlayer.tools",
+	subgraphs: "deploy, test and query custom indexes",
+	webhooks: "list webhooks and read their delivery attempts",
+	proofs: "state writes and proof routes for a block",
+	account: "identity and credits",
 };
 
 const PRODUCT_ORDER = [
@@ -79,11 +74,8 @@ const PRODUCT_ORDER = [
 	"contracts",
 	"subgraphs",
 	"webhooks",
+	"proofs",
 	"account",
-	"codegen",
-	"instance",
-	"archive",
-	"credits",
 ];
 
 /**
@@ -115,7 +107,7 @@ export function buildCapabilities(server?: McpServer) {
 	return {
 		products,
 		discoverFirst:
-			"Call index_discover / contracts_find to learn what exists (and which filters each surface accepts) before querying.",
+			"Call contracts_find / index_print_schema to learn what exists (and which filters each surface accepts) before querying.",
 	};
 }
 
@@ -258,7 +250,7 @@ export function registerResources(
 		"secondlayer://traits",
 		{
 			description:
-				"SIP trait standards the platform can classify and scaffold against — the valid values for contracts_find `trait` and subgraph scaffold `--trait`.",
+				"SIP trait standards the platform can classify and scaffold against — the valid values for contracts_find `trait`.",
 		},
 		async () => ({
 			contents: [
@@ -286,7 +278,7 @@ export function registerResources(
 			"secondlayer://chain-triggers",
 			{
 				description:
-					"Chain-webhook trigger types and the filter fields each accepts (for webhooks_create triggers).",
+					"Chain-webhook trigger types and the filter fields each accepts.",
 			},
 			async () => ({
 				contents: [

@@ -27,7 +27,7 @@ Any client that speaks Streamable HTTP connects with the URL alone.
 
 export const agent = `
 - Remote URL: https://api.secondlayer.tools/mcp (Streamable HTTP, type 'http'). OAuth by default; a client without OAuth sends 'Authorization: Bearer sk-sl_*'.
-- The hosted server has read tools only. Deploys and webhook management need the stdio server (/docs/mcp/local).
+- The hosted server has 13 read-only tools (Index, Streams tip, Contracts, Proofs, account_whoami, billing_status). Subgraph deploys need the stdio server (/docs/mcp/local); webhook management is the CLI with --json.
 `;
 
 export const metadata = {

@@ -39,14 +39,3 @@ export const contractIdSchema: z.ZodString = z
 		"expected a Stacks contract id (e.g. SP….contract-name)",
 	)
 	.describe("Contract id");
-
-/** Bitcoin Rune id (`<block>:<tx>`) or name with optional `•`/`.` spacers. */
-export const runeIdSchema: z.ZodString = z
-	.string()
-	.min(1)
-	.max(128)
-	.regex(
-		/^(?:\d+:\d+|[A-Za-z]+(?:[•.][A-Za-z]+)*)$/,
-		"expected a Rune id (840000:3) or name (DOG•GO•TO•THE•MOON)",
-	)
-	.describe("Rune id or name");

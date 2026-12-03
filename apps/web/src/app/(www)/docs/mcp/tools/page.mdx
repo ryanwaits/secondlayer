@@ -8,11 +8,11 @@ Read `secondlayer://context` first, then any other resource you need, before cal
 
 <McpResources />
 
-For Index, call `index_discover` first to learn every event type, its columns, and the filters it accepts.
+For Index, call `contracts_find` and `index_print_schema` first to learn what a contract emits.
 
 ## Every Tool
 
-Reads are cursor-paginated. Writes that kick off work (reindex, backfill, replay, deploy) return an `operationId` to poll. Account tools register only when `SECONDLAYER_API_URL` is the hosted API.
+Reads are cursor-paginated. The server stays at 20 tools or fewer; create, update, replay and other admin verbs are `secondlayer <noun> ... --json` in the CLI. Account tools register only when `SECONDLAYER_API_URL` is the hosted API.
 
 <McpTools />
 
@@ -21,7 +21,7 @@ Reads are cursor-paginated. Writes that kick off work (reindex, backfill, replay
 - The underlying endpoints: [API reference](/docs/api-reference).
 
 export const agent = `
-- Read tools: index_discover to learn event types and filters, then index_events (or index_ft_transfers, index_contract_calls); cursor-paginate.
+- Read tools: contracts_find and index_print_schema to learn what exists, then index_events (every event type, including transfers); cursor-paginate.
 - Read 'secondlayer://context' first (instance state, chain tips, capabilities), plus 'secondlayer://filters' and 'secondlayer://chain-triggers'.
 - Tools marked Local only are not on the hosted server.
 `;
