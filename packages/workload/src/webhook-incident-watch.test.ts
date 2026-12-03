@@ -24,6 +24,7 @@ function makeTenant(accountId: string): TenantRow {
 		stop_reason: null,
 		started_at: new Date(NOW),
 		has_subgraphs: false,
+		memory_profile: "standard",
 		last_storage_sample_day: null,
 		last_backup_at: null,
 	};

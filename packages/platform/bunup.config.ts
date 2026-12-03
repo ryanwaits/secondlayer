@@ -19,6 +19,7 @@ const config: DefineConfigItem = defineConfig({
 		"src/db/queries/oauth.ts",
 		"src/billing/prices.ts",
 		"src/billing/meter.ts",
+		"src/billing/account-tiers.ts",
 		"src/billing/runway.ts",
 		"src/schemas/accounts.ts",
 	],

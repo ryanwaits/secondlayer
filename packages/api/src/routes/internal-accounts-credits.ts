@@ -1,4 +1,8 @@
-import { getCreditsStatus } from "@secondlayer/platform/db/queries/account-credits";
+import { accountTierLimits } from "@secondlayer/platform/billing/account-tiers";
+import {
+	getCreditsStatus,
+	refillStackGraceUntil,
+} from "@secondlayer/platform/db/queries/account-credits";
 import { getDb } from "@secondlayer/shared/db";
 import {
 	AuthenticationError,
@@ -54,8 +58,31 @@ app.post("/", async (c) => {
 
 	const db = getDb();
 	const ids = accountIds as string[];
+	const tiers = new Map(
+		(
+			await db
+				.selectFrom("accounts")
+				.select(["id", "account_tier"])
+				.where("id", "in", ids)
+				.execute()
+		).map((row) => [row.id, row.account_tier]),
+	);
 	const results = await Promise.all(
-		ids.map(async (id) => [id, await getCreditsStatus(db, id)] as const),
+		ids.map(async (id) => {
+			const status = await getCreditsStatus(db, id);
+			const graceUntil =
+				!status.ok && status.reason === "credits"
+					? await refillStackGraceUntil(db, id)
+					: null;
+			return [
+				id,
+				{
+					...status,
+					memory_profile: accountTierLimits(tiers.get(id)).stackMemory,
+					...(graceUntil ? { grace_until: graceUntil.toISOString() } : {}),
+				},
+			] as const;
+		}),
 	);
 
 	return c.json(Object.fromEntries(results));

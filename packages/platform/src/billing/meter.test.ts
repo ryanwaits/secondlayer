@@ -17,13 +17,13 @@ import { upsertCaps } from "../db/queries/account-spend-caps.ts";
 import { usageForMonth } from "../db/queries/usage-ledger.ts";
 import { grantCredits, meter } from "./meter.ts";
 import {
-	COMMIT_TIER_MONTHLY_USD_MICROS,
 	CREDIT_USD_MICROS_PER_ROW,
 	CREDIT_USD_MICROS_PER_ROW_VOLUME,
 	MONTHLY_ALLOWANCE,
 	PRICES,
 	RETIRED_METER_UNITS,
 	ROWS_DELIVERED_MONTHLY_ALLOWANCE,
+	ROWS_VOLUME_BREAK_BILLABLE_ROWS,
 } from "./prices.ts";
 
 const HAS_DB = !!process.env.DATABASE_URL;
@@ -103,33 +103,53 @@ describe.skipIf(!HAS_DB)("meter — rows.delivered characterization", () => {
 		expect(await getMonthlyCreditsSpend(db, accountId)).toBe(expectedCost);
 	});
 
-	test("volume rate applies once this month's spend reaches the commit tier", async () => {
-		// Enough balance to cover 25M billable rows at the base rate ($125).
-		await creditCredits(db, accountId, 200_000_000n);
-		// Pre-seed the ledger past the commit threshold entirely via the
-		// allowance-exhausting path so getMonthlyCreditsSpend reads the tier.
-		const now = new Date();
-		await meter(db, {
-			accountId,
-			unit: "rows.delivered",
-			quantity: ROWS_DELIVERED_MONTHLY_ALLOWANCE + 25_000_000, // forces spend well past $50
-			source: "test",
-			idempotencyKey: randomUUID(),
-			occurredAt: now,
-		});
-		const spentSoFar = await getMonthlyCreditsSpend(db, accountId);
-		expect(spentSoFar).toBeGreaterThanOrEqual(COMMIT_TIER_MONTHLY_USD_MICROS);
-
+	async function rowsCost(
+		billedBefore: number,
+		quantity: number,
+		now = new Date(),
+	): Promise<bigint> {
+		await creditCredits(db, accountId, 1_000_000_000n);
+		if (billedBefore > 0) {
+			await meter(db, {
+				accountId,
+				unit: "rows.delivered",
+				quantity: ROWS_DELIVERED_MONTHLY_ALLOWANCE + billedBefore,
+				source: "test",
+				idempotencyKey: randomUUID(),
+				occurredAt: now,
+			});
+		}
 		const result = await meter(db, {
 			accountId,
 			unit: "rows.delivered",
-			quantity: 10,
+			quantity,
 			source: "test",
 			idempotencyKey: randomUUID(),
 			occurredAt: now,
 		});
-		const expectedCost = 10n * CREDIT_USD_MICROS_PER_ROW_VOLUME;
-		expect(result.usdMicros).toBe(expectedCost);
+		return result.usdMicros;
+	}
+
+	test("the volume break is $250 of row spend: 50M billable rows", () => {
+		expect(ROWS_VOLUME_BREAK_BILLABLE_ROWS).toBe(50_000_000);
+	});
+
+	test("at $249.99 of row spend the next row still bills at the base rate", async () => {
+		const at24999 = ROWS_VOLUME_BREAK_BILLABLE_ROWS - 2_000;
+		expect(BigInt(at24999) * CREDIT_USD_MICROS_PER_ROW).toBe(249_990_000n);
+		expect(await rowsCost(at24999, 10)).toBe(10n * CREDIT_USD_MICROS_PER_ROW);
+	});
+
+	test("at $250 of row spend the next row bills at the volume rate", async () => {
+		expect(await rowsCost(ROWS_VOLUME_BREAK_BILLABLE_ROWS, 10)).toBe(
+			10n * CREDIT_USD_MICROS_PER_ROW_VOLUME,
+		);
+	});
+
+	test("a charge that crosses the break splits at the break", async () => {
+		expect(await rowsCost(ROWS_VOLUME_BREAK_BILLABLE_ROWS - 4, 10)).toBe(
+			4n * CREDIT_USD_MICROS_PER_ROW + 6n * CREDIT_USD_MICROS_PER_ROW_VOLUME,
+		);
 	});
 
 	test("allowance boundary: row 1,000,000 free, 1,000,001st charged", async () => {
@@ -654,26 +674,33 @@ describe.skipIf(!HAS_DB)("meter — subgraph reads", () => {
 		expect(rows.viaAllowance).toBe(true);
 	});
 
-	test("subgraph reads stay at 10 µ$ after $50 of monthly spend", async () => {
-		await creditCredits(db, accountId, 200_000_000n);
-		const now = new Date();
-		await meter(
+	test("subgraph reads stay at 10 µ$ past the row volume break", async () => {
+		await creditCredits(db, accountId, 1_000_000_000n);
+		await meter(db, {
+			accountId,
+			unit: "rows.delivered",
+			quantity:
+				ROWS_DELIVERED_MONTHLY_ALLOWANCE + ROWS_VOLUME_BREAK_BILLABLE_ROWS,
+			source: "test",
+			idempotencyKey: randomUUID(),
+			occurredAt: new Date(),
+		});
+		const result = await meter(
 			db,
-			readInput(accountId, SUBGRAPH_READ_ALLOWANCE + 5_000_000, now),
+			readInput(accountId, SUBGRAPH_READ_ALLOWANCE + 1000, new Date()),
 		);
-		expect(await getMonthlyCreditsSpend(db, accountId)).toBeGreaterThanOrEqual(
-			COMMIT_TIER_MONTHLY_USD_MICROS,
-		);
-		const result = await meter(db, readInput(accountId, 1000, now));
 		expect(result.usdMicros).toBe(10_000n);
 	});
 
-	test("subgraph read spend counts toward the $50 that drops rows to $2", async () => {
-		await creditCredits(db, accountId, 200_000_000n);
+	test("other meters' spend does not move rows to the volume rate", async () => {
+		await creditCredits(db, accountId, 1_000_000_000n);
 		const now = new Date();
 		await meter(
 			db,
-			readInput(accountId, SUBGRAPH_READ_ALLOWANCE + 5_000_000, now),
+			readInput(accountId, SUBGRAPH_READ_ALLOWANCE + 30_000_000, now),
+		);
+		expect(await getMonthlyCreditsSpend(db, accountId)).toBeGreaterThanOrEqual(
+			250_000_000n,
 		);
 		const rows = await meter(db, {
 			accountId,
@@ -683,7 +710,7 @@ describe.skipIf(!HAS_DB)("meter — subgraph reads", () => {
 			idempotencyKey: randomUUID(),
 			occurredAt: now,
 		});
-		expect(rows.usdMicros).toBe(10n * CREDIT_USD_MICROS_PER_ROW_VOLUME);
+		expect(rows.usdMicros).toBe(10n * CREDIT_USD_MICROS_PER_ROW);
 	});
 
 	test("a subgraph read charge on a short balance drains it to zero", async () => {

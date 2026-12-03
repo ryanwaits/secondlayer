@@ -60,7 +60,11 @@ export const CREDIT_USD_MICROS_PER_ROW: bigint = PRICES["rows.delivered"];
 
 export const CREDIT_USD_MICROS_PER_ROW_VOLUME = 2n;
 
-export const COMMIT_TIER_MONTHLY_USD_MICROS = 50_000_000n;
+export const ROWS_VOLUME_BREAK_USD_MICROS = 250_000_000n;
+
+export const ROWS_VOLUME_BREAK_BILLABLE_ROWS = Number(
+	ROWS_VOLUME_BREAK_USD_MICROS / CREDIT_USD_MICROS_PER_ROW,
+);
 
 export const MONTHLY_ALLOWANCE: Partial<Record<MeterUnit, number>> = {
 	"rows.delivered": 1_000_000,

@@ -377,6 +377,19 @@ export interface InstancesTable {
 	created_at: Generated<Date>;
 }
 
+/** Mirrored by the CHECK on `accounts.account_tier`. Set by ops only, by hand:
+ *  `UPDATE accounts SET account_tier = 'production' WHERE id = '<uuid>';`.
+ *  `production` lifts gateway reads to 3,000/min, Streams to 25 connections
+ *  and the hosted stack to the `large` memory profile; `production_xl` also
+ *  takes the `xl` memory profile. The stack takes a new memory profile at its
+ *  next start or rolling upgrade. */
+export const ACCOUNT_TIERS = [
+	"standard",
+	"production",
+	"production_xl",
+] as const;
+export type AccountTier = (typeof ACCOUNT_TIERS)[number];
+
 export interface AccountsTable {
 	id: Generated<string>;
 	/** NULL for unclaimed ghost accounts (anonymous self-serve keys). */
@@ -394,6 +407,7 @@ export interface AccountsTable {
 	stripe_customer_id: string | null;
 	/** Opt-out toggle for the subgraph reindex-completion email. Defaults true. */
 	notify_reindex_complete: Generated<boolean>;
+	account_tier: Generated<AccountTier>;
 	created_at: Generated<Date>;
 }
 

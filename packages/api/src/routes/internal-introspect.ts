@@ -99,7 +99,7 @@ app.post("/", async (c) => {
 	// stack, same as the ghost write-guard in requireAuth().
 	const owner = await db
 		.selectFrom("accounts")
-		.select("ghost")
+		.select(["ghost", "account_tier"])
 		.where("id", "=", accountId)
 		.executeTakeFirst();
 	if (owner?.ghost) {
@@ -125,6 +125,7 @@ app.post("/", async (c) => {
 				? "key_cap"
 				: null,
 		scopes,
+		account_tier: owner?.account_tier ?? "standard",
 	});
 });
 

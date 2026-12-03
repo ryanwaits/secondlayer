@@ -292,7 +292,7 @@ export default async function StreamsPage() {
 							{
 								label: "Volume meter",
 								value: "$5 / 1M rows",
-								body: "Rows delivered, dropping to $2 per 1M past $50 of monthly spend. The first 1M each month are free. Filters cut the bill along with the output.",
+								body: "Rows delivered, dropping to $2 per 1M past $250 of rows in a month. The first 1M each month are free. Filters cut the bill along with the output.",
 							},
 						]}
 					/>

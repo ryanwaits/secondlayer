@@ -23,6 +23,11 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import {
+	STACK_MEMORY_LIMITS,
+	type StackMemoryProfile,
+	isStackMemoryProfile,
+} from "@secondlayer/platform/billing/account-tiers";
 import { logger } from "@secondlayer/shared";
 import { generateEd25519KeyPair } from "@secondlayer/shared/crypto/ed25519";
 import type postgres from "postgres";
@@ -37,6 +42,7 @@ import {
 	listPollableTenants,
 	listProvisioningTenants,
 	setTenantImageSha,
+	setTenantMemoryProfile,
 	setTenantTemplateSha,
 	transitionTenant,
 } from "./control-db.ts";
@@ -181,6 +187,8 @@ export const spawnCompose: RunCompose = async (args, env) => {
 export interface CreditsStatus {
 	ok: boolean;
 	reason: Exclude<StopReason, "idle"> | null;
+	graceUntil?: Date;
+	memoryProfile?: StackMemoryProfile;
 }
 
 export type CheckCreditsOk = (
@@ -194,10 +202,39 @@ function parseCreditsStatus(value: unknown): CreditsStatus {
 	if (typeof value === "boolean") {
 		return { ok: value, reason: value ? null : "credits" };
 	}
-	const entry = value as { ok?: unknown; reason?: unknown } | null;
+	const entry = value as {
+		ok?: unknown;
+		reason?: unknown;
+		grace_until?: unknown;
+		memory_profile?: unknown;
+	} | null;
 	const ok = entry?.ok === true;
-	if (ok) return { ok, reason: null };
-	return { ok, reason: entry?.reason === "cap" ? "cap" : "credits" };
+	const memoryProfile = isStackMemoryProfile(entry?.memory_profile)
+		? { memoryProfile: entry.memory_profile }
+		: {};
+	if (ok) return { ok, reason: null, ...memoryProfile };
+	const reason = entry?.reason === "cap" ? "cap" : "credits";
+	const graceUntil =
+		reason === "credits" && typeof entry?.grace_until === "string"
+			? new Date(entry.grace_until)
+			: null;
+	return {
+		ok,
+		reason,
+		...memoryProfile,
+		...(graceUntil && !Number.isNaN(graceUntil.getTime())
+			? { graceUntil }
+			: {}),
+	};
+}
+
+export function inRefillGrace(status: CreditsStatus, now: number): boolean {
+	return (
+		!status.ok &&
+		status.reason === "credits" &&
+		status.graceUntil !== undefined &&
+		status.graceUntil.getTime() > now
+	);
 }
 
 /** Real implementation: `POST /internal/accounts/credits`. Chunks at
@@ -418,15 +455,26 @@ export function tenantServices(hasSubgraphs: boolean): string[] {
 	return hasSubgraphs ? [...services, "subgraph-processor"] : services;
 }
 
+export type ComposeStack = Pick<TenantRow, "has_subgraphs" | "memory_profile">;
+
+export const NEW_STACK: ComposeStack = {
+	has_subgraphs: false,
+	memory_profile: "standard",
+};
+
 export function composeEnv(
 	imageTag: string,
-	hasSubgraphs: boolean,
+	stack: ComposeStack,
 	base: Record<string, string> = {},
 ): Record<string, string> {
+	const memory =
+		STACK_MEMORY_LIMITS[stack.memory_profile] ?? STACK_MEMORY_LIMITS.standard;
 	return {
 		...base,
 		WORKLOAD_IMAGE_TAG: imageTag,
-		...(hasSubgraphs ? { COMPOSE_PROFILES: "subgraphs" } : {}),
+		TENANT_PG_MEM: memory.postgres,
+		TENANT_APP_MEM: memory.app,
+		...(stack.has_subgraphs ? { COMPOSE_PROFILES: "subgraphs" } : {}),
 	};
 }
 
@@ -734,7 +782,7 @@ async function provisionStack(
 			],
 			// A new tenant has no subgraphs yet: no processor until the first
 			// deploy (`processor-watch.ts` reconcile).
-			composeEnv(targetSha, false, env),
+			composeEnv(targetSha, NEW_STACK, env),
 		);
 		if (result.code !== 0) {
 			logger.error("workload.provisioner.up_failed", {
@@ -995,7 +1043,7 @@ async function stopOnce(
 				"stop",
 				...tenantServices(row.has_subgraphs),
 			],
-			composeEnv(workloadImageTag, row.has_subgraphs),
+			composeEnv(workloadImageTag, row),
 		);
 		if (result.code !== 0) {
 			throw new Error(
@@ -1080,7 +1128,7 @@ async function startOnce(
 			"-d",
 			"--wait",
 		],
-		composeEnv(imageSha, current.has_subgraphs),
+		composeEnv(imageSha, current),
 	);
 	if (result.code !== 0) {
 		throw new Error(
@@ -1164,7 +1212,7 @@ async function destroyOnce(
 				"down",
 				"-v",
 			],
-			composeEnv(workloadImageTag, row?.has_subgraphs ?? false),
+			composeEnv(workloadImageTag, row ?? NEW_STACK),
 		);
 		if (result.code !== 0) {
 			throw new Error(
@@ -1195,6 +1243,7 @@ export const IDLE_GRACE_MS = 15 * 60 * 1000;
  * | state   | account                | action            |
  * |---------|------------------------|-------------------|
  * | running | not ok (credits / cap) | `stop(reason)`    |
+ * | running | out of credits, auto-refill retrying, inside `grace_until` | none |
  * | running | ok, 0 active webhooks and 0 subgraphs, up ≥ `IDLE_GRACE_MS` | `stop("idle")` |
  * | stopped | ok, reason not `idle`  | `start()`         |
  *
@@ -1215,6 +1264,16 @@ export async function pollCredits(cfg: ProvisionerConfig): Promise<void> {
 			reason: "credits",
 		};
 		try {
+			if (status.memoryProfile) {
+				await setTenantMemoryProfile(
+					cfg.db,
+					tenant.account_id,
+					status.memoryProfile,
+				);
+			}
+			if (tenant.state === "running" && inRefillGrace(status, Date.now())) {
+				continue;
+			}
 			if (tenant.state === "running" && !status.ok) {
 				await stop(cfg, tenant.account_id, status.reason ?? "credits");
 			} else if (tenant.state === "running") {

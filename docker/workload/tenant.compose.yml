@@ -55,7 +55,7 @@ x-hardening: &hardening
   read_only: true
   tmpfs:
     - /tmp
-  mem_limit: 512m
+  mem_limit: ${TENANT_APP_MEM:-512m}
   cpus: 1
   pids_limit: 128
   security_opt:
@@ -83,7 +83,7 @@ services:
     # 30 connections covers api + webhook-service + subgraph-processor at
     # DATABASE_POOL_MAX=5 each, their LISTEN connections, and migrate.
     command: ["postgres", "-c", "shared_buffers=16MB", "-c", "max_connections=30"]
-    mem_limit: 192m
+    mem_limit: ${TENANT_PG_MEM:-192m}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     # No host port publish: only sibling containers on this tenant's own

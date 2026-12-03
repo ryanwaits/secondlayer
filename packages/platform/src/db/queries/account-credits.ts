@@ -260,6 +260,34 @@ export async function getCreditsStatus(
 	return { ok: state.canRunStack, reason: state.stackBlock };
 }
 
+export const REFILL_STACK_GRACE_MS = 24 * 60 * 60_000;
+
+export async function refillStackGraceUntil(
+	db: Kysely<Database>,
+	accountId: string,
+	now: Date = new Date(),
+): Promise<Date | null> {
+	const row = await db
+		.selectFrom("account_credits")
+		.select([
+			"refill_below_usd_micros",
+			"refill_pack_usd",
+			"refill_last_at",
+			"refill_pending_intent_id",
+			"refill_declined_at",
+		])
+		.where("account_id", "=", accountId)
+		.executeTakeFirst();
+	const retrying =
+		row?.refill_below_usd_micros != null &&
+		row.refill_pack_usd != null &&
+		row.refill_last_at != null &&
+		(row.refill_pending_intent_id != null || row.refill_declined_at != null);
+	if (!retrying || !row?.refill_last_at) return null;
+	const until = new Date(row.refill_last_at.getTime() + REFILL_STACK_GRACE_MS);
+	return until > now ? until : null;
+}
+
 export type CreditRefill = {
 	belowUsdMicros: bigint | null;
 	packUsd: number | null;

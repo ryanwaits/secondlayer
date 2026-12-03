@@ -79,10 +79,14 @@ async function seedKey(opts: {
 	scopes?: string[];
 	monthlyCapCents?: number | null;
 	spentUsdMicros?: bigint;
+	accountTier?: "standard" | "production" | "production_xl";
 }) {
 	const account = await db
 		.insertInto("accounts")
-		.values({ email: `introspect-${crypto.randomUUID()}@test.local` })
+		.values({
+			email: `introspect-${crypto.randomUUID()}@test.local`,
+			account_tier: opts.accountTier ?? "standard",
+		})
 		.returning("id")
 		.executeTakeFirstOrThrow();
 	seededAccountIds.push(account.id);
@@ -157,6 +161,25 @@ describe.skipIf(!HAS_DB)("POST /internal/keys/introspect", () => {
 			(await seedKey({ spentUsdMicros: 50_000_000n })).raw,
 		);
 		expect(body.credits_ok).toBe(true);
+	});
+
+	test("reports the account tier the gateway limits reads by", async () => {
+		expect((await introspect((await seedKey({})).raw)).body).toMatchObject({
+			account_tier: "standard",
+		});
+		expect(
+			(await introspect((await seedKey({ accountTier: "production" })).raw))
+				.body,
+		).toMatchObject({ account_tier: "production" });
+	});
+
+	test("the database refuses an unknown account tier", async () => {
+		await expect(
+			db
+				.insertInto("accounts")
+				.values({ email: "tier@test.local", account_tier: "gold" as never })
+				.execute(),
+		).rejects.toThrow(/accounts_account_tier_check/);
 	});
 
 	test("the database refuses a scope set outside the presets", async () => {

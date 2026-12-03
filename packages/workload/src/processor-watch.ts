@@ -191,7 +191,7 @@ export function realProcessorWatchDeps(
 						join(tenantDir(cfg, tenant.acct8), ".env"),
 						...args,
 					],
-					composeEnv(tag, true),
+					composeEnv(tag, { ...current, has_subgraphs: true }),
 				);
 				if (res.code !== 0) return false;
 			}

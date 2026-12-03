@@ -8,6 +8,7 @@ import {
 } from "bun:test";
 import { getDb } from "@secondlayer/shared/db";
 import {
+	REFILL_STACK_GRACE_MS,
 	accountSpendState,
 	claimRefill,
 	creditCredits,
@@ -17,8 +18,10 @@ import {
 	getCreditsStatus,
 	getMonthlyCreditsSpend,
 	recordCreditsSpend,
+	refillStackGraceUntil,
 	setCreditRefill,
 	setRefillDeclined,
+	setRefillPendingIntent,
 } from "./account-credits.ts";
 import { upsertCaps } from "./account-spend-caps.ts";
 
@@ -332,5 +335,56 @@ describe.skipIf(!HAS_DB)("claimRefill", () => {
 			packUsd: null,
 		});
 		expect(await claimRefill(db, accountId)).toBeNull();
+	});
+});
+
+describe.skipIf(!HAS_DB)("refillStackGraceUntil", () => {
+	const claimedAt = new Date("2026-12-03T12:00:00.000Z");
+
+	async function claimed(): Promise<void> {
+		await setCreditRefill(db, accountId, {
+			belowUsdMicros: 5_000_000n,
+			packUsd: 25,
+		});
+		expect(await claimRefill(db, accountId, claimedAt)).not.toBeNull();
+	}
+
+	test("a declined refill that will retry holds the stack for 24 hours", async () => {
+		await claimed();
+		await setRefillDeclined(db, accountId, claimedAt);
+		const now = new Date(claimedAt.getTime() + 60 * 60_000);
+		expect((await refillStackGraceUntil(db, accountId, now))?.getTime()).toBe(
+			claimedAt.getTime() + REFILL_STACK_GRACE_MS,
+		);
+	});
+
+	test("a refill payment still processing holds the stack", async () => {
+		await claimed();
+		await setRefillPendingIntent(db, accountId, "pi_test");
+		expect(
+			await refillStackGraceUntil(db, accountId, claimedAt),
+		).not.toBeNull();
+	});
+
+	test("the grace ends 24 hours after the attempt", async () => {
+		await claimed();
+		await setRefillDeclined(db, accountId, claimedAt);
+		const later = new Date(claimedAt.getTime() + REFILL_STACK_GRACE_MS + 1);
+		expect(await refillStackGraceUntil(db, accountId, later)).toBeNull();
+	});
+
+	test("no grace when auto-refill is off", async () => {
+		await claimed();
+		await setRefillDeclined(db, accountId, claimedAt);
+		await setCreditRefill(db, accountId, {
+			belowUsdMicros: null,
+			packUsd: null,
+		});
+		expect(await refillStackGraceUntil(db, accountId, claimedAt)).toBeNull();
+	});
+
+	test("no grace when no refill is retrying", async () => {
+		await claimed();
+		expect(await refillStackGraceUntil(db, accountId, claimedAt)).toBeNull();
 	});
 });

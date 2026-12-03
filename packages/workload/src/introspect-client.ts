@@ -6,6 +6,7 @@
  * every retry.
  */
 
+import { accountTierLimits } from "@secondlayer/platform/billing/account-tiers";
 import type { FetchLike } from "./fetch-like.ts";
 
 export type IntrospectResult =
@@ -20,6 +21,7 @@ export type IntrospectResult =
 			meterReads: boolean;
 			creditsStopReason: "credits" | "cap" | "key_cap" | null;
 			canWrite: boolean;
+			readsPerMin: number;
 	  }
 	| { ok: false; docsKey?: true };
 
@@ -159,6 +161,7 @@ export class IntrospectClient {
 			meter_reads?: boolean;
 			credits_stop_reason?: string | null;
 			scopes?: unknown;
+			account_tier?: string;
 		} | null;
 		if (!body?.account_id || typeof body.credits_ok !== "boolean") {
 			return { ok: false };
@@ -181,6 +184,7 @@ export class IntrospectClient {
 					? body.credits_stop_reason
 					: null,
 			canWrite: !Array.isArray(body.scopes) || body.scopes.includes("write"),
+			readsPerMin: accountTierLimits(body.account_tier).gatewayReadsPerMin,
 		};
 	}
 }

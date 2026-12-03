@@ -20,12 +20,12 @@ import {
 	FREE_SUBGRAPH_READS_PER_MONTH,
 	HOURS_PER_MONTH,
 	MEMORY_USD_PER_GB_HOUR,
+	ROWS_VOLUME_BREAK_USD,
 	ROW_USD_PER_M,
 	ROW_USD_PER_M_VOLUME,
 	STACK_FLOOR_USD_PER_MONTH,
 	STORAGE_USD_PER_GB_MONTH,
 	SUBGRAPH_READ_USD_PER_M,
-	VOLUME_TIER_MONTHLY_USD,
 	WEBHOOK_USD_PER_M,
 	estimateMonth,
 	usd,
@@ -72,6 +72,17 @@ const PRICING_JSON_LD = {
 		},
 		{
 			"@type": "Offer",
+			name: `Stacks rows past ${usd(ROWS_VOLUME_BREAK_USD)} of rows in a month, per 1M rows`,
+			price: String(ROW_USD_PER_M_VOLUME),
+			priceCurrency: "USD",
+			eligibleQuantity: {
+				"@type": "QuantitativeValue",
+				value: 1_000_000,
+				unitText: "rows",
+			},
+		},
+		{
+			"@type": "Offer",
 			name: "Contract state plan",
 			price: String(CONTRACT_STATE_PLAN_USD_PER_MONTH),
 			priceCurrency: "USD",
@@ -80,6 +91,7 @@ const PRICING_JSON_LD = {
 };
 
 const FREE_ROWS_LABEL = `${FREE_ROWS_PER_MONTH / 1_000_000}M rows`;
+const VOLUME_BREAK_ROWS_LABEL = `${(FREE_ROWS_PER_MONTH + (ROWS_VOLUME_BREAK_USD / ROW_USD_PER_M) * 1_000_000) / 1_000_000}M`;
 const MEMORY_USD_PER_GB_MONTH = Math.round(
 	MEMORY_USD_PER_GB_HOUR * HOURS_PER_MONTH,
 );
@@ -325,8 +337,8 @@ export default function PricingPage() {
 									<td className="price">
 										{usd(ROW_USD_PER_M)} / 1M rows
 										<small>
-											{usd(ROW_USD_PER_M_VOLUME)} / 1M once the month passes{" "}
-											{usd(VOLUME_TIER_MONTHLY_USD)}
+											{usd(ROW_USD_PER_M_VOLUME)} / 1M past{" "}
+											{usd(ROWS_VOLUME_BREAK_USD)} of rows in a month
 										</small>
 									</td>
 									<td className="note">
@@ -501,6 +513,10 @@ export default function PricingPage() {
 							{
 								q: "What counts as a row?",
 								a: "One event or one transaction delivered to you from Index or Streams. A page of 1,000 events is 1,000 rows. Block headers are free and never counted. Filters cut the bill along with the output, so a consumer for one contract pays for that contract's rows only.",
+							},
+							{
+								q: "When do rows get cheaper?",
+								a: `Once your rows cost ${usd(ROWS_VOLUME_BREAK_USD)} in a month, about ${VOLUME_BREAK_ROWS_LABEL} rows, the rest of that month's rows bill at ${usd(ROW_USD_PER_M_VOLUME)} per 1M. Only rows count toward it. Stack, webhook and subgraph read charges don't.`,
 							},
 							{
 								q: "Do reorgs or retries cost me?",

@@ -393,7 +393,7 @@ export default async function IndexPage() {
 							{
 								label: "Volume meter",
 								value: "$5 / 1M rows",
-								body: "Rows delivered, dropping to $2 per 1M past $50 of monthly spend. Filters cut the bill along with the output.",
+								body: "Rows delivered, dropping to $2 per 1M past $250 of rows in a month. Filters cut the bill along with the output.",
 							},
 							{
 								label: "Free every month",
@@ -574,7 +574,7 @@ export default async function IndexPage() {
 							},
 							{
 								q: "How is it billed?",
-								a: "By rows delivered. $5 per 1M, then $2 per 1M past $50 of monthly spend. The first 1M rows each month are free, and so are block headers and verification. No seats, no plans.",
+								a: "By rows delivered. $5 per 1M, then $2 per 1M past $250 of rows in a month. The first 1M rows each month are free, and so are block headers and verification. No seats, no plans.",
 							},
 							{
 								q: "Should I use the index or a subgraph?",

@@ -5,6 +5,10 @@
  * tenant's credentials.
  */
 
+import {
+	STACK_MEMORY_PROFILES,
+	type StackMemoryProfile,
+} from "@secondlayer/platform/billing/account-tiers";
 import { logger } from "@secondlayer/shared";
 import { defineMachine } from "@secondlayer/shared/db/transition";
 import postgres from "postgres";
@@ -81,6 +85,7 @@ export interface TenantRow {
 	 *  subgraph count. Picks the compose profile (`subgraph-processor` runs
 	 *  only when true) and the memory floor (`stackMemoryFloorGb`). */
 	has_subgraphs: boolean;
+	memory_profile: StackMemoryProfile;
 	last_storage_sample_day: Date | null;
 	last_backup_at: Date | null;
 }
@@ -184,6 +189,7 @@ export async function ensureControlSchema(db: postgres.Sql): Promise<void> {
 	// restart never skips a day and never repeats one.
 	await db`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS last_storage_sample_day DATE`;
 	await db`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS last_backup_at TIMESTAMPTZ`;
+	await db`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS memory_profile TEXT NOT NULL DEFAULT 'standard'`;
 	await ensureStateChecks(db);
 	await ensureRangeChecks(db);
 }
@@ -269,6 +275,10 @@ async function ensureStateChecks(db: postgres.Sql): Promise<void> {
 		[
 			"tenants_stopped_has_reason_check",
 			"(state = 'stopped') = (stop_reason IS NOT NULL)",
+		],
+		[
+			"tenants_memory_profile_check",
+			`memory_profile IN (${quoteList(STACK_MEMORY_PROFILES)})`,
 		],
 	];
 	for (const [name, expr] of checks) {
@@ -427,6 +437,19 @@ export async function setTenantTemplateSha(
 	templateSha: string,
 ): Promise<void> {
 	await db`UPDATE tenants SET template_sha = ${templateSha} WHERE account_id = ${accountId}`;
+}
+
+export async function setTenantMemoryProfile(
+	db: postgres.Sql,
+	accountId: string,
+	profile: StackMemoryProfile,
+): Promise<boolean> {
+	const changed = await db`
+		UPDATE tenants SET memory_profile = ${profile}, template_sha = NULL
+		WHERE account_id = ${accountId} AND memory_profile <> ${profile}
+		RETURNING 1
+	`;
+	return changed.length > 0;
 }
 
 export async function setTenantHasSubgraphs(

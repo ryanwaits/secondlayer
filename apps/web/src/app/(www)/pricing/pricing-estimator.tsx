@@ -4,9 +4,9 @@ import { Choice } from "@/components/choice";
 import {
 	HOURS_PER_MONTH,
 	MEMORY_USD_PER_GB_HOUR,
+	ROWS_VOLUME_BREAK_USD,
 	ROW_USD_PER_M_VOLUME,
 	STACK_FLOOR_USD_PER_MONTH,
-	VOLUME_TIER_MONTHLY_USD,
 	estimateMonth,
 	usd,
 	usdExact,
@@ -182,8 +182,8 @@ export function PricingEstimator() {
 						<div className="line">
 							<span>
 								of which {count.format(Math.round(e.volumeRows))} past{" "}
-								{usd(VOLUME_TIER_MONTHLY_USD)} at {usd(ROW_USD_PER_M_VOLUME)} /
-								1M
+								{usd(ROWS_VOLUME_BREAK_USD)} of rows at{" "}
+								{usd(ROW_USD_PER_M_VOLUME)} / 1M
 							</span>
 							<span>{usdExact(e.volumeUsd)}</span>
 						</div>

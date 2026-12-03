@@ -41,7 +41,7 @@ const INTRO = `# Secondlayer: instant data for apps on Bitcoin
 - Self-host: INSTANCE_TOKEN from secondlayer init. Loopback reads need no key.
 
 ## Billing (hosted)
-- 1M rows free per month, then $5 per 1M ($2 per 1M past $50). Block headers
+- 1M rows free per month, then $5 per 1M ($2 per 1M past $250 of rows in a month). Block headers
   are free.
 - A hosted stack (runs your subgraphs and webhooks, so webhook-only accounts
   have one too) bills memory plus storage. Webhooks only: $5/mo minimum while

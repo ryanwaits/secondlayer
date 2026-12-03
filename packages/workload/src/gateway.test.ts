@@ -9,6 +9,7 @@ import {
 	handleGatewayRequest,
 } from "./gateway.ts";
 import { IntrospectClient } from "./introspect-client.ts";
+import { createRateLimiter } from "./rate-limiter.ts";
 
 function baseDeps(overrides: Partial<GatewayDeps> = {}): GatewayDeps {
 	return {
@@ -1534,5 +1535,48 @@ describe("scoped and capped account keys", () => {
 		expect(body.error).toBe("key_spend_cap_reached");
 		expect(body.message).toContain("/account/keys");
 		expect(upstream.calls).toHaveLength(0);
+	});
+});
+
+describe("gateway reads per account tier", () => {
+	function tierDeps(accountTier: string | undefined) {
+		return baseDeps({
+			introspect: new IntrospectClient({
+				appServerUrl: "https://api.secondlayer.tools",
+				workloadHostKey: "wh-key",
+				fetchImpl: async () =>
+					Response.json({
+						account_id: "acct_1",
+						credits_ok: true,
+						...(accountTier ? { account_tier: accountTier } : {}),
+					}),
+			}),
+			fetchImpl: async () => new Response("ok"),
+			rateLimit: createRateLimiter({}, () => 0),
+		});
+	}
+
+	async function readsAllowed(accountTier: string | undefined) {
+		const deps = tierDeps(accountTier);
+		for (let n = 0; n < 4_000; n++) {
+			const res = await handleGatewayRequest(
+				deps,
+				req({ auth: "Bearer sk-sl_tier" }),
+			);
+			if (res.status === 429) return n;
+		}
+		return Number.POSITIVE_INFINITY;
+	}
+
+	test("a standard account is limited at 600 reads a minute", async () => {
+		expect(await readsAllowed("standard")).toBe(600);
+	});
+
+	test("an api that sends no tier keeps the 600 limit", async () => {
+		expect(await readsAllowed(undefined)).toBe(600);
+	});
+
+	test("a production account reads 3,000 a minute", async () => {
+		expect(await readsAllowed("production")).toBe(3_000);
 	});
 });

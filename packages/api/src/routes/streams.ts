@@ -10,10 +10,10 @@ import { RateLimitError, ValidationError } from "@secondlayer/shared/errors";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import {
-	STREAM_BUSY_MESSAGE,
 	type StreamTiming,
 	beginStreamConnection,
 	createStreamGuard,
+	streamBusyMessage,
 } from "../lib/stream-guard.ts";
 import { validateQueryParams } from "../middleware/validation.ts";
 import { parseLimit } from "../parse-query.ts";
@@ -389,9 +389,9 @@ export function createStreamsRouter(opts: StreamsRouterOptions = {}) {
 		// connections an account holds; the guard re-checks the account and
 		// key while this one runs (lib/stream-guard.ts).
 		const slot = await beginStreamConnection(tenant);
-		if (slot === "busy") {
+		if ("busy" in slot) {
 			c.header("Retry-After", "5");
-			throw new RateLimitError(STREAM_BUSY_MESSAGE);
+			throw new RateLimitError(streamBusyMessage(slot.busy));
 		}
 		const guard = createStreamGuard(tenant, opts.sse);
 

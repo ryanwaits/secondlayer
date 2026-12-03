@@ -7,7 +7,7 @@
 
 export const ROW_USD_PER_M = 5;
 export const ROW_USD_PER_M_VOLUME = 2;
-export const VOLUME_TIER_MONTHLY_USD = 50;
+export const ROWS_VOLUME_BREAK_USD = 250;
 export const FREE_ROWS_PER_MONTH = 1_000_000;
 
 export const MEMORY_USD_PER_GB_HOUR = 0.028;
@@ -71,10 +71,9 @@ export interface MonthEstimate {
 }
 
 /**
- * Mirrors `meter.ts`: the tier break is the account's TOTAL month spend, so
- * the non-row meters are summed first. Rows past the free allowance bill at
- * the base rate while that running total is under the tier, and at the volume
- * rate beyond the point it reaches the tier.
+ * Mirrors `meter.ts`: rows past the free allowance bill at the base rate
+ * until the month's row spend reaches `ROWS_VOLUME_BREAK_USD`, and at the
+ * volume rate after it. Other meters never count toward the break.
  */
 export function estimateMonth(input: MonthInput): MonthEstimate {
 	const {
@@ -103,8 +102,10 @@ export function estimateMonth(input: MonthInput): MonthEstimate {
 	const fixedUsd = memoryUsd + storageUsd + webhooksUsd + readsUsd;
 
 	const billableRows = Math.max(0, rows - FREE_ROWS_PER_MONTH);
-	const roomUsd = Math.max(0, VOLUME_TIER_MONTHLY_USD - fixedUsd);
-	const baseUsd = Math.min((billableRows / 1e6) * ROW_USD_PER_M, roomUsd);
+	const baseUsd = Math.min(
+		(billableRows / 1e6) * ROW_USD_PER_M,
+		ROWS_VOLUME_BREAK_USD,
+	);
 	const volumeRows = Math.max(
 		0,
 		billableRows - (baseUsd / ROW_USD_PER_M) * 1e6,

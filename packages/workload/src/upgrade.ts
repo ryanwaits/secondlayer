@@ -229,7 +229,7 @@ async function upgradeTenant(
 
 	const pullResult = await runCompose(
 		composeArgs(cfg, acct8, ["pull", ...tenantServices(tenant.has_subgraphs)]),
-		composeEnv(targetSha, tenant.has_subgraphs),
+		composeEnv(targetSha, tenant),
 	);
 	if (pullResult.code !== 0) {
 		logger.error("workload.upgrade.pull_failed", {
@@ -242,7 +242,7 @@ async function upgradeTenant(
 
 	const upResult = await runCompose(
 		composeArgs(cfg, acct8, ["up", "-d", "--wait"]),
-		composeEnv(targetSha, tenant.has_subgraphs),
+		composeEnv(targetSha, tenant),
 	);
 	if (upResult.code !== 0) {
 		logger.error("workload.upgrade.up_failed", {
@@ -254,7 +254,7 @@ async function upgradeTenant(
 		if (previousSha) {
 			await runCompose(
 				composeArgs(cfg, acct8, ["up", "-d", "--wait"]),
-				composeEnv(previousSha, tenant.has_subgraphs),
+				composeEnv(previousSha, tenant),
 			);
 		} else {
 			logger.warn("workload.upgrade.rollback_skipped_no_previous_sha", {

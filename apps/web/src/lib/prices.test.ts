@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { CONTRACT_STATE_PLAN_CREDIT_USD_MICROS_PER_MONTH } from "../../../../packages/platform/src/billing/prices";
+import {
+	CONTRACT_STATE_PLAN_CREDIT_USD_MICROS_PER_MONTH,
+	ROWS_VOLUME_BREAK_USD_MICROS,
+} from "../../../../packages/platform/src/billing/prices";
 import {
 	CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH,
+	FREE_ROWS_PER_MONTH,
+	ROWS_VOLUME_BREAK_USD,
 	STORAGE_USD_PER_GB_MONTH,
 	estimateMonth,
 } from "./prices";
@@ -31,5 +36,47 @@ describe("Contract state plan", () => {
 		expect(Number(CONTRACT_STATE_PLAN_CREDIT_USD_MICROS_PER_MONTH) / 1e6).toBe(
 			CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH,
 		);
+	});
+});
+
+describe("the row volume break", () => {
+	const rowsOnly = (billable: number) =>
+		estimateMonth({
+			...stopped,
+			storageGb: 0,
+			rows: FREE_ROWS_PER_MONTH + billable,
+		});
+
+	test("matches the platform break", () => {
+		expect(ROWS_VOLUME_BREAK_USD * 1_000_000).toBe(
+			Number(ROWS_VOLUME_BREAK_USD_MICROS),
+		);
+	});
+
+	test("$249.99 of rows bills every row at the base rate", () => {
+		const e = rowsOnly(49_998_000);
+		expect(e.volumeRows).toBe(0);
+		expect(e.rowsUsd).toBeCloseTo(249.99, 6);
+	});
+
+	test("rows past $250 bill at the volume rate", () => {
+		const e = rowsOnly(51_000_000);
+		expect(e.volumeRows).toBe(1_000_000);
+		expect(e.rowsUsd).toBeCloseTo(252, 6);
+	});
+
+	test("other meters do not move rows to the volume rate", () => {
+		const e = estimateMonth({
+			rows: FREE_ROWS_PER_MONTH + 10_000_000,
+			running: true,
+			hasSubgraphs: true,
+			memoryGb: 8,
+			storageGb: 100,
+			webhookEvents: 20e6,
+			subgraphReads: 20e6,
+		});
+		expect(e.totalUsd - e.rowsUsd).toBeGreaterThan(ROWS_VOLUME_BREAK_USD);
+		expect(e.volumeRows).toBe(0);
+		expect(e.rowsUsd).toBeCloseTo(50, 6);
 	});
 });

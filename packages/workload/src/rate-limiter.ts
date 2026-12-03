@@ -52,9 +52,16 @@ export function createRateLimiter(
 ): RateLimiter {
 	const windows = new Map<string, Window>();
 
-	return (accountId: string, bucket: string): RateLimitDecision => {
+	return (
+		accountId: string,
+		bucket: string,
+		readsPerMin?: number,
+	): RateLimitDecision => {
 		const b = bucket as WebhooksRateLimitBucket;
-		const limit = defaultLimit(b, env);
+		const limit =
+			b === "read"
+				? Math.max(defaultLimit(b, env), readsPerMin ?? 0)
+				: defaultLimit(b, env);
 		const windowMs = WINDOW_MS[b] ?? 60_000;
 		const key = `${accountId}:${b}`;
 		const t = now();

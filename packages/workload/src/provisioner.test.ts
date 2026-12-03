@@ -27,9 +27,11 @@ import {
 	insertProvisioningTenant,
 	setTenantHasSubgraphs,
 	setTenantImageSha,
+	setTenantTemplateSha,
 } from "./control-db.ts";
 import {
 	type ComposeResult,
+	type CreditsStatus,
 	type ProvisionerConfig,
 	TENANT_NETWORK_CAPACITY,
 	type TenantKeyName,
@@ -1431,6 +1433,119 @@ describe.skipIf(!HAS_DB)("pollCredits (review fix 3a)", () => {
 		await deleteTenant(db, accountId);
 	});
 
+	function cfgWith(statuses: Record<string, CreditsStatus>): ProvisionerConfig {
+		return {
+			...cfg({}),
+			checkCreditsOk: async (ids) =>
+				Object.fromEntries(
+					ids.map((id) => [
+						id,
+						statuses[id] ?? { ok: false, reason: "credits" },
+					]),
+				),
+		};
+	}
+
+	const inADay = () => new Date(Date.now() + 23 * 60 * 60_000);
+
+	test("out of credits with auto-refill retrying inside its grace stays running", async () => {
+		const accountId = crypto.randomUUID();
+		await up(cfg({}), accountId);
+		composeCalls.length = 0;
+
+		await pollCredits(
+			cfgWith({
+				[accountId]: { ok: false, reason: "credits", graceUntil: inADay() },
+			}),
+		);
+
+		expect((await getTenant(db, accountId))?.state).toBe("running");
+		expect(composeCalls).toHaveLength(0);
+		await deleteTenant(db, accountId);
+	});
+
+	test("out of credits after the grace ends → stopped", async () => {
+		const accountId = crypto.randomUUID();
+		await up(cfg({}), accountId);
+
+		await pollCredits(
+			cfgWith({
+				[accountId]: {
+					ok: false,
+					reason: "credits",
+					graceUntil: new Date(Date.now() - 1000),
+				},
+			}),
+		);
+
+		const row = await getTenant(db, accountId);
+		expect(row?.state).toBe("stopped");
+		expect(row?.stop_reason).toBe("credits");
+		await deleteTenant(db, accountId);
+	});
+
+	test("the spend cap is never graced", async () => {
+		const accountId = crypto.randomUUID();
+		await up(cfg({}), accountId);
+
+		await pollCredits(
+			cfgWith({
+				[accountId]: { ok: false, reason: "cap", graceUntil: inADay() },
+			}),
+		);
+
+		expect((await getTenant(db, accountId))?.stop_reason).toBe("cap");
+		await deleteTenant(db, accountId);
+	});
+
+	test("a new memory profile on a running stack marks it for the rolling upgrade", async () => {
+		const accountId = crypto.randomUUID();
+		await up(cfg({}), accountId);
+		await setTenantTemplateSha(db, accountId, "template-before");
+
+		await pollCredits(
+			cfgWith({
+				[accountId]: { ok: true, reason: null, memoryProfile: "large" },
+			}),
+		);
+
+		const row = await getTenant(db, accountId);
+		expect(row?.memory_profile).toBe("large");
+		expect(row?.template_sha).toBeNull();
+		await deleteTenant(db, accountId);
+	});
+
+	test("a stopped stack starts on its new memory profile", async () => {
+		const accountId = crypto.randomUUID();
+		await up(cfg({}), accountId);
+		await stop(cfg({}), accountId, "credits");
+		composeCalls.length = 0;
+
+		await pollCredits(
+			cfgWith({ [accountId]: { ok: true, reason: null, memoryProfile: "xl" } }),
+		);
+
+		const upCall = composeCalls.find((c) => c.args.includes("up"));
+		expect(upCall?.env).toMatchObject({
+			TENANT_PG_MEM: "4g",
+			TENANT_APP_MEM: "2g",
+		});
+		await deleteTenant(db, accountId);
+	});
+
+	test("a new stack comes up on the standard memory profile", async () => {
+		const accountId = crypto.randomUUID();
+		composeCalls.length = 0;
+		await up(cfg({}), accountId);
+		const upCall = composeCalls.find((c) => c.args.includes("up"));
+		expect(upCall?.env).toMatchObject({
+			TENANT_PG_MEM: "192m",
+			TENANT_APP_MEM: "512m",
+		});
+		expect((await getTenant(db, accountId))?.memory_profile).toBe("standard");
+		await deleteTenant(db, accountId);
+	});
+
 	test("running & over the spend cap → stopped with reason cap", async () => {
 		const accountId = crypto.randomUUID();
 		await up(cfg({}), accountId);
@@ -1645,6 +1760,38 @@ describe("makeCheckCreditsOk", () => {
 			c: { ok: false, reason: "credits" },
 			d: { ok: false, reason: "credits" },
 			e: { ok: true, reason: null },
+		});
+	});
+
+	test("reads the refill grace and the memory profile, and drops a grace on a cap stop", async () => {
+		const check = makeCheckCreditsOk(
+			"https://api.example",
+			"host-key",
+			async () =>
+				Response.json({
+					a: {
+						ok: false,
+						reason: "credits",
+						grace_until: "2026-12-04T12:00:00.000Z",
+						memory_profile: "large",
+					},
+					b: {
+						ok: false,
+						reason: "cap",
+						grace_until: "2026-12-04T12:00:00.000Z",
+					},
+					c: { ok: true, reason: null, memory_profile: "huge" },
+				}),
+		);
+		expect(await check(["a", "b", "c"])).toEqual({
+			a: {
+				ok: false,
+				reason: "credits",
+				graceUntil: new Date("2026-12-04T12:00:00.000Z"),
+				memoryProfile: "large",
+			},
+			b: { ok: false, reason: "cap" },
+			c: { ok: true, reason: null },
 		});
 	});
 });

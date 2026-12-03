@@ -17,17 +17,18 @@ import {
 	recordLedgerDebit,
 } from "../db/queries/usage-ledger.ts";
 import {
-	COMMIT_TIER_MONTHLY_USD_MICROS,
 	CREDIT_USD_MICROS_PER_ROW_VOLUME,
 	MONTHLY_ALLOWANCE,
 	type MeterUnit,
 	PRICES,
+	ROWS_VOLUME_BREAK_BILLABLE_ROWS,
 	isOverMonthlyCreditCap,
 } from "./prices.ts";
 
 /**
  * The one function every billable path calls. One transaction: claim the
- * idempotency key, price the unit (allowance + volume tier for
+ * idempotency key, price the unit (allowance, then the volume rate past
+ * `ROWS_VOLUME_BREAK_USD_MICROS` of the month's row spend, for
  * `rows.delivered`; a flat `PRICES[unit] * quantity` for everything else),
  * debit `account_credits`, and write the ledger row. A short balance (or a
  * tripped spend cap, which applies to every unit) does not throw — the row is
@@ -67,6 +68,7 @@ async function priceUnit(
 ): Promise<{ usdMicros: bigint; viaAllowance: boolean }> {
 	const allowance = MONTHLY_ALLOWANCE[input.unit];
 	let billableQty = input.quantity;
+	let billedBefore = 0;
 	if (allowance !== undefined) {
 		if (input.quantity <= 0) return { usdMicros: 0n, viaAllowance: false };
 		const usedThisMonth = await monthlyQuantity(
@@ -77,6 +79,7 @@ async function priceUnit(
 		);
 		const freeRemaining = Math.max(0, allowance - usedThisMonth);
 		billableQty = Math.max(0, input.quantity - freeRemaining);
+		billedBefore = Math.max(0, usedThisMonth - allowance);
 		if (billableQty === 0) return { usdMicros: 0n, viaAllowance: true };
 	}
 
@@ -90,12 +93,16 @@ async function priceUnit(
 		};
 	}
 
-	const monthlySpend = await getMonthlyCreditsSpend(trx, input.accountId);
-	const rate =
-		monthlySpend >= COMMIT_TIER_MONTHLY_USD_MICROS
-			? CREDIT_USD_MICROS_PER_ROW_VOLUME
-			: PRICES["rows.delivered"];
-	return { usdMicros: BigInt(billableQty) * rate, viaAllowance: false };
+	const baseRows = Math.min(
+		billableQty,
+		Math.max(0, ROWS_VOLUME_BREAK_BILLABLE_ROWS - billedBefore),
+	);
+	return {
+		usdMicros:
+			BigInt(baseRows) * PRICES["rows.delivered"] +
+			BigInt(billableQty - baseRows) * CREDIT_USD_MICROS_PER_ROW_VOLUME,
+		viaAllowance: false,
+	};
 }
 
 const CLAMPED_UNITS: ReadonlySet<MeterUnit> = new Set<MeterUnit>([

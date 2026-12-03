@@ -56,6 +56,10 @@
 			"types": "./dist/billing/meter.d.ts",
 			"import": "./dist/billing/meter.js"
 		},
+		"./billing/account-tiers": {
+			"types": "./dist/billing/account-tiers.d.ts",
+			"import": "./dist/billing/account-tiers.js"
+		},
 		"./billing/runway": {
 			"types": "./dist/billing/runway.d.ts",
 			"import": "./dist/billing/runway.js"

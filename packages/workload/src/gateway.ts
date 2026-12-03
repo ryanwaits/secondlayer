@@ -85,6 +85,7 @@ export interface RateLimitDecision {
 export type RateLimiter = (
 	accountId: string,
 	bucket: string,
+	readsPerMin?: number,
 ) => RateLimitDecision;
 
 function bearerToken(header: string | null): string | null {
@@ -249,7 +250,11 @@ async function route(
 		);
 	}
 
-	const decision = deps.rateLimit?.(introspected.accountId, bucket);
+	const decision = deps.rateLimit?.(
+		introspected.accountId,
+		bucket,
+		introspected.readsPerMin,
+	);
 	if (decision && !decision.allowed) {
 		const res = Response.json({ error: "rate_limited" }, { status: 429 });
 		if (decision.retryAfterSeconds !== undefined) {

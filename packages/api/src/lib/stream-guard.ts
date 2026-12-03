@@ -1,3 +1,4 @@
+import { accountTierLimits } from "@secondlayer/platform/billing/account-tiers";
 import { getDb } from "@secondlayer/shared/db";
 import { isPlatformMode } from "@secondlayer/shared/mode";
 import { keyLiveness } from "../auth/key-state.ts";
@@ -8,7 +9,6 @@ import {
 } from "./read-credits.ts";
 import { getSlotCounter } from "./slot-counter.ts";
 
-export const STREAM_MAX_CONNECTIONS_PER_ACCOUNT = 3;
 /** A connection is closed after this long (platform). The SDK reconnects from
  *  its cursor; a raw client does the same with `from_cursor`. */
 export const STREAM_MAX_AGE_MS = 15 * 60_000;
@@ -18,7 +18,20 @@ export const STREAM_RECHECK_MS = 10_000;
 const STREAM_RECHECK_ROWS = 10_000;
 const STREAM_SLOT_TTL_MS = STREAM_MAX_AGE_MS + 5 * 60_000;
 
-export const STREAM_BUSY_MESSAGE = `An account may hold ${STREAM_MAX_CONNECTIONS_PER_ACCOUNT} live streams at once. Close one and retry.`;
+export function streamBusyMessage(limit: number): string {
+	return `This account may hold ${limit} live streams at once. Close one and retry.`;
+}
+
+export async function streamConnectionLimit(
+	accountId: string,
+): Promise<number> {
+	const row = await getDb()
+		.selectFrom("accounts")
+		.select("account_tier")
+		.where("id", "=", accountId)
+		.executeTakeFirst();
+	return accountTierLimits(row?.account_tier).streamConnections;
+}
 
 export type StreamTiming = {
 	pollMs?: number;
@@ -34,17 +47,18 @@ type StreamTenant = {
 
 export async function beginStreamConnection(
 	tenant: StreamTenant | undefined,
-): Promise<"busy" | { release: () => Promise<void> }> {
+): Promise<{ busy: number } | { release: () => Promise<void> }> {
 	const none = { release: async () => {} };
 	if (!isPlatformMode() || !tenant?.account_id || tenant.tier === "internal") {
 		return none;
 	}
+	const limit = await streamConnectionLimit(tenant.account_id);
 	const release = await getSlotCounter().acquire(
 		`sse:${tenant.account_id}`,
-		STREAM_MAX_CONNECTIONS_PER_ACCOUNT,
+		limit,
 		STREAM_SLOT_TTL_MS,
 	);
-	return release ? { release } : "busy";
+	return release ? { release } : { busy: limit };
 }
 
 export type StreamEnd = { reason: string; body: Record<string, unknown> };
