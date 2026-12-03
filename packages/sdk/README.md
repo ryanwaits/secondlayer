@@ -242,23 +242,17 @@ Archive.
 
 Signed canonical partitions (`blocks` / `transactions` / `events`), distinct
 from Streams dumps. `latest` follows `latest.json` and verifies the ed25519
-manifest (default on). `quote` and `fetch` need an account key (`sk-sl_*`)
-against `api.secondlayer.tools`, not the instance `baseUrl`. `download`
-returns sha256-verified bytes; it does not decode parquet. Verify, repair,
-and bootstrap remain CLI.
+manifest (default on). `fetch` is free and needs no key for blocks,
+transactions and events, limited per IP. `state_writes` partitions need an
+account key (`sk-sl_*`) on the Contract state plan, else `fetch` throws
+`ContractStatePlanRequiredError`. `download` returns sha256-verified bytes; it
+does not decode parquet. Verify, repair, and bootstrap remain CLI.
 
 ```typescript
-const sl = new SecondLayer({
-  accountKey: process.env.SECONDLAYER_API_KEY,
-});
-// SECONDLAYER_API_KEY is the hosted account key (sk-sl_*). It is not the instance token.
+const sl = new SecondLayer();
 
 const ref = await sl.archive.latest();
 const partitions = sl.archive.partitions(ref, { dataset: "blocks" });
-const quote = await sl.archive.quote({
-  paths: partitions.map((p) => p.path),
-  flow: "bootstrap",
-});
 const fetched = await sl.archive.fetch({
   paths: partitions.map((p) => p.path),
   flow: "bootstrap",

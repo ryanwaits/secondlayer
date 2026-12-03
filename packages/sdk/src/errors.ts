@@ -235,19 +235,19 @@ export class ArchiveAuthError extends SecondLayerError {
 	}
 }
 
-/** Thrown on a 402 from archive fetch — prepaid credits do not cover the quote. */
-export class InsufficientArchiveCreditsError extends SecondLayerError {
-	shortfallUsdMicros?: number;
+/** Thrown on a 402 from archive fetch: `state_writes` partitions need the Contract state plan. */
+export class ContractStatePlanRequiredError extends SecondLayerError {
+	upgradeUrl?: string;
 	constructor(
-		message = "Insufficient archive credits.",
-		shortfallUsdMicros?: number,
+		message = "State writes need the Contract state plan.",
+		upgradeUrl?: string,
 	) {
 		super(message, {
-			code: "INSUFFICIENT_ARCHIVE_CREDITS",
+			code: "CONTRACT_STATE_PLAN_REQUIRED",
 			retryable: false,
 		});
-		this.name = "InsufficientArchiveCreditsError";
-		this.shortfallUsdMicros = shortfallUsdMicros;
+		this.name = "ContractStatePlanRequiredError";
+		this.upgradeUrl = upgradeUrl;
 	}
 }
 

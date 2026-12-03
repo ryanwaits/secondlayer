@@ -255,7 +255,7 @@ export {
 	parseRetryAfter,
 	ArchiveSignatureError,
 	ArchiveAuthError,
-	InsufficientArchiveCreditsError,
+	ContractStatePlanRequiredError,
 	ArchiveGateNotConfiguredError,
 } from "./errors.ts";
 export type { SecondLayerErrorOptions } from "./errors.ts";
@@ -271,7 +271,6 @@ export type {
 	ArchiveLoadOptions,
 	ArchiveManifest,
 	ArchivePartition,
-	ArchiveQuote,
 	ArchiveStatus,
 	LoadedArchive,
 	SecondLayerArchive,

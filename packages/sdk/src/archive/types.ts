@@ -5,7 +5,7 @@ import type { ArchiveVerifyInput, ArchiveVerifyResult } from "./instance.ts";
 
 export type { ArchiveDataset, ArchiveStatus };
 
-/** Whether an archive purchase is a bootstrap or a repair. */
+/** Whether an archive fetch is a bootstrap or a repair. */
 export type ArchiveFlow = "bootstrap" | "repair";
 
 /** One archive file: dataset, block range, path, rows, bytes. */
@@ -39,30 +39,15 @@ export type LoadedArchive = {
 	signature: { verified: boolean; reason?: string };
 };
 
-/** The price of an archive request, after any free allowance. */
-export type ArchiveQuote = {
-	partitions: number;
-	bundles: number;
-	usdMicros: number;
-	usd: string;
-	freeAllowanceAppliedMicros: number;
-	allowanceRemainingBundles: number;
-	balanceUsdMicros: number;
-	sufficient: boolean;
-};
-
 export type ArchiveFetchItem = {
 	path: string;
 	url: string;
 	expiresAt: string;
-	chargedUsdMicros: number;
 };
 
-/** Download links for archive partitions and what they cost. */
+/** Download links for archive partitions. */
 export type ArchiveFetchResult = {
 	urls: ArchiveFetchItem[];
-	chargedTotalUsdMicros: number;
-	balanceAfterUsdMicros: number;
 };
 
 /** Your archive credit balance and its refill settings. */
@@ -113,15 +98,9 @@ export type ArchiveClient = {
 		},
 	): ArchivePartition[];
 	/**
-	 * Price a fetch against your balance before you pay for it.
-	 *
-	 * Nothing is charged. `flow` is `bootstrap` or `repair`. The quote has the bundle count, the price in USD, the free repair allowance applied, your balance, and `sufficient`. Needs an account key (`sk-sl_*`), not an instance token.
-	 */
-	quote(input: { paths: string[]; flow: ArchiveFlow }): Promise<ArchiveQuote>;
-	/**
 	 * Get presigned download URLs for archive partitions.
 	 *
-	 * Draws credits per partition bundle; your first six repair bundles each month are free. Lists longer than 64 paths go out in batches of 64. Each URL is short-lived (`expiresAt`); pass it to {@link download}. An empty balance throws `InsufficientArchiveCreditsError` with the shortfall. Needs an account key (`sk-sl_*`).
+	 * Blocks, transactions and events are free and need no key; requests are limited per IP. `state_writes` partitions need an account key (`sk-sl_*`) on the Contract state plan, else this throws `ContractStatePlanRequiredError`. Lists longer than 64 paths go out in batches of 64. Each URL is short-lived (`expiresAt`); pass it to {@link download}.
 	 */
 	fetch(input: {
 		paths: string[];

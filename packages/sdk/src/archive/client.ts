@@ -14,7 +14,7 @@ import {
 	ArchiveAuthError,
 	ArchiveGateNotConfiguredError,
 	ArchiveSignatureError,
-	InsufficientArchiveCreditsError,
+	ContractStatePlanRequiredError,
 	ValidationError,
 } from "../errors.ts";
 import type {
@@ -26,13 +26,11 @@ import type {
 	ArchiveFlow,
 	ArchiveLoadOptions,
 	ArchivePartition,
-	ArchiveQuote,
 	LoadedArchive,
 } from "./types.ts";
 
-/** Official hosted archive. Partition bytes on this host are gated — download
- *  without a presigned URL from `fetch()` is refused. Same host string as
- *  `OFFICIAL_ARCHIVE_HOST` in the CLI gate. */
+/** Official hosted archive. Partition bytes on this host need a presigned URL
+ *  from `fetch()`. Same host string as `OFFICIAL_ARCHIVE_HOST` in the CLI gate. */
 const OFFICIAL_ARCHIVE_HOST = "archive.secondlayer.tools";
 
 const DEFAULT_ARCHIVE_BASE_URL = "https://archive.secondlayer.tools";
@@ -50,40 +48,13 @@ export type CreateArchiveClientOptions = {
 	publicKeyPem?: string;
 };
 
-type QuoteResponseBody = {
-	partitions: number;
-	bundles: number;
-	usd_micros: number;
-	usd: string;
-	free_allowance_applied_micros: number;
-	allowance_remaining_bundles: number;
-	balance_usd_micros: number;
-	sufficient: boolean;
-};
-
 type FetchResponseBody = {
 	urls: Array<{
 		path: string;
 		url: string;
 		expires_at: string;
-		charged_usd_micros: number;
 	}>;
-	charged_total_usd_micros: number;
-	balance_after_usd_micros: number;
 };
-
-function quoteFromBody(body: QuoteResponseBody): ArchiveQuote {
-	return {
-		partitions: body.partitions,
-		bundles: body.bundles,
-		usdMicros: body.usd_micros,
-		usd: body.usd,
-		freeAllowanceAppliedMicros: body.free_allowance_applied_micros,
-		allowanceRemainingBundles: body.allowance_remaining_bundles,
-		balanceUsdMicros: body.balance_usd_micros,
-		sufficient: body.sufficient,
-	};
-}
 
 function stripSlash(url: string): string {
 	return url.replace(/\/+$/, "");
@@ -138,19 +109,18 @@ export function createArchiveClient(
 				envelope.message ?? "Archive ops request was not authenticated.",
 			);
 		}
-		if (response.status === 402) {
-			const raw =
-				envelope.body &&
-				typeof envelope.body === "object" &&
-				"shortfall_usd_micros" in envelope.body
-					? Number(
-							(envelope.body as { shortfall_usd_micros?: unknown })
-								.shortfall_usd_micros,
-						)
-					: undefined;
-			throw new InsufficientArchiveCreditsError(
-				envelope.message ?? "Insufficient archive credits.",
-				Number.isFinite(raw) ? raw : undefined,
+		if (
+			response.status === 402 &&
+			envelope.body &&
+			typeof envelope.body === "object" &&
+			(envelope.body as { error?: unknown }).error ===
+				"contract_state_plan_required"
+		) {
+			const upgradeUrl = (envelope.body as { upgrade_url?: unknown })
+				.upgrade_url;
+			throw new ContractStatePlanRequiredError(
+				envelope.message,
+				typeof upgradeUrl === "string" ? upgradeUrl : undefined,
 			);
 		}
 		if (response.status === 503) {
@@ -170,13 +140,16 @@ export function createArchiveClient(
 		method: string,
 		path: string,
 		body?: unknown,
-		authed = true,
+		auth: "required" | "optional" | "none" = "required",
 	): Promise<T> {
 		const headers: Record<string, string> = {
 			"Content-Type": "application/json",
 		};
-		if (authed && accountKey) {
-			if (!ARCHIVE_CREDENTIAL_RE.test(accountKey)) {
+		const credentialFits = accountKey && ARCHIVE_CREDENTIAL_RE.test(accountKey);
+		if (auth === "optional" && credentialFits) {
+			headers.Authorization = `Bearer ${accountKey}`;
+		} else if (auth === "required" && accountKey) {
+			if (!credentialFits) {
 				throw new ArchiveAuthError(
 					"archive ops need SECONDLAYER_API_KEY (sk-sl_*), not INSTANCE_TOKEN",
 				);
@@ -261,44 +234,28 @@ export function createArchiveClient(
 		return list;
 	}
 
-	async function quote(input: {
-		paths: string[];
-		flow: ArchiveFlow;
-	}): Promise<ArchiveQuote> {
-		const body = await opsRequest<QuoteResponseBody>(
-			"POST",
-			"/api/archive/quote",
-			{ paths: input.paths, flow: input.flow },
-		);
-		return quoteFromBody(body);
-	}
-
 	async function fetchPartitions(input: {
 		paths: string[];
 		flow: ArchiveFlow;
 	}): Promise<ArchiveFetchResult> {
 		const urls: ArchiveFetchItem[] = [];
-		let chargedTotalUsdMicros = 0;
-		let balanceAfterUsdMicros = 0;
 		for (let i = 0; i < input.paths.length; i += MAX_FETCH_BATCH) {
 			const chunk = input.paths.slice(i, i + MAX_FETCH_BATCH);
 			const body = await opsRequest<FetchResponseBody>(
 				"POST",
 				"/api/archive/fetch",
 				{ paths: chunk, flow: input.flow },
+				"optional",
 			);
 			for (const item of body.urls) {
 				urls.push({
 					path: item.path,
 					url: item.url,
 					expiresAt: item.expires_at,
-					chargedUsdMicros: item.charged_usd_micros,
 				});
 			}
-			chargedTotalUsdMicros += body.charged_total_usd_micros;
-			balanceAfterUsdMicros = body.balance_after_usd_micros;
 		}
-		return { urls, chargedTotalUsdMicros, balanceAfterUsdMicros };
+		return { urls };
 	}
 
 	async function download(
@@ -343,7 +300,6 @@ export function createArchiveClient(
 		load,
 		status,
 		partitions,
-		quote,
 		fetch: fetchPartitions,
 		download,
 		credits: {
@@ -365,7 +321,7 @@ export function createArchiveClient(
 					"POST",
 					"/api/public/credits/checkout",
 					{ email: input.email, amount: input.pack },
-					false,
+					"none",
 				);
 				return { url: body.url };
 			},
