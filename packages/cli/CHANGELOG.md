@@ -1,5 +1,18 @@
 # @secondlayer/cli
 
+## 24.5.0
+
+### Minor Changes
+
+- 9cfba4c: Archive blocks, transactions and events are free and need no account. `state_writes` partitions need the Contract state plan: other accounts get 402 `contract_state_plan_required`, and `secondlayer bootstrap` and `repair` skip them with one line. The SDK drops `archive.quote()` and its price fields, and `archive.fetch()` works without a key. The CLI stops quoting, prices and credit hints for archive fetches. The unused `archive_fetches` table and its types are removed from `@secondlayer/shared`.
+
+### Patch Changes
+
+- Updated dependencies [9cfba4c]
+- Updated dependencies [7cc96c2]
+  - @secondlayer/shared@23.1.0
+  - @secondlayer/sdk@21.0.0
+
 ## 24.4.1
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @secondlayer/mcp
 
+## 12.1.1
+
+### Patch Changes
+
+- Updated dependencies [9cfba4c]
+- Updated dependencies [7cc96c2]
+  - @secondlayer/shared@23.1.0
+  - @secondlayer/sdk@21.0.0
+
 ## 12.1.0
 
 ### Minor Changes

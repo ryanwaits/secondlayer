@@ -1,6 +1,6 @@
 {
 	"name": "@secondlayer/mcp",
-	"version": "12.1.0",
+	"version": "12.1.1",
 	"description": "MCP server for Stacks: events, contract changes, transfers and subgraphs, behind one key.",
 	"license": "MIT",
 	"repository": {
@@ -35,8 +35,8 @@
 	},
 	"dependencies": {
 		"@modelcontextprotocol/sdk": "^1.32.1",
-		"@secondlayer/sdk": "^20.6.1",
-		"@secondlayer/shared": "^23.0.0",
+		"@secondlayer/sdk": "^21.0.0",
+		"@secondlayer/shared": "^23.1.0",
 		"@secondlayer/stacks": "^7.2.3",
 		"@secondlayer/subgraphs": "^8.4.0",
 		"zod": "^4.6.7"

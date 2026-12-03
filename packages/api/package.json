@@ -1,6 +1,6 @@
 {
 	"name": "@secondlayer/api",
-	"version": "1.64.41",
+	"version": "1.64.42",
 	"private": true,
 	"type": "module",
 	"main": "./src/index.ts",
@@ -19,8 +19,8 @@
 		"@secondlayer/indexer": "^1.17.20",
 		"@secondlayer/mcp": "workspace:*",
 		"@secondlayer/platform": "workspace:*",
-		"@secondlayer/sdk": "^20.6.1",
-		"@secondlayer/shared": "^23.0.0",
+		"@secondlayer/sdk": "^21.0.0",
+		"@secondlayer/shared": "^23.1.0",
 		"@secondlayer/stacks": "^7.2.3",
 		"@secondlayer/subgraphs": "^8.4.0",
 		"ai": "7.0.133",

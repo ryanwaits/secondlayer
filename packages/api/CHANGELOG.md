@@ -1,5 +1,16 @@
 # @secondlayer/api
 
+## 1.64.42
+
+### Patch Changes
+
+- Updated dependencies [9cfba4c]
+- Updated dependencies [7cc96c2]
+  - @secondlayer/shared@23.1.0
+  - @secondlayer/sdk@21.0.0
+  - @secondlayer/platform@0.10.48
+  - @secondlayer/mcp@12.1.1
+
 ## 1.64.41
 
 ### Patch Changes
