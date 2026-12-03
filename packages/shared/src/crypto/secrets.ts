@@ -153,8 +153,15 @@ export function resolveSecretsKeyHex(): string {
 	return getKey().toString("hex");
 }
 
-export function encryptSecret(plaintext: string): Buffer {
-	const key = getKey();
+function keyFromHex(keyHex: string): Buffer {
+	const key = Buffer.from(keyHex, "hex");
+	if (key.length !== 32) {
+		throw new Error(`secrets key must be 32 bytes hex (got ${key.length})`);
+	}
+	return key;
+}
+
+function seal(key: Buffer, plaintext: string): Buffer {
 	const iv = randomBytes(IV_LEN);
 	const cipher = createCipheriv("aes-256-gcm", key, iv);
 	const ciphertext = Buffer.concat([
@@ -165,14 +172,34 @@ export function encryptSecret(plaintext: string): Buffer {
 	return Buffer.concat([iv, tag, ciphertext]);
 }
 
-export function decryptSecret(envelope: Buffer): string {
-	const key = getKey();
+function open(key: Buffer, envelope: Buffer): string {
 	const iv = envelope.subarray(0, IV_LEN);
 	const tag = envelope.subarray(IV_LEN, IV_LEN + TAG_LEN);
 	const ciphertext = envelope.subarray(IV_LEN + TAG_LEN);
 	const decipher = createDecipheriv("aes-256-gcm", key, iv);
 	decipher.setAuthTag(tag);
 	return decipher.update(ciphertext).toString("utf8") + decipher.final("utf8");
+}
+
+export function encryptSecret(plaintext: string): Buffer {
+	return seal(getKey(), plaintext);
+}
+
+export function decryptSecret(envelope: Buffer): string {
+	return open(getKey(), envelope);
+}
+
+/**
+ * Re-seals an envelope from one secrets key to another without exposing the
+ * plaintext to the caller: for moving rows between stacks that each hold
+ * their own `SECONDLAYER_SECRETS_KEY`. Throws if `fromKeyHex` did not seal it.
+ */
+export function resealSecret(
+	envelope: Buffer,
+	fromKeyHex: string,
+	toKeyHex: string,
+): Buffer {
+	return seal(keyFromHex(toKeyHex), open(keyFromHex(fromKeyHex), envelope));
 }
 
 /** Generate a fresh 32-byte hex key suitable for `SECONDLAYER_SECRETS_KEY`. */

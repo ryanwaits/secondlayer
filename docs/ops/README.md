@@ -444,6 +444,48 @@ If the testnet chain is reset, the evaluator rewinds its own cursor
 (`testnet_cursor_reset` in the webhook-service log). `TESTNET_API_KEY` lives in
 `webhook-service` only.
 
+### Shared mainnet webhook stack
+
+Every mainnet webhook runs on one tenant stack owned by a reserved internal
+account, the same way testnet does. `MAINNET_WEBHOOK_STACK_ACCOUNT_ID` in
+`workload.env` both names that stack and switches routing: the gateway sends
+`/api/webhooks*` there with the caller's account and tier in headers, and
+tenant stacks stop running `webhook-service` (compose profile `webhooks`) on
+their next start or roll. Unset, nothing changes. Limits per account: 100
+webhooks (1,000 on production tiers), 10 deliveries in flight and 50/s (40 and
+200/s on production tiers). An account out of credits or at its spend cap is
+held on the stack, not stopped. Deliveries meter to each webhook's account
+through the workload host. No outage emails for webhooks on this stack yet.
+
+Cutover, after this is deployed with the var unset:
+
+1. app-server: mint internal account `webhooks@secondlayer.tools` with
+   `accounts.internal = true`, the Sentinel way. Internal accounts pass the
+   credit poll, so the stack is never credit-stopped.
+2. workload-host, per account with webhooks (today Sentinel; the founder's
+   account has none): `docker compose -p tenant-<acct8> stop webhook-service`.
+   Its cursor and outbox now hold still.
+3. workload-host: set `MAINNET_WEBHOOK_STACK_ACCOUNT_ID=<id>` in
+   `/opt/secondlayer-workload/workload.env`, then
+   `systemctl restart secondlayer-workload`.
+4. Any keyed `GET https://api.secondlayer.tools/api/webhooks` provisions the
+   stack (503 `provisioning` until it is up). Confirm `SHARED_WEBHOOK_STACK=true`
+   in its `api` and `webhook-service` env and no `STACKS_NETWORK=testnet`.
+5. workload-host, from `/opt/secondlayer-workload/src`, per account:
+   `bun scripts/ops/move-webhooks-to-shared-stack.ts --account <id> --from $TENANT_SECRETS_ROOT/<acct8>/.env --to $TENANT_SECRETS_ROOT/<stack acct8>/.env`.
+   Read the dry run, then repeat with `--apply`. It re-seals secrets in memory,
+   copies outbox, delivery log and hourly counts, and rewinds the shared
+   cursor to the source's so nothing between them is missed. Safe to rerun.
+6. Verify: the account lists the same webhooks, a delivery lands, the
+   `webhook.event` meter rows carry the account's id. The stack signs with
+   its own key, so receivers refetch `GET /api/webhooks/signing-key`.
+7. Webhook-only tenants: destroy once verified. Tenants with subgraphs drop
+   their `webhook-service` container on the next roll.
+
+Rollback before step 7: unset the var, restart the workload, then
+`docker compose -p tenant-<acct8> start webhook-service`. The source stack
+still holds every webhook and its cursor.
+
 ---
 
 ## Tip Follower

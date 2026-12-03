@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
@@ -15,7 +16,11 @@ import {
 	SecretsKeyMismatchError,
 	ensureSecretsKeyCanary,
 } from "../db/queries/instance.ts";
-import { generateSecretsKey, secretsKeyAvailable } from "./secrets.ts";
+import {
+	generateSecretsKey,
+	resealSecret,
+	secretsKeyAvailable,
+} from "./secrets.ts";
 
 /**
  * Plan f072: `secretsKeyAvailable()` is the non-throwing predicate the
@@ -47,6 +52,54 @@ afterEach(() => {
 	else process.env[KEY_ENV] = originalKey;
 	if (originalMode === undefined) delete process.env[MODE_ENV];
 	else process.env[MODE_ENV] = originalMode;
+});
+
+function sealUnder(keyHex: string, plaintext: string): Buffer {
+	const iv = randomBytes(12);
+	const cipher = createCipheriv("aes-256-gcm", Buffer.from(keyHex, "hex"), iv);
+	const body = Buffer.concat([
+		cipher.update(plaintext, "utf8"),
+		cipher.final(),
+	]);
+	return Buffer.concat([iv, cipher.getAuthTag(), body]);
+}
+
+function openUnder(keyHex: string, envelope: Buffer): string {
+	const decipher = createDecipheriv(
+		"aes-256-gcm",
+		Buffer.from(keyHex, "hex"),
+		envelope.subarray(0, 12),
+	);
+	decipher.setAuthTag(envelope.subarray(12, 28));
+	return (
+		decipher.update(envelope.subarray(28)).toString("utf8") +
+		decipher.final("utf8")
+	);
+}
+
+describe("resealSecret", () => {
+	test("an envelope moved to another key opens under that key with the same plaintext", () => {
+		const from = generateSecretsKey();
+		const to = generateSecretsKey();
+		const moved = resealSecret(sealUnder(from, "whsec_é✓"), from, to);
+		expect(openUnder(to, moved)).toBe("whsec_é✓");
+		expect(() => openUnder(from, moved)).toThrow();
+	});
+
+	test("an envelope the source key did not seal is refused", () => {
+		const from = generateSecretsKey();
+		const other = generateSecretsKey();
+		expect(() =>
+			resealSecret(sealUnder(other, "x"), from, generateSecretsKey()),
+		).toThrow();
+	});
+
+	test("a key that is not 32 bytes is refused", () => {
+		const key = generateSecretsKey();
+		expect(() => resealSecret(sealUnder(key, "x"), key, "abcd")).toThrow(
+			"32 bytes",
+		);
+	});
 });
 
 describe("secretsKeyAvailable", () => {
