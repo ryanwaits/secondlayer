@@ -11,7 +11,8 @@ const INTRO = `# Secondlayer: instant data for apps on Bitcoin
 ## Shortest path
 - Build with an agent: ${SITE}/docs/agents
 - Agent skill: bunx skills add ryanwaits/secondlayer --skill secondlayer -y
-- MCP: bunx @secondlayer/mcp (set SECONDLAYER_API_KEY)
+- Hosted MCP (OAuth or sk-sl_*): https://api.secondlayer.tools/mcp
+- Local MCP (stdio): bunx @secondlayer/mcp (set SECONDLAYER_API_KEY)
 - Every endpoint as a markdown URL (~14 KB): ${SITE}/llms-api.txt
 - All guides in one file (~355 KB): ${SITE}/llms-full.txt
 

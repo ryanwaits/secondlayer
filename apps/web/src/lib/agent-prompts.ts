@@ -176,7 +176,7 @@ Context
 - Hosted cost: a stack that runs subgraphs bills at least $${STACK_FLOOR_USD_PER_MONTH.subgraphs}/mo while it runs, plus storage. ${(FREE_ROWS_PER_MONTH / 1_000_000).toString()}M rows a month are free, then $${ROW_USD_PER_M} per 1M. Reading my own tables costs $${SUBGRAPH_READ_USD_PER_M} per 1M reads after the first ${FREE_SUBGRAPH_READS_PER_MONTH.toLocaleString("en-US")} each month.
 
 Tools
-- MCP lookups: contracts_find, contracts_get_abi, index_print_schema, index_discover, index_events
+- MCP lookups: contracts_find, contracts_get_abi, index_print_schema, index_events
 - CLI: secondlayer subgraphs create | test | deploy | status | query
 - Docs: https://www.secondlayer.tools/docs/subgraphs
 
@@ -224,7 +224,7 @@ Context
 - Hosted cost: $${WEBHOOK_USD_PER_M} per 1M webhook events. A webhook-only stack bills at least $${STACK_FLOOR_USD_PER_MONTH.webhooks}/mo while it runs.
 
 Tools
-- MCP lookups: contracts_find, contracts_get_abi, index_print_schema, index_discover, index_events
+- MCP lookups: contracts_find, contracts_get_abi, index_print_schema, index_events
 - SDK: sl.webhooks.create. CLI: secondlayer webhooks create | test | deliveries
 - Docs: https://www.secondlayer.tools/docs/webhooks
 
@@ -238,7 +238,7 @@ Then show me the triggers as JSON and one example payload, and wait for my OK.
 Then build it
 - Create it in code with sl.webhooks.create and commit the file, so the filter lives in review.
 - Make the receiver verify the signature. The signing secret prints once: save it in the app's env.
-- Send a signed fixture with \`secondlayer webhooks test <name> --signing-secret <secret> --post\`, check my receiver accepts it, then show me \`secondlayer webhooks deliveries <name>\`.`),
+- Send a signed fixture with \`secondlayer webhooks test <name> --post --json\`, check my receiver accepts it, then show me \`secondlayer webhooks deliveries <name>\`.`),
 	},
 	{
 		id: "webhook-diagnose",
@@ -319,7 +319,7 @@ Carry over names with \`*\` wildcards. Behavior to keep in mind: apply and rollb
 		tags: ["mcp", "subgraphs", "webhooks"],
 		build: () =>
 			withSetup(
-				"/secondlayer Install the Secondlayer MCP server for my agent. Generate the `bunx @secondlayer/mcp` config with `SECONDLAYER_API_URL` and `INSTANCE_TOKEN` for the instance. For hosted archive/credits tools also set `SECONDLAYER_API_KEY`. Then verify tool availability for subgraphs and webhooks: list, get, query, deploy, create, update, pause, resume, rotate-secret, deliveries, dead, requeue, and replay.",
+				"/secondlayer Install the Secondlayer MCP server for my agent. Generate the `bunx @secondlayer/mcp` config with `SECONDLAYER_API_URL` and `INSTANCE_TOKEN` for the instance. For hosted account tools also set `SECONDLAYER_API_KEY`. Then verify tool availability: subgraphs_list, subgraphs_status, subgraphs_query, subgraphs_test, subgraphs_deploy, webhooks_list, and webhooks_deliveries.",
 			),
 	},
 ];
