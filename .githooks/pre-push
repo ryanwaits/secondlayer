@@ -1,0 +1,59 @@
+#!/bin/sh
+# Mirror CI's typecheck job before a push: build (CI=true), typecheck, Biome,
+# generated-reference drift, then tests for touched packages when DATABASE_URL is set.
+# Bypass a one-off with: git push --no-verify
+
+start=$(date +%s)
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+
+fail() {
+  echo "✖ pre-push: $1" >&2
+  [ -n "$2" ] && tail -n 40 "$2" >&2
+  echo "  (bypass once with: git push --no-verify)" >&2
+  exit 1
+}
+
+changed=$(git diff --name-only '@{push}...HEAD' 2>/dev/null || git diff --name-only origin/main...HEAD 2>/dev/null || true)
+[ -z "$changed" ] && exit 0
+
+CI=true bun run build >"$log" 2>&1 || fail "build failed." "$log"
+bun run typecheck >"$log" 2>&1 || fail "typecheck failed." "$log"
+bunx biome check >"$log" 2>&1 || fail "biome check failed." "$log"
+
+if echo "$changed" | grep -Eq '^packages/(api|sdk|subgraphs|verify|stacks|mcp)/'; then
+  pids=""
+  for gen in "api openapi" "sdk openpkg" "subgraphs openpkg" "verify openpkg" "stacks openpkg" "mcp tools"; do
+    # shellcheck disable=SC2086
+    set -- $gen
+    bun run --filter "@secondlayer/$1" "$2" >>"$log" 2>&1 &
+    pids="$pids $!"
+  done
+  status=0
+  for pid in $pids; do
+    wait "$pid" || status=1
+  done
+  [ "$status" -eq 0 ] || fail "reference generators failed." "$log"
+  git diff --exit-code --quiet -- apps/web/src/generated \
+    || fail "generated reference changed; commit apps/web/src/generated"
+fi
+
+names=""
+for name in $(echo "$changed" | sed -n 's|^packages/\([^/]*\)/.*|\1|p' | sort -u); do
+  if [ -f "packages/$name/package.json" ] \
+    && grep -q '"test"[[:space:]]*:' "packages/$name/package.json"; then
+    names="$names $name"
+  fi
+done
+if [ -n "$names" ]; then
+  if [ -n "$DATABASE_URL" ]; then
+    # shellcheck disable=SC2086
+    bun --no-env-file scripts/ci/test-packages.ts $names >"$log" 2>&1 \
+      || fail "package tests failed ($names )." "$log"
+  else
+    echo "pre-push: package tests skipped (DATABASE_URL unset); CI runs them"
+  fi
+fi
+
+echo "pre-push: ok in $(( $(date +%s) - start ))s"
+exit 0
