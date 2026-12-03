@@ -352,7 +352,7 @@ export function parsePlanInput(
 
 export type PlanSessionResult =
 	| { ok: true; url: string | null }
-	| { ok: false; error: "plan_price_missing" };
+	| { ok: false; error: "plan_price_missing" | "plan_portal_missing" };
 
 export async function createPlanSession(opts: {
 	stripe: StripeClient;
@@ -370,8 +370,18 @@ export async function createPlanSession(opts: {
 		opts.account,
 	);
 	if (opts.account.plan_subscription_id) {
+		const { data: configurations } =
+			await opts.stripe.billingPortal.configurations.list({
+				active: true,
+				limit: 100,
+			});
+		const configuration = configurations.find(
+			(candidate) => candidate.metadata?.product === "secondlayer",
+		);
+		if (!configuration) return { ok: false, error: "plan_portal_missing" };
 		const portal = await opts.stripe.billingPortal.sessions.create({
 			customer,
+			configuration: configuration.id,
 			return_url: opts.returnUrl,
 		});
 		return { ok: true, url: portal.url };

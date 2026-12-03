@@ -956,7 +956,18 @@ describe("parsePlanInput", () => {
 });
 
 describe.skipIf(!HAS_DB)("createPlanSession", () => {
-	function planStripe(opts: { prices: Array<{ id: string }> }) {
+	const secondlayerPortal = {
+		id: "portal_config_secondlayer_stub",
+		metadata: { product: "secondlayer" },
+	};
+
+	function planStripe(opts: {
+		prices: Array<{ id: string }>;
+		portalConfigurations?: Array<{
+			id: string;
+			metadata?: Record<string, string>;
+		}>;
+	}) {
 		const calls = {
 			priceLookups: [] as Stripe.PriceListParams[],
 			checkout: [] as Stripe.Checkout.SessionCreateParams[],
@@ -979,6 +990,11 @@ describe.skipIf(!HAS_DB)("createPlanSession", () => {
 				},
 			},
 			billingPortal: {
+				configurations: {
+					list: async () => ({
+						data: opts.portalConfigurations ?? [secondlayerPortal],
+					}),
+				},
 				sessions: {
 					create: async (params: Stripe.BillingPortal.SessionCreateParams) => {
 						calls.portal.push(params);
@@ -1071,9 +1087,62 @@ describe.skipIf(!HAS_DB)("createPlanSession", () => {
 			url: "https://billing.stripe.test/portal",
 		});
 		expect(calls.portal).toEqual([
-			{ customer: "cus_plan_portal", return_url: urls.returnUrl },
+			{
+				customer: "cus_plan_portal",
+				configuration: secondlayerPortal.id,
+				return_url: urls.returnUrl,
+			},
 		]);
 		expect(calls.checkout).toHaveLength(0);
+	});
+
+	test("the portal uses the secondlayer configuration even when another product's is listed first", async () => {
+		const account = await makeAccount(
+			`plan-portal-select-${Date.now()}@test.invalid`,
+			"cus_plan_portal_select",
+		);
+		const { stripe, calls } = planStripe({
+			prices: [{ id: "price_stub" }],
+			portalConfigurations: [
+				{ id: "portal_config_default", metadata: {} },
+				{ id: "portal_config_sentinel", metadata: { product: "sentinel" } },
+				secondlayerPortal,
+			],
+		});
+		await createPlanSession({
+			stripe,
+			db,
+			account: { ...account, plan_subscription_id: "sub_existing" },
+			plan: "production",
+			interval: "month",
+			...urls,
+		});
+		expect(calls.portal[0]?.configuration).toBe(secondlayerPortal.id);
+	});
+
+	test("an account with a plan subscription and no secondlayer portal reports plan_portal_missing", async () => {
+		const account = await makeAccount(
+			`plan-portal-missing-${Date.now()}@test.invalid`,
+			"cus_plan_portal_missing",
+		);
+		const { stripe, calls } = planStripe({
+			prices: [{ id: "price_stub" }],
+			portalConfigurations: [
+				{ id: "portal_config_default", metadata: {} },
+				{ id: "portal_config_sentinel", metadata: { product: "sentinel" } },
+			],
+		});
+		expect(
+			await createPlanSession({
+				stripe,
+				db,
+				account: { ...account, plan_subscription_id: "sub_existing" },
+				plan: "production",
+				interval: "month",
+				...urls,
+			}),
+		).toEqual({ ok: false, error: "plan_portal_missing" });
+		expect(calls.portal).toHaveLength(0);
 	});
 
 	test("a missing price reports plan_price_missing", async () => {
