@@ -1,10 +1,5 @@
 import { Code } from "@/components/code/code";
-import {
-	ButtonLink,
-	CloseBand,
-	Eyebrow,
-	FurtherReading,
-} from "@/components/site";
+import { ButtonLink, CloseBand, FurtherReading } from "@/components/site";
 import { VerifyChainArt } from "@/components/site/assets";
 import { VerifyTry } from "@/components/verify/verify-try";
 import { socialMeta } from "@/lib/og";
@@ -186,7 +181,6 @@ export default function VerifyPage() {
 			<div className="shell">
 				<div className="hero">
 					<div className="hero-copy">
-						<Eyebrow noun="Verify" />
 						<h1>Trust, and verify.</h1>
 						<p className="lede">{LEDE}</p>
 						<div className="btns">
@@ -203,7 +197,6 @@ export default function VerifyPage() {
 			<div className="band band-ruled" id="try">
 				<div className="shell">
 					<div className="sec-head">
-						<Eyebrow noun="Try it" />
 						<h2>Check a block in your browser.</h2>
 						<p className="lede">
 							Prove a block against Bitcoin, or inspect what one block or
@@ -227,7 +220,6 @@ export default function VerifyPage() {
 			<div className="band band-ruled" id="chain">
 				<div className="shell">
 					<div className="sec-head">
-						<Eyebrow noun="The chain of trust" />
 						<h2>One command walks every link, from Bitcoin to your row.</h2>
 						<p className="lede">
 							A lying source can make a link fail. It can never make one pass.
@@ -246,7 +238,6 @@ export default function VerifyPage() {
 			<div className="band band-ruled" id="check">
 				<div className="shell">
 					<div className="sec-head">
-						<Eyebrow noun="What you can check today" />
 						<h2>Every answer we can prove ships with its proof.</h2>
 						<p className="lede">
 							A hash, a merkle path, a signature, or a replay you run yourself.
@@ -274,7 +265,7 @@ export default function VerifyPage() {
 			<div className="band band-ruled" id="limits">
 				<div className="shell limits">
 					<div className="rule">
-						<Eyebrow noun="What it does not cover yet" />
+						<h2>What it does not cover yet</h2>
 						<p>
 							A check that passes leaves you trusting a smaller, named thing.
 						</p>
@@ -290,7 +281,7 @@ export default function VerifyPage() {
 							))}
 						</div>
 						<div className="trusted">
-							<Eyebrow noun="What you still trust" />
+							<h3>What you still trust</h3>
 							<div className="chips">
 								{[
 									"example checkpoint · Stacks 8,956,304",
@@ -310,7 +301,6 @@ export default function VerifyPage() {
 			<div className="band band-ruled" id="ladder">
 				<div className="shell">
 					<div className="sec-head">
-						<Eyebrow noun="How far it goes" />
 						<h2>Each step trusts less than the one before.</h2>
 					</div>
 					<div className="ladder">
@@ -333,7 +323,6 @@ export default function VerifyPage() {
 				<div className="shell sdk">
 					<div>
 						<div className="sec-head" style={{ marginBottom: 0 }}>
-							<Eyebrow noun="In your code" />
 							<h2>The same check, as a library.</h2>
 							<p className="lede">
 								Gate a payout, a bridge release or an alert on a block you
@@ -382,7 +371,6 @@ export default function VerifyPage() {
 			<div className="band band-ruled" id="api">
 				<div className="shell">
 					<div className="sec-head">
-						<Eyebrow noun="Proofs API" />
 						<h2>The raw material, free.</h2>
 						<p className="lede">
 							What <span className="mono">verify block</span> reads. Fetch it

@@ -17,8 +17,7 @@ import {
 } from "@/lib/account-data";
 import { accountLabel } from "@/lib/account-label";
 import { useAuth } from "@/lib/auth";
-import { travelToSection } from "@/lib/scroll";
-import { SITE_LINKS, type SiteLink, isActive, siteLinkHref } from "@/lib/site";
+import { SITE_LINKS, type SiteLink, isActive } from "@/lib/site";
 import { useSubgraphsCache } from "@/lib/subgraphs-store";
 import { commandForPath } from "@/lib/terminal-command";
 import { useWebhooksCache } from "@/lib/webhooks-store";
@@ -143,12 +142,7 @@ export function MarketingNav() {
 			{open ? (
 				<div className="mnav-sheet">
 					{SITE_LINKS.map((l) => (
-						<SiteNavLink
-							key={l.href}
-							link={l}
-							pathname={pathname}
-							onTravel={() => setOpen(false)}
-						/>
+						<SiteNavLink key={l.href} link={l} pathname={pathname} />
 					))}
 					{account ? (
 						<div className="mnav-sheet-account">
@@ -217,36 +211,16 @@ function SiteNavLink({
 	link,
 	pathname,
 	className,
-	onTravel,
 }: {
 	link: SiteLink;
 	pathname: string;
 	className?: string;
-	onTravel?: () => void;
 }) {
-	const href = siteLinkHref(link, pathname);
-	if (href.startsWith("#")) {
-		return (
-			<a
-				href={href}
-				className={className}
-				onClick={(event) => {
-					const section = document.getElementById(href.slice(1));
-					if (!section) return;
-					event.preventDefault();
-					onTravel?.();
-					travelToSection(section);
-				}}
-			>
-				{link.label}
-			</a>
-		);
-	}
 	return (
 		<IntentLink
-			href={href}
+			href={link.href}
 			className={className}
-			aria-current={isActive(pathname, href) ? "page" : undefined}
+			aria-current={isActive(pathname, link.href) ? "page" : undefined}
 		>
 			{link.label}
 		</IntentLink>

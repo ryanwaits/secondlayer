@@ -48,7 +48,7 @@ export function VerifyChainArt() {
 						width="188"
 						height="65"
 						rx="8"
-						className="f-hi"
+						className="f-pri-tint s-pri"
 					/>
 					<path
 						d="M133 88.5h55M337 88.5h25M511 88.5h25M685 88.5h25M859 88.5h25"
@@ -64,7 +64,7 @@ export function VerifyChainArt() {
 							{l.name}
 						</text>
 					))}
-					<text x="978" y="84" className="f-on-hi">
+					<text x="978" y="84" className="f-pri">
 						Your row
 					</text>
 				</g>
@@ -77,7 +77,7 @@ export function VerifyChainArt() {
 							{l.note}
 						</text>
 					))}
-					<text x="978" y="102" className="f-on-hi">
+					<text x="978" y="102" className="f-pri">
 						matches a proven leaf
 					</text>
 				</g>
@@ -145,7 +145,14 @@ export function VerifyChainArt() {
 							className="f-paper s-ink"
 						/>
 					))}
-					<rect x="0" y="400" width="301" height="57" rx="8" className="f-hi" />
+					<rect
+						x="0"
+						y="400"
+						width="301"
+						height="57"
+						rx="8"
+						className="f-pri-tint s-pri"
+					/>
 					<path
 						d="M150.5 57v23M150.5 137v23M150.5 217v23M150.5 297v23M150.5 377v23"
 						className="s-ink"
@@ -160,7 +167,7 @@ export function VerifyChainArt() {
 							{l.name}
 						</text>
 					))}
-					<text x="16" y="425" className="f-on-hi">
+					<text x="16" y="425" className="f-pri">
 						Your row
 					</text>
 				</g>
@@ -173,7 +180,7 @@ export function VerifyChainArt() {
 							{l.note}
 						</text>
 					))}
-					<text x="16" y="443" className="f-on-hi">
+					<text x="16" y="443" className="f-pri">
 						matches a proven leaf
 					</text>
 				</g>
