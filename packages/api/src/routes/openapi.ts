@@ -159,6 +159,7 @@ export const OPERATION_IDS: Record<string, string> = {
 	"GET /api/keys": "listApiKeys",
 	"POST /api/keys": "createApiKey",
 	"POST /api/keys/docs": "createDocsKey",
+	"POST /api/public/trial-key": "createTrialKey",
 	"DELETE /api/keys/{id}": "revokeApiKey",
 	"POST /api/keys/{id}/rotate": "rotateApiKey",
 	"POST /api/keys/claim": "claimDocsKey",
@@ -1387,6 +1388,52 @@ function platformKeysPaths(): Record<string, unknown> {
 					"401": jsonError(ERROR_401),
 					"403": jsonError("Not a browser session"),
 					"429": jsonError("Docs key limit reached for today"),
+				},
+			},
+		},
+		"/api/public/trial-key": {
+			post: {
+				tags: ["keys"],
+				summary: "Create a trial key",
+				"x-nav-title": "Create a trial key",
+				description:
+					"No account and no bearer. Returns a read-only key (Streams and Index) that expires in 24 hours and reads at most 100,000 rows. One key per IP a day, shared with the docs key.",
+				security: [],
+				requestBody: jsonBody({
+					type: "object",
+					properties: {},
+					example: {},
+				}),
+				responses: {
+					"201": json200(
+						{
+							type: "object",
+							properties: {
+								key: {
+									type: "string",
+									description: "The full key. Returned once.",
+								},
+								prefix: {
+									type: "string",
+									description: "The first characters of the key.",
+								},
+								expiresAt: {
+									type: "string",
+									format: "date-time",
+									description: "When the key stops working.",
+								},
+							},
+							example: {
+								key: MINTED_EXAMPLE.key,
+								prefix: MINTED_EXAMPLE.prefix,
+								expiresAt: "2026-11-03T12:00:00.000Z",
+							},
+						},
+						"Created. The body carries the full key, once",
+					),
+					"429": jsonError(
+						"One key a day without an account; retry after `Retry-After`",
+					),
 				},
 			},
 		},

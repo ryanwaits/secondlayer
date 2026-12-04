@@ -215,6 +215,7 @@ export function createApiApp(mode: InstanceMode): Hono {
 		app.route("/api/public/waitlist", publicWaitlistRouter);
 		app.route("/api/public/contact", publicContactRouter);
 		app.route("/api/public/docs-key", publicDocsKeyRouter);
+		app.route("/api/public/trial-key", publicDocsKeyRouter);
 	}
 
 	app.use("/status", resourceAuth);

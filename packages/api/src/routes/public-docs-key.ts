@@ -32,7 +32,7 @@ export const ANON_DOCS_KEY_DAILY_LIMIT = 1;
 /** Mints across every reader per rolling day: each is a ghost account with
  *  its own row budget, so a proxy pool cannot mint without bound. */
 export const ANON_DOCS_KEY_GLOBAL_DAILY_LIMIT = 500;
-const RATE_LIMITED_COPY = "One docs key a day without an account";
+const RATE_LIMITED_COPY = "One key a day without an account";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function createPublicDocsKeyRouter(opts?: {

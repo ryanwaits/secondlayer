@@ -28,6 +28,7 @@ export const HOSTED_ROUTE_FIXTURES = [
 	{ method: "POST", path: "/api/public/waitlist" },
 	{ method: "POST", path: "/api/public/contact" },
 	{ method: "POST", path: "/api/public/docs-key" },
+	{ method: "POST", path: "/api/public/trial-key" },
 	{ method: "GET", path: "/api/public/waitlist/robinhood/demand" },
 	{ method: "POST", path: "/v1/feedback" },
 	{

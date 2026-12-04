@@ -240,6 +240,7 @@ describe("route manifest", () => {
 				path.startsWith("/api/billing") ||
 				path.startsWith("/api/keys") ||
 				path.startsWith("/api/public/credits") ||
+				path === "/api/public/trial-key" ||
 				path.startsWith("/api/oauth/grants")
 			) {
 				continue;
