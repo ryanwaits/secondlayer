@@ -1,18 +1,14 @@
 {
-	"archive.png": "5eff8932",
-	"docs.png": "dfaac044",
-	"home.png": "162f90a7",
-	"index.png": "35791222",
-	"pricing.png": "3a0941c4",
+	"docs.png": "03678bbf",
+	"home.png": "1fc40937",
+	"index.png": "d69249ad",
+	"pricing.png": "127d42ab",
 	"robinhood-guide.png": "981b5b27",
-	"robinhood.png": "9422647c",
-	"streams.png": "783ceca9",
-	"subgraphs.png": "126d2451",
-	"verify.png": "30758099",
-	"webhooks.png": "d11b9aee",
+	"robinhood.png": "3fa2bbf0",
+	"verify.png": "909528da",
 	"writing-an-index-you-can-check.png": "13da66f5",
 	"writing-clarity-state-from-genesis.png": "f961bd97",
 	"writing-not-in-any-public-api.png": "db87d242",
 	"writing-what-changed-in-any-stacks-contract.png": "d5f6b099",
-	"writing.png": "196f974e"
+	"writing.png": "2676ede5"
 }

@@ -4,7 +4,7 @@
  * Run from apps/web:  bun run og
  *
  * Each card is a 1200×630 frame in the Primaries brand: a mono eyebrow, a
- * two-beat Geist headline whose second beat sits on the inverted ink highlight, flat
+ * two-beat Geist headline, flat
  * product art on the right, and a footer strip with the logo and the page
  * path. Data-driven, so a copy change is one CARDS edit + a re-run.
  */
@@ -224,37 +224,19 @@ function Mark({ chain, size }: { chain: Chain; size: number }) {
 
 /** The home card names what it indexes, each with its mark, as the site does. */
 function ArtHome() {
-	const chains: [Chain, string][] = [
-		["stacks", "Stacks"],
-		["sbtc", "sBTC"],
-		["runes", "Runes"],
-		["bitcoin", "Bitcoin"],
-	];
 	return (
-		<div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-			{chains.map(([chain, name], i) => (
-				<div
-					key={chain}
-					style={{ display: "flex", alignItems: "center", gap: 18 }}
-				>
-					{i > 0 ? <span style={{ fontSize: 26, color: SUB }}>·</span> : null}
-					<div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-						<Mark chain={chain} size={30} />
-						<span
-							style={{
-								fontFamily: "Geist",
-								fontWeight: 500,
-								fontSize: 30,
-								color: SUB,
-								letterSpacing: -0.6,
-							}}
-						>
-							{name}
-						</span>
-					</div>
-				</div>
-			))}
-		</div>
+		<span
+			style={{
+				fontFamily: "Geist",
+				fontSize: 30,
+				color: SUB,
+				letterSpacing: -0.6,
+				lineHeight: 1.35,
+				maxWidth: 900,
+			}}
+		>
+			Every block from the first one, available for your coding agent.
+		</span>
 	);
 }
 
@@ -356,308 +338,6 @@ function ArtIndex() {
 					next_cursor 8948506:12
 				</Pill>
 			</div>
-		</div>
-	);
-}
-
-function ArtStreams() {
-	const cells: {
-		top: string;
-		bot: string;
-		kind: "read" | "cursor" | "next";
-	}[] = [
-		{ top: "506:19", bot: "read", kind: "read" },
-		{ top: "506:24", bot: "read", kind: "read" },
-		{ top: "507:03", bot: "cursor", kind: "cursor" },
-		{ top: "507:08", bot: "next", kind: "next" },
-		{ top: "507:11", bot: "tip", kind: "next" },
-	];
-	return (
-		<div style={{ display: "flex", flexDirection: "column", width: 440 }}>
-			<T size={16} color={SUB}>
-				block_height 8,948,506 → 8,948,508
-			</T>
-			<div style={{ display: "flex", gap: 8, marginTop: 18 }}>
-				{cells.map((c) => (
-					<div
-						key={c.top}
-						style={{
-							display: "flex",
-							flexDirection: "column",
-							alignItems: "center",
-							justifyContent: "center",
-							gap: 6,
-							width: 80,
-							height: 92,
-							borderRadius: 8,
-							background: c.kind === "cursor" ? BLUE : PAPER,
-							border:
-								c.kind === "cursor"
-									? `1.5px solid ${BLUE}`
-									: c.kind === "next"
-										? `1.5px dashed ${SUB}`
-										: `1.5px solid ${LINE}`,
-						}}
-					>
-						<T
-							size={17}
-							weight={500}
-							color={
-								c.kind === "cursor" ? PAPER : c.kind === "next" ? SUB : INK
-							}
-						>
-							{c.top}
-						</T>
-						<T size={15} color={c.kind === "cursor" ? PAPER : SUB}>
-							{c.bot}
-						</T>
-					</div>
-				))}
-			</div>
-			<div style={{ display: "flex", paddingLeft: 196, marginTop: 4 }}>
-				<VLine height={44} />
-			</div>
-			<Box style={{ padding: "20px 24px", gap: 10, marginTop: 4 }}>
-				<T size={15} color={SUB}>
-					your checkpoint
-				</T>
-				<T size={24} weight={500}>
-					{'cursor = "8948507:03"'}
-				</T>
-				<T size={15} color={SUB}>
-					kill it, pass --cursor, resume here
-				</T>
-			</Box>
-		</div>
-	);
-}
-
-function ArtSubgraphs() {
-	const code: [number, string][] = [
-		[0, "defineSubgraph({"],
-		[2, "sources: { transfers },"],
-		[2, "schema: { transfers },"],
-		[2, "handlers: { insert },"],
-		[0, "})"],
-	];
-	const rows: [string, string, string][] = [
-		["9,137,002", "SP3PE…X44J", "697,078,828"],
-		["9,137,004", "SP2J6…R4K", "25,000,000"],
-	];
-	return (
-		<div style={{ display: "flex", flexDirection: "column", width: 440 }}>
-			<Box
-				style={{
-					width: 330,
-					background: SOFT,
-					borderColor: LINE,
-					padding: "14px 22px",
-					gap: 4,
-				}}
-			>
-				<T size={16} color={SUB} style={{ marginBottom: 6 }}>
-					sbtc-flows.ts
-				</T>
-				{code.map(([indent, line]) => (
-					<T key={line} size={19} color={indent ? SUB : INK}>
-						{`${NB.repeat(indent)}${line}`}
-					</T>
-				))}
-			</Box>
-			<div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-				<div style={{ display: "flex", paddingLeft: 164 }}>
-					<VLine height={40} />
-				</div>
-				<T size={15} color={SUB}>
-					deploy
-				</T>
-			</div>
-			<Box>
-				<div
-					style={{
-						display: "flex",
-						justifyContent: "space-between",
-						padding: "12px 20px",
-						borderBottom: `1px solid ${LINE}`,
-					}}
-				>
-					<T size={14} color={SUB}>
-						_block_height
-					</T>
-					<T size={14} color={SUB}>
-						sender
-					</T>
-					<T size={14} color={SUB}>
-						amount
-					</T>
-				</div>
-				{rows.map(([h, s, a]) => (
-					<div
-						key={h}
-						style={{
-							display: "flex",
-							justifyContent: "space-between",
-							padding: "12px 20px",
-							borderBottom: `1px solid ${LINE}`,
-						}}
-					>
-						<T size={16}>{h}</T>
-						<T size={16}>{s}</T>
-						<T size={16}>{a}</T>
-					</div>
-				))}
-				<div
-					style={{
-						display: "flex",
-						justifyContent: "space-between",
-						padding: "12px 20px",
-						background: YELLOW,
-						borderRadius: "0 0 8px 8px",
-					}}
-				>
-					<T size={16} weight={500}>
-						9,137,007
-					</T>
-					<T size={16} weight={500}>
-						SP3F1…Q9A
-					</T>
-					<T size={16} weight={500}>
-						250,000
-					</T>
-				</div>
-			</Box>
-		</div>
-	);
-}
-
-function ArtWebhooks() {
-	const rows: { code: string; color: string; note: string; trig: string }[] = [
-		{ code: "200", color: OK, note: "84 ms", trig: "contract_call" },
-		{ code: "200", color: OK, note: "91 ms", trig: "ft_transfer" },
-		{ code: "503", color: ALARM, note: "retrying", trig: "contract_call" },
-		{ code: "200", color: OK, note: "77 ms", trig: "retried" },
-	];
-	return (
-		<div style={{ display: "flex", flexDirection: "column", width: 440 }}>
-			<Box>
-				<div
-					style={{
-						display: "flex",
-						justifyContent: "space-between",
-						padding: "16px 22px",
-						borderBottom: `1px solid ${LINE}`,
-					}}
-				>
-					<T size={19} weight={500}>
-						amm-swaps
-					</T>
-					<T size={15} color={SUB}>
-						→ my-app.com/webhook
-					</T>
-				</div>
-				{rows.map((r, i) => (
-					<div
-						// biome-ignore lint/suspicious/noArrayIndexKey: static render
-						key={i}
-						style={{
-							display: "flex",
-							alignItems: "center",
-							gap: 12,
-							height: 56,
-							padding: "0 22px",
-							borderBottom: `1px solid ${LINE}`,
-						}}
-					>
-						<div
-							style={{
-								width: 11,
-								height: 11,
-								borderRadius: 6,
-								background: r.color,
-							}}
-						/>
-						<T size={20} weight={500} color={r.color} style={{ width: 54 }}>
-							{r.code}
-						</T>
-						<T size={17} style={{ width: 110 }}>
-							{r.note}
-						</T>
-						<T size={16} color={SUB}>
-							{r.trig}
-						</T>
-					</div>
-				))}
-				<div style={{ display: "flex", padding: "16px 22px" }}>
-					<Pill bg={YELLOW} color={INK}>
-						signed · ed25519
-					</Pill>
-				</div>
-			</Box>
-		</div>
-	);
-}
-
-function ArtArchive() {
-	const files: [string, string, string][] = [
-		["blocks/", "3.15%", "8940000-8949999-e4ea….parquet"],
-		["transactions/", "10.31%", "8940000-8949999-9b1c….parquet"],
-		["events/", "86.53%", "8940000-8949999-03d7….parquet"],
-	];
-	return (
-		<div style={{ display: "flex", flexDirection: "column", width: 440 }}>
-			<div style={{ display: "flex", gap: 14, alignItems: "stretch" }}>
-				<div
-					style={{ display: "flex", flexDirection: "column", gap: 12, flex: 1 }}
-				>
-					{files.map(([dir, pct, name]) => (
-						<Box key={dir} style={{ padding: "14px 18px", gap: 6 }}>
-							<div style={{ display: "flex", justifyContent: "space-between" }}>
-								<T size={19} weight={500}>
-									{dir}
-								</T>
-								<T size={16} color={SUB}>
-									{pct}
-								</T>
-							</div>
-							<T size={13} color={SUB}>
-								{name}
-							</T>
-						</Box>
-					))}
-				</div>
-				<div
-					style={{
-						display: "flex",
-						flexDirection: "column",
-						alignItems: "center",
-						justifyContent: "center",
-						width: 92,
-						borderRadius: 10,
-						background: YELLOW,
-						gap: 4,
-					}}
-				>
-					<T size={18} weight={500}>
-						signed
-					</T>
-					<T size={13}>ed25519</T>
-				</div>
-			</div>
-			<Box style={{ marginTop: 22, padding: "16px 22px", gap: 8 }}>
-				<KV k="blocks" v="8,948,507" />
-				<KV k="span 0 → 8,948,506" v="8,948,507" />
-				<div
-					style={{
-						display: "flex",
-						paddingTop: 8,
-						borderTop: `1px solid ${LINE}`,
-					}}
-				>
-					<T size={16} weight={500}>
-						difference 0 · no room for a gap
-					</T>
-				</div>
-			</Box>
 		</div>
 	);
 }
@@ -1119,9 +799,11 @@ type CardSpec = {
 	/** Footer path, e.g. secondlayer.tools/streams */
 	path: string;
 	artifact: React.ReactNode;
-	/** Highlight color behind line 2. Default is the inverted ink block the
-	    site headlines use; a partner card may pass its own color. */
+	/** Highlight color behind line 2; a partner card may pass its own. Site
+	    headlines are unmarked. */
 	highlight?: string;
+	/** A chain mark set inline before line 2's last beat, as the home hero does. */
+	chain?: Chain;
 	/** A status seal (the pages' yellow "live" chip) closing the headline. It
 	    carries the yellow, so line 2 goes unmarked. */
 	seal?: string;
@@ -1167,11 +849,8 @@ function Footer({ path }: { path: string }) {
 	);
 }
 
-/** Line 2's mark: inverted ink unless the card names its own color. */
 function highlightStyle(spec: CardSpec) {
-	return spec.highlight
-		? { background: spec.highlight, color: INK }
-		: { background: INK, color: PAPER };
+	return spec.highlight ? { background: spec.highlight, color: INK } : null;
 }
 
 function WideFrame(spec: CardSpec) {
@@ -1220,16 +899,21 @@ function WideFrame(spec: CardSpec) {
 				>
 					<span style={line}>{spec.line1}</span>
 					{/* "plain|highlighted": line 2 can lead with unmarked words. */}
-					<div style={{ display: "flex", alignItems: "baseline" }}>
+					<div style={{ display: "flex", alignItems: "center" }}>
 						{plain ? (
 							<span style={{ ...line, marginRight: 22 }}>{plain}</span>
+						) : null}
+						{spec.chain ? (
+							<span style={{ display: "flex", marginRight: size * 0.2 }}>
+								<Mark chain={spec.chain} size={Math.round(size * 0.8)} />
+							</span>
 						) : null}
 						<span
 							style={{
 								...line,
-								...hl,
-								padding: "0 16px",
-								marginLeft: plain ? 0 : -16,
+								...(hl
+									? { ...hl, padding: "0 16px", marginLeft: plain ? 0 : -16 }
+									: {}),
 							}}
 						>
 							{marked}
@@ -1317,7 +1001,7 @@ function Frame(spec: CardSpec) {
 									lineHeight: 1.1,
 									letterSpacing: -size * 0.04,
 									alignSelf: "flex-start",
-									...(spec.seal
+									...(spec.seal || !hl
 										? {}
 										: { ...hl, padding: "0 14px", marginLeft: -14 }),
 								}}
@@ -1354,8 +1038,9 @@ const CARDS: CardSpec[] = [
 	{
 		file: "home.png",
 		eyebrow: null,
-		line1: "Instant data for",
-		line2: "apps on Bitcoin.",
+		line1: "Ground truth for",
+		line2: "apps on|Stacks.",
+		chain: "stacks",
 		size: 88,
 		path: SITE,
 		wide: true,
@@ -1369,42 +1054,6 @@ const CARDS: CardSpec[] = [
 		size: 68,
 		path: `${SITE}/index`,
 		artifact: <ArtIndex />,
-	},
-	{
-		file: "streams.png",
-		eyebrow: "STREAMS · STREAM RAW EVENTS",
-		line1: "Hold your",
-		line2: "own cursor.",
-		size: 88,
-		path: `${SITE}/streams`,
-		artifact: <ArtStreams />,
-	},
-	{
-		file: "subgraphs.png",
-		eyebrow: "SUBGRAPHS · INDEX YOUR CONTRACT",
-		line1: "Your contract,",
-		line2: "as a table.",
-		size: 80,
-		path: `${SITE}/subgraphs`,
-		artifact: <ArtSubgraphs />,
-	},
-	{
-		file: "webhooks.png",
-		eyebrow: "WEBHOOKS · GET TOLD FIRST",
-		line1: "Your server,",
-		line2: "told first.",
-		size: 88,
-		path: `${SITE}/webhooks`,
-		artifact: <ArtWebhooks />,
-	},
-	{
-		file: "archive.png",
-		eyebrow: "ARCHIVE · RESTORE SIGNED HISTORY",
-		line1: "Signed history.",
-		line2: "Check your copy|for free.",
-		size: 60,
-		path: `${SITE}/archive`,
-		artifact: <ArtArchive />,
 	},
 	{
 		file: "verify.png",
@@ -1427,7 +1076,7 @@ const CARDS: CardSpec[] = [
 	{
 		file: "docs.png",
 		eyebrow: "DOCS",
-		line1: "Instant data for apps on Bitcoin.",
+		line1: "Ground truth for apps on Stacks.",
 		line2: "Read the docs.",
 		size: 56,
 		path: `${SITE}/docs`,
