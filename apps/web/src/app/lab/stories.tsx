@@ -213,7 +213,7 @@ const SCALE: {
 			fontWeight: 500,
 			letterSpacing: "-0.025em",
 		},
-		sample: "Instant data for apps on Bitcoin.",
+		sample: "Ground truth for apps on Stacks.",
 	},
 	{
 		name: "Section heading",

@@ -21,7 +21,7 @@ import { signInThen } from "@/lib/safe-next";
 import { type ReactNode, useState } from "react";
 
 export const PRICING_LEDE =
-	"Know what changed in any Stacks contract, when, and who changed it. From block 1. Nowhere else on Stacks.";
+	"Know what changed in any Stacks contract, when, and who changed it. From block 1.";
 
 type Interval = PlanChoice["interval"];
 type PaidPlan = PlanChoice["plan"];
@@ -246,7 +246,7 @@ export function PlanLadder() {
 					<div>
 						<div className="top">
 							<h3 id="plan-contract-state">Contract state</h3>
-							<span className="chip">Only on Secondlayer</span>
+							<span className="chip">From block 1</span>
 						</div>
 						<p className="who">
 							Wallets, explorers and data products, and protocols holding more

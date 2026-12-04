@@ -34,7 +34,8 @@ export const metadata: Metadata = {
 		default: "secondlayer · Stacks indexer: decoded data, webhooks, proofs",
 		template: "%s · secondlayer",
 	},
-	description: "Instant data for apps on Bitcoin.",
+	description:
+		"Ground truth for apps on Stacks. Every block from the first one, available for your coding agent.",
 	appleWebApp: {
 		capable: true,
 		title: "secondlayer",
@@ -42,7 +43,8 @@ export const metadata: Metadata = {
 	},
 	openGraph: {
 		title: "secondlayer",
-		description: "Instant data for apps on Bitcoin.",
+		description:
+			"Ground truth for apps on Stacks. Every block from the first one, available for your coding agent.",
 		siteName: "secondlayer",
 		type: "website",
 		images: [
@@ -57,7 +59,8 @@ export const metadata: Metadata = {
 	twitter: {
 		card: "summary_large_image",
 		title: "secondlayer",
-		description: "Instant data for apps on Bitcoin.",
+		description:
+			"Ground truth for apps on Stacks. Every block from the first one, available for your coding agent.",
 		images: [ogImage("/og/home.png")],
 	},
 };

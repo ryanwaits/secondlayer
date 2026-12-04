@@ -14,7 +14,7 @@
 
 ## What you can do with it
 
-- **Know what changed in any Stacks contract, when, and who changed it.** Every map and variable write, with the transaction that made it. From block 1. Nowhere else on Stacks.
+- **Know what changed in any Stacks contract, when, and who changed it.** Every map and variable write, with the transaction that made it, from block 1.
 - **Turn your contract into a table you query.** One TypeScript file becomes a schema, tables and a REST API, backfilled from genesis.
 - **Hear about it first.** Name the chain events, give us a URL. Signed, retried, logged.
 - **Check it yourself.** Prove any block your rows came from back to Bitcoin, without trusting us.
