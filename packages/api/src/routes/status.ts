@@ -446,7 +446,6 @@ async function buildPublicStatus() {
 		status: chainIntegrity.ok ? overallPublicStatus(services) : "degraded",
 		chainTip,
 		chainIntegrity,
-		database: { split: getDbSplitStatus() },
 		streams: {
 			status: streamsTip ? "ok" : "unavailable",
 			tip: streamsTip,
