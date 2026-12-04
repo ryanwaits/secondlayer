@@ -1,5 +1,13 @@
 # @secondlayer/cli
 
+## 24.5.1
+
+### Patch Changes
+
+- 017c432: `subgraphs create` run inside `subgraphs/` writes there instead of `subgraphs/subgraphs/`, and its next step is `subgraphs test --recent 25`.
+- Updated dependencies [bec5279]
+  - @secondlayer/subgraphs@8.4.1
+
 ## 24.5.0
 
 ### Minor Changes
