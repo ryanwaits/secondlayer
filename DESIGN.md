@@ -1,6 +1,6 @@
 ---
 name: Secondlayer
-description: Instant data for apps on Bitcoin. Geist + Geist Mono, "Primaries" color roles (blue acts, yellow marks, red fails), neutrals everywhere else, code figures as the product stage.
+description: Ground truth for apps on Stacks. Geist + Geist Mono, "Primaries" color roles (blue acts, yellow marks, red fails), neutrals everywhere else, code figures as the product stage.
 register: brand
 colors:
   light:
@@ -153,7 +153,7 @@ FILLS use `--hi`. New work reads the role tokens, never literals.
 
 ## 1. Overview
 
-**Creative North Star: "Instant data for apps on Bitcoin."**
+**Creative North Star: "Ground truth for apps on Stacks."**
 
 One brand, one system. A near-silent page in ink on paper, one family of type, three
 color roles that each mean exactly one thing, and the product itself, shown as code
