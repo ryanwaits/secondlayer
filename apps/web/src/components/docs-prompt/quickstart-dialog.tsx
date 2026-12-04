@@ -20,13 +20,19 @@ export function QuickstartDialog() {
 		<dialog
 			ref={ref}
 			className="qs-dialog"
-			aria-label="Copy Prompt"
+			aria-labelledby="qs-title"
 			onClose={() => setDialogOpen(false)}
 			onClick={(e) => {
 				if (e.target === e.currentTarget) setDialogOpen(false);
 			}}
 		>
-			<QuickstartSetup />
+			<div className="qs-sheet">
+				<h2 id="qs-title" className="section-heading">
+					Quick Start
+				</h2>
+				<p>Copy this prompt into your agent.</p>
+				<QuickstartSetup />
+			</div>
 		</dialog>
 	);
 }

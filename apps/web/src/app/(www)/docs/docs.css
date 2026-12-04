@@ -823,7 +823,8 @@ button.docs-nav-item {
 .docs-article .section-heading-wrap hr {
 	display: none;
 }
-.docs-article .section-heading {
+.docs-article .section-heading,
+.qs-dialog .section-heading {
 	position: static;
 	transform: none;
 	display: flex;
@@ -838,7 +839,8 @@ button.docs-nav-item {
 	letter-spacing: -0.01em;
 	scroll-margin-top: 80px;
 }
-.docs-article .section-heading::after {
+.docs-article .section-heading::after,
+.qs-dialog .section-heading::after {
 	content: "";
 	flex: 1;
 	border-top: 1px solid var(--line);
@@ -2512,11 +2514,11 @@ html[data-acct-card] .docs-content {
 
 .qs-dialog {
 	margin: auto;
-	width: min(760px, calc(100vw - 32px));
+	width: min(680px, calc(100vw - 32px));
 	padding: 0;
-	border: 0;
-	border-radius: 8px;
-	background: transparent;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: var(--paper);
 	color: var(--ink);
 	box-shadow: 0 12px 40px color-mix(in srgb, var(--n-975) 14%, transparent);
 }
@@ -2524,12 +2526,23 @@ html[data-acct-card] .docs-content {
 	background: color-mix(in srgb, var(--paper) 55%, transparent);
 	backdrop-filter: blur(1px);
 }
-.qs-dialog .pblock {
-	margin: 0;
+.qs-sheet {
+	padding: 24px 28px 28px;
+}
+.qs-dialog p {
+	margin: 12px 0 0;
+	font-size: 16px;
+	line-height: 1.75;
+	color: color-mix(in srgb, var(--ink) 80%, var(--paper));
 }
 .qs-dialog .pblock-body {
-	max-height: calc(100vh - 120px);
+	max-height: calc(100vh - 260px);
 	overflow: auto;
+}
+@media (max-width: 520px) {
+	.qs-sheet {
+		padding: 20px 16px;
+	}
 }
 .pblock :focus-visible,
 .docs-article a.card:focus-visible {
