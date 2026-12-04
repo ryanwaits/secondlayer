@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import type { InferredTopicSchema } from "@secondlayer/subgraphs";
+import {
+	type InferredTopicSchema,
+	topicsForPrintSource,
+} from "@secondlayer/subgraphs";
 import { lintPrintFields } from "./print-lint.ts";
-import { topicsForPrintSource } from "./print-topics.ts";
 
 const field = (name: string) => ({
 	name,

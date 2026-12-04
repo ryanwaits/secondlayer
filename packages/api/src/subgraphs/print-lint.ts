@@ -1,8 +1,9 @@
-import type {
-	InferredTopicSchema,
-	SubgraphDefinition,
+import {
+	type InferredTopicSchema,
+	type SubgraphDefinition,
+	isActionGroup,
+	topicsForPrintSource,
 } from "@secondlayer/subgraphs";
-import { isActionGroup, topicsForPrintSource } from "./print-topics.ts";
 
 /**
  * Deploy-time print-field lint: cross-check `.data.<field>` reads in

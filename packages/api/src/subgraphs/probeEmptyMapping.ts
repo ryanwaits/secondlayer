@@ -1,16 +1,14 @@
 import { pathToFileURL } from "node:url";
-import type {
-	InferredTopicSchema,
-	SubgraphDefinition,
+import {
+	ACTION_PRINT_TOPIC,
+	type InferredTopicSchema,
+	type PrintSourceSelector,
+	type SubgraphDefinition,
+	isActionGroup,
+	topicsForPrintSource,
 } from "@secondlayer/subgraphs";
 import { probeHandlers } from "@secondlayer/subgraphs/testing";
 import type { PrintSchemaLookup } from "./print-lint.ts";
-import {
-	ACTION_PRINT_TOPIC,
-	type PrintSourceSelector,
-	isActionGroup,
-	topicsForPrintSource,
-} from "./print-topics.ts";
 
 const DUMMY_PRINCIPAL = "SP000000000000000000002Q6VF78";
 

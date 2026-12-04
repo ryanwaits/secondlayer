@@ -56,6 +56,39 @@ export interface InferredTopicSchema {
 	fields: InferredPrintField[];
 }
 
+/** Topic every `action`-grouped print carries at runtime. */
+export const ACTION_PRINT_TOPIC = "print";
+
+/** The `topic` / `where` pins of a print_event source. */
+export interface PrintSourceSelector {
+	topic?: string;
+	where?: Readonly<Record<string, string | readonly string[]>>;
+}
+
+/** True when the group came from the tuple's `action` key. */
+export function isActionGroup(topic: {
+	discriminant?: PrintDiscriminant;
+}): boolean {
+	return topic.discriminant === "action";
+}
+
+/** The print-schema groups a source's `topic` / `where.action` pin selects. */
+export function topicsForPrintSource<
+	T extends { topic: string; discriminant?: PrintDiscriminant },
+>(topics: T[], selector: PrintSourceSelector): T[] {
+	if (selector.topic) {
+		return topics.filter(
+			(t) => !isActionGroup(t) && t.topic === selector.topic,
+		);
+	}
+	const action = selector.where?.action;
+	if (action !== undefined) {
+		const wanted = typeof action === "string" ? [action] : action;
+		return topics.filter((t) => isActionGroup(t) && wanted.includes(t.topic));
+	}
+	return topics;
+}
+
 /**
  * Kebab-case → camelCase for print tuple keys. Canonical: the runner uses
  * this on `event.data`, and `camel_name` in inferred print schema is the

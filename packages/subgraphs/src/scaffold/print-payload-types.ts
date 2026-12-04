@@ -6,6 +6,8 @@
  * schema and pass the topics in.
  */
 
+import { ACTION_PRINT_TOPIC } from "../print-schema.ts";
+
 /** One inferred field of a topic — structural subset of the print-schema response. */
 export interface PrintPayloadField {
 	/** What handlers see on `event.data`. */
@@ -20,6 +22,8 @@ export interface PrintPayloadField {
 export interface PrintPayloadTopic {
 	/** Tuple `topic` field; "*" pseudo-topic for absent/non-tuple prints. */
 	topic: string;
+	/** Tuple key the group value came from; `action` groups arrive as topic "print". */
+	discriminant?: "topic" | "action";
 	non_tuple?: boolean;
 	fields: PrintPayloadField[];
 }
@@ -39,8 +43,12 @@ export interface PrintPayloadTypesInput {
 
 const IDENT_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
+function literal(value: string): string {
+	return `'${value.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+}
+
 function key(k: string): string {
-	return IDENT_RE.test(k) ? k : `'${k}'`;
+	return IDENT_RE.test(k) ? k : literal(k);
 }
 
 function pascalCase(str: string): string {
@@ -56,16 +64,18 @@ function topicTypeName(topic: string): string {
 }
 
 function dataType(topic: PrintPayloadTopic): string {
-	if (topic.non_tuple || topic.fields.length === 0) {
+	const isAction = topic.discriminant === "action";
+	if (!isAction && (topic.non_tuple || topic.fields.length === 0)) {
 		return "Record<string, unknown>";
 	}
-	const fields = topic.fields
-		.map(
-			(f) =>
-				`    ${key(f.camel_name)}${f.always_present ? "" : "?"}: ${f.ts_type};`,
-		)
-		.join("\n");
-	return `{\n${fields}\n  }`;
+	const lines = topic.non_tuple
+		? []
+		: topic.fields.map(
+				(f) =>
+					`    ${key(f.camel_name)}${f.always_present ? "" : "?"}: ${f.ts_type};`,
+			);
+	if (isAction) lines.unshift(`    action: ${literal(topic.topic)};`);
+	return `{\n${lines.join("\n")}\n  }`;
 }
 
 /**
@@ -95,9 +105,15 @@ export function generatePrintPayloadTypes(
 			interfaceNames.push(name);
 			// "*" groups prints with no (string) topic — no literal to discriminate
 			// on, but the runner always yields a string (possibly "").
-			const topicType = topic.topic === "*" ? "string" : `'${topic.topic}'`;
+			const isAction = topic.discriminant === "action";
+			const topicType = isAction
+				? literal(ACTION_PRINT_TOPIC)
+				: topic.topic === "*"
+					? "string"
+					: literal(topic.topic);
+			const discriminantLabel = isAction ? "action" : "topic";
 			blocks.push(
-				`/** \`${source.sourceName}\` — ${source.contractId}, topic "${topic.topic}". */
+				`/** \`${source.sourceName}\` — ${source.contractId}, ${discriminantLabel} "${topic.topic}". */
 export interface ${name} {
   contractId: string;
   topic: ${topicType};

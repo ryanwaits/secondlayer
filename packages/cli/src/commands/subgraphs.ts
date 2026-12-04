@@ -13,7 +13,10 @@ import type {
 	SubgraphVerification,
 } from "@secondlayer/shared/schemas";
 import { TRAIT_STANDARDS } from "@secondlayer/stacks/clarity";
-import type { SubgraphDefinition } from "@secondlayer/subgraphs";
+import type {
+	PrintSourceSelector,
+	SubgraphDefinition,
+} from "@secondlayer/subgraphs";
 import type { SubgraphBundleResult } from "@secondlayer/subgraphs/bundler";
 import {
 	generatePrintPayloadTypes,
@@ -252,6 +255,13 @@ export interface PinnedPrintSource {
 	contractId: string;
 	/** Set when the source pins a single topic. */
 	topic?: string;
+	/** Set when the source filters on `where` (e.g. `{ action }`). */
+	where?: PrintSourceSelector["where"];
+}
+
+function describeActionPin(where: PrintSourceSelector["where"]): string {
+	const action = where?.action;
+	return Array.isArray(action) ? action.join(", ") : String(action ?? "");
 }
 
 /** print_event sources with a contract pin and no trait — the only ones whose
@@ -265,6 +275,7 @@ export function collectPinnedPrintSources(
 			type?: unknown;
 			contractId?: unknown;
 			topic?: unknown;
+			where?: unknown;
 			trait?: unknown;
 		} | null;
 		if (s?.type !== "print_event") continue;
@@ -274,6 +285,9 @@ export function collectPinnedPrintSources(
 			sourceName,
 			contractId: s.contractId,
 			...(typeof s.topic === "string" ? { topic: s.topic } : {}),
+			...(s.where && typeof s.where === "object"
+				? { where: s.where as PrintSourceSelector["where"] }
+				: {}),
 		});
 	}
 	return out;
@@ -309,6 +323,7 @@ export async function runPayloadsCodegen(
 	}
 	const { readFile } = await import("node:fs/promises");
 	const { bundleSubgraphCode } = await import("@secondlayer/subgraphs/bundler");
+	const { topicsForPrintSource } = await import("@secondlayer/subgraphs");
 	const { source } = await withDerivedAbis(await readFile(absPath, "utf8"));
 	const bundled = await bundleSubgraphCode(source);
 	const pinned = collectPinnedPrintSources(
@@ -343,12 +358,16 @@ export async function runPayloadsCodegen(
 			);
 			continue;
 		}
-		const topics = p.topic
-			? schema.topics.filter((t) => t.topic === p.topic)
-			: schema.topics;
+		const topics = topicsForPrintSource(schema.topics, {
+			topic: p.topic,
+			where: p.where,
+		});
 		if (topics.length === 0) {
+			const missed = p.topic
+				? `Topic "${p.topic}"`
+				: `Action "${describeActionPin(p.where)}"`;
 			warn(
-				`Topic "${p.topic}" never observed on ${p.contractId} — skipping source "${p.sourceName}"`,
+				`${missed} never observed on ${p.contractId} — skipping source "${p.sourceName}"`,
 			);
 			continue;
 		}

@@ -70,8 +70,12 @@ export {
 } from "./validate.ts";
 export type { PrintValidationResult } from "./runtime/print-validate.ts";
 export {
+	ACTION_PRINT_TOPIC,
 	camelizeKeys,
 	inferPrintTopics,
+	isActionGroup,
+	topicsForPrintSource,
+	type PrintSourceSelector,
 	type InferredPrintField,
 	type InferredTopicSchema,
 	type PrintDiscriminant,
