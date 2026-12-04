@@ -63,6 +63,7 @@ const INTRO = `# Secondlayer: ground truth for apps on Stacks
   each month, whatever the page size. A stream counts once each time it sends
   new rows. Reads from the dashboard are free.
 - Self-host is unmetered. Archive restore and backfill are free; state writes need the Contract state plan.
+- Reading contract state and testing on it use the meters. A hosted webhook or subgraph on contract state needs the Contract state plan.
 
 ## Hosted subgraphs
 - Hostable sources: event filters (including the five contract state types) and

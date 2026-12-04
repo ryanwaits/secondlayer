@@ -221,7 +221,7 @@ Table Rows         balances: 4874
 
 | | Hosted |
 | --- | --- |
-| Sources | Event filters, `contract_call`, `contract_deploy`. Anything else is `422 SOURCE_NOT_HOSTABLE`, naming the source |
+| Sources | Event filters, `contract_call`, `contract_deploy`. Anything else is `422 SOURCE_NOT_HOSTABLE`, naming the source. Reading contract state and testing on it use the meters. A hosted webhook or subgraph on contract state needs the Contract state plan. |
 | Isolation | A gVisor sandbox with 512 MB, reaching only Secondlayer's API and the public internet |
 | Visibility | Private. No public catalog, fork or marketplace |
 | Failure | A stalled or out-of-memory processor restarts; after 3 deaths at one height the subgraph is `error`: fix and redeploy |

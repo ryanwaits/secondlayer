@@ -223,7 +223,7 @@ const USAGE: readonly {
 const FAQ_ITEMS = [
 	{
 		q: "Do I need the Contract state plan to build on it?",
-		a: `No. Building and testing on contract state bill like any other rows on Build. You need the plan when a shipped product shows people what changed in a contract, or when a protocol holding more than ${MONEY_LINE} runs on it.`,
+		a: `Reading contract state and testing on it use the meters. A hosted webhook or subgraph on contract state needs the Contract state plan. A protocol holding more than ${MONEY_LINE} should run on it.`,
 	},
 	{
 		q: "What happens when I hit my cap?",

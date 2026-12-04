@@ -170,7 +170,7 @@ The node patch is public; history is a six-week replay from block 1.
 | History from block 1, and who made each change | Something new about one key's current value: a node could always read that |
 | Stored values, checkable against the block's state root | Calls between contracts: not committed on chain, so not provable |
 
-Reads are metered like event rows ([Keys and Billing](/docs/authentication#what-it-costs)), so scope by contract and map. A product that ships with contract state also needs the [Contract state plan](/pricing#plans): $999 a month, with $100 of usage included. Upgrade from the credits page or the pricing page.
+Reads are metered like event rows ([Keys and Billing](/docs/authentication#what-it-costs)), so scope by contract and map. Reading contract state and testing on it use the meters. A hosted webhook or subgraph on contract state needs the [Contract state plan](/pricing#plans): $999 a month, with $100 of usage included. Upgrade from the credits page or the pricing page.
 
 Hosted mainnet has rows from block 1; a self-hosted instance only from the block its node first recorded them.
 
@@ -187,5 +187,5 @@ export const agent = `
 - nested_contract_call includes handled failures: check raw_result. Calls between contracts are never provable.
 - Streams vm cursors carry a vm: prefix and only resume on clock vm. Webhook triggers: nestedContractCall, varSet, mapSet, mapInsert, mapDelete.
 - Storage keys per block: GET /v1/index/state-writes.
-- A product that ships with contract state needs the Contract state plan: $999 a month or $9,990 a year, $100 of usage included each month (/pricing#plans). Upgrade from the pricing page or the credits page. Building and testing need only the meters.
+- Reading contract state and testing on it use the meters. A hosted webhook or subgraph on contract state needs the Contract state plan. The plan is $999 a month or $9,990 a year, $100 of usage included each month (/pricing#plans). Upgrade from the pricing page or the credits page.
 `;

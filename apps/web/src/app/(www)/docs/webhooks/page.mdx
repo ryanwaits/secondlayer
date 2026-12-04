@@ -249,7 +249,7 @@ Undo every `orphaned` entry: each is the original apply's `{ tx_id, block_hash, 
 | Fields | Stacks principals, identifiers and names take `*` wildcards; sBTC and Runes match exactly; Bitcoin txids take explorer hex with or without `0x` |
 | Validation | Mints take `recipient`, never `sender`; burns the reverse; any field outside a type's set is a 400 |
 | CLI | `--trigger` (one JSON object, repeatable) or `--triggers-file` (a JSON array); validated first, and the signing secret prints once |
-| Contract state | `nested_contract_call`, `var_set`, `map_set`, `map_insert` and `map_delete` fire after the block lands: they warn, they don't prevent ([what they carry](/docs/contract-state#what-you-can-know)) |
+| Contract state | `nested_contract_call`, `var_set`, `map_set`, `map_insert` and `map_delete` fire after the block lands: they warn, they don't prevent ([what they carry](/docs/contract-state#what-you-can-know)). Reading contract state and testing on it use the meters. A hosted webhook or subgraph on contract state needs the Contract state plan. |
 
 ### Protocol triggers
 
