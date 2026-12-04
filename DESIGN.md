@@ -165,7 +165,8 @@ figures, as the only imagery. The page whispers; the code demonstrates. Nothing 
 - Radii are 4 / 8 / 999px. Nothing else.
 - No gradients, bevels, glows, or dot-grids. Flat SVG assets and code figures are the only
   imagery.
-- Motion is one idea: scroll-position opacity. Everything else is instant.
+- Motion is scroll-position opacity, the home hero's drift and card-figure hover motion.
+  Everything else is instant.
 
 ## 2. Colors
 
@@ -182,6 +183,7 @@ figures, as the only imagery. The page whispers; the code demonstrates. Nothing 
 | hi / on-hi | `#ffcc00` / `#14110d` | `#efc54a` / `#14110d` | highlight: new, finalized, signed |
 | ok | `#128a43` | `#5cc28f` | success state |
 | alarm | `#e3301e` | `#ff5a47` | failures and reorgs only |
+| sbtc | `#fc6432` | `#fc6432` | sBTC in figures (its own brand orange) |
 
 ### Code surfaces
 One renderer (`<Code>`, `components/code/`) draws every code block: paper ground, one
@@ -357,11 +359,15 @@ transparent; never `rgba(0,0,0,…)` or a fresh hex. Dark mode is warm charcoal,
 black so long copy reads comfortably for `sub`.
 
 ### Named rules
-**Blue acts.** Blue never decorates data. It marks what you can click or do. One
-exception, carried by the brand mark: a product glyph may draw one part in blue, the
-part its claim is about, the way the logo's top layer is blue (see Product glyphs).
+**Blue acts, and marks data in figures.** Blue marks what you can click or do. Inside a
+figure it may also mark the datum the figure is about: a chart's current bar, the selected
+chip, a meter's fill. A product glyph may draw one part in blue, the part its claim is
+about, the way the logo's top layer is blue (see Product glyphs). sBTC in a figure uses
+`--sbtc`, its own orange; no other chain color enters a figure.
 **Yellow marks.** Yellow never signals status. It marks new, finalized, signed.
-**Headlines invert.** A headline's highlighted beat (`<Highlight>` / `.hl`, OG card line 2) is an inverted ink block: `ink` fill, `paper` text, in both themes. Never yellow.
+**Headlines do not invert.** A headline names its chain with an inline chain chip (mark, then
+name) and puts qualifiers in a blue footnote mark whose note opens on hover, tap or focus.
+No highlighted beat, never yellow. Pages still on `<Highlight>` / `.hl` move off it when next touched.
 **Red fails.** Red appears only for failures and reorgs.
 Dashboard: attention/failing color the row's chart; values get the `.hl` / inverted mark; rows stay plain. Healthy shows nothing.
 **Neutrals carry the rest.** If it is not an action, a mark, or a failure, it is ink, sub,
@@ -452,11 +458,16 @@ One mechanism owns the page: **scroll-position opacity**.
 - Header transitions at 200ms. Hovers are color/border/opacity at 150–200ms ease-out.
 - The docs Trail bar appears and disappears instantly; its hover is the 150ms color shift.
 - The chain status pill: its heights roll with NumberFlow and each chain mark rings once per new block (0.9s); reduced motion drops both.
+- The home hero's ground drifts at a constant rate under an opacity mask.
+- Card figures move on hover (fine pointers only): a row rolls in, bars cascade, a dot
+  flows along a wire, checks pop row by row, a meter grows. Transform and opacity only;
+  the card itself never shifts, lifts or changes border.
 - Everything else is instant. `prefers-reduced-motion`: copy blocks render at full opacity,
-  transitions off.
+  the drift and figure motion stop, transitions off.
 
-**The One-Motion Rule.** If a proposed animation is not the scroll-opacity mechanism, a hover
-color shift, or the header retract, it does not ship on brand surfaces.
+**The One-Motion Rule.** If a proposed animation is not the scroll-opacity mechanism, the
+hero drift, a card-figure hover, a hover color shift, or the header retract, it does not
+ship on brand surfaces.
 
 ## 6. Components
 
@@ -606,6 +617,10 @@ Product claims and headlines never sound like an LLM product; we ship a database
   selection with `QuickstartPrompt`.
 - `CardGrid` / `Card`: two-column bordered link cards (title, description clamped to 2 lines),
   radius 8px, hover border `--faint`, one column under 520px.
+- Marketing figure cards (home Data and Keys): a `soft` stage with a small figure over a
+  name and one line. Hover is the figure's motion, never a border, fill or lift. A card that
+  copies a prompt keeps the default cursor; a pill follows a fine pointer with its label,
+  and touch shows a dashed "Copy prompt" chip.
 
 **Page shape.** One job per page. Model pages: Cursors and Pages (CORE), Transfers (DATA),
 Connect an Agent (hub).

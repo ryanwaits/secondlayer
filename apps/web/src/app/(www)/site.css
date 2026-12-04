@@ -1,9 +1,7 @@
 /* Marketing shell: nav, footer and the shared page kit.
    Every selector is scoped to `.site` (the <main> wrapper new marketing pages
    render) or to the nav/footer classes, so docs and account are untouched.
-   Tokens live in globals.css. Palette rules: blue (--pri) marks actions only,
-   yellow (--hi) marks highlight/new/finalized/signed, red marks failures and
-   reorgs only, data bars are ink. */
+   Tokens live in globals.css. Palette rules: DESIGN.md §2. */
 
 /* ── page base ─────────────────────────────────────────────────────── */
 /* Terminals follow the theme on the docs code style: hairline, docs syntax
