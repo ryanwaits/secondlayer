@@ -21,7 +21,7 @@ export const VERIFY_PROMPT = `Add Secondlayer verification to this project. It c
 2. No key is needed: proofs are free and never billed. If \`SECONDLAYER_API_KEY\` is already set, pass it as \`apiKey\` for higher rate limits. Never print the full key.
 3. Before writing code, read https://www.secondlayer.tools/docs/verification.md.
 4. Ask me what this project should only do on proven data, such as a payout, a bridge release or an alert. If I'm not sure, suggest three that fit this project.
-5. Build it with \`verifyBlock\` from \`@secondlayer/verify\`. Act only when \`result.ok\` is true; otherwise log \`result.failures[0]\` and stop.
+5. Build it with \`verifyBlock\` from \`@secondlayer/verify\`. Act only when \`result.ok\` is true; otherwise log \`result.failures[0]\` and stop. If it pays out on a transaction, also check that transaction succeeded: a proof shows it is in the block, not that it worked.
 6. Show me it works: run \`secondlayer verify block latest --json\`, then run the new code path on the same block and compare. Before anything ships, tell me what the check still trusts: the checkpoint in the release.
 `;
 
