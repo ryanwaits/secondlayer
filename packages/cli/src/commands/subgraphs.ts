@@ -217,6 +217,10 @@ async function typecheckHandler(absPath: string): Promise<void> {
 	});
 }
 
+export function subgraphsDir(cwd: string): string {
+	return basename(cwd) === "subgraphs" ? cwd : resolve(cwd, "subgraphs");
+}
+
 export function parseStartBlockOption(value?: string): number | undefined {
 	if (value === undefined) return undefined;
 	const trimmed = value.trim();
@@ -952,8 +956,9 @@ Examples:
 					process.exit(1);
 				}
 
-				const dir = resolve("subgraphs");
+				const dir = subgraphsDir(process.cwd());
 				const filePath = resolve(dir, `${name}.ts`);
+				const shownPath = relative(process.cwd(), filePath);
 
 				if (existsSync(filePath)) {
 					error(`File already exists: ${filePath}`);
@@ -1010,7 +1015,8 @@ Examples:
 						`Schema inferred from ${opts.fromContract} print events (${opts.tablePerTopic ? "table per topic" : "single wide table"})`,
 					);
 				}
-				info(`Next: secondlayer subgraphs deploy subgraphs/${name}.ts`);
+				const next = `secondlayer subgraphs test ${shownPath} --recent 25`;
+				info(`Next: ${next}`);
 				output({
 					json: opts.json,
 					data: {
@@ -1021,7 +1027,7 @@ Examples:
 							: opts.trait
 								? "trait"
 								: "blank",
-						next: `secondlayer subgraphs deploy subgraphs/${name}.ts`,
+						next,
 					},
 					human: () => {},
 				});
