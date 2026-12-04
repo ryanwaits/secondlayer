@@ -15,6 +15,16 @@ export const SETUP_PROMPT = `Set up Secondlayer in this project. It serves Stack
 6. Before the first deploy, stop and tell me what it will bill. When I say go: if we're on the trial key, run \`secondlayer login\`, give me the link and code, and wait while I approve (the code lasts 15 minutes; if it expires, run it again), then create a key as in step 2 and replace the trial key. Then deploy and show me the first rows or delivery.
 `;
 
+export const VERIFY_PROMPT = `Add Secondlayer verification to this project. It checks a Stacks block, its transactions and the state it wrote against Bitcoin, so nothing here has to trust the server that sent the data.
+
+1. Install \`@secondlayer/verify\`, and \`@secondlayer/cli\` as a dev dependency, with this project's package manager. If a release-age policy blocks an install, stop and ask me.
+2. No key is needed: proofs are free and never billed. If \`SECONDLAYER_API_KEY\` is already set, pass it as \`apiKey\` for higher rate limits. Never print the full key.
+3. Before writing code, read https://www.secondlayer.tools/docs/verification.md.
+4. Ask me what this project should only do on proven data, such as a payout, a bridge release or an alert. If I'm not sure, suggest three that fit this project.
+5. Build it with \`verifyBlock\` from \`@secondlayer/verify\`. Act only when \`result.ok\` is true; otherwise log \`result.failures[0]\` and stop.
+6. Show me it works: run \`secondlayer verify block 9137005 --json\`, then run the new code path on the same block and compare. Before anything ships, tell me what the check still trusts: the checkpoint in the release.
+`;
+
 const STEP_FOUR = /^4\. .*$/m;
 
 export function promptFor(ask?: string): string {

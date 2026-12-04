@@ -137,7 +137,7 @@ await sl.webhooks.create({
 		libraryHref: "https://stacks.secondlayer.tools/guide/pox5",
 		extraLine: {
 			text: "Every row is an index you can check, not one you have to trust.",
-			link: { label: "Check it yourself", href: "/verify" },
+			link: { label: "Check it yourself", href: "/docs/verification" },
 		},
 		stats: "pox",
 		live: true,

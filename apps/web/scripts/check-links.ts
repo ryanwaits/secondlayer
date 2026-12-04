@@ -12,7 +12,6 @@ const MAX_PAGES = 3000;
 
 const SEEDS = [
 	"/",
-	"/verify",
 	"/pricing",
 	"/docs",
 	"/blog",

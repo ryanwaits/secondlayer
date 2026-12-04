@@ -6,16 +6,22 @@ import { CheckIcon, CopyIcon } from "./copy-icons";
 
 export const COPIED_MS = 1800;
 
-export function AgentPromptButton() {
+export function AgentPromptButton({
+	prompt = SETUP_PROMPT,
+	label = "Build with your agent",
+}: {
+	prompt?: string;
+	label?: string;
+}) {
 	const { copied, copy } = useCopied(COPIED_MS);
 	return (
 		<button
 			type="button"
 			className="btn btn-agent"
 			data-copied={copied || undefined}
-			onClick={() => copy(SETUP_PROMPT)}
+			onClick={() => copy(prompt)}
 		>
-			<span>Build with your agent</span>
+			<span>{label}</span>
 			<span className="ic" aria-hidden="true">
 				<CopyIcon />
 				<CheckIcon />

@@ -48,7 +48,6 @@ export interface SiteLink {
 }
 
 export const SITE_LINKS: readonly SiteLink[] = [
-	{ label: "Verify", href: "/verify" },
 	{ label: "Pricing", href: "/pricing" },
 	{ label: "Docs", href: "/docs" },
 ];

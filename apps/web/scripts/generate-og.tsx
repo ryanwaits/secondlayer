@@ -342,51 +342,6 @@ function ArtIndex() {
 	);
 }
 
-function ArtVerify() {
-	const steps: [string, string][] = [
-		["Checkpoint", "trusted as-is"],
-		["Bitcoin headers", "proof of work"],
-		["Signer set", "≥ 70% weight"],
-		["Stacks block", "tx merkle root"],
-		["State root", "witness + MARF"],
-		["Your row", "matches a proven leaf"],
-	];
-	return (
-		<div style={{ display: "flex", flexDirection: "column", width: 400 }}>
-			{steps.map(([name, sub], i) => {
-				const last = i === steps.length - 1;
-				return (
-					<div key={name} style={{ display: "flex", flexDirection: "column" }}>
-						<Box
-							style={{
-								flexDirection: "row",
-								alignItems: "center",
-								justifyContent: "space-between",
-								height: 52,
-								padding: "0 20px",
-								background: last ? YELLOW : i === 0 ? SOFT : PAPER,
-								borderColor: i === 0 ? LINE : INK,
-							}}
-						>
-							<T size={18} weight={500} color={INK}>
-								{name}
-							</T>
-							<T size={14} color={last ? INK : SUB}>
-								{sub}
-							</T>
-						</Box>
-						{last ? null : (
-							<div style={{ display: "flex", paddingLeft: 40 }}>
-								<VLine height={16} />
-							</div>
-						)}
-					</div>
-				);
-			})}
-		</div>
-	);
-}
-
 function ArtPricing() {
 	const lines: [string, string, string | null][] = [
 		["Rows delivered", "6,000,000", "$25.00"],
@@ -1054,15 +1009,6 @@ const CARDS: CardSpec[] = [
 		size: 68,
 		path: `${SITE}/index`,
 		artifact: <ArtIndex />,
-	},
-	{
-		file: "verify.png",
-		eyebrow: "VERIFY",
-		line1: "Trust,",
-		line2: "and verify.",
-		size: 88,
-		path: `${SITE}/verify`,
-		artifact: <ArtVerify />,
 	},
 	{
 		file: "pricing.png",

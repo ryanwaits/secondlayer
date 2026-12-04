@@ -193,6 +193,11 @@ const nextConfig: NextConfig = {
 				destination: "/auth/verify",
 				permanent: false,
 			},
+			{
+				source: "/verify",
+				destination: "/docs/verification",
+				permanent: true,
+			},
 			// No hosted status page: it lands on the archive.
 			{
 				source: "/status",

@@ -38,7 +38,7 @@ const COLS: { title: string; links: readonly FooterLink[] }[] = [
 			{ label: "API reference", href: "/docs/api-reference" },
 			{ label: "CLI", href: "/docs/cli" },
 			{ label: "Self-host", href: "/docs/self-host" },
-			{ label: "Verify", href: "/verify" },
+			{ label: "Verify", href: "/docs/verification" },
 			{ label: "llms.txt", href: "/llms.txt", external: true },
 		],
 	},

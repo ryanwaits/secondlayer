@@ -45,7 +45,7 @@ export const POSTS: WritingPost[] = [
 		notes: "popover",
 		status: "published",
 		related: [
-			{ href: "/verify", label: "Verify" },
+			{ href: "/docs/verification", label: "Verification" },
 			{
 				href: "/docs/print-events",
 				label: "Decode Clarity print events",

@@ -259,7 +259,7 @@ em dash, URL or `/docs` path; the build fails otherwise. A name without a summar
 |---|---|---|
 | Guides (`/docs/*` hand-written) | ~25 | Methods and endpoints, first mention on the page, at most 2 per `##` |
 | SDK and package reference | ~160 | Types in signatures that have a summary, first on the page, at most 1 per entry; examples, helpers and cURL none |
-| Product (`/p/*`, `/verify`) | 0 | None, test-enforced |
+| Marketing (`/`, `/pricing`) | 0 | None |
 | API pages, changelog, writing, `/docs` hub | 0 | None |
 
 One channel per token: `!error` > `!callout` > `!ref` > `!mark` > hand `!tip` > automatic
@@ -310,7 +310,7 @@ scope script (`scope-runtime.ts`) loads only on pages that render one of these.
 `!pick` name in a scope, on `<CodeSteps>` outside `writing/`, on an unknown name, on `blue`
 outside figures and on `red` outside `text`. It also fails on a `!tip` or `[text](tip "…")`
 outside guides, more than two prose tips under one `##`, prose tip words that break the
-rules above, any tip under `/p/*` or `/verify`, and more than 33 automatic tips across the
+rules above, any tip on a marketing page, and more than 33 automatic tips across the
 guides. A callout counts toward its section's 120-word lead. Most blocks stay plain: annotate only when the paragraph points at a token or line.
 
 **Prose rule (scan, don't read).** Model pages: Cursors and Pages, Transfers, Connect an Agent (see Docs shell and page anatomy).
@@ -564,7 +564,7 @@ hairline, the same renderer as docs. Rules:
 - Docs product pages also open with a figure as their hero (`figure` in the fence). There the
   focus and hover links are allowed (docs, not marketing), and the article widens to the
   frame for the notes column while its prose stays at the reading measure.
-- The live block checker on `/verify` is the one interactive transcript: the same frame
+- The live block checker on `/docs/verification` is the one interactive transcript: the same frame
   and tokens (`.cb`, `.cb-bar`, `ink`/`sub`/`ok`), no dots.
 This is a **product depiction**, not decorative chrome: it must always show plausible real
 output (real heights, real commands). Never wrap it in a fake browser frame.

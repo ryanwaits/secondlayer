@@ -5,7 +5,7 @@ import { PromptCard } from "@/components/home/prompt-card";
 import { ButtonLink } from "@/components/site";
 import { ChainMark } from "@/components/site/chain-link";
 import type { Chain } from "@/components/site/chain-marks";
-import { DATA_CARDS, KEY_CARDS } from "@/lib/home-prompt";
+import { DATA_CARDS, KEY_CARDS, VERIFY_PROMPT } from "@/lib/home-prompt";
 import { socialMeta } from "@/lib/og";
 import {
 	CONTRACT_STATE_PLAN_USD_PER_MONTH,
@@ -485,9 +485,10 @@ function VerifySection() {
 					))}
 				</div>
 				<div className="after-chain">
-					<ButtonLink href="/verify" variant="secondary">
-						Verify a block
-					</ButtonLink>
+					<AgentPromptButton
+						prompt={VERIFY_PROMPT}
+						label="Verify with your agent"
+					/>
 					<p>
 						Checking is free and needs no key. Stored values check against the
 						chain. Calls between contracts are not committed on chain, so they

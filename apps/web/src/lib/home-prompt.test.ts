@@ -5,6 +5,7 @@ import {
 	type PromptCard,
 	SETUP_PROMPT,
 	TRIAL_KEY_URL,
+	VERIFY_PROMPT,
 	promptFor,
 } from "./home-prompt";
 
@@ -54,5 +55,11 @@ describe("home setup prompt", () => {
 	test("the trial key card copies the setup prompt itself", () => {
 		const trial: PromptCard = KEY_CARDS.trial;
 		expect(promptFor(trial.ask)).toBe(SETUP_PROMPT);
+	});
+
+	test("the verify prompt needs no key and acts only on a proven block", () => {
+		expect(VERIFY_PROMPT).toContain("No key is needed");
+		expect(VERIFY_PROMPT).toContain("result.ok");
+		expect(VERIFY_PROMPT).not.toContain("trial-key");
 	});
 });

@@ -164,8 +164,8 @@ export function ContractStateCase({ topic }: { topic: DataTopic }) {
 			<p className="live-sub">
 				Every row is an Index read, and the block's writes check against
 				Bitcoin.{" "}
-				<Link className="more" href="/verify#try">
-					Inspect it on Verify →
+				<Link className="more" href="/docs/verification#check-a-block">
+					Check the block →
 				</Link>
 			</p>
 		</div>

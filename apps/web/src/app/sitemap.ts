@@ -7,7 +7,6 @@ const BASE = "https://www.secondlayer.tools";
 
 export const ROUTES = [
 	"/",
-	"/verify",
 	"/pricing",
 	"/contact",
 	"/blog",
