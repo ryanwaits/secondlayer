@@ -35,3 +35,36 @@ export async function sendMagicLink(
 		text,
 	});
 }
+
+export function formatUtcMinute(date: Date): string {
+	return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+}
+
+export async function sendSentinelConsentEmail(
+	email: string,
+	token: string,
+	requestedAt: Date,
+): Promise<void> {
+	const webUrl = process.env.WEB_URL ?? "https://secondlayer.tools";
+	const reviewUrl = `${webUrl}/sentinel/consent?token=${token}`;
+
+	if (isDevMode()) {
+		console.log(`\n[DEV] Sentinel consent link for ${email}: ${reviewUrl}\n`);
+		return;
+	}
+
+	const heading = "Allow Sentinel to use your secondlayer account";
+	const { html, text } = renderEmail({
+		heading,
+		preheader: "Expires in 1 hour.",
+		paragraphs: [
+			`Sentinel asked to use this account at ${formatUtcMinute(requestedAt)}.`,
+			"If you allow it, Sentinel can create keys on this account and read with them, billed to your balance.",
+		],
+		status: { tone: "neutral", text: "Expires in 1 hour" },
+		cta: { label: "Review the request", url: reviewUrl },
+		footnote: "Didn't sign in to Sentinel? Ignore this email. Nothing changes.",
+	});
+
+	await sendEmail({ to: email, subject: heading, html, text });
+}

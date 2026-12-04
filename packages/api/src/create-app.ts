@@ -51,6 +51,7 @@ import publicCreditsRouter from "./routes/public-credits.ts";
 import publicDataRouter from "./routes/public-data.ts";
 import publicDocsKeyRouter from "./routes/public-docs-key.ts";
 import publicWaitlistRouter from "./routes/public-waitlist.ts";
+import sentinelConsentRouter from "./routes/sentinel-consent.ts";
 import statusRouter from "./routes/status.ts";
 import streamsRouter from "./routes/streams.ts";
 import subgraphsRouter from "./routes/subgraphs.ts";
@@ -201,6 +202,8 @@ export function createApiApp(mode: InstanceMode): Hono {
 		// 10/min `/api/auth/*` limit would trip.
 		app.use("/api/cli/device/*", ipRateLimit(30, "cli-device"));
 		app.route("/api/cli/device", cliDeviceRouter);
+		app.use("/api/sentinel/*", ipRateLimit(20, "sentinel-consent"));
+		app.route("/api/sentinel/consent", sentinelConsentRouter);
 		app.route("/api/billing/stripe", webhooksStripeRouter);
 		app.use("/api/public/credits/*", ipRateLimit(20, "public-credits"));
 		app.route("/api/public/credits", publicCreditsRouter);

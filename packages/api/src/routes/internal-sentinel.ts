@@ -1,17 +1,27 @@
 /**
  * Guard: `SENTINEL_SERVICE_KEY` ONLY (constant-time, unset key authenticates
- * nobody). `WORKLOAD_HOST_KEY` does not open these routes.
- * Every route past resolve/link also requires the account to be in
- * `sentinel_accounts` (created by Sentinel, or linked with consent), else 403
- * `account_not_linked`: a leaked key can't touch an arbitrary account.
+ * nobody). `WORKLOAD_HOST_KEY` does not open these routes. When
+ * `SENTINEL_ALLOWED_IPS` is set, the caller's IP (via `getClientIp`) must be
+ * listed or the route answers 403 `ip_not_allowed` before the key is checked.
+ * Every route past resolve and link-requests also requires the account to be
+ * in `sentinel_accounts` (created by Sentinel, or linked after the owner
+ * clicked Allow on secondlayer.tools), else 403 `account_not_linked`: a leaked
+ * key can't touch an arbitrary account. Linking an existing account goes
+ * through `/accounts/link-requests`, which emails the owner a one-time consent
+ * link; the legacy `/accounts/link` remains for the release window.
  */
 
-import { timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { isIP } from "node:net";
 import {
+	countSentinelLinkRequestsSince,
+	createSentinelLinkRequest,
 	findOrCreateAccountByEmail,
 	getAccountById,
 	isSentinelLinked,
 	linkSentinelAccount,
+	openSentinelLinkRequest,
+	sentinelLinkedAt,
 } from "@secondlayer/platform/db/queries/accounts";
 import { getDb } from "@secondlayer/shared/db";
 import { revokeApiKey } from "@secondlayer/shared/db/queries/api-keys";
@@ -19,9 +29,12 @@ import {
 	AuthenticationError,
 	ForbiddenError,
 	NotFoundError,
+	RateLimitError,
 	ValidationError,
 } from "@secondlayer/shared/errors";
 import { Hono } from "hono";
+import { sendSentinelConsentEmail } from "../auth/email.ts";
+import { getClientIp } from "../auth/http.ts";
 import { liveKeyWhere } from "../auth/key-state.ts";
 import { assertUnderKeyCeiling, mintApiKey } from "../auth/mint.ts";
 import { lookupSession } from "../auth/session.ts";
@@ -44,6 +57,35 @@ export function sentinelServiceKeyMatches(
 	const b = Buffer.from(expected);
 	if (a.length !== b.length) return false;
 	return timingSafeEqual(a, b);
+}
+
+export function sentinelIpAllowed(
+	ip: string,
+	env: NodeJS.ProcessEnv = process.env,
+): boolean {
+	const allowed = (env.SENTINEL_ALLOWED_IPS ?? "")
+		.split(",")
+		.map((entry) => entry.trim())
+		.filter(Boolean);
+	return allowed.length === 0 || allowed.includes(ip);
+}
+
+const LINK_REQUEST_TTL_MS = 60 * 60 * 1000;
+const LINK_REQUEST_WINDOW_MS = 60 * 60 * 1000;
+const LINK_REQUEST_MAX_PER_WINDOW = 3;
+const REQUESTER_IP_MAX = 45;
+
+export function hashConsentToken(token: string): string {
+	return createHash("sha256").update(token).digest("hex");
+}
+
+function parseRequesterIp(body: Record<string, unknown>): string | null {
+	const v = body.requesterIp;
+	if (v === undefined || v === null) return null;
+	if (typeof v !== "string" || v.length > REQUESTER_IP_MAX || isIP(v) === 0) {
+		throw new ValidationError("requesterIp must be an IPv4 or IPv6 address");
+	}
+	return v;
 }
 
 async function readBody(req: {
@@ -123,6 +165,15 @@ export function createInternalSentinelRouter() {
 	const app = new Hono();
 
 	app.use("*", async (c, next) => {
+		const ip = getClientIp(c);
+		if (!sentinelIpAllowed(ip)) {
+			console.warn(`[sentinel] ip_not_allowed: ${ip}`);
+			throw new ForbiddenError("ip_not_allowed");
+		}
+		await next();
+	});
+
+	app.use("*", async (c, next) => {
 		const key = bearerToken(c.req.header("authorization"));
 		if (!key || !sentinelServiceKeyMatches(key)) {
 			throw new AuthenticationError("Missing or invalid Authorization header", {
@@ -173,6 +224,60 @@ export function createInternalSentinelRouter() {
 		await requireAccount(accountId);
 		await linkSentinelAccount(getDb(), accountId, "consent");
 		return c.json({ linked: true });
+	});
+
+	app.post("/accounts/link-requests", async (c) => {
+		const body = await readBody(c.req);
+		const accountId = requireString(body, "accountId");
+		const requesterIp = parseRequesterIp(body);
+		const account = await requireAccount(accountId);
+		const db = getDb();
+		const linkedAt = await sentinelLinkedAt(db, accountId);
+		if (linkedAt) {
+			return c.json({ state: "linked", linkedAt: linkedAt.toISOString() });
+		}
+		if (!account.email) {
+			throw new ValidationError("account has no email to ask");
+		}
+		const now = new Date();
+		const recent = await countSentinelLinkRequestsSince(
+			db,
+			accountId,
+			new Date(now.getTime() - LINK_REQUEST_WINDOW_MS),
+		);
+		if (recent >= LINK_REQUEST_MAX_PER_WINDOW) {
+			throw new RateLimitError("Too many link requests for this account");
+		}
+		const token = randomBytes(32).toString("base64url");
+		const request = await createSentinelLinkRequest(db, {
+			accountId,
+			tokenHash: hashConsentToken(token),
+			requesterIp,
+			ttlMs: LINK_REQUEST_TTL_MS,
+		});
+		await sendSentinelConsentEmail(account.email, token, request.created_at);
+		return c.json(
+			{ state: "pending", expiresAt: request.expires_at.toISOString() },
+			202,
+		);
+	});
+
+	app.get("/accounts/:accountId/link", async (c) => {
+		const accountId = c.req.param("accountId");
+		await requireAccount(accountId);
+		const db = getDb();
+		const linkedAt = await sentinelLinkedAt(db, accountId);
+		if (linkedAt) {
+			return c.json({ state: "linked", linkedAt: linkedAt.toISOString() });
+		}
+		const open = await openSentinelLinkRequest(db, accountId, new Date());
+		if (open) {
+			return c.json({
+				state: "pending",
+				expiresAt: open.expires_at.toISOString(),
+			});
+		}
+		return c.json({ state: "none" });
 	});
 
 	// Resolve a presented token (by hash, never the raw token) to the account it

@@ -130,6 +130,8 @@ services:
       # sentinelServiceKeyMatches() in routes/internal-sentinel.ts). Unset →
       # those routes 401 everything.
       SENTINEL_SERVICE_KEY: ${SENTINEL_SERVICE_KEY:-}
+      SENTINEL_ALLOWED_IPS: ${SENTINEL_ALLOWED_IPS:-}
+      SENTINEL_CONSENT_RETURN_URL: ${SENTINEL_CONSENT_RETURN_URL:-}
       # Ghost-key claim URLs (POST /v1/keys) point at the marketing site.
       PLATFORM_BASE_URL: ${PLATFORM_BASE_URL:-https://secondlayer.tools}
       # Host split: the authenticated console lives on app.secondlayer.tools.
