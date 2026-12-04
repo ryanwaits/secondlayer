@@ -1937,32 +1937,8 @@ html:has(.site.home) {
 .chain-status.is-unreachable .cstat-n {
 	color: var(--sub);
 }
-/* The tooltip: rises from the pill's corner once the reveal lands. */
-.cstat-tip {
-	position: absolute;
-	right: 0;
-	bottom: calc(100% + 8px);
-	width: 320px;
-	max-width: calc(100vw - 32px);
-	padding: 12px 14px 13px;
-	background: var(--paper);
-	border: 1px solid var(--line);
-	border-radius: 8px;
-	box-shadow: 0 4px 24px color-mix(in srgb, var(--n-975) 6%, transparent), 0 1px
-		4px color-mix(in srgb, var(--n-975) 4%, transparent);
-	font: 400 12.5px / 1.5 var(--font-sans-stack);
-	color: var(--sub);
-	white-space: normal;
-	opacity: 0;
-	visibility: hidden;
-	pointer-events: none;
-	transform: translateY(4px) scale(0.98);
-	transform-origin: bottom right;
-	transition: opacity 100ms var(--cstat-ease), transform 100ms var(--cstat-ease),
-		visibility 0s linear 100ms;
-}
-/* Open: 60ms of hover intent, the reveal, then numbers (110ms) and the
-   tooltip (200ms) land in turn. Hover only where hover exists. */
+/* Open: 60ms of hover intent, the reveal, then the numbers (110ms).
+   Hover only where hover exists. */
 .chain-status:is(.is-open, :focus-visible) .cstat-body {
 	clip-path: inset(0 0 0 0 round 8px);
 	transition: clip-path 280ms var(--cstat-ease) 60ms;
@@ -1972,13 +1948,6 @@ html:has(.site.home) {
 	transform: none;
 	transition: opacity 220ms var(--cstat-ease) 110ms, transform 220ms
 		var(--cstat-ease) 110ms;
-}
-.chain-status:is(.is-open, :focus-visible) .cstat-tip {
-	opacity: 1;
-	visibility: visible;
-	transform: none;
-	transition: opacity 180ms var(--cstat-ease) 200ms, transform 180ms
-		var(--cstat-ease) 200ms, visibility 0s;
 }
 @media (hover: hover) {
 	.chain-status:hover .cstat-body {
@@ -1991,56 +1960,6 @@ html:has(.site.home) {
 		transition: opacity 220ms var(--cstat-ease) 110ms, transform 220ms
 			var(--cstat-ease) 110ms;
 	}
-	.chain-status:hover .cstat-tip {
-		opacity: 1;
-		visibility: visible;
-		transform: none;
-		transition: opacity 180ms var(--cstat-ease) 200ms, transform 180ms
-			var(--cstat-ease) 200ms, visibility 0s;
-	}
-}
-.cstat-tip-head {
-	display: grid;
-	gap: 5px;
-	margin-bottom: 9px;
-}
-.cstat-tip-head b {
-	font-size: 13.5px;
-	font-weight: 500;
-	line-height: 1.35;
-	color: var(--ink);
-}
-.cstat-tip-owner {
-	font: 500 10px / 1 var(--font-mono-stack);
-	letter-spacing: 0.07em;
-	text-transform: uppercase;
-	color: var(--faint);
-}
-.cstat-tip dl {
-	display: grid;
-	gap: 3px;
-	margin: 0;
-}
-.cstat-tip dl > div {
-	display: flex;
-	justify-content: space-between;
-	gap: 14px;
-}
-.cstat-tip dd {
-	margin: 0;
-	font: 400 12px / 1.5 var(--font-mono-stack);
-	color: var(--ink);
-	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
-}
-.cstat-tip p {
-	margin: 9px 0 0;
-	padding-top: 9px;
-	border-top: 1px solid var(--line);
-}
-.cstat-tip p b {
-	font-weight: 500;
-	color: var(--ink);
 }
 /* Phones: an open down pill keeps Stacks and the cause. */
 @media (max-width: 480px) {
@@ -2053,8 +1972,7 @@ html:has(.site.home) {
 	.chain-status .cstat-body {
 		transition: none !important;
 	}
-	.cstat-fade,
-	.cstat-tip {
+	.cstat-fade {
 		transform: none !important;
 	}
 	.cstat-mark.pulse::after {

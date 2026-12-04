@@ -3,27 +3,15 @@
 import {
 	type ChainState,
 	type ChainTip,
-	POLL_MS,
 	chainState,
 	useChainTip,
 } from "@/lib/chain-tip";
 import NumberFlow from "@number-flow/react";
 import { usePathname } from "next/navigation";
-import {
-	type ReactNode,
-	useEffect,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChainMark } from "./chain-link";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
-const utc = (ms: number) => `${new Date(ms).toISOString().slice(11, 16)} UTC`;
-const ago = (sec: number) => {
-	const s = Math.max(0, Math.floor(sec));
-	return s < 60 ? `${s}s ago` : `${Math.floor(s / 60)}m ${s % 60}s ago`;
-};
 
 const GROUPED = { useGrouping: true } as const;
 
@@ -44,120 +32,6 @@ function Mark({ chain, beat }: { chain: "stacks" | "bitcoin"; beat: number }) {
 }
 
 type Row = [label: string, value: string];
-
-function Tip({
-	title,
-	owner,
-	rows,
-	children,
-}: {
-	title?: string;
-	owner?: string;
-	rows: Row[];
-	children?: ReactNode;
-}) {
-	return (
-		<div className="cstat-tip" aria-hidden="true">
-			{title ? (
-				<div className="cstat-tip-head">
-					{owner ? <span className="cstat-tip-owner">{owner}</span> : null}
-					<b>{title}</b>
-				</div>
-			) : null}
-			<dl>
-				{rows.map(([label, value]) => (
-					<div key={label}>
-						<dt>{label}</dt>
-						<dd>{value}</dd>
-					</div>
-				))}
-			</dl>
-			{children ? <p>{children}</p> : null}
-		</div>
-	);
-}
-
-function tipFor(state: ChainState, tip: ChainTip, now: number) {
-	const height = tip.height ?? 0;
-	if (state.kind === "stalled") {
-		const rows: Row[] = [
-			[
-				"Last Stacks block",
-				`#${fmt(height)}${tip.seenAt ? ` · ${utc(tip.seenAt)}` : ""}`,
-			],
-		];
-		if (state.bitcoinSince !== null)
-			rows.push([
-				"Bitcoin since",
-				`${state.bitcoinSince} block${state.bitcoinSince === 1 ? "" : "s"}`,
-			]);
-		if (tip.nodeTip !== null) rows.push(["Our node", "caught up"]);
-		return (
-			<Tip
-				title={`Stacks hasn't made a block in ${state.minutes} minutes`}
-				owner="Stacks network"
-				rows={rows}
-			>
-				<b>Not us.</b> The network stopped producing blocks. Your data is
-				current to #{fmt(height)}, and webhooks and subgraphs resume on their
-				own when blocks do.
-			</Tip>
-		);
-	}
-	if (state.kind === "behind") {
-		return (
-			<Tip
-				title={`We're ${fmt(state.blocks)} blocks behind the chain`}
-				owner="Secondlayer"
-				rows={[
-					["Chain tip", `#${fmt(tip.nodeTip ?? height)}`],
-					["We've indexed", `#${fmt(height)}`],
-				]}
-			>
-				<b>Ours.</b> The chain is fine, and our indexer is catching up. Nothing
-				is skipped: webhooks and subgraphs deliver every block in order.
-			</Tip>
-		);
-	}
-	if (state.kind === "unreachable") {
-		return (
-			<Tip
-				title="Can't reach Secondlayer"
-				owner="Us or your connection"
-				rows={[
-					[
-						"Last answer",
-						tip.okAt
-							? `${utc(tip.okAt)} · ${ago((now - tip.okAt) / 1000)}`
-							: "none yet",
-					],
-					["Retrying", `every ${POLL_MS / 1000}s`],
-				]}
-			>
-				The numbers shown are from that last answer. If other sites load fine,
-				the problem is ours.
-			</Tip>
-		);
-	}
-	const usually =
-		tip.avgBlockSec !== null
-			? ` · usually ${Math.round(tip.avgBlockSec)}s`
-			: "";
-	const rows: Row[] = [
-		[
-			"Stacks block",
-			`${ago(tip.seenAt ? (now - tip.seenAt) / 1000 : 0)}${usually}`,
-		],
-	];
-	if (tip.bitcoin !== null)
-		rows.push([
-			"Bitcoin block",
-			tip.bitcoinSeenAt
-				? ago((now - tip.bitcoinSeenAt) / 1000)
-				: `#${fmt(tip.bitcoin)}`,
-		]);
-	return <Tip rows={rows} />;
-}
 
 function label(state: ChainState, tip: ChainTip): string {
 	const heights = `Stacks block ${fmt(tip.height ?? 0)}${tip.bitcoin !== null ? `, Bitcoin block ${fmt(tip.bitcoin)}` : ""}`;
@@ -209,7 +83,7 @@ export function ChainStatusView({
 		// biome-ignore lint/a11y/useKeyWithClickEvents: keyboard focus already opens it; the click is the touch path
 		<div
 			className={`chain-status is-${state.kind}${open ? " is-open" : ""}`}
-			// biome-ignore lint/a11y/noNoninteractiveTabindex: focus opens the same tooltip as hover, so keyboard readers get the details
+			// biome-ignore lint/a11y/noNoninteractiveTabindex: focus expands it like hover, and the label carries the details
 			tabIndex={0}
 			aria-label={label(state, tip)}
 			onClick={onToggle}
@@ -251,7 +125,6 @@ export function ChainStatusView({
 					) : null}
 				</div>
 			</div>
-			{tipFor(state, tip, now)}
 		</div>
 	);
 }
