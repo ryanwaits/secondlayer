@@ -2,6 +2,7 @@ import type {
 	InferredTopicSchema,
 	SubgraphDefinition,
 } from "@secondlayer/subgraphs";
+import { isActionGroup, topicsForPrintSource } from "./print-topics.ts";
 
 /**
  * Deploy-time print-field lint: cross-check `.data.<field>` reads in
@@ -68,12 +69,11 @@ export async function lintPrintFields(
 		}
 		if (topics.length === 0) continue;
 
-		const relevant = filter.topic
-			? topics.filter((t) => t.topic === filter.topic)
-			: topics;
+		const relevant = topicsForPrintSource(topics, filter);
 		if (relevant.length === 0) continue;
 
 		const known = new Set<string>(["topic"]);
+		if (relevant.some(isActionGroup)) known.add("action");
 		for (const topic of relevant) {
 			for (const field of topic.fields) known.add(field.camel_name);
 		}

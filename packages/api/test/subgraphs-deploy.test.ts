@@ -179,6 +179,7 @@ const HAS_DB = !!process.env.DATABASE_URL;
 describe.skipIf(!HAS_DB)("deploy print-field lint (route)", () => {
 	const LINT_CONTRACT = "SP123.print-lint-demo";
 	const LIVE_SUBGRAPH = "print-lint-live-sg";
+	const ACTION_CONTRACT = "SP123.print-lint-action-demo";
 
 	const app = new Hono();
 	app.onError(errorHandler);
@@ -212,7 +213,36 @@ describe.skipIf(!HAS_DB)("deploy print-field lint (route)", () => {
 			sample: { size: 5, newest_height: 2, oldest_height: 1 },
 		};
 		printSchemaCache.set(LINT_CONTRACT, body);
+		printSchemaCache.set(ACTION_CONTRACT, {
+			...body,
+			contract_id: ACTION_CONTRACT,
+			topics: [
+				{ ...swapGroup("swap-x-for-y", "dx"), count: 3 },
+				{ ...swapGroup("swap-y-for-x", "dy"), count: 2 },
+			],
+		});
 	});
+
+	function swapGroup(action: string, fieldName: string) {
+		return {
+			topic: action,
+			discriminant: "action" as const,
+			count: 1,
+			first_height: 1,
+			last_height: 2,
+			non_tuple: false,
+			fields: [
+				{
+					name: fieldName,
+					camel_name: fieldName,
+					clarity_type: "uint",
+					ts_type: "bigint",
+					column_type: "uint" as const,
+					always_present: true,
+				},
+			],
+		};
+	}
 
 	afterAll(async () => {
 		printSchemaCache.clear();
@@ -222,6 +252,8 @@ describe.skipIf(!HAS_DB)("deploy print-field lint (route)", () => {
 			"print-lint-dryrun-sg",
 			"print-lint-clean-sg",
 			"print-lint-trait-sg",
+			"print-lint-action-ok-sg",
+			"print-lint-action-bad-sg",
 			"empty-mapping-dryrun-sg",
 			"empty-mapping-ok-sg",
 			"dryrun-preserves-handler-sg",
@@ -326,6 +358,43 @@ describe.skipIf(!HAS_DB)("deploy print-field lint (route)", () => {
 		const body = (await res.json()) as { warnings?: string[]; code?: string };
 		expect(body.code).toBeUndefined();
 		expect(body.warnings).toBeUndefined();
+	});
+
+	const actionSource = {
+		type: "print_event",
+		contractId: ACTION_CONTRACT,
+		where: { action: "swap-x-for-y" },
+		prints: { print: { dx: "uint" } },
+	};
+
+	test("dry-run deploys an action source clean", async () => {
+		const res = await deploy(
+			deployBody({
+				name: "print-lint-action-ok-sg",
+				source: actionSource,
+				handlerBody: "ctx.insert('rows', { amount: event.data.dx });",
+				dryRun: true,
+			}),
+		);
+		expect(res.status).toBe(200);
+		const body = (await res.json()) as { warnings?: string[]; code?: string };
+		expect(body.code).toBeUndefined();
+		expect(body.warnings).toBeUndefined();
+	});
+
+	test("dry-run refuses a wrong field name on an action source", async () => {
+		const res = await deploy(
+			deployBody({
+				name: "print-lint-action-bad-sg",
+				source: actionSource,
+				handlerExpr: "event.data.dx && event.data.dxx",
+				dryRun: true,
+			}),
+		);
+		expect(res.status).toBe(422);
+		const body = (await res.json()) as { code?: string; error?: string };
+		expect(body.code).toBe("PRINT_FIELD_MISMATCH");
+		expect(body.error).toContain("dxx");
 	});
 
 	test("trait-scoped print source skips the lint entirely", async () => {

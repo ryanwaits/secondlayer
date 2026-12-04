@@ -1,0 +1,261 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`print scaffold for topic contracts emits the pinned output for topic contracts 1`] = `
+"import { defineSubgraph } from '@secondlayer/subgraphs';
+
+export default defineSubgraph({
+  name: 'vault',
+  sources: {
+    deposit: {
+      type: 'print_event',
+      contractId: 'SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.vault',
+      topic: 'deposit',
+      prints: {
+        deposit: {
+          amount: 'uint',
+          memo: { type: 'text', optional: true }
+        }
+      }
+    },
+    withdraw: {
+      type: 'print_event',
+      contractId: 'SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.vault',
+      topic: 'withdraw',
+      prints: {
+        withdraw: {}
+      }
+    }
+  },
+  schema: {
+    vault: {
+      columns: {
+        topic: { type: 'text', indexed: true },
+        amount: { type: 'uint', nullable: true }, // null except on topics: deposit
+        memo: { type: 'text', nullable: true } // null except on topics: deposit
+      }
+    }
+  },
+  handlers: {
+    deposit: (event, ctx) => {
+      ctx.insert('vault', {
+        topic: event.topic,
+        amount: event.data.amount,
+        memo: event.data.memo ?? null
+      });
+    },
+
+    withdraw: (event, ctx) => {
+      ctx.insert('vault', {
+        topic: event.topic
+      });
+    }
+  }
+});
+"
+`;
+
+exports[`print scaffold for topic contracts emits the pinned per-topic output for topic contracts 1`] = `
+"import { defineSubgraph } from '@secondlayer/subgraphs';
+
+// \`prints\` below is INFERRED from 12 sampled on-chain events, blocks 1–9.
+// It is the shape observed, not a guarantee: a field absent from the sample may
+// still occur, and a contract upgrade can invalidate it. Declaring \`prints\`
+// also enables runtime validation — a mismatching event is skipped and logged.
+
+export default defineSubgraph({
+  name: 'vault',
+  sources: {
+    deposit: {
+      type: 'print_event',
+      contractId: 'SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.vault',
+      topic: 'deposit',
+      prints: {
+        deposit: {
+          amount: 'uint',
+          memo: { type: 'text', optional: true }
+        }
+      }
+    },
+    withdraw: {
+      type: 'print_event',
+      contractId: 'SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.vault',
+      topic: 'withdraw',
+      prints: {
+        withdraw: {}
+      }
+    }
+  },
+  schema: {
+    deposit: {
+      columns: {
+        amount: { type: 'uint' },
+        memo: { type: 'text', nullable: true }
+      }
+    },
+    withdraw: {
+      columns: {
+        value: { type: 'jsonb', nullable: true }
+      }
+    }
+  },
+  handlers: {
+    deposit: (event, ctx) => {
+      ctx.insert('deposit', {
+        amount: event.data.amount,
+        memo: event.data.memo ?? null
+      });
+    },
+
+    withdraw: (event, ctx) => {
+      ctx.insert('withdraw', { value: event.data ?? null });
+    }
+  }
+});
+"
+`;
+
+exports[`print scaffold for topic contracts emits the pinned wildcard output when nothing is named 1`] = `
+"import { defineSubgraph } from '@secondlayer/subgraphs';
+
+export default defineSubgraph({
+  name: 'vault',
+  sources: {
+    events: {
+      type: 'print_event',
+      contractId: 'SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.vault',
+      prints: { '*': { value: 'jsonb' } }
+    }
+  },
+  schema: {
+    vault: {
+      columns: {
+        topic: { type: 'text', indexed: true, nullable: true },
+        value: { type: 'jsonb', nullable: true }
+      }
+    }
+  },
+  handlers: {
+    events: (event, ctx) => {
+      ctx.insert('vault', { topic: event.topic ?? null, value: event.data ?? null });
+    }
+  }
+});
+"
+`;
+
+exports[`print scaffold for action contracts writes typed sources filtered by where.action in one wide table 1`] = `
+"import { defineSubgraph } from '@secondlayer/subgraphs';
+
+export default defineSubgraph({
+  name: 'vault',
+  sources: {
+    swapXForY: {
+      type: 'print_event',
+      contractId: 'SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.vault',
+      where: { action: 'swap-x-for-y' },
+      prints: {
+        print: {
+          dx: 'uint',
+          poolId: { type: 'uint', optional: true }
+        }
+      }
+    },
+    swapYForX: {
+      type: 'print_event',
+      contractId: 'SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.vault',
+      where: { action: 'swap-y-for-x' },
+      prints: {
+        print: {
+          dy: 'uint'
+        }
+      }
+    }
+  },
+  schema: {
+    vault: {
+      columns: {
+        topic: { type: 'text', indexed: true },
+        dx: { type: 'uint', nullable: true }, // null except on topics: swap-x-for-y
+        pool_id: { type: 'uint', nullable: true }, // null except on topics: swap-x-for-y
+        dy: { type: 'uint', nullable: true } // null except on topics: swap-y-for-x
+      }
+    }
+  },
+  handlers: {
+    swapXForY: (event, ctx) => {
+      ctx.insert('vault', {
+        topic: 'swap-x-for-y',
+        dx: event.data.dx,
+        pool_id: event.data.poolId ?? null
+      });
+    },
+
+    swapYForX: (event, ctx) => {
+      ctx.insert('vault', {
+        topic: 'swap-y-for-x',
+        dy: event.data.dy
+      });
+    }
+  }
+});
+"
+`;
+
+exports[`print scaffold for action contracts writes one table per action with typed columns 1`] = `
+"import { defineSubgraph } from '@secondlayer/subgraphs';
+
+export default defineSubgraph({
+  name: 'vault',
+  sources: {
+    swapXForY: {
+      type: 'print_event',
+      contractId: 'SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.vault',
+      where: { action: 'swap-x-for-y' },
+      prints: {
+        print: {
+          dx: 'uint',
+          poolId: { type: 'uint', optional: true }
+        }
+      }
+    },
+    swapYForX: {
+      type: 'print_event',
+      contractId: 'SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.vault',
+      where: { action: 'swap-y-for-x' },
+      prints: {
+        print: {
+          dy: 'uint'
+        }
+      }
+    }
+  },
+  schema: {
+    swap_x_for_y: {
+      columns: {
+        dx: { type: 'uint' },
+        pool_id: { type: 'uint', nullable: true }
+      }
+    },
+    swap_y_for_x: {
+      columns: {
+        dy: { type: 'uint' }
+      }
+    }
+  },
+  handlers: {
+    swapXForY: (event, ctx) => {
+      ctx.insert('swap_x_for_y', {
+        dx: event.data.dx,
+        pool_id: event.data.poolId ?? null
+      });
+    },
+
+    swapYForX: (event, ctx) => {
+      ctx.insert('swap_y_for_x', {
+        dy: event.data.dy
+      });
+    }
+  }
+});
+"
+`;

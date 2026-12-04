@@ -5,6 +5,12 @@ import type {
 } from "@secondlayer/subgraphs";
 import { probeHandlers } from "@secondlayer/subgraphs/testing";
 import type { PrintSchemaLookup } from "./print-lint.ts";
+import {
+	ACTION_PRINT_TOPIC,
+	type PrintSourceSelector,
+	isActionGroup,
+	topicsForPrintSource,
+} from "./print-topics.ts";
 
 const DUMMY_PRINCIPAL = "SP000000000000000000002Q6VF78";
 
@@ -60,16 +66,15 @@ export function isEmptyMappingHealth(input: {
 	return input.totalProcessed > 0 && input.totalRows === 0;
 }
 
-function pinnedPrintSources(def: Pick<SubgraphDefinition, "sources">): Array<{
+type PinnedPrintSource = PrintSourceSelector & {
 	name: string;
 	contractId: string | readonly string[];
-	topic?: string;
-}> {
-	const out: Array<{
-		name: string;
-		contractId: string | readonly string[];
-		topic?: string;
-	}> = [];
+};
+
+function pinnedPrintSources(
+	def: Pick<SubgraphDefinition, "sources">,
+): PinnedPrintSource[] {
+	const out: PinnedPrintSource[] = [];
 	for (const [name, filter] of Object.entries(def.sources ?? {})) {
 		if (filter?.type !== "print_event") continue;
 		if (!filter.contractId || filter.trait) continue;
@@ -77,17 +82,24 @@ function pinnedPrintSources(def: Pick<SubgraphDefinition, "sources">): Array<{
 			name,
 			contractId: filter.contractId,
 			...(filter.topic ? { topic: filter.topic } : {}),
+			...(filter.where ? { where: filter.where } : {}),
 		});
 	}
 	return out;
 }
 
-function topicsForSource(
-	topics: InferredTopicSchema[],
-	topicFilter?: string,
-): InferredTopicSchema[] {
-	if (!topicFilter) return topics;
-	return topics.filter((t) => t.topic === topicFilter);
+function sampleEvent(
+	topic: InferredTopicSchema,
+	contractId: string,
+): Record<string, unknown> {
+	const data = synthesizePrintData(topic.fields);
+	return isActionGroup(topic)
+		? {
+				topic: ACTION_PRINT_TOPIC,
+				contractId,
+				data: { action: topic.topic, ...data },
+			}
+		: { topic: topic.topic, contractId, data };
 }
 
 export async function probeEmptyMapping(input: {
@@ -145,19 +157,18 @@ export async function probeEmptyMapping(input: {
 		} catch {
 			continue;
 		}
-		const relevant = topicsForSource(topics, source.topic);
+		const relevant = topicsForPrintSource(topics, source);
 		if (relevant.length === 0) continue;
 
 		for (const topic of relevant) {
 			samples.push({
 				source: source.name,
-				event: {
-					topic: topic.topic,
-					contractId: Array.isArray(source.contractId)
+				event: sampleEvent(
+					topic,
+					Array.isArray(source.contractId)
 						? source.contractId[0]
 						: source.contractId,
-					data: synthesizePrintData(topic.fields),
-				},
+				),
 			});
 		}
 	}

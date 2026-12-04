@@ -1749,7 +1749,7 @@ export const indexSchemas = {
 	PrintSchema: {
 		type: "object",
 		description:
-			"A contract's print payloads, grouped by `topic` and typed field by field from the events sampled.",
+			"A contract's print payloads, grouped by `topic` (else `action`) and typed field by field from the events sampled.",
 		required: [
 			"contract_id",
 			"topics",
@@ -1764,11 +1764,21 @@ export const indexSchemas = {
 			topics: {
 				type: "array",
 				description:
-					"One entry per `topic` value. Prints with no string `topic` group under `*`.",
+					"One entry per `topic` value, else per `action` value when the tuple has no string `topic`. Prints with neither group under `*`.",
 				items: {
 					type: "object",
 					properties: {
-						topic: { type: "string", description: "The topic value." },
+						topic: {
+							type: "string",
+							description:
+								"The group value: the tuple's `topic`, else its `action`.",
+						},
+						discriminant: {
+							type: "string",
+							enum: ["topic", "action"],
+							description:
+								"Which tuple key the group value came from. Absent on `*`. An `action` group matches a source with `where: { action }`, not a `topic` filter.",
+						},
 						count: {
 							type: "integer",
 							description: "Sampled events with this topic.",
@@ -1787,7 +1797,7 @@ export const indexSchemas = {
 						},
 						fields: {
 							type: "array",
-							description: "Tuple fields, `topic` excluded.",
+							description: "Tuple fields, the discriminant key excluded.",
 							items: {
 								type: "object",
 								properties: {
@@ -1866,6 +1876,7 @@ export const indexSchemas = {
 			topics: [
 				{
 					topic: "zc-claim-ok",
+					discriminant: "topic",
 					count: 2,
 					first_height: 9004646,
 					last_height: 9004646,
@@ -1908,6 +1919,7 @@ export const indexSchemas = {
 				},
 				{
 					topic: "claim-many",
+					discriminant: "topic",
 					count: 1,
 					first_height: 9004646,
 					last_height: 9004646,

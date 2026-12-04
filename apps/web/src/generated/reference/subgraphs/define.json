@@ -137,7 +137,7 @@
 			"description": "Camelizes object keys recursively, the way print payloads are.\n\nIt uses the print-payload helper, not ABI `toCamelCase`, which strips `-STX`\nand prefixes leading digits.",
 			"source": {
 				"file": "packages/subgraphs/src/print-schema.ts",
-				"line": 63
+				"line": 75
 			},
 			"overloads": [
 				{
@@ -166,7 +166,7 @@
 			"description": "Infers per-topic field schemas from sampled print events. Counts and\nheight bounds cover ALL rows of a topic (cheap); only a bounded subset is\ndeserialized for typing. Rows with missing/undecodable hex still count but\ncontribute nothing to typing.",
 			"source": {
 				"file": "packages/subgraphs/src/print-schema.ts",
-				"line": 356
+				"line": 368
 			},
 			"overloads": [
 				{
@@ -624,7 +624,7 @@
 					"name": "name",
 					"type": "string",
 					"required": true,
-					"description": "Original kebab-case tuple key (the `topic` discriminant is excluded)"
+					"description": "Original kebab-case tuple key (the group's discriminant key is excluded)"
 				},
 				{
 					"name": "camel_name",
@@ -672,7 +672,13 @@
 					"name": "topic",
 					"type": "string",
 					"required": true,
-					"description": ""
+					"description": "The group value: the tuple's `topic`, else its `action`, else `*`."
+				},
+				{
+					"name": "discriminant",
+					"type": "PrintDiscriminant",
+					"required": false,
+					"description": "The tuple key `topic` came from. Absent on the `*` group. An `action`\ngroup matches a source with `where: { action }`, not a `topic` filter."
 				},
 				{
 					"name": "count",
@@ -1196,6 +1202,11 @@
 			"definition": "unknown"
 		},
 		{
+			"name": "PrintDiscriminant",
+			"summary": "Which tuple key a print's group value came from.",
+			"definition": "\"topic\" | \"action\""
+		},
+		{
 			"name": "PrintEventFilter",
 			"summary": "Print-event filter.",
 			"definition": "PinnedPrintEventFilter | TraitPrintEventFilter | UnpinnedPrintEventFilter"
@@ -1264,7 +1275,13 @@
 					"name": "topic",
 					"type": "string",
 					"required": true,
-					"description": ""
+					"description": "The group value: the tuple's `topic`, else its `action`, else `*`."
+				},
+				{
+					"name": "discriminant",
+					"type": "PrintDiscriminant",
+					"required": false,
+					"description": "Absent for the `*` group."
 				},
 				{
 					"name": "rawHex",

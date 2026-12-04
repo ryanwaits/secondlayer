@@ -27,8 +27,10 @@ export interface PrintScaffoldField {
 
 /** One inferred topic — structural subset of the print-schema response. */
 export interface PrintScaffoldTopic {
-	/** Tuple `topic` field; "*" pseudo-topic for absent/non-tuple prints. */
+	/** Tuple `topic` (else `action`) field; "*" pseudo-topic for absent/non-tuple prints. */
 	topic: string;
+	/** Which tuple key `topic` came from. An `action` group is sourced with `where: { action }`. */
+	discriminant?: "topic" | "action";
 	non_tuple?: boolean;
 	fields: PrintScaffoldField[];
 }
@@ -120,14 +122,36 @@ function dataRef(camel: string): string {
 		: `event.data[${str(camel)}]`;
 }
 
+interface InsertColumn {
+	snake: string;
+	camel?: string;
+	literal?: string;
+	optional: boolean;
+}
+
+function topicColumn(topic: PrintScaffoldTopic): InsertColumn {
+	return topic.discriminant === "action"
+		? { snake: "topic", literal: topic.topic, optional: false }
+		: { snake: "topic", optional: false };
+}
+
+function groupKey(topic: PrintScaffoldTopic): string {
+	return `${topic.discriminant ?? "topic"}:${topic.topic}`;
+}
+
 function insertHandler(
 	srcKey: string,
 	table: string,
-	columns: Array<{ snake: string; camel?: string; optional: boolean }>,
+	columns: InsertColumn[],
 ): string {
 	const fields = columns
 		.map((c) => {
-			const ref = c.camel === undefined ? "event.topic" : dataRef(c.camel);
+			const ref =
+				c.literal !== undefined
+					? str(c.literal)
+					: c.camel === undefined
+						? "event.topic"
+						: dataRef(c.camel);
 			return `        ${key(c.snake)}: ${ref}${c.optional ? " ?? null" : ""}`;
 		})
 		.join(",\n");
@@ -139,10 +163,14 @@ function sourceEntry(
 	contractId: string,
 	topic: PrintScaffoldTopic,
 ): string {
+	const isAction = topic.discriminant === "action";
+	const printsKey = isAction ? "print" : topic.topic;
 	const lines = [
 		"      type: 'print_event',",
 		`      contractId: ${str(contractId)},`,
-		`      topic: ${str(topic.topic)}`,
+		isAction
+			? `      where: { action: ${str(topic.topic)} }`
+			: `      topic: ${str(topic.topic)}`,
 	];
 	// Pinned print_event requires a non-empty prints map (even when the topic
 	// has no fields yet — empty topic object still declares the topic).
@@ -162,8 +190,8 @@ function sourceEntry(
 	lines[lines.length - 1] += ",";
 	lines.push(
 		fieldLines.length > 0
-			? `      prints: {\n        ${key(topic.topic)}: {\n${fieldLines.join(",\n")}\n        }\n      }`
-			: `      prints: {\n        ${key(topic.topic)}: {}\n      }`,
+			? `      prints: {\n        ${key(printsKey)}: {\n${fieldLines.join(",\n")}\n        }\n      }`
+			: `      prints: {\n        ${key(printsKey)}: {}\n      }`,
 	);
 	return `    ${key(srcKey)}: {\n${lines.join("\n")}\n    }`;
 }
@@ -239,10 +267,10 @@ export function generatePrintSchemaSubgraph(input: PrintScaffoldInput): string {
 	const dedupeSourceKey = makeDeduper(input.reservedSourceKeys ?? []);
 	const sourceKeyByTopic = new Map<string, string>();
 	for (const t of topics) {
-		sourceKeyByTopic.set(t.topic, dedupeSourceKey(toCamelCase(t.topic)));
+		sourceKeyByTopic.set(groupKey(t), dedupeSourceKey(toCamelCase(t.topic)));
 	}
 	const srcKey = (t: PrintScaffoldTopic): string =>
-		sourceKeyByTopic.get(t.topic) as string;
+		sourceKeyByTopic.get(groupKey(t)) as string;
 
 	if (input.tablePerTopic) {
 		// Resolve table + column names once so schema and handlers agree on
@@ -347,8 +375,7 @@ export function generatePrintSchemaSubgraph(input: PrintScaffoldInput): string {
 	const handlers = topics
 		.map((t) => {
 			const seen = new Set<string>();
-			const cols: Array<{ snake: string; camel?: string; optional: boolean }> =
-				[{ snake: "topic", optional: false }];
+			const cols: InsertColumn[] = [topicColumn(t)];
 			for (const f of t.fields) {
 				if (seen.has(f.camel_name)) continue;
 				seen.add(f.camel_name);

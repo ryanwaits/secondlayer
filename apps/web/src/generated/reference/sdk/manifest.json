@@ -526,6 +526,7 @@
 		"PoxResource.cycles.get": "/docs/sdk-reference/index#m-pox-cycles-get",
 		"PoxResource.cycles.list": "/docs/sdk-reference/index#m-pox-cycles-list",
 		"PoxResource.cycles.walk": "/docs/sdk-reference/index#m-pox-cycles-walk",
+		"PrintDiscriminant": "/docs/sdk-reference/index#t-PrintDiscriminant",
 		"PrintPayload": "/docs/sdk-reference/streams#t-PrintPayload",
 		"PrintSchemaResponse": "/docs/sdk-reference/index#t-PrintSchemaResponse",
 		"PublicStatus": "/docs/sdk-reference/instance#t-PublicStatus",

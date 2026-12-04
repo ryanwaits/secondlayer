@@ -3331,6 +3331,10 @@
 					"type": "string"
 				},
 				{
+					"name": "discriminant",
+					"type": "PrintDiscriminant"
+				},
+				{
 					"name": "count",
 					"type": "number"
 				},
@@ -4009,6 +4013,12 @@
 			"sig": "sl.index.pox.cycles.walk(params?: PoxCyclesWalkParams): AsyncIterable<IndexPoxCycle, any, any>",
 			"route": "/docs/sdk",
 			"anchor": "m-index-pox-cycles-walk"
+		},
+		"PrintDiscriminant": {
+			"kind": "type",
+			"summary": "Which tuple key a print's group value came from.",
+			"route": "/docs/sdk",
+			"anchor": "t-index-PrintDiscriminant"
 		},
 		"PrintSchemaResponse": {
 			"kind": "type",
@@ -9856,6 +9866,10 @@
 				{
 					"name": "topic",
 					"type": "string"
+				},
+				{
+					"name": "discriminant",
+					"type": "PrintDiscriminant"
 				},
 				{
 					"name": "rawHex",

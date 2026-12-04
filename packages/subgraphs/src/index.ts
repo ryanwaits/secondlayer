@@ -74,6 +74,7 @@ export {
 	inferPrintTopics,
 	type InferredPrintField,
 	type InferredTopicSchema,
+	type PrintDiscriminant,
 	type PrintSample,
 } from "./print-schema.ts";
 export {

@@ -14,7 +14,7 @@ import type { IndexTip } from "./tip.ts";
 
 /**
  * Empirical print-payload schema for a contract: sample bounded windows of
- * decoded print events, group by the tuple's `topic` discriminant, and infer
+ * decoded print events, group by the tuple's `topic` (else `action`) string, and infer
  * per-field Clarity/TS/ColumnType views via @secondlayer/subgraphs.
  *
  * Windows stay index-driven (newest/oldest by block_height under the
@@ -128,13 +128,20 @@ function parseStoredPayload(raw: unknown): StoredPrintPayload | null {
 	return value as StoredPrintPayload;
 }
 
-function extractTopic(payload: StoredPrintPayload): string {
+export function extractPrintGroup(
+	payload: StoredPrintPayload,
+): Pick<PrintSample, "topic" | "discriminant"> {
 	const value = payload.value;
 	if (value && typeof value === "object" && !Array.isArray(value)) {
-		const topic = (value as Record<string, unknown>).topic;
-		if (typeof topic === "string") return topic;
+		const tuple = value as Record<string, unknown>;
+		if (typeof tuple.topic === "string") {
+			return { topic: tuple.topic, discriminant: "topic" };
+		}
+		if (typeof tuple.action === "string") {
+			return { topic: tuple.action, discriminant: "action" };
+		}
 	}
-	return "*";
+	return { topic: "*" };
 }
 
 function extractRawHex(payload: StoredPrintPayload): string | null {
@@ -240,7 +247,7 @@ export async function getPrintSchemaBody(opts: {
 		if (!payload) continue;
 		samples.push({
 			blockHeight: row.block_height,
-			topic: extractTopic(payload),
+			...extractPrintGroup(payload),
 			rawHex: extractRawHex(payload),
 		});
 	}

@@ -159,6 +159,7 @@
 		"PinInput": "/docs/sdk#t-PinInput",
 		"PinnedPrintEventFilter": "/docs/sdk#t-PinnedPrintEventFilter",
 		"PrintDataOf": "/docs/sdk#t-PrintDataOf",
+		"PrintDiscriminant": "/docs/sdk#t-PrintDiscriminant",
 		"PrintEventFilter": "/docs/sdk#t-PrintEventFilter",
 		"PrintEventFor": "/docs/sdk#t-PrintEventFor",
 		"PrintEventPayload": "/docs/sdk#t-PrintEventPayload",

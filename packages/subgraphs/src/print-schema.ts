@@ -14,12 +14,18 @@ import type { ColumnType } from "./types.ts";
 
 export interface PrintSample {
 	blockHeight: number;
+	/** The group value: the tuple's `topic`, else its `action`, else `*`. */
 	topic: string;
+	/** Absent for the `*` group. */
+	discriminant?: PrintDiscriminant;
 	rawHex: string | null;
 }
 
+/** Which tuple key a print's group value came from. */
+export type PrintDiscriminant = "topic" | "action";
+
 export interface InferredPrintField {
-	/** Original kebab-case tuple key (the `topic` discriminant is excluded) */
+	/** Original kebab-case tuple key (the group's discriminant key is excluded) */
 	name: string;
 	/** What handlers see on `e.data` — exact runner camelization */
 	camel_name: string;
@@ -36,7 +42,13 @@ export interface InferredPrintField {
 
 /** The fields seen in one `print` topic, with counts and heights. */
 export interface InferredTopicSchema {
+	/** The group value: the tuple's `topic`, else its `action`, else `*`. */
 	topic: string;
+	/**
+	 * The tuple key `topic` came from. Absent on the `*` group. An `action`
+	 * group matches a source with `where: { action }`, not a `topic` filter.
+	 */
+	discriminant?: PrintDiscriminant;
 	count: number;
 	first_height: number;
 	last_height: number;
@@ -356,15 +368,28 @@ const MAX_DECODED_PER_TOPIC_OLDEST = 25;
 export function inferPrintTopics(
 	samples: PrintSample[],
 ): InferredTopicSchema[] {
-	const groups = new Map<string, PrintSample[]>();
+	const groups = new Map<
+		string,
+		{
+			topic: string;
+			discriminant: PrintDiscriminant | undefined;
+			rows: PrintSample[];
+		}
+	>();
 	for (const s of samples) {
-		const group = groups.get(s.topic);
-		if (group) group.push(s);
-		else groups.set(s.topic, [s]);
+		const groupKey = `${s.discriminant ?? "*"}:${s.topic}`;
+		const group = groups.get(groupKey);
+		if (group) group.rows.push(s);
+		else
+			groups.set(groupKey, {
+				topic: s.topic,
+				discriminant: s.discriminant,
+				rows: [s],
+			});
 	}
 
 	const out: InferredTopicSchema[] = [];
-	for (const [topic, rows] of groups) {
+	for (const { topic, discriminant, rows } of groups.values()) {
 		let first = Number.POSITIVE_INFINITY;
 		let last = Number.NEGATIVE_INFINITY;
 		for (const r of rows) {
@@ -412,8 +437,7 @@ export function inferPrintTopics(
 			>();
 			for (const t of tuples) {
 				for (const [key, value] of Object.entries(t.value)) {
-					// `topic` is the discriminant, never payload data (runner strips it)
-					if (key === "topic") continue;
+					if (key === "topic" || key === discriminant) continue;
 					const tree = cvToTree(value);
 					const existing = stats.get(key);
 					if (existing) {
@@ -453,6 +477,7 @@ export function inferPrintTopics(
 
 		out.push({
 			topic,
+			...(discriminant ? { discriminant } : {}),
 			count: rows.length,
 			first_height: first,
 			last_height: last,

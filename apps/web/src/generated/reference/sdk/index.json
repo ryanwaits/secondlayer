@@ -6889,7 +6889,7 @@
 					"name": "name",
 					"type": "string",
 					"required": true,
-					"description": "Original kebab-case tuple key (the `topic` discriminant is excluded)"
+					"description": "Original kebab-case tuple key (the group's discriminant key is excluded)"
 				},
 				{
 					"name": "camel_name",
@@ -6937,7 +6937,13 @@
 					"name": "topic",
 					"type": "string",
 					"required": true,
-					"description": ""
+					"description": "The group value: the tuple's `topic`, else its `action`, else `*`."
+				},
+				{
+					"name": "discriminant",
+					"type": "PrintDiscriminant",
+					"required": false,
+					"description": "The tuple key `topic` came from. Absent on the `*` group. An `action`\ngroup matches a source with `where: { action }`, not a `topic` filter."
 				},
 				{
 					"name": "count",
@@ -7840,6 +7846,11 @@
 					"description": ""
 				}
 			]
+		},
+		{
+			"name": "PrintDiscriminant",
+			"summary": "Which tuple key a print's group value came from.",
+			"definition": "\"topic\" | \"action\""
 		},
 		{
 			"name": "PrintSchemaResponse",
