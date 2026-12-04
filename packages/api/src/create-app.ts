@@ -37,6 +37,7 @@ import internalAccountsCreditsRouter from "./routes/internal-accounts-credits.ts
 import internalFailedRequestsRouter from "./routes/internal-failed-requests.ts";
 import internalIntrospectRouter from "./routes/internal-introspect.ts";
 import internalMetersRouter from "./routes/internal-meters.ts";
+import internalPlanLapseRouter from "./routes/internal-plan-lapse.ts";
 import internalSentinelRouter from "./routes/internal-sentinel.ts";
 import internalStackStateRouter from "./routes/internal-stack-state.ts";
 import internalTenantKeyRouter from "./routes/internal-tenant-key.ts";
@@ -250,6 +251,7 @@ export function createApiApp(mode: InstanceMode): Hono {
 		app.route("/internal/keys/introspect", internalIntrospectRouter);
 		app.route("/internal/keys/tenant", internalTenantKeyRouter);
 		app.route("/internal/accounts/credits", internalAccountsCreditsRouter);
+		app.route("/internal/accounts/plan-lapse", internalPlanLapseRouter);
 		app.route("/internal/stack-state", internalStackStateRouter);
 		// Sentinel's own guard: SENTINEL_SERVICE_KEY only, never the workload host key.
 		app.route("/internal/sentinel", internalSentinelRouter);

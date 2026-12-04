@@ -175,7 +175,7 @@ const SUMMARY_PROPERTIES = {
 		type: "string",
 		enum: [...WEBHOOK_STATUSES],
 		description:
-			"`active` delivers. `paused` holds new events in the outbox until resumed; the circuit breaker also pauses a webhook after 20 straight failures. `pauseReason` says which.",
+			"`active` delivers. `paused` holds new events in the outbox until resumed; the circuit breaker also pauses a webhook after 20 straight failures, and a contract state webhook pauses when the Contract state plan ends. `pauseReason` says which.",
 	},
 	kind: {
 		type: "string",
@@ -203,15 +203,22 @@ const SUMMARY_PROPERTIES = {
 	},
 	pauseReason: {
 		type: ["string", "null"],
-		enum: ["user", "circuit", null],
+		enum: ["user", "circuit", "plan", null],
 		description:
-			"Why the webhook is paused: `user` (paused through the API) or `circuit` (the breaker tripped). `null` while `active`.",
+			"Why the webhook is paused: `user` (paused through the API), `circuit` (the breaker tripped) or `plan` (it reads contract state and the Contract state plan ended; resume after resubscribing). `null` while `active`.",
 	},
 	health: {
 		type: "string",
-		enum: ["ok", "failing", "down", "paused_user", "paused_circuit"],
+		enum: [
+			"ok",
+			"failing",
+			"down",
+			"paused_user",
+			"paused_circuit",
+			"paused_plan",
+		],
 		description:
-			"One verdict from status and delivery history. `failing`: recent failures. `down`: 5 or more failures in a row and no success for 15 minutes. `paused_user` and `paused_circuit` follow `pauseReason`.",
+			"One verdict from status and delivery history. `failing`: recent failures. `down`: 5 or more failures in a row and no success for 15 minutes. `paused_user`, `paused_circuit` and `paused_plan` follow `pauseReason`.",
 	},
 	circuitFailures: {
 		type: "integer",

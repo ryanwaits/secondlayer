@@ -38,6 +38,7 @@ import type {
 	WebhookActivity,
 	WebhookDetail,
 } from "@secondlayer/sdk";
+import { pauseReasonOf } from "@secondlayer/shared/webhooks/health";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -640,6 +641,12 @@ export function WebhookDetailBody({
 			) : null}
 
 			<div className="wd-stack">
+				{pauseReasonOf(webhook) === "plan" ? (
+					<p className="wd-faint">
+						Paused because the Contract state plan ended.{" "}
+						<Link href="/pricing#plans">Resubscribe</Link>, then resume.
+					</p>
+				) : null}
 				<ListensFor
 					webhook={webhook}
 					activity={activity}

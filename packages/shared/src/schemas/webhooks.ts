@@ -830,13 +830,15 @@ export interface WebhookSummary {
 	 *  cleared on resume. Present on the list summary (not detail-only) so a
 	 *  numbers-only insight can be shown per row without a per-row fetch. */
 	circuitOpenedAt: string | null;
-	/** Why the webhook is paused: `user` (you paused it) or `circuit` (20
-	 *  straight failures tripped the breaker). Null while `active`. Absent from
-	 *  servers that predate it. */
+	/** Why the webhook is paused: `user` (you paused it), `circuit` (20
+	 *  straight failures tripped the breaker) or `plan` (it reads contract
+	 *  state and the Contract state plan ended). Null while `active`. Absent
+	 *  from servers that predate it. */
 	pauseReason?: WebhookPauseReason | null;
 	/** One verdict from the state above: `ok`, `failing` (recent failures),
 	 *  `down` (5+ failures in a row and no success for 15 minutes),
-	 *  `paused_user` or `paused_circuit`. Absent from servers that predate it. */
+	 *  `paused_user`, `paused_circuit` or `paused_plan`. Absent from servers
+	 *  that predate it. */
 	health?: WebhookHealth;
 	/** Consecutive failed deliveries (reset to 0 on a success). On the
 	 *  summary so the list can show a failing receiver per row without a

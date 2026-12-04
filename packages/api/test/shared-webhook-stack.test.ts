@@ -254,4 +254,107 @@ describe.skipIf(SKIP)("shared webhook stack", () => {
 		expect(res.status).toBe(400);
 		expect(await res.json()).toMatchObject({ code: "TESTNET_WEBHOOK_LIMIT" });
 	});
+
+	describe("plan lapse", () => {
+		const PLAN_HEADER = "x-secondlayer-account-plan";
+
+		async function webhookOf(accountId: string, name: string, type: string) {
+			const { webhook } = await createWebhook(getDb(), {
+				accountId,
+				name,
+				triggers: [
+					{ type, contractIdentifier: "SP000000000000000000002Q6VF78.pox-4" },
+				],
+				url: "https://example.com/hook",
+			});
+			return webhook.id;
+		}
+
+		async function stateOf(id: string) {
+			return getDb()
+				.selectFrom("webhooks")
+				.select(["status", "pause_reason"])
+				.where("id", "=", id)
+				.executeTakeFirstOrThrow();
+		}
+
+		const lapse = (
+			accountId: string | null,
+			headers: Record<string, string> = {},
+		) =>
+			app.request(
+				"/api/webhooks/plan-lapse",
+				as(accountId, { method: "POST", headers }),
+			);
+
+		test("a request through the gateway, which carries the plan header, is refused", async () => {
+			const id = await webhookOf(ACCOUNT_A, "gw-map-set", "map_set");
+			const res = await lapse(ACCOUNT_A, { [PLAN_HEADER]: "build" });
+			expect(res.status).toBe(404);
+			expect((await stateOf(id)).status).toBe("active");
+		});
+
+		test("a lapse without the account header is refused", async () => {
+			expect((await lapse(null)).status).toBe(401);
+		});
+
+		test("a lapse pauses the account's map_set webhook with reason plan and leaves print_event and other accounts active", async () => {
+			const state = await webhookOf(ACCOUNT_A, "a-map-set", "map_set");
+			const print = await webhookOf(ACCOUNT_A, "a-print", "print_event");
+			const other = await webhookOf(ACCOUNT_B, "b-map-set", "map_set");
+
+			const res = await lapse(ACCOUNT_A);
+			expect(res.status).toBe(200);
+			expect(await res.json()).toEqual({
+				paused: [{ id: state, name: "a-map-set" }],
+			});
+			expect(await stateOf(state)).toEqual({
+				status: "paused",
+				pause_reason: "plan",
+			});
+			expect(await stateOf(print)).toEqual({
+				status: "active",
+				pause_reason: null,
+			});
+			expect((await stateOf(other)).status).toBe("active");
+
+			const again = await lapse(ACCOUNT_A);
+			expect(await again.json()).toEqual({
+				paused: [{ id: state, name: "a-map-set" }],
+			});
+		});
+
+		test("a plan-paused webhook reads paused_plan and resumes once the plan is back", async () => {
+			const id = await webhookOf(ACCOUNT_A, "resume-map-set", "map_set");
+			await lapse(ACCOUNT_A);
+
+			const list = await app.request("/api/webhooks", as(ACCOUNT_A));
+			const [row] = (
+				(await list.json()) as {
+					data: { pauseReason: string; health: string }[];
+				}
+			).data;
+			expect(row).toMatchObject({ pauseReason: "plan", health: "paused_plan" });
+
+			const refused = await app.request(
+				`/api/webhooks/${id}/resume`,
+				as(ACCOUNT_A, { method: "POST", headers: { [PLAN_HEADER]: "build" } }),
+			);
+			expect(refused.status).toBe(402);
+			expect((await stateOf(id)).pause_reason).toBe("plan");
+
+			const resumed = await app.request(
+				`/api/webhooks/${id}/resume`,
+				as(ACCOUNT_A, {
+					method: "POST",
+					headers: { [PLAN_HEADER]: "contract_state" },
+				}),
+			);
+			expect(resumed.status).toBe(200);
+			expect(await stateOf(id)).toEqual({
+				status: "active",
+				pause_reason: null,
+			});
+		});
+	});
 });

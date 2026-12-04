@@ -21,6 +21,7 @@ import {
 	notReorgOrphaned,
 	notifyWebhooksChanged,
 	outboxMachine,
+	pauseStateWebhooksForPlan,
 	rotateWebhookSecret,
 	toggleWebhookStatus,
 	updateWebhook,
@@ -54,7 +55,10 @@ import {
 } from "@secondlayer/subgraphs/runtime/replay";
 import { Hono } from "hono";
 import { type RawBuilder, type SqlBool, sql } from "kysely";
-import { refuseWithoutContractStatePlan } from "../billing/contract-state-plan.ts";
+import {
+	refuseCustomerRequest,
+	refuseWithoutContractStatePlan,
+} from "../billing/contract-state-plan.ts";
 import {
 	type RuneEntryLookupDb,
 	getBitcoinDb,
@@ -543,6 +547,16 @@ app.get("/signing-key", (c) => {
 		key_id: signer.keyId,
 		public_key_pem: signer.publicKeyPem,
 	});
+});
+
+app.post("/plan-lapse", async (c) => {
+	const refusal = refuseCustomerRequest(c);
+	if (refusal) return refusal;
+	const accountId = getTenantScopedAccountId(c);
+	if (accountId === null) return c.json({ error: "Unauthorized" }, 401);
+	const paused = await pauseStateWebhooksForPlan(getDb(), accountId);
+	await notifyWebhooksChanged(getDb(), accountId);
+	return c.json({ paused });
 });
 
 app.get("/:id", async (c) => {

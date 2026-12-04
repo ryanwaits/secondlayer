@@ -246,6 +246,8 @@ describe("route-vs-OpenAPI parity", () => {
 
 	const NON_PUBLIC_ROUTES = new Set([
 		"POST /api/subgraphs/{}/halt",
+		"POST /api/subgraphs/plan-lapse",
+		"POST /api/webhooks/plan-lapse",
 		"GET /api/subgraphs/{}/openapi.json",
 		"GET /api/subgraphs/{}/schema.json",
 		"GET /api/subgraphs/{}/docs.md",

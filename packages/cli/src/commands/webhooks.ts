@@ -271,6 +271,7 @@ function printWebhookDetail(sub: WebhookDetail): void {
 const DOCTOR_ISSUE_TITLES: Record<DoctorIssueCode, string> = {
 	warning: "This webhook can't fire yet",
 	paused: "This webhook is paused",
+	plan: "Paused: the Contract state plan ended",
 	last_error: "The last delivery failed",
 	circuit: "Your receiver is failing",
 	dead_letters: "Some events exhausted every retry",

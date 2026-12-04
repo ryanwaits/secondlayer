@@ -49,7 +49,10 @@ import {
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { sql } from "kysely";
-import { refuseWithoutContractStatePlan } from "../billing/contract-state-plan.ts";
+import {
+	refuseCustomerRequest,
+	refuseWithoutContractStatePlan,
+} from "../billing/contract-state-plan.ts";
 import {
 	fetchHostedPrintSchema,
 	getPrintSchemaBody,
@@ -860,6 +863,48 @@ app.post("/bundle", async (c) => {
 	}
 });
 
+function readsState(subgraph: Subgraph): boolean {
+	return hasStateSource(
+		subgraph.definition as Pick<SubgraphDefinition, "sources">,
+	);
+}
+
+function refuseStateSubgraphWithoutPlan(
+	c: Context,
+	subgraph: Subgraph,
+): Response | null {
+	return readsState(subgraph) ? refuseWithoutContractStatePlan(c) : null;
+}
+
+export const PLAN_LAPSE_HALT_REASON =
+	"The Contract state plan ended. Resubscribe, then redeploy.";
+
+app.post("/plan-lapse", async (c) => {
+	const refusal = refuseCustomerRequest(c);
+	if (refusal) return refusal;
+	const db = getDb();
+	const stateSubgraphs = (await listSubgraphs(db)).filter(readsState);
+	for (const subgraph of stateSubgraphs) {
+		const halted = await transitionSubgraph(
+			db,
+			subgraph.id,
+			["active", "reindexing"],
+			"error",
+			{ last_error: PLAN_LAPSE_HALT_REASON, last_error_at: new Date() },
+		);
+		if (halted) await requestSubgraphOperationsCancelForDelete(db, subgraph.id);
+	}
+	const stopped = (await listSubgraphs(db))
+		.filter(
+			(s) =>
+				readsState(s) &&
+				s.status === "error" &&
+				s.last_error === PLAN_LAPSE_HALT_REASON,
+		)
+		.map((s) => s.name);
+	return c.json({ stopped });
+});
+
 app.post("/:subgraphName/reindex", async (c) => {
 	const { subgraphName } = c.req.param();
 	const body = await c.req.json().catch(() => ({}));
@@ -882,6 +927,8 @@ app.post("/:subgraphName/reindex", async (c) => {
 	}
 
 	const subgraph = requireSubgraph(subgraphName);
+	const refusal = refuseStateSubgraphWithoutPlan(c, subgraph);
+	if (refusal) return refusal;
 	const db = getDb();
 	const chainTip = await getChainTip();
 
@@ -987,6 +1034,8 @@ app.post("/:subgraphName/halt", async (c) => {
 app.post("/:subgraphName/backfill", async (c) => {
 	const { subgraphName } = c.req.param();
 	const subgraph = requireSubgraph(subgraphName);
+	const refusal = refuseStateSubgraphWithoutPlan(c, subgraph);
+	if (refusal) return refusal;
 
 	const body = await c.req.json().catch(() => ({}));
 	const { fromBlock, toBlock } = parseBackfillRange(body, await getChainTip());

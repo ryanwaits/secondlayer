@@ -47,6 +47,7 @@ import {
 	sampleTenantDatabaseBytes,
 	sampleTenantMemoryBytes,
 } from "./meters.ts";
+import { createPlanLapseSweep } from "./plan-lapse-sweep.ts";
 import {
 	createProcessorReconciler,
 	createProcessorWatch,
@@ -418,6 +419,11 @@ async function main(): Promise<void> {
 		? setInterval(backupTick, DAILY_JOB_TICK_MS)
 		: null;
 
+	const sweepPlanLapses = createPlanLapseSweep(provisionerCfg, {
+		appServerUrl,
+		workloadHostKey,
+	});
+
 	// `setInterval` doesn't wait for an async tick: a slow round must not
 	// overlap the next one (two rounds would stop/start the same tenants).
 	const creditsPollTick = skipWhileRunning(
@@ -434,12 +440,23 @@ async function main(): Promise<void> {
 					});
 				});
 			}
-			await pollCredits(provisionerCfg).catch((err) => {
+			const tenantStatuses = await pollCredits(provisionerCfg).catch((err) => {
 				logger.error("workload.provisioner.poll_credits_failed", {
 					error: err instanceof Error ? err.message : String(err),
 				});
+				return {};
 			});
 			await sharedWebhookAccounts.refresh();
+			await sweepPlanLapses(
+				new Map([
+					...Object.entries(tenantStatuses).flatMap(([accountId, status]) =>
+						status.planLapsePendingAt
+							? [[accountId, status.planLapsePendingAt] as const]
+							: [],
+					),
+					...sharedWebhookAccounts.planLapses(),
+				]),
+			);
 			await checkProcessors().catch((err) => {
 				logger.error("workload.processor.watch_failed", {
 					error: err instanceof Error ? err.message : String(err),

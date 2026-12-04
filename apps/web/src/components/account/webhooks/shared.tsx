@@ -44,7 +44,7 @@ export function displayStatus(
 	now: number = Date.now(),
 ): ShownStatus {
 	const health = webhook.health ?? webhookHealth(webhook, now);
-	if (health === "paused_user") return "paused";
+	if (health === "paused_user" || health === "paused_plan") return "paused";
 	if (health === "paused_circuit" || health === "down") return "error";
 	if (
 		primary &&

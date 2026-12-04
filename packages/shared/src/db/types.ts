@@ -417,6 +417,9 @@ export interface AccountsTable {
 	plan: Generated<AccountPlan>;
 	plan_subscription_id: string | null;
 	plan_updated_at: Date | null;
+	/** When the effective plan left `contract_state`; cleared once the
+	 *  account's state webhooks and subgraphs are paused, or the plan returns. */
+	plan_lapse_pending_at: Date | null;
 	created_at: Generated<Date>;
 }
 

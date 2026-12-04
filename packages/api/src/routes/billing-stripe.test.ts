@@ -1271,6 +1271,171 @@ describe.skipIf(!HAS_DB)("plan subscriptions", () => {
 	});
 });
 
+describe.skipIf(!HAS_DB)("plan lapse marker", () => {
+	function subscriptionEvent(
+		accountId: string,
+		type: "created" | "updated" | "deleted",
+		lookupKey: string,
+		created: number,
+		eventId?: string,
+	) {
+		return makeSubscriptionEvent({
+			type,
+			accountId,
+			subscriptionId: `sub_lapse_${accountId}`,
+			lookupKey,
+			status: type === "deleted" ? "canceled" : "active",
+			created,
+			eventId,
+		});
+	}
+
+	async function lapseOf(accountId: string) {
+		const row = await db
+			.selectFrom("accounts")
+			.select(["plan", "plan_lapse_pending_at"])
+			.where("id", "=", accountId)
+			.executeTakeFirstOrThrow();
+		return {
+			plan: row.plan,
+			pendingAt: row.plan_lapse_pending_at?.getTime() ?? null,
+		};
+	}
+
+	test("leaving the Contract state plan marks the lapse at the event time", async () => {
+		const accountId = await planAccount("lapse-delete");
+		await processStripeEvent(
+			db,
+			subscriptionEvent(accountId, "created", CONTRACT_STATE_PLAN_MONTHLY, T0),
+		);
+		expect((await lapseOf(accountId)).pendingAt).toBeNull();
+		await processStripeEvent(
+			db,
+			subscriptionEvent(
+				accountId,
+				"deleted",
+				CONTRACT_STATE_PLAN_MONTHLY,
+				T0 + 10,
+			),
+		);
+		expect(await lapseOf(accountId)).toEqual({
+			plan: "build",
+			pendingAt: (T0 + 10) * 1000,
+		});
+	});
+
+	test("a downgrade to production marks the lapse", async () => {
+		const accountId = await planAccount("lapse-downgrade");
+		await processStripeEvent(
+			db,
+			subscriptionEvent(accountId, "created", CONTRACT_STATE_PLAN_MONTHLY, T0),
+		);
+		await processStripeEvent(
+			db,
+			subscriptionEvent(accountId, "updated", PRODUCTION_PLAN_MONTHLY, T0 + 10),
+		);
+		expect(await lapseOf(accountId)).toEqual({
+			plan: "production",
+			pendingAt: (T0 + 10) * 1000,
+		});
+	});
+
+	test("ending a production plan marks nothing", async () => {
+		const accountId = await planAccount("lapse-production");
+		await processStripeEvent(
+			db,
+			subscriptionEvent(accountId, "created", PRODUCTION_PLAN_MONTHLY, T0),
+		);
+		await processStripeEvent(
+			db,
+			subscriptionEvent(accountId, "deleted", PRODUCTION_PLAN_MONTHLY, T0 + 10),
+		);
+		expect(await lapseOf(accountId)).toEqual({
+			plan: "build",
+			pendingAt: null,
+		});
+	});
+
+	test("an internal account never lapses", async () => {
+		const accountId = await planAccount("lapse-internal");
+		await db
+			.updateTable("accounts")
+			.set({ internal: true })
+			.where("id", "=", accountId)
+			.execute();
+		await processStripeEvent(
+			db,
+			subscriptionEvent(accountId, "created", CONTRACT_STATE_PLAN_MONTHLY, T0),
+		);
+		await processStripeEvent(
+			db,
+			subscriptionEvent(
+				accountId,
+				"deleted",
+				CONTRACT_STATE_PLAN_MONTHLY,
+				T0 + 10,
+			),
+		);
+		expect((await lapseOf(accountId)).pendingAt).toBeNull();
+	});
+
+	test("re-subscribing clears the lapse and a replayed older cancel changes nothing", async () => {
+		const accountId = await planAccount("lapse-resubscribe");
+		const cancelId = `evt_lapse_cancel_${crypto.randomUUID()}`;
+		await processStripeEvent(
+			db,
+			subscriptionEvent(accountId, "created", CONTRACT_STATE_PLAN_MONTHLY, T0),
+		);
+		await processStripeEvent(
+			db,
+			subscriptionEvent(
+				accountId,
+				"deleted",
+				CONTRACT_STATE_PLAN_MONTHLY,
+				T0 + 10,
+				cancelId,
+			),
+		);
+		await processStripeEvent(
+			db,
+			subscriptionEvent(
+				accountId,
+				"created",
+				CONTRACT_STATE_PLAN_MONTHLY,
+				T0 + 20,
+			),
+		);
+		expect(await lapseOf(accountId)).toEqual({
+			plan: "contract_state",
+			pendingAt: null,
+		});
+
+		await processStripeEvent(
+			db,
+			subscriptionEvent(
+				accountId,
+				"deleted",
+				CONTRACT_STATE_PLAN_MONTHLY,
+				T0 + 10,
+				cancelId,
+			),
+		);
+		await processStripeEvent(
+			db,
+			subscriptionEvent(
+				accountId,
+				"deleted",
+				CONTRACT_STATE_PLAN_MONTHLY,
+				T0 + 10,
+			),
+		);
+		expect(await lapseOf(accountId)).toEqual({
+			plan: "contract_state",
+			pendingAt: null,
+		});
+	});
+});
+
 describe.skipIf(!HAS_DB)("plan invoices after a portal switch", () => {
 	function switchedInvoice(accountId: string, price: string | object) {
 		const event = makePlanInvoiceEvent(

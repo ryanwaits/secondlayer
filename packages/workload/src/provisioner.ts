@@ -190,6 +190,7 @@ export interface CreditsStatus {
 	graceUntil?: Date;
 	memoryProfile?: StackMemoryProfile;
 	accountTier?: string;
+	planLapsePendingAt?: string;
 }
 
 export type CheckCreditsOk = (
@@ -209,6 +210,7 @@ function parseCreditsStatus(value: unknown): CreditsStatus {
 		grace_until?: unknown;
 		memory_profile?: unknown;
 		account_tier?: unknown;
+		plan_lapse_pending_at?: unknown;
 	} | null;
 	const ok = entry?.ok === true;
 	const memoryProfile = {
@@ -217,6 +219,9 @@ function parseCreditsStatus(value: unknown): CreditsStatus {
 			: {}),
 		...(typeof entry?.account_tier === "string"
 			? { accountTier: entry.account_tier }
+			: {}),
+		...(typeof entry?.plan_lapse_pending_at === "string"
+			? { planLapsePendingAt: entry.plan_lapse_pending_at }
 			: {}),
 	};
 	if (ok) return { ok, reason: null, ...memoryProfile };
@@ -1383,9 +1388,11 @@ export const IDLE_GRACE_MS = 15 * 60 * 1000;
  * One tenant's stop/start failure is logged and does not stop the poll from
  * processing every other tenant in the batch.
  */
-export async function pollCredits(cfg: ProvisionerConfig): Promise<void> {
+export async function pollCredits(
+	cfg: ProvisionerConfig,
+): Promise<Record<string, CreditsStatus>> {
 	const tenants = await listPollableTenants(cfg.db);
-	if (tenants.length === 0) return;
+	if (tenants.length === 0) return {};
 
 	const checkCreditsOk = resolveCheckCreditsOk(cfg);
 	const statuses = await checkCreditsOk(tenants.map((t) => t.account_id));
@@ -1432,4 +1439,5 @@ export async function pollCredits(cfg: ProvisionerConfig): Promise<void> {
 			});
 		}
 	}
+	return statuses;
 }

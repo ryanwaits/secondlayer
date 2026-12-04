@@ -4,6 +4,7 @@ import type { ProvisionerConfig } from "./provisioner.ts";
 import {
 	type WebhookSummaryLike,
 	createWebhookIncidentWatch,
+	downWebhooks,
 } from "./webhook-incident-watch.ts";
 
 const NOW = Date.parse("2026-12-02T12:00:00.000Z");
@@ -139,5 +140,21 @@ describe("createWebhookIncidentWatch", () => {
 
 		expect(tenantCalls).toBe(3);
 		expect(posts).toBe(0);
+	});
+});
+
+describe("downWebhooks", () => {
+	test("a webhook paused because the plan ended is never down, while a circuit pause with the same history is", () => {
+		const failing = makeWebhook(1, true);
+		const plan = { ...failing, status: "paused", pauseReason: "plan" as const };
+		const circuit = {
+			...failing,
+			id: "wh-2",
+			status: "paused",
+			pauseReason: "circuit" as const,
+		};
+		expect(downWebhooks([plan, circuit], NOW).map((d) => d.id)).toEqual([
+			"wh-2",
+		]);
 	});
 });

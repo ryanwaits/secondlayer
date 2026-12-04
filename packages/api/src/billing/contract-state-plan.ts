@@ -22,3 +22,8 @@ export function refuseWithoutContractStatePlan(c: Context): Response | null {
 		402,
 	);
 }
+
+export function refuseCustomerRequest(c: Context): Response | null {
+	if (c.req.header(ACCOUNT_PLAN_HEADER) === undefined) return null;
+	return c.json({ error: "Not found" }, 404);
+}

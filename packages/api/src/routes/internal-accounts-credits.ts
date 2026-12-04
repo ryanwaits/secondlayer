@@ -1,6 +1,7 @@
 import {
 	accountTierLimits,
 	effectiveAccountTier,
+	hasContractStatePlan,
 } from "@secondlayer/platform/billing/account-tiers";
 import {
 	getCreditsStatus,
@@ -61,14 +62,18 @@ app.post("/", async (c) => {
 
 	const db = getDb();
 	const ids = accountIds as string[];
-	const tiers = new Map(
-		(
-			await db
-				.selectFrom("accounts")
-				.select(["id", "account_tier", "plan"])
-				.where("id", "in", ids)
-				.execute()
-		).map((row) => [row.id, effectiveAccountTier(row)]),
+	const rows = await db
+		.selectFrom("accounts")
+		.select(["id", "account_tier", "plan", "internal", "plan_lapse_pending_at"])
+		.where("id", "in", ids)
+		.execute();
+	const tiers = new Map(rows.map((row) => [row.id, effectiveAccountTier(row)]));
+	const lapses = new Map(
+		rows.flatMap((row) =>
+			row.plan_lapse_pending_at && !hasContractStatePlan(row)
+				? [[row.id, row.plan_lapse_pending_at.toISOString()] as const]
+				: [],
+		),
 	);
 	const results = await Promise.all(
 		ids.map(async (id) => {
@@ -84,6 +89,7 @@ app.post("/", async (c) => {
 					memory_profile: accountTierLimits(tiers.get(id)).stackMemory,
 					account_tier: tiers.get(id) ?? "standard",
 					...(graceUntil ? { grace_until: graceUntil.toISOString() } : {}),
+					...(lapses.has(id) ? { plan_lapse_pending_at: lapses.get(id) } : {}),
 				},
 			] as const;
 		}),

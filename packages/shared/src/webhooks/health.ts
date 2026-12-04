@@ -6,15 +6,17 @@
 
 import { DOWN_MIN_CONSECUTIVE } from "./thresholds";
 
-/** Why a webhook is paused: the customer did it, or the circuit breaker did. */
-export type WebhookPauseReason = "user" | "circuit";
+/** Why a webhook is paused: the customer did it, the circuit breaker did, or
+ *  the account's Contract state plan ended. */
+export type WebhookPauseReason = "user" | "circuit" | "plan";
 
 export type WebhookHealth =
 	| "ok"
 	| "failing"
 	| "down"
 	| "paused_user"
-	| "paused_circuit";
+	| "paused_circuit"
+	| "paused_plan";
 
 /** No successful delivery for this long, on top of `DOWN_MIN_CONSECUTIVE`
  *  failures in a row, means the receiver is down. */
@@ -47,10 +49,11 @@ export function pauseReasonOf(
 }
 
 /** Locked definition of a down receiver: `DOWN_MIN_CONSECUTIVE`+ failures in a
- *  row and no success for `DOWN_MIN_MS`. A manual pause is never down; a
- *  circuit pause can be. */
+ *  row and no success for `DOWN_MIN_MS`. A manual or plan pause is never down;
+ *  a circuit pause can be. */
 export function isReceiverDown(w: WebhookHealthInput, now: number): boolean {
-	if (pauseReasonOf(w) === "user") return false;
+	const reason = pauseReasonOf(w);
+	if (reason === "user" || reason === "plan") return false;
 	if (w.circuitFailures < DOWN_MIN_CONSECUTIVE) return false;
 	return now - ms(w.lastSuccessAt ?? w.createdAt) >= DOWN_MIN_MS;
 }
@@ -62,6 +65,7 @@ export function webhookHealth(
 	const reason = pauseReasonOf(w);
 	if (reason === "user") return "paused_user";
 	if (reason === "circuit") return "paused_circuit";
+	if (reason === "plan") return "paused_plan";
 	if (isReceiverDown(w, now)) return "down";
 	return w.circuitFailures > 0 ? "failing" : "ok";
 }

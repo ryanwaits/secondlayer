@@ -8,6 +8,7 @@ import {
 import { generateSecret } from "../../crypto/hmac.ts";
 import { decryptSecret, encryptSecret } from "../../crypto/secrets.ts";
 import { isWebhookAccountScoped } from "../../mode.ts";
+import { hasStateTrigger } from "../../schemas/chain-triggers.ts";
 import { type Machine, casTransition, defineMachine } from "../transition.ts";
 import type {
 	Database,
@@ -227,6 +228,37 @@ export async function toggleWebhookStatus(
 			circuit_opened_at: null,
 		},
 	});
+}
+
+/** Pause the account's active webhooks that read contract state, with
+ *  `pause_reason = 'plan'`: its Contract state plan ended. Returns every
+ *  webhook of the account now paused for that reason, so a repeated call
+ *  reports the same set. */
+export async function pauseStateWebhooksForPlan(
+	db: Kysely<Database>,
+	accountId: string,
+): Promise<{ id: string; name: string }[]> {
+	const readsState = (w: Webhook) =>
+		Array.isArray(w.triggers) &&
+		hasStateTrigger(
+			(w.triggers as unknown[]).filter(
+				(t): t is { type: string } =>
+					typeof (t as { type?: unknown } | null)?.type === "string",
+			),
+		);
+	for (const webhook of await listWebhooks(db, accountId)) {
+		if (webhook.status !== "active" || !readsState(webhook)) continue;
+		await casTransition<WebhookStatus, Webhook>(db, {
+			table: "webhooks",
+			id: webhook.id,
+			from: ["active"],
+			to: "paused",
+			set: { pause_reason: "plan" },
+		});
+	}
+	return (await listWebhooks(db, accountId))
+		.filter((w) => w.status === "paused" && w.pause_reason === "plan")
+		.map((w) => ({ id: w.id, name: w.name }));
 }
 
 /** Rows removed per statement. Small enough that one batch stays well

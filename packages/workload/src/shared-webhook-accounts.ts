@@ -67,6 +67,16 @@ export class SharedWebhookAccounts implements SharedStackSockets {
 		);
 	}
 
+	planLapses(): Map<string, string> {
+		const out = new Map<string, string>();
+		for (const [accountId, status] of this.statuses) {
+			if (status.planLapsePendingAt) {
+				out.set(accountId, status.planLapsePendingAt);
+			}
+		}
+		return out;
+	}
+
 	observe = (accountIds: string[]): void => {
 		const fresh = accountIds.some((accountId) => !this.seen.has(accountId));
 		this.seen = new Set(accountIds);

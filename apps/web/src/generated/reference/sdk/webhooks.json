@@ -1588,15 +1588,15 @@
 				},
 				{
 					"name": "pauseReason",
-					"type": "\"user\" | \"circuit\" | null",
+					"type": "\"user\" | \"circuit\" | \"plan\" | null",
 					"required": false,
-					"description": "Why the webhook is paused: `user` (you paused it) or `circuit` (20\nstraight failures tripped the breaker). Null while `active`. Absent from\nservers that predate it."
+					"description": "Why the webhook is paused: `user` (you paused it), `circuit` (20\nstraight failures tripped the breaker) or `plan` (it reads contract\nstate and the Contract state plan ended). Null while `active`. Absent\nfrom servers that predate it."
 				},
 				{
 					"name": "health",
 					"type": "WebhookHealth",
 					"required": false,
-					"description": "One verdict from the state above: `ok`, `failing` (recent failures),\n`down` (5+ failures in a row and no success for 15 minutes),\n`paused_user` or `paused_circuit`. Absent from servers that predate it."
+					"description": "One verdict from the state above: `ok`, `failing` (recent failures),\n`down` (5+ failures in a row and no success for 15 minutes),\n`paused_user`, `paused_circuit` or `paused_plan`. Absent from servers\nthat predate it."
 				},
 				{
 					"name": "circuitFailures",
@@ -1627,7 +1627,7 @@
 		{
 			"name": "WebhookHealth",
 			"summary": "",
-			"definition": "\"ok\" | \"failing\" | \"down\" | \"paused_user\" | \"paused_circuit\""
+			"definition": "\"ok\" | \"failing\" | \"down\" | \"paused_user\" | \"paused_circuit\" | \"paused_plan\""
 		},
 		{
 			"name": "WebhookSummary",
@@ -1689,15 +1689,15 @@
 				},
 				{
 					"name": "pauseReason",
-					"type": "\"user\" | \"circuit\" | null",
+					"type": "\"user\" | \"circuit\" | \"plan\" | null",
 					"required": false,
-					"description": "Why the webhook is paused: `user` (you paused it) or `circuit` (20\nstraight failures tripped the breaker). Null while `active`. Absent from\nservers that predate it."
+					"description": "Why the webhook is paused: `user` (you paused it), `circuit` (20\nstraight failures tripped the breaker) or `plan` (it reads contract\nstate and the Contract state plan ended). Null while `active`. Absent\nfrom servers that predate it."
 				},
 				{
 					"name": "health",
 					"type": "WebhookHealth",
 					"required": false,
-					"description": "One verdict from the state above: `ok`, `failing` (recent failures),\n`down` (5+ failures in a row and no success for 15 minutes),\n`paused_user` or `paused_circuit`. Absent from servers that predate it."
+					"description": "One verdict from the state above: `ok`, `failing` (recent failures),\n`down` (5+ failures in a row and no success for 15 minutes),\n`paused_user`, `paused_circuit` or `paused_plan`. Absent from servers\nthat predate it."
 				},
 				{
 					"name": "circuitFailures",

@@ -65,7 +65,16 @@ export function listRowState(
 	const failed = sum(recent.failed);
 
 	const shown = displayStatus(webhook);
-	if (shown === "paused") return { tone: "idle", text: "Paused", bad: false };
+	if (shown === "paused") {
+		return {
+			tone: "idle",
+			text:
+				pauseReasonOf(webhook) === "plan"
+					? "Paused · the Contract state plan ended"
+					: "Paused",
+			bad: false,
+		};
+	}
 
 	if (series) {
 		const tail = Math.min(48, series.delivered.length);

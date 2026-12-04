@@ -53,6 +53,7 @@ export interface DoctorFix {
 export type DoctorIssueCode =
 	| "warning"
 	| "paused"
+	| "plan"
 	| "last_error"
 	| "circuit"
 	| "dead_letters"
@@ -346,6 +347,7 @@ const CODE_PRIORITY: DoctorIssueCode[] = [
 	"receiver_down",
 	"receiver_rejects",
 	"dead_letters",
+	"plan",
 	"paused",
 	"last_error",
 	"warning",
@@ -364,6 +366,21 @@ function pickPrimary(issues: DoctorIssue[]): DoctorIssue | null {
 			return CODE_PRIORITY.indexOf(a.code) - CODE_PRIORITY.indexOf(b.code);
 		})[0] ?? null
 	);
+}
+
+const PLAN_PRICING_URL = "https://www.secondlayer.tools/pricing#plans";
+
+function planPausedIssue(webhookId?: string): DoctorIssue {
+	return {
+		code: "plan",
+		severity: "warn",
+		fix: {
+			text: `This webhook reads contract state and the Contract state plan ended. Resubscribe at ${PLAN_PRICING_URL}, then resume it.`,
+			...(webhookId
+				? { command: `secondlayer webhooks resume ${webhookId}` }
+				: {}),
+		},
+	};
 }
 
 function hintFor(issue: DoctorIssue): string {
@@ -391,7 +408,11 @@ export function buildDoctorReport(input: {
 			severity: "warn",
 		});
 	}
-	if (input.webhook.status === "paused") {
+	if (pauseReasonOf(input.webhook) === "plan") {
+		const issue = planPausedIssue(input.webhook.id);
+		hints.push(hintFor(issue));
+		issues.push(issue);
+	} else if (input.webhook.status === "paused") {
 		hints.push(
 			`Resume when the receiver is healthy: secondlayer webhooks resume ${input.webhook.id}`,
 		);
@@ -503,5 +524,6 @@ export function buildListIssue(
 			},
 		};
 	}
+	if (reason === "plan") return planPausedIssue();
 	return { code: "paused", severity: "warn" };
 }

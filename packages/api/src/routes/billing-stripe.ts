@@ -60,7 +60,7 @@ import { logger } from "@secondlayer/shared";
 import type { AccountPlan, Database } from "@secondlayer/shared/db";
 import { getDb } from "@secondlayer/shared/db";
 import { Hono } from "hono";
-import type { ExpressionBuilder, Kysely } from "kysely";
+import { type ExpressionBuilder, type Kysely, sql } from "kysely";
 import type Stripe from "stripe";
 import { trackProductEvent } from "../lib/product-events.ts";
 import {
@@ -488,6 +488,14 @@ function subscriptionPaidPlan(
 	return planForMetadataKind(subscription.metadata?.kind);
 }
 
+function planLapsePendingAt(plan: AccountPlan, at: Date) {
+	if (plan === "contract_state") return null;
+	return sql<Date | null>`CASE
+		WHEN accounts.plan = 'contract_state' AND NOT accounts.internal THEN ${at}::timestamptz
+		ELSE accounts.plan_lapse_pending_at
+	END`;
+}
+
 async function onSubscriptionChanged(
 	db: Kysely<Database>,
 	event: Stripe.Event,
@@ -517,6 +525,7 @@ async function onSubscriptionChanged(
 			plan,
 			plan_subscription_id: plan === "build" ? null : subscription.id,
 			plan_updated_at: at,
+			plan_lapse_pending_at: planLapsePendingAt(plan, at),
 		})
 		.where("id", "=", accountId)
 		.where(newerThanLastEvent)
