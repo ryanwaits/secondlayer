@@ -171,6 +171,7 @@
 .site .btn-sec {
 	border-color: var(--line);
 	color: var(--ink);
+	background: transparent;
 }
 .site .btn-ghost {
 	border-color: var(--line);
