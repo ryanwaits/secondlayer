@@ -27,6 +27,9 @@ const TRANSFER_EVENT = {
 	sender: "SP000000000000000000002Q6VF78",
 	recipient: "SP000000000000000000002Q6VF78",
 	amount: "5",
+	tx_sender: "SP000000000000000000002Q6VF78",
+	tx_type: "token_transfer",
+	tx_status: "success",
 };
 
 let server: ReturnType<typeof Bun.serve>;
