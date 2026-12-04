@@ -151,7 +151,7 @@ const trustless = verifyTransactionProof(proof, { rewardSet });
 // trustless.rewardSetSource === "provided"
 ```
 
-A proof shows the transaction is in the block, not that it succeeded. Check its `tx_status` before paying out.
+A proof shows the transaction is in the block, not that it succeeded. The response carries `tx_status` as the Index recorded it; check it is `success` before paying out. The proof does not cover it.
 
 | Status / code | Meaning |
 | --- | --- |
@@ -247,7 +247,7 @@ export const agent = `
 - 'secondlayer verify block latest' (tip minus 3) or '<height>' exits 0, 1 or 2; only the release checkpoint stays trusted.
 - In code: verifyBlock(height, { source }) from @secondlayer/verify; on ok false throw result.failures[0].message.
 - Transaction proof: GET /v1/proofs/transactions/{tx_id} (no key), then verifyTransactionProof(proof) server-side; pass fetchRewardSet from your own node to reach rewardSetSource 'provided'.
-- A proof shows inclusion, not success: check tx_status before paying out.
+- A proof shows inclusion, not success: check the response's tx_status is 'success' before paying out (reported by the Index, not proven).
 `;
 
 export const metadata = {

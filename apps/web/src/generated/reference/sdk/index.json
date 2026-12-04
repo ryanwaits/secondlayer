@@ -9191,6 +9191,12 @@
 					"description": "Authentication path from the tx leaf to `tx_merkle_root`."
 				},
 				{
+					"name": "tx_status",
+					"type": "string",
+					"required": false,
+					"description": "The transaction's result as the Index recorded it. Not verified by\n`verifyTransactionProof`: the proof binds the transaction, not its result."
+				},
+				{
 					"name": "consensus",
 					"type": "{ reward_cycle: number; reward_set: RewardSet }",
 					"required": false,

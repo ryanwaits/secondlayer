@@ -39,6 +39,7 @@ describe("buildTransactionProof", () => {
 			txId: txids[0],
 			rawTxHex: rawTxs[0],
 			txIndex: 0,
+			txStatus: "success",
 			orderedBlockTxids: txids,
 			rawHeaderHex,
 			indexBlockHash: fx.expect.indexBlockHash,
@@ -59,6 +60,7 @@ describe("getTransactionProof (gatherer with injected readers)", () => {
 				block_height: fx.expect.chainLength,
 				tx_index: 1,
 				raw_tx: rawTxs[1],
+				status: "abort_by_post_condition",
 				burn_block_height: fx.expect.burnBlockHeight,
 			}),
 			readBlockTxids: async () => txids,
@@ -71,6 +73,7 @@ describe("getTransactionProof (gatherer with injected readers)", () => {
 		expect(proof).not.toBeNull();
 		if (!proof) throw new Error("unreachable");
 		expect(proof.tx_index).toBe(1);
+		expect(proof.tx_status).toBe("abort_by_post_condition");
 		expect(
 			verifyTxMerkleProof(txids[1], proof.tx_merkle_path, header.txMerkleRoot),
 		).toBe(true);
@@ -87,6 +90,7 @@ describe("getTransactionProof (gatherer with injected readers)", () => {
 					block_height: fx.expect.chainLength,
 					tx_index: 0,
 					raw_tx: rawTxs[0],
+					status: "success",
 					burn_block_height: fx.expect.burnBlockHeight,
 				}),
 				readBlockTxids: async () => [txids[0]], // missing the 2nd tx
@@ -109,6 +113,7 @@ describe("getTransactionProof (gatherer with injected readers)", () => {
 					block_height: fx.expect.chainLength,
 					tx_index: 1,
 					raw_tx: rawTxs[1],
+					status: "success",
 					burn_block_height: fx.expect.burnBlockHeight,
 				}),
 				readBlockTxids: async () => txids,

@@ -7772,10 +7772,11 @@
 					"type": "MerkleProofStep[]"
 				},
 				{
-					"name": "consensus",
-					"type": "…"
+					"name": "tx_status",
+					"type": "string"
 				}
 			],
+			"more": 1,
 			"route": "/docs/sdk",
 			"anchor": "t-index-TransactionProof"
 		},

@@ -1500,6 +1500,7 @@ describe("Index /transactions/:tx_id/proof route (fake reader)", () => {
 		raw_tx: "00",
 		raw_header: "00",
 		tx_merkle_path: [],
+		tx_status: "success",
 	};
 
 	function proofApp(

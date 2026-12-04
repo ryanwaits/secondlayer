@@ -36,6 +36,7 @@ export interface TransactionProofResponse {
 	raw_tx: string;
 	raw_header: string;
 	tx_merkle_path: MerkleProofStep[];
+	tx_status: string;
 	consensus?: { reward_cycle: number; reward_set: RewardSet };
 }
 
@@ -50,6 +51,7 @@ export function buildTransactionProof(params: {
 	txId: string;
 	rawTxHex: string;
 	txIndex: number;
+	txStatus: string;
 	orderedBlockTxids: string[];
 	rawHeaderHex: string;
 	indexBlockHash: string;
@@ -66,6 +68,7 @@ export function buildTransactionProof(params: {
 			params.orderedBlockTxids.map(strip),
 			params.txIndex,
 		),
+		tx_status: params.txStatus,
 	};
 }
 
@@ -77,6 +80,7 @@ export type ProofTxReader = (txId: string) => Promise<{
 	block_height: number;
 	tx_index: number;
 	raw_tx: string;
+	status: string;
 	burn_block_height: number;
 	index_block_hash?: string | null;
 } | null>;
@@ -153,6 +157,7 @@ export async function getTransactionProof(opts: {
 		txId: opts.txId,
 		rawTxHex: tx.raw_tx,
 		txIndex: tx.tx_index,
+		txStatus: tx.status,
 		orderedBlockTxids: orderedTxids,
 		rawHeaderHex,
 		indexBlockHash,
@@ -174,10 +179,11 @@ const defaultProofTxReader: ProofTxReader = async (txId) => {
 		block_height: number;
 		tx_index: number;
 		raw_tx: string;
+		status: string;
 		burn_block_height: number;
 		index_block_hash: string | null;
 	}>`
-		SELECT t.block_height, t.tx_index, t.raw_tx, b.burn_block_height, b.index_block_hash
+		SELECT t.block_height, t.tx_index, t.raw_tx, t.status, b.burn_block_height, b.index_block_hash
 		FROM transactions t
 		JOIN blocks b ON b.height = t.block_height AND b.canonical = true
 		WHERE t.tx_id = ${txId}

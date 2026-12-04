@@ -1630,6 +1630,7 @@ export const indexSchemas = {
 			"raw_tx",
 			"raw_header",
 			"tx_merkle_path",
+			"tx_status",
 		],
 		properties: {
 			txid: {
@@ -1647,6 +1648,11 @@ export const indexSchemas = {
 					"The transaction's position in the block; the merkle leaf index.",
 			},
 			raw_tx: { type: "string", description: "The serialized transaction." },
+			tx_status: {
+				type: "string",
+				description:
+					"The transaction's result as the Index recorded it (`success`, or how it aborted). Not covered by the proof: the merkle root binds the transaction, not its result.",
+			},
 			raw_header: {
 				type: "string",
 				description:
@@ -1708,6 +1714,7 @@ export const indexSchemas = {
 				"990152a894e12288960c8b68e5790ad7994f9d261e9ad8adc13c72e76f914339",
 			block_height: 9048502,
 			tx_index: 1,
+			tx_status: "success",
 			raw_tx:
 				"000000000104004ba0f04696ab911b7009e3421913e1f5768c222400000000000001090000000000000bb8000123767ba956a0545b2543f059d003500767330fad1f4e6cce3d734c8719bfca9226c07dc6e64edb83078cb34e83c6b430d4a260628af821041f51eb5f21e444390302000000010102164ba0f04696ab911b7009e3421913e1f5768c222414f6decc7cfff2a413bd7cd4f53c25ad7fd1899acc0a736274632d746f6b656e0a736274632d746f6b656e01000000000000012c0214f6decc7cfff2a413bd7cd4f53c25ad7fd1899acc0a736274632d746f6b656e087472616e7366657200000004010000000000000000000000000000012c05164ba0f04696ab911b7009e3421913e1f5768c222405161a3cb3edf945d27fa141d1de2deb9093ec74147f09",
 			raw_header:

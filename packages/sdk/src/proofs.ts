@@ -39,6 +39,9 @@ export interface TransactionProof {
 	raw_header: string;
 	/** Authentication path from the tx leaf to `tx_merkle_root`. */
 	tx_merkle_path: MerkleProofStep[];
+	/** The transaction's result as the Index recorded it. Not verified by
+	 *  `verifyTransactionProof`: the proof binds the transaction, not its result. */
+	tx_status?: string;
 	/** Present when consensus-level verification is available: the reward cycle and
 	 *  its signer set, against which the header's signer signatures are checked. */
 	consensus?: {
