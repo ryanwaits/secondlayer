@@ -1,5 +1,19 @@
 # @secondlayer/sdk
 
+## 21.1.0
+
+### Minor Changes
+
+- 79e6936: Hosted webhooks and subgraphs on contract state need the Contract state plan: exports `STATE_TRIGGER_TYPES` and `hasStateTrigger`, the SDK throws `ContractStatePlanRequiredError` on the 402, and the CLI prints the upgrade link.
+- 6c4a228: Print schemas group prints by `action` when the tuple has no `topic`, and each entry carries `discriminant: "topic" | "action"`. `subgraphs create --from-contract` writes typed `where: { action }` sources for those contracts instead of a catch-all table.
+
+### Patch Changes
+
+- Updated dependencies [79e6936]
+- Updated dependencies [6c4a228]
+  - @secondlayer/shared@23.3.0
+  - @secondlayer/subgraphs@8.5.0
+
 ## 21.0.0
 
 ### Major Changes

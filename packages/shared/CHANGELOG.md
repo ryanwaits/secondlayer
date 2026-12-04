@@ -1,5 +1,11 @@
 # @secondlayer/shared
 
+## 23.3.0
+
+### Minor Changes
+
+- 79e6936: Hosted webhooks and subgraphs on contract state need the Contract state plan: exports `STATE_TRIGGER_TYPES` and `hasStateTrigger`, the SDK throws `ContractStatePlanRequiredError` on the 402, and the CLI prints the upgrade link.
+
 ## 23.2.0
 
 ### Minor Changes

@@ -20,6 +20,10 @@ Webhooks no longer need a stack of your own, so the $5 a month webhook minimum i
 
 A wallet, explorer or data product that shows people what changed in a contract, when, and who changed it, or a protocol holding more than $1,000,000 that runs on it, needs the [Contract state plan](/pricing#contract-state). It is $999 a month or $9,990 a year with $100 of usage included each month; building and testing stay on the same meters.
 
+### Hosted webhooks and subgraphs on contract state need the plan
+
+Reading contract state and testing on it stay on the meters. Creating or resuming a hosted webhook with a `var_set`, `map_*` or `nested_contract_call` trigger, or deploying a hosted subgraph with one of those sources, needs the [Contract state plan](/pricing#contract-state); other accounts get `402` with `contract_state_plan_required` and the upgrade link. The SDK throws `ContractStatePlanRequiredError`. `webhooks simulate` and `subgraphs test` stay open, and self-hosted instances are never gated.
+
 ### Rows drop to $2 per 1M past $250 of rows
 
 Rows now bill at $2 per 1M once your rows cost $250 in a month, about 51M rows, instead of once your whole account spent $50. Stack, webhook and subgraph read charges no longer count toward it. The [estimator](/pricing#estimate) follows the same rule.
@@ -51,6 +55,10 @@ The MCP server now carries 20 tools, down from 56: Index, Streams, contracts, pr
 `subgraphs deploy`, `status`, `test`, `preview`, `create`, `reindex`, `backfill`, `stop`, `delete` and `webhooks create` print JSON on stdout with `--json`. `subgraphs test --recent 25` tests against the latest matching blocks without a block range. `webhooks test --post` no longer needs a signing secret.
 
 ## Subgraphs — December 2026
+
+### Contracts that print `action` get typed sources
+
+`subgraphs create --from-contract` now types contracts whose prints carry `action` instead of `topic`, such as ALEX pools: each action becomes its own source with `where: { action }` and typed fields, instead of one catch-all table. Print schemas mark each entry with `discriminant: "topic"` or `"action"`. Contracts that print `topic` generate the same files as before.
 
 ### Tests report the error your handler threw
 

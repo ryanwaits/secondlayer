@@ -1,5 +1,16 @@
 # @secondlayer/subgraphs
 
+## 8.5.0
+
+### Minor Changes
+
+- 6c4a228: Print schemas group prints by `action` when the tuple has no `topic`, and each entry carries `discriminant: "topic" | "action"`. `subgraphs create --from-contract` writes typed `where: { action }` sources for those contracts instead of a catch-all table.
+
+### Patch Changes
+
+- Updated dependencies [79e6936]
+  - @secondlayer/shared@23.3.0
+
 ## 8.4.1
 
 ### Patch Changes
