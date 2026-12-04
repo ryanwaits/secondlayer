@@ -1,4 +1,8 @@
-import { ApiError, SecondLayer } from "@secondlayer/sdk";
+import {
+	ApiError,
+	ContractStatePlanRequiredError,
+	SecondLayer,
+} from "@secondlayer/sdk";
 import type {
 	PrintSchemaResponse,
 	SubgraphOperationStatus,
@@ -20,7 +24,7 @@ import type {
 	SubgraphSpecOptions,
 } from "@secondlayer/shared/subgraphs/spec";
 import { CliHttpError } from "./http.ts";
-import { printError } from "./output.ts";
+import { printError, writeData } from "./output.ts";
 import { isOssMode, resolveApiUrl, resolveHostedAuth } from "./resolve-auth.ts";
 
 export { ApiError };
@@ -93,7 +97,35 @@ export function authFailureMessage(
 /**
  * Shared error handler. Maps typed codes to user-facing, actionable hints.
  */
-export function handleApiError(err: unknown, action: string): never {
+export function handleApiError(
+	err: unknown,
+	action: string,
+	options: { json?: boolean } = {},
+): never {
+	if (err instanceof ContractStatePlanRequiredError) {
+		if (options.json) {
+			writeData(
+				JSON.stringify(
+					{
+						error: "contract_state_plan_required",
+						message: err.message,
+						upgrade_url: err.upgradeUrl,
+					},
+					null,
+					2,
+				),
+			);
+		} else {
+			printError(
+				`Contract state webhooks and subgraphs need the Contract state plan: ${err.upgradeUrl ?? "https://www.secondlayer.tools/pricing#plans"}.`,
+				{
+					hint: "Testing with `webhooks simulate` and `subgraphs test` stays open.",
+				},
+			);
+		}
+		process.exit(1);
+	}
+
 	const status =
 		err instanceof ApiError || err instanceof CliHttpError
 			? err.status

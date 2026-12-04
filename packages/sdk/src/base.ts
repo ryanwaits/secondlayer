@@ -3,6 +3,7 @@ import {
 	ApiError,
 	AuthError,
 	RateLimitError,
+	contractStatePlanRequiredFrom,
 	parseRetryAfter,
 } from "./errors.ts";
 
@@ -542,6 +543,13 @@ export abstract class BaseClient {
 					envelope.code,
 				);
 			}
+
+			const planRefusal = contractStatePlanRequiredFrom(
+				response.status,
+				envelope.body,
+				envelope.message,
+			);
+			if (planRefusal) throw planRefusal;
 
 			if (response.status === 429) {
 				const fallback = retryAfter

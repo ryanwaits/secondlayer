@@ -235,7 +235,7 @@ export class ArchiveAuthError extends SecondLayerError {
 	}
 }
 
-/** Thrown on a 402 from archive fetch: `state_writes` partitions need the Contract state plan. */
+/** Thrown on a 402 `contract_state_plan_required`: archive `state_writes` partitions, and hosted webhooks or subgraphs on contract state, need the Contract state plan. Reading and simulating contract state do not. */
 export class ContractStatePlanRequiredError extends SecondLayerError {
 	upgradeUrl?: string;
 	constructor(
@@ -249,6 +249,26 @@ export class ContractStatePlanRequiredError extends SecondLayerError {
 		this.name = "ContractStatePlanRequiredError";
 		this.upgradeUrl = upgradeUrl;
 	}
+}
+
+export function contractStatePlanRequiredFrom(
+	status: number,
+	body: unknown,
+	message: string | undefined,
+): ContractStatePlanRequiredError | null {
+	if (
+		status !== 402 ||
+		!body ||
+		typeof body !== "object" ||
+		(body as { error?: unknown }).error !== "contract_state_plan_required"
+	) {
+		return null;
+	}
+	const upgradeUrl = (body as { upgrade_url?: unknown }).upgrade_url;
+	return new ContractStatePlanRequiredError(
+		message,
+		typeof upgradeUrl === "string" ? upgradeUrl : undefined,
+	);
 }
 
 /** Thrown on a 503 when the archive fetch gate is unconfigured. */

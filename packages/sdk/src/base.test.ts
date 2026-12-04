@@ -2,7 +2,11 @@ import { describe, expect, it } from "bun:test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { SecondLayer } from "./client.ts";
-import { ApiError, ValidationError } from "./errors.ts";
+import {
+	ApiError,
+	ContractStatePlanRequiredError,
+	ValidationError,
+} from "./errors.ts";
 
 function createGuardedClient() {
 	let called = 0;
@@ -126,5 +130,47 @@ describe("SDK path segment validation via seg()", () => {
 			}
 		}
 		expect(violations).toEqual([]);
+	});
+});
+
+describe("contract state plan refusals", () => {
+	const UPGRADE_URL = "https://www.secondlayer.tools/pricing#plans";
+
+	function clientAnswering(status: number, body: unknown) {
+		return new SecondLayer({
+			baseUrl: "http://127.0.0.1:3800",
+			fetchImpl: async () => Response.json(body, { status }),
+		});
+	}
+
+	const planBody = {
+		error: "contract_state_plan_required",
+		message: `Contract state webhooks and subgraphs need the Contract state plan: ${UPGRADE_URL}`,
+		upgrade_url: UPGRADE_URL,
+	};
+
+	it("webhook create throws ContractStatePlanRequiredError carrying the upgrade url", async () => {
+		const error = await clientAnswering(402, planBody)
+			.webhooks.create({
+				name: "vault",
+				url: "https://example.com/hook",
+				triggers: [{ type: "map_set" }],
+			})
+			.catch((e: unknown) => e);
+		expect(error).toBeInstanceOf(ContractStatePlanRequiredError);
+		expect((error as ContractStatePlanRequiredError).upgradeUrl).toBe(
+			UPGRADE_URL,
+		);
+	});
+
+	it("a 402 for billing keeps its ApiError shape", async () => {
+		const error = await clientAnswering(402, { error: "insufficient_credits" })
+			.webhooks.create({
+				name: "vault",
+				url: "https://example.com/hook",
+				triggers: [{ type: "print_event" }],
+			})
+			.catch((e: unknown) => e);
+		expect(error).toBeInstanceOf(ApiError);
 	});
 });

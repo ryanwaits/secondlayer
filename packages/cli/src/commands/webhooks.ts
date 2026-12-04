@@ -588,7 +588,7 @@ Examples:
 							`${action === "pause" ? "Paused" : "Resumed"} ${blue(updated.name)}`,
 						);
 				} catch (err) {
-					handleApiError(err, `${action} webhook`);
+					handleApiError(err, `${action} webhook`, { json: options.json });
 				}
 			});
 	}

@@ -1619,7 +1619,7 @@ Examples:
 						await closeDb();
 					}
 				} catch (err) {
-					handleApiError(err, "deploy subgraph");
+					handleApiError(err, "deploy subgraph", { json: options.json });
 				}
 			},
 		);

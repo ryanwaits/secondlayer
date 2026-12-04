@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { SecondLayer } from "@secondlayer/sdk";
+import { ContractStatePlanRequiredError, SecondLayer } from "@secondlayer/sdk";
 import type {
 	CreateWebhookRequest,
 	CreateWebhookResponse,
@@ -9,6 +9,7 @@ import {
 	ChainTriggerSchema,
 } from "@secondlayer/shared/schemas/webhooks";
 import type { Command } from "commander";
+import { handleApiError } from "../lib/api-client.ts";
 import { blue, error, info, output, success } from "../lib/output.ts";
 import { resolveHostedAuth } from "../lib/resolve-auth.ts";
 
@@ -119,6 +120,9 @@ export async function createChainWebhook(
 		created = res;
 		success(`Webhook provisioned: ${blue(res.webhook.id)}`);
 	} catch (err) {
+		if (err instanceof ContractStatePlanRequiredError) {
+			handleApiError(err, "create webhook", { json: opts.json });
+		}
 		error(
 			`Webhook provisioning failed: ${err instanceof Error ? err.message : String(err)}`,
 		);

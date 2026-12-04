@@ -14,8 +14,8 @@ import {
 	ArchiveAuthError,
 	ArchiveGateNotConfiguredError,
 	ArchiveSignatureError,
-	ContractStatePlanRequiredError,
 	ValidationError,
+	contractStatePlanRequiredFrom,
 } from "../errors.ts";
 import type {
 	ArchiveClient,
@@ -109,20 +109,12 @@ export function createArchiveClient(
 				envelope.message ?? "Archive ops request was not authenticated.",
 			);
 		}
-		if (
-			response.status === 402 &&
-			envelope.body &&
-			typeof envelope.body === "object" &&
-			(envelope.body as { error?: unknown }).error ===
-				"contract_state_plan_required"
-		) {
-			const upgradeUrl = (envelope.body as { upgrade_url?: unknown })
-				.upgrade_url;
-			throw new ContractStatePlanRequiredError(
-				envelope.message,
-				typeof upgradeUrl === "string" ? upgradeUrl : undefined,
-			);
-		}
+		const planRefusal = contractStatePlanRequiredFrom(
+			response.status,
+			envelope.body,
+			envelope.message,
+		);
+		if (planRefusal) throw planRefusal;
 		if (response.status === 503) {
 			throw new ArchiveGateNotConfiguredError(
 				envelope.message ?? "The archive gate is not configured on the server.",
