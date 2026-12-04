@@ -301,6 +301,7 @@ describe("route-vs-OpenAPI parity", () => {
 		"GET /api/oauth/requests/{}",
 		"GET /api/public/credits/packs",
 		"GET /api/public/waitlist/{}/demand",
+		"GET /api/sentinel/consent",
 		"PATCH /api/accounts/me",
 		"PATCH /api/billing/caps",
 		"POST /api/auth/logout",
@@ -317,6 +318,7 @@ describe("route-vs-OpenAPI parity", () => {
 		"POST /api/public/contact",
 		"POST /api/public/docs-key",
 		"POST /api/public/waitlist",
+		"POST /api/sentinel/consent",
 		"POST /v1/chain-read/v2/contracts/call-read/{}/{}/{}",
 		"PUT /api/billing/alerts",
 	]);

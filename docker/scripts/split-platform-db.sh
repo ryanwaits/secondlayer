@@ -98,6 +98,7 @@ CONTROL_TABLES=(
   oauth_tokens
   oauth_refresh_retired
   sentinel_accounts
+  sentinel_link_requests
   waitlists
   waitlist_signups
   api_failed_requests
