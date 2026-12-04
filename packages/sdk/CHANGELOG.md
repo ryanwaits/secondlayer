@@ -1,5 +1,19 @@
 # @secondlayer/sdk
 
+## 21.2.0
+
+### Minor Changes
+
+- f4a3ff2: Webhooks gain the pause reason `plan` and the health `paused_plan`: a hosted webhook that reads contract state pauses when the account's Contract state plan ends. A plan pause is never counted as a down receiver. Shared adds `pauseStateWebhooksForPlan` and `accounts.plan_lapse_pending_at`. The SDK doctor reports the `plan` issue with the resubscribe and resume steps, and the CLI names it.
+- 09a59cb: `TransactionProof` gains optional `tx_status`: the transaction's result as the Index recorded it. `verifyTransactionProof` does not verify it; the proof binds the transaction, not its result.
+
+### Patch Changes
+
+- Updated dependencies [46289fa]
+- Updated dependencies [f4a3ff2]
+  - @secondlayer/subgraphs@8.6.0
+  - @secondlayer/shared@23.4.0
+
 ## 21.1.0
 
 ### Minor Changes

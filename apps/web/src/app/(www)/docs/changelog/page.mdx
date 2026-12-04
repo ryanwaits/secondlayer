@@ -2,6 +2,18 @@
 
 Notable changes to Secondlayer and its SDKs. Entries dated before August 2026 describe the hosted service as it worked then (per-row read metering, API keys, `402` past the free window); it was withdrawn in August 2026 and has since returned, with hosted Index, Streams, subgraphs and webhooks at `api.secondlayer.tools` on an account key and prepaid [credits](/docs/authentication), while on a self-hosted instance reads stay yours and unmetered and archive bootstrap, backfill and repair are [free](/docs/archive).
 
+## Verify — December 2026
+
+### Verify the latest block, prove a transaction without a key
+
+`secondlayer verify block latest` checks the chain tip minus 3 blocks, so the check always runs every link from the release checkpoint: Bitcoin headers, signer set, signatures, transactions and state. `GET /v1/proofs/tip` returns the tip, and `GET /v1/proofs/transactions/{tx_id}` returns a transaction inclusion proof with no key. The proof now carries `tx_status`: check it is `success` before paying out, since the proof binds the transaction, not its result. See [Verification](/docs/verification).
+
+## Subgraphs — December 2026
+
+### Typed payloads for contracts that print an action
+
+Contracts like ALEX tag their prints with `action` instead of `topic`. `secondlayer subgraphs create --from-contract` now writes one typed source per action, and `secondlayer codegen prints` types each one as `topic: 'print'` with the `action` literal first in `data`, the way your handler sees it.
+
 ## Pricing — December 2026
 
 ### Plans are self-serve
@@ -24,6 +36,10 @@ A wallet, explorer or data product that shows people what changed in a contract,
 
 Reading contract state and testing on it stay on the meters. Creating or resuming a hosted webhook with a `var_set`, `map_*` or `nested_contract_call` trigger, or deploying a hosted subgraph with one of those sources, needs the [Contract state plan](/pricing#contract-state); other accounts get `402` with `contract_state_plan_required` and the upgrade link. The SDK throws `ContractStatePlanRequiredError`. `webhooks simulate` and `subgraphs test` stay open, and self-hosted instances are never gated.
 
+
+### Contract state webhooks and subgraphs pause when the plan ends
+
+When the Contract state plan ends, your webhooks with a contract state trigger pause with reason `plan` and your hosted subgraphs with a contract state source stop, within five minutes. Everything else keeps running, and you get one email listing what paused. Nothing resumes on its own: resubscribe, then resume or redeploy. Reindexing a contract state subgraph also needs the plan.
 ### Rows drop to $2 per 1M past $250 of rows
 
 Rows now bill at $2 per 1M once your rows cost $250 in a month, about 51M rows, instead of once your whole account spent $50. Stack, webhook and subgraph read charges no longer count toward it. The [estimator](/pricing#estimate) follows the same rule.

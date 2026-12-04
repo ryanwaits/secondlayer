@@ -1,5 +1,22 @@
 # @secondlayer/cli
 
+## 24.7.0
+
+### Minor Changes
+
+- 4008155: `secondlayer verify block latest` proves the chain tip minus 3 blocks, read from the API's keyless `/v1/proofs/tip` (or from `--node`).
+
+### Patch Changes
+
+- 46289fa: `sl codegen prints` types `where: { action }` sources as runtime sees them: `topic: 'print'` with the `action` literal first in `data`, one group per source. Exports `topicsForPrintSource`, `isActionGroup`, `ACTION_PRINT_TOPIC` and `PrintSourceSelector`.
+- f4a3ff2: Webhooks gain the pause reason `plan` and the health `paused_plan`: a hosted webhook that reads contract state pauses when the account's Contract state plan ends. A plan pause is never counted as a down receiver. Shared adds `pauseStateWebhooksForPlan` and `accounts.plan_lapse_pending_at`. The SDK doctor reports the `plan` issue with the resubscribe and resume steps, and the CLI names it.
+- Updated dependencies [46289fa]
+- Updated dependencies [f4a3ff2]
+- Updated dependencies [09a59cb]
+  - @secondlayer/subgraphs@8.6.0
+  - @secondlayer/shared@23.4.0
+  - @secondlayer/sdk@21.2.0
+
 ## 24.6.0
 
 ### Minor Changes

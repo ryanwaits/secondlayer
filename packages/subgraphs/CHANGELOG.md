@@ -1,5 +1,16 @@
 # @secondlayer/subgraphs
 
+## 8.6.0
+
+### Minor Changes
+
+- 46289fa: `sl codegen prints` types `where: { action }` sources as runtime sees them: `topic: 'print'` with the `action` literal first in `data`, one group per source. Exports `topicsForPrintSource`, `isActionGroup`, `ACTION_PRINT_TOPIC` and `PrintSourceSelector`.
+
+### Patch Changes
+
+- Updated dependencies [f4a3ff2]
+  - @secondlayer/shared@23.4.0
+
 ## 8.5.0
 
 ### Minor Changes
