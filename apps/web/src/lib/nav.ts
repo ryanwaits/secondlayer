@@ -7,7 +7,7 @@ export interface NavLink {
 
 export const DOCS_STRIP: NavLink[] = [
 	{ label: "Home", href: "/" },
-	{ label: "Archive", href: "/p/archive" },
+	{ label: "Archive", href: "/docs/archive" },
 	{ label: "Pricing", href: "/pricing" },
 	{ label: "Docs", href: "/docs" },
 	{ label: "Blog", href: "/blog" },

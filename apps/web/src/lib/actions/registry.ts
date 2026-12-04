@@ -20,7 +20,7 @@ export const actions: Action[] = [
 		label: "Subgraphs",
 		keywords: ["tables", "indexes", "data"],
 		category: "Platform",
-		href: "/p/subgraphs",
+		href: "/docs/subgraphs",
 	},
 	{
 		id: "logout",

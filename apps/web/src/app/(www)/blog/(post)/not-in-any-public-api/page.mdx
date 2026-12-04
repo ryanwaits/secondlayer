@@ -8,7 +8,7 @@ export const metadata = postMeta("not-in-any-public-api");
 
 <PostHeader slug="not-in-any-public-api" />
 
-A few weeks into a <ChainLink chain="stacks" href="/p/index">Stacks</ChainLink> app, you need the screen that shows users their own history: deposits, position over time, share of the pool.
+A few weeks into a <ChainLink chain="stacks" href="/docs/index">Stacks</ChainLink> app, you need the screen that shows users their own history: deposits, position over time, share of the pool.
 
 The public API has transfers, blocks and balances. It doesn't have your pool's positions, because nobody else knows your contract exists.
 
@@ -32,7 +32,7 @@ You also have to handle reorgs. Blocks near the tip are provisional, like pendin
 
 ## What we built instead
 
-Secondlayer does that work, hosted or on your own hardware. It started from [Kourier](https://paragraph.com/@aulneau/project-kourier), aulneau's 2022 case for splitting raw chain data from the views each app needs. It sits next to a Stacks node and turns the chain into decoded rows in a database you operate. History restores from a [signed archive](/p/archive) in hours instead of a two-week sync, and reorgs roll back cleanly.
+Secondlayer does that work, hosted or on your own hardware. It started from [Kourier](https://paragraph.com/@aulneau/project-kourier), aulneau's 2022 case for splitting raw chain data from the views each app needs. It sits next to a Stacks node and turns the chain into decoded rows in a database you operate. History restores from a [signed archive](/docs/archive) in hours instead of a two-week sync, and reorgs roll back cleanly.
 
 You describe the table your app needs:
 
@@ -99,7 +99,7 @@ The decoding, history and reorg handling are the same either way. The choice is 
 						already serve things.
 					</p>
 				),
-				cost: { label: "use Index", tone: "cheap", href: "/p/index" },
+				cost: { label: "use Index", tone: "cheap", href: "/docs/index" },
 			},
 			{
 				kicker: "you'd rather have",
@@ -112,7 +112,7 @@ The decoding, history and reorg handling are the same either way. The choice is 
 						are decisions we made and you're inheriting.
 					</p>
 				),
-				cost: { label: "use Subgraphs", tone: "cheap", href: "/p/subgraphs" },
+				cost: { label: "use Subgraphs", tone: "cheap", href: "/docs/subgraphs" },
 			},
 		]}
 	/>

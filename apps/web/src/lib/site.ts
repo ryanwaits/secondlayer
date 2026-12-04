@@ -13,31 +13,31 @@ export const PRODUCTS = [
 	{
 		noun: "Archive",
 		verb: "Restore signed history",
-		href: "/p/archive",
+		href: "/docs/archive",
 		line: "Signed history. Check your copy free.",
 	},
 	{
 		noun: "Streams",
 		verb: "Stream raw events",
-		href: "/p/streams",
+		href: "/docs/streams",
 		line: "Exactly what the node emitted.",
 	},
 	{
 		noun: "Index",
 		verb: "Read decoded events",
-		href: "/p/index",
+		href: "/docs/index",
 		line: "Every event, already decoded.",
 	},
 	{
 		noun: "Subgraphs",
 		verb: "Index your contract",
-		href: "/p/subgraphs",
+		href: "/docs/subgraphs",
 		line: "Your contract, as a table.",
 	},
 	{
 		noun: "Webhooks",
 		verb: "Get told first",
-		href: "/p/webhooks",
+		href: "/docs/webhooks",
 		line: "Your server, told first.",
 	},
 ] as const satisfies readonly Product[];

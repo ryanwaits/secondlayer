@@ -257,12 +257,7 @@ export function ChainStatusView({
 }
 
 export function showsChainStatus(pathname: string): boolean {
-	return (
-		pathname === "/" ||
-		pathname === "/pricing" ||
-		pathname === "/verify" ||
-		pathname.startsWith("/p/")
-	);
+	return pathname === "/" || pathname === "/pricing" || pathname === "/verify";
 }
 
 export function ChainStatus() {

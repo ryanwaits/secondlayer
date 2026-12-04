@@ -28,7 +28,7 @@ export const POSTS: WritingPost[] = [
 		notes: "popover",
 		status: "published",
 		related: [
-			{ href: "/p/subgraphs", label: "Subgraphs" },
+			{ href: "/docs/subgraphs", label: "Subgraphs" },
 			{
 				href: "/docs/guides/index-contract-into-postgres",
 				label: "Index a contract into Postgres",

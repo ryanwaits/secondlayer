@@ -119,29 +119,34 @@ const nextConfig: NextConfig = {
 			},
 			{
 				source: "/indexes",
-				destination: "/p/index",
+				destination: "/docs/index",
 				permanent: true,
 			},
-			// Product pages live under /p so no route (e.g. `index`) shadows the home page.
-			// No /index redirect: Next maps /index to /, so it would redirect home.
+			// Product pages moved to their docs pages. No /index redirect: Next maps
+			// /index to /, so it would redirect home.
+			{
+				source: "/p/:product(archive|index|streams|subgraphs|webhooks)",
+				destination: "/docs/:product",
+				permanent: true,
+			},
 			{
 				source: "/archive",
-				destination: "/p/archive",
+				destination: "/docs/archive",
 				permanent: true,
 			},
 			{
 				source: "/streams",
-				destination: "/p/streams",
+				destination: "/docs/streams",
 				permanent: true,
 			},
 			{
 				source: "/webhooks",
-				destination: "/p/webhooks",
+				destination: "/docs/webhooks",
 				permanent: true,
 			},
 			{
 				source: "/subgraphs",
-				destination: "/p/subgraphs",
+				destination: "/docs/subgraphs",
 				permanent: true,
 			},
 			{
@@ -156,7 +161,7 @@ const nextConfig: NextConfig = {
 			},
 			{
 				source: "/subscriptions",
-				destination: "/p/webhooks",
+				destination: "/docs/webhooks",
 				permanent: true,
 			},
 			{
@@ -177,7 +182,7 @@ const nextConfig: NextConfig = {
 			},
 			{
 				source: "/claim/:token",
-				destination: "/p/archive",
+				destination: "/docs/archive",
 				permanent: true,
 			},
 			// Sign-in links already in inboxes point at /verify?token=; the
@@ -191,7 +196,7 @@ const nextConfig: NextConfig = {
 			// No hosted status page: it lands on the archive.
 			{
 				source: "/status",
-				destination: "/p/archive",
+				destination: "/docs/archive",
 				permanent: true,
 			},
 			{

@@ -12,11 +12,6 @@ const MAX_PAGES = 3000;
 
 const SEEDS = [
 	"/",
-	"/p/index",
-	"/p/streams",
-	"/p/subgraphs",
-	"/p/webhooks",
-	"/p/archive",
 	"/verify",
 	"/pricing",
 	"/docs",
