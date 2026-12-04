@@ -1,5 +1,5 @@
 import { JsonLd } from "@/components/json-ld";
-import { ButtonLink, CloseBand, Eyebrow, Faq } from "@/components/site";
+import { ButtonLink, CloseBand, Faq } from "@/components/site";
 import { socialMeta } from "@/lib/og";
 import {
 	BUILD_TIER_LIMITS,
@@ -335,7 +335,6 @@ export default function PricingPage() {
 			<div className="band band-soft">
 				<div className="shell faq-grid">
 					<div className="sec-head" style={{ margin: 0 }}>
-						<Eyebrow noun="FAQ" />
 						<h2>Questions</h2>
 					</div>
 					<Faq items={FAQ_ITEMS} />

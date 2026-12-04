@@ -1,6 +1,6 @@
 "use client";
 
-import { ButtonLink, Eyebrow } from "@/components/site";
+import { ButtonLink } from "@/components/site";
 import { type PlanChoice, startPlan } from "@/lib/account-data";
 import { useAuth } from "@/lib/auth";
 import {
@@ -130,7 +130,6 @@ export function PlanLadder() {
 		<div className="shell">
 			<div className="hero">
 				<div className="hero-copy">
-					<Eyebrow noun="Pricing" />
 					<h1>Free to build. One plan to ship on contract state.</h1>
 					<p className="lede">{PRICING_LEDE}</p>
 				</div>
