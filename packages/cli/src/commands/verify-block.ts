@@ -16,7 +16,7 @@ import { resolveApiUrl, resolveDataPlaneKey } from "../lib/resolve-auth.ts";
 import { VERIFY_EXIT } from "./verify.ts";
 
 /**
- * `secondlayer verify block <height|index_block_hash>`: prove one Stacks block
+ * `secondlayer verify block <height|index_block_hash|latest>`: prove one Stacks block
  * from the checkpoint baked into this release. Every byte comes from an
  * untrusted source (the configured API, or a node for blocks and MARF proofs);
  * a lying source can make a link fail, never pass.
@@ -40,7 +40,12 @@ export interface VerifyBlockOptions {
 export interface VerifyBlockDeps {
 	/** Proof source; defaults to the configured API, composed with `--node`. */
 	source?: ProofSource;
+	/** Stacks tip height for `latest`; defaults to the API's tip, or `--node`'s. */
+	readTipHeight?: () => Promise<number>;
 }
+
+/** state_writes land a few seconds behind the tip, so `latest` stays this far back. */
+export const LATEST_LAG = 3;
 
 const LABEL_WIDTH = Math.max(...LINKS.map((l) => l.label.length));
 
@@ -55,8 +60,51 @@ export function parseBlockRef(raw: string): number | string {
 	const hash = raw.replace(/^0x/i, "").toLowerCase();
 	if (/^[0-9a-f]{64}$/.test(hash)) return hash;
 	throw new Error(
-		`expected a block height or a 64-hex index block hash, got "${raw}"`,
+		`expected a block height, a 64-hex index block hash or "latest", got "${raw}"`,
 	);
+}
+
+function tipSource(node?: string): { url: string; field: string } {
+	if (node) {
+		return {
+			url: `${node.replace(/\/+$/, "")}/v2/info`,
+			field: "stacks_tip_height",
+		};
+	}
+	return {
+		url: `${resolveApiUrl().replace(/\/+$/, "")}/v1/proofs/tip`,
+		field: "block_height",
+	};
+}
+
+async function fetchTipHeight(node?: string): Promise<number> {
+	const { url, field } = tipSource(node);
+	const key = node ? undefined : resolveDataPlaneKey();
+	const res = await fetch(url, {
+		headers: key ? { authorization: `Bearer ${key}` } : {},
+		signal: AbortSignal.timeout(10_000),
+	});
+	if (!res.ok) {
+		throw new Error(
+			`could not read the chain tip: ${url} answered ${res.status}`,
+		);
+	}
+	const height = ((await res.json()) as Record<string, unknown>)[field];
+	if (typeof height !== "number" || !Number.isSafeInteger(height)) {
+		throw new Error(
+			`could not read the chain tip: ${url} returned no ${field}`,
+		);
+	}
+	return height;
+}
+
+/** A height, a block hash, or `latest`: the tip minus `LATEST_LAG`. */
+export async function resolveBlockRef(
+	raw: string,
+	readTipHeight: () => Promise<number>,
+): Promise<number | string> {
+	if (raw !== "latest") return parseBlockRef(raw);
+	return Math.max(0, (await readTipHeight()) - LATEST_LAG);
 }
 
 async function readCheckpoint(path: string): Promise<VerifyCheckpoint> {
@@ -163,7 +211,10 @@ export async function runVerifyBlock(
 	let verifier: BlockVerifier;
 	let target: number | string;
 	try {
-		target = parseBlockRef(ref);
+		target = await resolveBlockRef(
+			ref,
+			deps.readTipHeight ?? (() => fetchTipHeight(opts.node)),
+		);
 		checkpoint = opts.checkpoint
 			? await readCheckpoint(opts.checkpoint)
 			: MAINNET_CHECKPOINT;
@@ -174,7 +225,9 @@ export async function runVerifyBlock(
 		return VERIFY_EXIT.UNANCHORED;
 	}
 
-	note(`Verifying block ${typeof target === "number" ? n(target) : target}`);
+	note(
+		`Verifying block ${typeof target === "number" ? n(target) : target}${ref === "latest" ? " (latest)" : ""}`,
+	);
 	const result = await verifier.verify(target);
 	if (opts.json) writeData(verificationJson(result));
 	else report(result, checkpoint, !!opts.rows);
@@ -187,7 +240,7 @@ export function attachVerifyBlockCommand(verify: Command): Command {
 		.description(
 			"Prove one Stacks block from the checkpoint built into this release, trusting nothing else",
 		)
-		.argument("<ref>", "block height or index block hash")
+		.argument("<ref>", "block height, index block hash, or latest")
 		.option(
 			"--node <url>",
 			"read blocks and MARF proofs from this Stacks node RPC instead of the API",
@@ -223,10 +276,13 @@ Nothing is trusted except the checkpoint. Proofs come from the API
 with --node; a source that lies can fail a link but never pass one.
 
 Examples:
+  $ secondlayer verify block latest
   $ secondlayer verify block 9137005
   $ secondlayer verify block 0x2e5962b00b8f243e1a4b5a1b7ff3076618ce5e737e30c019bc61e461c92f57ff
   $ secondlayer verify block 9137005 --node http://127.0.0.1:20443 --rows
   $ secondlayer verify block 9137005 --json
+
+latest is the chain tip minus 3 blocks, read from the API (or --node).
 
 Output: one line per link on stdout, progress on stderr. --json prints the
 full verification result instead (signer weights as decimal strings).

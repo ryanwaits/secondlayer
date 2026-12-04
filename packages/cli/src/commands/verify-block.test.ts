@@ -18,7 +18,12 @@ import {
 	headerFile,
 } from "../../../verify/test/fixtures.ts";
 import { buildHeightProof } from "../../../verify/test/marf-builder.ts";
-import { runVerifyBlock, verificationJson } from "./verify-block.ts";
+import {
+	LATEST_LAG,
+	resolveBlockRef,
+	runVerifyBlock,
+	verificationJson,
+} from "./verify-block.ts";
 
 // Mainnet fixtures from @secondlayer/verify: checkpoint block 8,956,304 (set
 // 143), anchor A proving set 144, and target H = 9,137,005 with its witness.
@@ -46,6 +51,7 @@ async function run(
 	ref: string,
 	opts: Parameters<typeof runVerifyBlock>[1],
 	src: FakeSource,
+	deps: Omit<Parameters<typeof runVerifyBlock>[2] & object, "source"> = {},
 ) {
 	let stdout = "";
 	let stderr = "";
@@ -62,7 +68,7 @@ async function run(
 		const code = await runVerifyBlock(
 			ref,
 			{ checkpoint: CHECKPOINT_143_FILE, ...opts },
-			{ source: src },
+			{ source: src, ...deps },
 		);
 		return { code, stdout, stderr };
 	} finally {
@@ -276,6 +282,37 @@ describe("verify block", () => {
 	});
 });
 
+describe("verify block latest", () => {
+	test("resolves to the tip minus the lag, and passes heights and hashes through", async () => {
+		const tip = async () => 100;
+		expect(LATEST_LAG).toBe(3);
+		expect(await resolveBlockRef("latest", tip)).toBe(97);
+		expect(await resolveBlockRef("42", tip)).toBe(42);
+		expect(await resolveBlockRef(H, tip)).toBe(H);
+	});
+
+	test("proves the resolved height and says so on stderr", async () => {
+		const r = await run("latest", {}, source(), {
+			readTipHeight: async () => 9137005 + LATEST_LAG,
+		});
+		expect(r.code).toBe(0);
+		expect(r.stderr).toContain("Verifying block 9,137,005 (latest)");
+		expect(r.stdout).toContain("9,137,005");
+	});
+
+	test("a tip that cannot be read exits 2 before any fetch", async () => {
+		const src = source();
+		const r = await run("latest", {}, src, {
+			readTipHeight: async () => {
+				throw new Error("could not read the chain tip: unreachable");
+			},
+		});
+		expect(r.code).toBe(2);
+		expect(r.stderr).toContain("could not read the chain tip");
+		expect(src.log).toEqual([]);
+	});
+});
+
 describe("verify block on the command line", () => {
 	const cli = join(import.meta.dir, "../cli.ts");
 	const spawn = async (...args: string[]) => {
@@ -299,6 +336,27 @@ describe("verify block on the command line", () => {
 		expect(r.stderr).not.toContain("--against");
 	});
 
+	test("latest against an unreachable API exits 2 with a clear message", async () => {
+		const proc = Bun.spawn(
+			[process.execPath, "run", cli, "verify", "block", "latest", "--json"],
+			{
+				stdout: "pipe",
+				stderr: "pipe",
+				env: {
+					...process.env,
+					NO_COLOR: "1",
+					SECONDLAYER_API_URL: "http://127.0.0.1:1",
+				},
+			},
+		);
+		const [stderr, code] = await Promise.all([
+			new Response(proc.stderr).text(),
+			proc.exited,
+		]);
+		expect(code).toBe(2);
+		expect(stderr).not.toContain("expected a block height");
+	});
+
 	test("plain verify still requires --against", async () => {
 		const r = await spawn("verify", "raw");
 		expect(r.code).toBe(1);
@@ -312,6 +370,7 @@ describe("verify block on the command line", () => {
 		expect(r.code).toBe(0);
 		expect(r.stdout).toContain("Nothing is trusted except the checkpoint");
 		expect(r.stdout).toContain("--rows");
+		expect(r.stdout).toContain("$ secondlayer verify block latest");
 		expect(r.stdout).toContain(
 			"txs         the block's transactions hash to the tx merkle root",
 		);
