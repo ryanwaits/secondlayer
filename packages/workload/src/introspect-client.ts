@@ -24,6 +24,7 @@ export type IntrospectResult =
 			readOnly: boolean;
 			readsPerMin: number;
 			accountTier: string;
+			accountPlan: string;
 	  }
 	| { ok: false; docsKey?: true };
 
@@ -176,6 +177,7 @@ export class IntrospectClient {
 			scopes?: unknown;
 			read_only?: unknown;
 			account_tier?: string;
+			plan?: string;
 		} | null;
 		if (!body?.account_id || typeof body.credits_ok !== "boolean") {
 			return { ok: false };
@@ -204,6 +206,7 @@ export class IntrospectClient {
 			readOnly,
 			readsPerMin: accountTierLimits(body.account_tier).gatewayReadsPerMin,
 			accountTier: body.account_tier ?? "standard",
+			accountPlan: body.plan ?? "build",
 		};
 	}
 }

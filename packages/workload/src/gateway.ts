@@ -96,6 +96,7 @@ function sharedStackFor(
 
 const ACCOUNT_SCOPE_HEADER = "x-secondlayer-account-id";
 const ACCOUNT_TIER_HEADER = "x-secondlayer-account-tier";
+export const ACCOUNT_PLAN_HEADER = "x-secondlayer-account-plan";
 
 export interface RateLimitDecision {
 	allowed: boolean;
@@ -439,10 +440,12 @@ async function route(
 	// drop them everywhere, then set them from the introspected key.
 	forwardHeaders.delete(ACCOUNT_SCOPE_HEADER);
 	forwardHeaders.delete(ACCOUNT_TIER_HEADER);
+	forwardHeaders.delete(ACCOUNT_PLAN_HEADER);
 	if (sharedStackAccountId) {
 		forwardHeaders.set(ACCOUNT_SCOPE_HEADER, introspected.accountId);
 		forwardHeaders.set(ACCOUNT_TIER_HEADER, introspected.accountTier);
 	}
+	forwardHeaders.set(ACCOUNT_PLAN_HEADER, introspected.accountPlan);
 	forwardHeaders.set("x-request-id", requestId);
 
 	const isRead = req.method === "GET" || req.method === "HEAD";

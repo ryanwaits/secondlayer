@@ -4,6 +4,7 @@ import {
 	type FailedRequestRecord,
 } from "@secondlayer/shared/error-envelope";
 import {
+	ACCOUNT_PLAN_HEADER,
 	type GatewayDeps,
 	classifyRequest,
 	handleGatewayRequest,
@@ -1270,6 +1271,35 @@ describe("mainnet shared webhook stack", () => {
 		expect(forwarded[0]?.headers.get("x-secondlayer-account-tier")).toBe(
 			"production",
 		);
+	});
+
+	test("the plan header comes from the key on the shared stack, never the caller", async () => {
+		const { deps, forwarded } = setup({
+			introspect: introspectAs({ plan: "build" }),
+		});
+		await call(deps, "/api/webhooks", {
+			method: "POST",
+			headers: { "x-secondlayer-account-plan": "contract_state" },
+		});
+		expect(forwarded[0]?.headers.get(ACCOUNT_PLAN_HEADER)).toBe("build");
+	});
+
+	test("an api that sends no plan forwards the build plan", async () => {
+		const { deps, forwarded } = setup();
+		await call(deps, "/api/webhooks", { method: "POST" });
+		expect(forwarded[0]?.headers.get(ACCOUNT_PLAN_HEADER)).toBe("build");
+	});
+
+	test("a customer's own stack receives the plan from the key, not the caller", async () => {
+		const { deps, forwarded } = setup({
+			resolveTenant: async () => "running",
+			introspect: introspectAs({ plan: "production" }),
+		});
+		await call(deps, "/api/subgraphs", {
+			method: "POST",
+			headers: { "x-secondlayer-account-plan": "contract_state" },
+		});
+		expect(forwarded[0]?.headers.get(ACCOUNT_PLAN_HEADER)).toBe("production");
 	});
 
 	test("subgraph requests stay on the customer's own stack without scope headers", async () => {

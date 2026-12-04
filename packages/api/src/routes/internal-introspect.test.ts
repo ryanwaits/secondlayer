@@ -262,6 +262,14 @@ describe.skipIf(!HAS_DB)("POST /internal/keys/introspect", () => {
 		).toMatchObject({ account_tier: "production_xl" });
 	});
 
+	test("reports the account plan the gateway forwards", async () => {
+		for (const plan of ["build", "production", "contract_state"] as const) {
+			expect(
+				(await introspect((await seedKey({ plan })).raw)).body,
+			).toMatchObject({ plan });
+		}
+	});
+
 	test("the database refuses an unknown account tier", async () => {
 		await expect(
 			db

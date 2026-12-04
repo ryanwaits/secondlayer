@@ -151,6 +151,7 @@ app.post("/", async (c) => {
 		scopes,
 		read_only: readOnly,
 		account_tier: owner ? effectiveAccountTier(owner) : "standard",
+		plan: owner?.plan ?? "build",
 	});
 });
 
