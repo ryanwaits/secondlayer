@@ -38,6 +38,28 @@ export const CHAIN_TRIGGER_TYPES = [
 export type ChainTriggerType = (typeof CHAIN_TRIGGER_TYPES)[number];
 
 /**
+ * Trigger and source types that read contract state. Running one hosted needs
+ * the Contract state plan.
+ */
+export const STATE_TRIGGER_TYPES = [
+	"nested_contract_call",
+	"var_set",
+	"map_set",
+	"map_insert",
+	"map_delete",
+] as const satisfies readonly ChainTriggerType[];
+
+export type StateTriggerType = (typeof STATE_TRIGGER_TYPES)[number];
+
+export function hasStateTrigger(
+	items: ReadonlyArray<{ type: string }>,
+): boolean {
+	return items.some((item) =>
+		(STATE_TRIGGER_TYPES as readonly string[]).includes(item.type),
+	);
+}
+
+/**
  * Per-type accepted filter fields for chain triggers, in validator key order.
  */
 export const CHAIN_TRIGGER_FIELDS: Record<string, string[]> = {
