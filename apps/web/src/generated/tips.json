@@ -9668,6 +9668,13 @@
 			"route": "/docs/sdk",
 			"anchor": "t-InferTableRow"
 		},
+		"isActionGroup": {
+			"kind": "method",
+			"summary": "True when the group came from the tuple's action key.",
+			"sig": "isActionGroup(topic: { discriminant?: PrintDiscriminant }): boolean",
+			"route": "/docs/sdk",
+			"anchor": "m-isActionGroup"
+		},
 		"isDeterminismViolation": {
 			"kind": "method",
 			"summary": "Tells whether a deploy must be refused for breaking determinism.",
@@ -9878,6 +9885,22 @@
 			],
 			"route": "/docs/sdk",
 			"anchor": "t-PrintSample"
+		},
+		"PrintSourceSelector": {
+			"kind": "type",
+			"summary": "The topic / where pins of a print_event source.",
+			"fields": [
+				{
+					"name": "topic",
+					"type": "string"
+				},
+				{
+					"name": "where",
+					"type": "…"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-PrintSourceSelector"
 		},
 		"PrismaGenOptions": {
 			"kind": "type",
@@ -10555,6 +10578,13 @@
 			"sig": "toHandlerPayload(filter: …, row: IndexEventRow): Record<string, unknown>",
 			"route": "/docs/sdk",
 			"anchor": "m-toHandlerPayload"
+		},
+		"topicsForPrintSource": {
+			"kind": "method",
+			"summary": "The print-schema groups a source's topic / where.action pin selects.",
+			"sig": "topicsForPrintSource(topics: T[], selector: PrintSourceSelector): T[]",
+			"route": "/docs/sdk",
+			"anchor": "m-topicsForPrintSource"
 		},
 		"TraitPrintEventFilter": {
 			"kind": "type",
