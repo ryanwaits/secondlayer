@@ -2,9 +2,10 @@
 
 import type { PromptBodies } from "@/components/docs-prompt/bodies";
 import {
-	DEFAULT_PROMPT_PRODUCT,
 	type PromptProductId,
+	promptProductForPath,
 } from "@/components/docs-prompt/prompts";
+import { usePathname } from "next/navigation";
 import {
 	type ReactNode,
 	createContext,
@@ -30,13 +31,23 @@ export function QuickstartProvider({
 	bodies: PromptBodies;
 	children: ReactNode;
 }) {
-	const [product, setProduct] = useState<PromptProductId>(
-		DEFAULT_PROMPT_PRODUCT,
-	);
+	const pathname = usePathname();
+	const [picked, setPicked] = useState<{
+		pathname: string;
+		id: PromptProductId;
+	} | null>(null);
 	const [dialogOpen, setDialogOpen] = useState(false);
+	const product =
+		picked?.pathname === pathname ? picked.id : promptProductForPath(pathname);
 	const value = useMemo(
-		() => ({ product, setProduct, dialogOpen, setDialogOpen, bodies }),
-		[product, dialogOpen, bodies],
+		() => ({
+			product,
+			setProduct: (id: PromptProductId) => setPicked({ pathname, id }),
+			dialogOpen,
+			setDialogOpen,
+			bodies,
+		}),
+		[product, pathname, dialogOpen, bodies],
 	);
 	return (
 		<QuickstartContext.Provider value={value}>

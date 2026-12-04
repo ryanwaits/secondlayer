@@ -100,3 +100,17 @@ export function promptProduct(id: PromptProductId): PromptProduct {
 export function isPromptProductId(value: string): value is PromptProductId {
 	return (PROMPT_PRODUCT_IDS as readonly string[]).includes(value);
 }
+
+const GUIDE_PRODUCTS: Readonly<Record<string, PromptProductId>> = {
+	"/docs/first-index": "index",
+	"/docs/guides/listen-for-contract-events": "webhooks",
+	"/docs/guides/index-contract-into-postgres": "subgraphs",
+};
+
+export function promptProductForPath(pathname: string): PromptProductId {
+	const route = pathname.replace(/\/$/, "");
+	const guide = GUIDE_PRODUCTS[route];
+	if (guide) return guide;
+	const segment = route.split("/")[2] ?? "";
+	return isPromptProductId(segment) ? segment : DEFAULT_PROMPT_PRODUCT;
+}
