@@ -211,7 +211,8 @@ export function DocsRail() {
 				</ul>
 				<hr />
 				<p>
-					Hosted reads use a key. 1M rows free a month.{" "}
+					Hosted reads use a key; start with a trial key, no account. 1M rows
+					free a month.{" "}
 					<Link href="/docs/authentication">Keys and billing</Link>
 				</p>
 			</div>
