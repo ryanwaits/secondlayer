@@ -12,6 +12,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Font, parse } from "opentype.js";
+import { MARKS } from "../src/components/site/chain-marks";
 
 const FONT_DIR = join(process.cwd(), "src/assets/og-fonts");
 const OUT_DIR = join(process.cwd(), "../../.github/assets");
@@ -28,8 +29,8 @@ const [sans, sansMed, mono] = await Promise.all([
 	load("GeistMono-Regular.ttf"),
 ]);
 
-// Brand roles from DESIGN.md. Blue = what you can use (the routes), ink
-// invert = the headline beat, neutrals carry the rest.
+// Brand roles from DESIGN.md. Blue = what you can use (the routes), the Stacks
+// mark sits inline in the headline, neutrals carry the rest.
 const PALETTES = {
 	light: {
 		paper: "#fbfaf7",
@@ -122,6 +123,18 @@ function text(
 	return `<g fill="${fill}"${extra}>${uses}</g>`;
 }
 
+function stacksMark(x: number, y: number, size: number) {
+	const { size: box, shapes, colors } = MARKS.stacks;
+	const body = shapes
+		.map((shape) =>
+			"rx" in shape
+				? `<rect width="${box}" height="${box}" rx="${shape.rx}" fill="${colors[shape.role]}"/>`
+				: `<path d="${shape.d}"${shape.transform ? ` transform="${shape.transform}"` : ""} fill="${colors[shape.role]}"/>`,
+		)
+		.join("");
+	return `<g transform="translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${(size / box).toFixed(4)})">${body}</g>`;
+}
+
 function hero(p: Palette, id: string) {
 	glyphDefs.clear();
 	const right = 912;
@@ -154,14 +167,24 @@ function hero(p: Palette, id: string) {
 
 	const size = 58;
 	const tracking = -size * 0.025;
-	fg += text(sansMed, "Instant data for", 56, 152, size, p.ink, tracking);
-	const beat = "apps on Bitcoin.";
-	const beatW = measure(sansMed, beat, size, tracking);
-	fg += `<rect x="50" y="${(216 - size * 0.86).toFixed(1)}" width="${(beatW + 12).toFixed(1)}" height="${(size * 1.1).toFixed(1)}" rx="3" fill="${p.ink}"/>`;
-	fg += text(sansMed, beat, 56, 216, size, p.paper, tracking);
+	fg += text(sansMed, "Ground truth for", 56, 152, size, p.ink, tracking);
+	const lead = "apps on ";
+	fg += text(sansMed, lead, 56, 216, size, p.ink, tracking);
+	const markSize = size * 0.8;
+	const markX = 56 + measure(sansMed, lead, size, tracking) + size * 0.04;
+	fg += stacksMark(markX, 216 - size * 0.72, markSize);
+	fg += text(
+		sansMed,
+		"Stacks.",
+		markX + markSize + size * 0.22,
+		216,
+		size,
+		p.ink,
+		tracking,
+	);
 	fg += text(
 		sans,
-		"Every Stacks block, decoded from genesis and delivered at tip.",
+		"Every block from the first one, available for your coding agent.",
 		56,
 		266,
 		17,
@@ -175,7 +198,7 @@ function hero(p: Palette, id: string) {
 	});
 
 	const defs = `<defs><linearGradient id="h-${id}" gradientUnits="userSpaceOnUse" x1="440" y1="0" x2="720" y2="0"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="v-${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${H}"><stop offset="0" stop-color="#000"/><stop offset=".2" stop-color="#fff"/><stop offset=".62" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="mh-${id}"><rect width="${W}" height="${H}" fill="url(#h-${id})"/></mask><mask id="mv-${id}"><rect width="${W}" height="${H}" fill="url(#v-${id})"/></mask>${[...glyphDefs.values()].map((g) => `<path id="${g.id}" d="${g.d}"/>`).join("")}</defs>`;
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Secondlayer: Instant data for apps on Bitcoin.">${defs}<rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="10" fill="${p.paper}" stroke="${p.line}"/><g mask="url(#mv-${id})"><g mask="url(#mh-${id})" opacity=".75">${bg}</g></g>${fg}</svg>\n`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Secondlayer: Ground truth for apps on Stacks.">${defs}<rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="10" fill="${p.paper}" stroke="${p.line}"/><g mask="url(#mv-${id})"><g mask="url(#mh-${id})" opacity=".75">${bg}</g></g>${fg}</svg>\n`;
 }
 
 for (const [name, palette] of Object.entries(PALETTES)) {
