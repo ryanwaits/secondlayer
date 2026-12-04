@@ -6,11 +6,13 @@ import {
 	PRODUCTION_PLAN_USD_PER_MONTH,
 } from "./prices";
 
-const INTRO = `# Secondlayer: instant data for apps on Bitcoin
+const INTRO = `# Secondlayer: ground truth for apps on Stacks
 
-> Index Stacks and Runes from their first block, stream new ones as they
-> land, and prove Stacks data back to Bitcoin. Bitcoin Runes hosted and self-host. Hosted on api.secondlayer.tools (Index, Streams, Subgraphs, Webhooks),
-> or self-hosted: Postgres plus one container beside your node.
+> Every Stacks block from the first one, ready for your coding agent: decoded
+> events, what every contract stored, tables you define, and webhooks. Build on
+> real data, verify it against the chain, and deploy. Also Runes, checked
+> against ord. Hosted on api.secondlayer.tools, or self-hosted: Postgres plus
+> one container beside your node.
 
 ## Shortest path
 - Build with an agent: ${SITE}/docs/agents
@@ -30,11 +32,11 @@ const INTRO = `# Secondlayer: instant data for apps on Bitcoin
 - Docs: ${SITE}/docs
 
 ## Products
-- Archive: ${SITE}/p/archive. Signed history. Check your copy free.
-- Streams: ${SITE}/p/streams. Exactly what the Stacks node emitted, in order, from any block.
-- Index: ${SITE}/p/index. Every Stacks event, already decoded, from block 1.
-- Subgraphs: ${SITE}/p/subgraphs. Your contract, as a table.
-- Webhooks: ${SITE}/p/webhooks. Your server, told first.
+- Archive: ${SITE}/docs/archive. Signed history. Check your copy free.
+- Streams: ${SITE}/docs/streams. Exactly what the Stacks node emitted, in order, from any block.
+- Index: ${SITE}/docs/index. Every Stacks event, already decoded, from block 1.
+- Subgraphs: ${SITE}/docs/subgraphs. Your contract, as a table.
+- Webhooks: ${SITE}/docs/webhooks. Your server, told first.
 - Contract state: ${SITE}/docs/contract-state. Know what changed in any Stacks contract, when, and who changed it, from block 1.
 - Verify: ${SITE}/verify. Check a block or transaction yourself.
 - Pricing: ${SITE}/pricing. Build is free with 1M rows a month. Production is $${PRODUCTION_PLAN_USD_PER_MONTH} a month. Contract state is $${CONTRACT_STATE_PLAN_USD_PER_MONTH} a month.
