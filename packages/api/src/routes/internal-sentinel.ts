@@ -8,7 +8,7 @@
  * clicked Allow on secondlayer.tools), else 403 `account_not_linked`: a leaked
  * key can't touch an arbitrary account. Linking an existing account goes
  * through `/accounts/link-requests`, which emails the owner a one-time consent
- * link; the legacy `/accounts/link` remains for the release window.
+ * link.
  */
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -216,14 +216,6 @@ export function createInternalSentinelRouter() {
 			hadAccount: !created,
 			linked,
 		});
-	});
-
-	app.post("/accounts/link", async (c) => {
-		const body = await readBody(c.req);
-		const accountId = requireString(body, "accountId");
-		await requireAccount(accountId);
-		await linkSentinelAccount(getDb(), accountId, "consent");
-		return c.json({ linked: true });
 	});
 
 	app.post("/accounts/link-requests", async (c) => {

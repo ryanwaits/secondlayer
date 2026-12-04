@@ -319,20 +319,19 @@ describe.skipIf(!HAS_DB)("sentinel account routes kept", () => {
 		expect(body.linked).toBe(false);
 	});
 
-	test("the legacy link route still links", async () => {
+	test("the removed direct link route answers 404", async () => {
 		const account = await makeAccount();
 		const res = await internal("/accounts/link", {
 			method: "POST",
 			body: { accountId: account.id },
 		});
-		expect(res.status).toBe(200);
-		expect(await res.json()).toEqual({ linked: true });
+		expect(res.status).toBe(404);
 		const row = await db
 			.selectFrom("sentinel_accounts")
 			.selectAll()
 			.where("account_id", "=", account.id)
-			.executeTakeFirstOrThrow();
-		expect(row.via).toBe("consent");
+			.executeTakeFirst();
+		expect(row).toBeUndefined();
 	});
 });
 
