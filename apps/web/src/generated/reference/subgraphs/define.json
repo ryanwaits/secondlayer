@@ -137,7 +137,7 @@
 			"description": "Camelizes object keys recursively, the way print payloads are.\n\nIt uses the print-payload helper, not ABI `toCamelCase`, which strips `-STX`\nand prefixes leading digits.",
 			"source": {
 				"file": "packages/subgraphs/src/print-schema.ts",
-				"line": 75
+				"line": 108
 			},
 			"overloads": [
 				{
@@ -166,7 +166,7 @@
 			"description": "Infers per-topic field schemas from sampled print events. Counts and\nheight bounds cover ALL rows of a topic (cheap); only a bounded subset is\ndeserialized for typing. Rows with missing/undecodable hex still count but\ncontribute nothing to typing.",
 			"source": {
 				"file": "packages/subgraphs/src/print-schema.ts",
-				"line": 368
+				"line": 401
 			},
 			"overloads": [
 				{
@@ -187,6 +187,87 @@
 				}
 			],
 			"examples": []
+		},
+		{
+			"id": "isActionGroup",
+			"path": "isActionGroup",
+			"summary": "True when the group came from the tuple's `action` key.",
+			"description": "True when the group came from the tuple's `action` key.",
+			"source": {
+				"file": "packages/subgraphs/src/print-schema.ts",
+				"line": 69
+			},
+			"overloads": [
+				{
+					"label": "",
+					"description": "",
+					"params": [
+						{
+							"name": "topic",
+							"type": "{ discriminant?: PrintDiscriminant }",
+							"required": true,
+							"description": ""
+						}
+					],
+					"returns": {
+						"type": "boolean",
+						"description": ""
+					}
+				}
+			],
+			"examples": []
+		},
+		{
+			"id": "topicsForPrintSource",
+			"path": "topicsForPrintSource",
+			"summary": "The print-schema groups a source's `topic` / `where.action` pin selects.",
+			"description": "The print-schema groups a source's `topic` / `where.action` pin selects.",
+			"source": {
+				"file": "packages/subgraphs/src/print-schema.ts",
+				"line": 76
+			},
+			"overloads": [
+				{
+					"label": "",
+					"description": "",
+					"typeParams": [
+						{
+							"name": "T",
+							"constraint": "{ topic: string; discriminant?: PrintDiscriminant }"
+						}
+					],
+					"params": [
+						{
+							"name": "topics",
+							"type": "T[]",
+							"required": true,
+							"description": ""
+						},
+						{
+							"name": "selector",
+							"type": "PrintSourceSelector",
+							"required": true,
+							"description": ""
+						}
+					],
+					"returns": {
+						"type": "T[]",
+						"description": ""
+					}
+				}
+			],
+			"examples": []
+		}
+	],
+	"constants": [
+		{
+			"name": "ACTION_PRINT_TOPIC",
+			"summary": "Topic every `action`-grouped print carries at runtime.",
+			"type": "\"print\"",
+			"source": {
+				"file": "packages/subgraphs/src/print-schema.ts",
+				"line": 60
+			}
 		}
 	],
 	"types": [
@@ -1287,6 +1368,24 @@
 					"name": "rawHex",
 					"type": "string | null",
 					"required": true,
+					"description": ""
+				}
+			]
+		},
+		{
+			"name": "PrintSourceSelector",
+			"summary": "The `topic` / `where` pins of a print_event source.",
+			"fields": [
+				{
+					"name": "topic",
+					"type": "string",
+					"required": false,
+					"description": ""
+				},
+				{
+					"name": "where",
+					"type": "Record<string, string | readonly string[]>",
+					"required": false,
 					"description": ""
 				}
 			]

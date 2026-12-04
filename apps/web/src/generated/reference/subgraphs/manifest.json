@@ -7,7 +7,7 @@
 			"slug": "define",
 			"title": "Define a subgraph",
 			"root": "",
-			"methodCount": 6
+			"methodCount": 8
 		},
 		{
 			"slug": "context",
@@ -55,6 +55,7 @@
 	"helpers": [],
 	"errors": [],
 	"symbols": {
+		"ACTION_PRINT_TOPIC": "/docs/sdk#c-ACTION_PRINT_TOPIC",
 		"AggregateResult": "/docs/sdk#t-AggregateResult",
 		"AnyEvent": "/docs/sdk#t-AnyEvent",
 		"buildEvent": "/docs/sdk#m-buildEvent",
@@ -135,6 +136,7 @@
 		"InferredTopicSchema": "/docs/sdk#t-InferredTopicSchema",
 		"InferSubgraphClient": "/docs/sdk#t-InferSubgraphClient",
 		"InferTableRow": "/docs/sdk#t-InferTableRow",
+		"isActionGroup": "/docs/sdk#m-isActionGroup",
 		"isDeterminismViolation": "/docs/sdk#m-isDeterminismViolation",
 		"isStreamsIndexEligible": "/docs/sdk#m-isStreamsIndexEligible",
 		"KyselyGenOptions": "/docs/sdk#t-KyselyGenOptions",
@@ -167,6 +169,7 @@
 		"PrintField": "/docs/sdk#t-PrintField",
 		"PrintFieldToTS": "/docs/sdk#t-PrintFieldToTS",
 		"PrintSample": "/docs/sdk#t-PrintSample",
+		"PrintSourceSelector": "/docs/sdk#t-PrintSourceSelector",
 		"PrintValidationResult": "/docs/sdk#t-PrintValidationResult",
 		"PrismaGenOptions": "/docs/sdk#t-PrismaGenOptions",
 		"probeHandlers": "/docs/sdk#m-probeHandlers",
@@ -222,6 +225,7 @@
 		"TestSubgraphContext": "/docs/sdk#t-TestSubgraphContext",
 		"toContractCallPayload": "/docs/sdk#m-toContractCallPayload",
 		"toHandlerPayload": "/docs/sdk#m-toHandlerPayload",
+		"topicsForPrintSource": "/docs/sdk#m-topicsForPrintSource",
 		"TraitPrintEventFilter": "/docs/sdk#t-TraitPrintEventFilter",
 		"TxMeta": "/docs/sdk#t-TxMeta",
 		"TxRecord": "/docs/sdk#t-TxRecord",
