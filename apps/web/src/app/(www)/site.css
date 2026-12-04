@@ -3348,38 +3348,12 @@ html:has(.site.home) {
 }
 .site.pricing .plan.lead {
 	margin: -1px -1px -1px 0;
-	border-left: 0;
+	border: 1px solid var(--pri);
 	border-radius: 0 8px 8px 0;
-	background: var(--ink);
-	color: var(--paper);
-}
-.site.pricing .plan.lead h3,
-.site.pricing .plan.lead .amt {
-	color: var(--paper);
-}
-.site.pricing .plan.lead .who,
-.site.pricing .plan.lead .per,
-.site.pricing .plan.lead li {
-	color: color-mix(in srgb, var(--paper) 72%, var(--ink));
-}
-.site.pricing .plan.lead li b {
-	color: var(--paper);
-}
-.site.pricing .plan.lead .rule {
-	border-color: color-mix(in srgb, var(--paper) 18%, var(--ink));
-}
-.site.pricing .plan.lead .btn {
-	border-color: transparent;
-	background: var(--paper);
-	color: var(--ink);
+	background: var(--pri-tint);
 }
 .site.pricing .plan.lead svg.ck {
-	color: var(--hi);
-}
-@media (prefers-color-scheme: dark) {
-	.site.pricing .plan.lead svg.ck {
-		color: var(--on-hi);
-	}
+	color: var(--pri);
 }
 .site.pricing .plan .top {
 	display: flex;
@@ -3395,6 +3369,7 @@ html:has(.site.home) {
 	color: var(--on-hi);
 	font: 500 12px / 1 var(--font-mono-stack);
 	white-space: nowrap;
+	border: 0;
 }
 .site.pricing .who {
 	min-height: 3em;
