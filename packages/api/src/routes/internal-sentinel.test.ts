@@ -285,7 +285,7 @@ describe.skipIf(!HAS_DB)("sentinel link status", () => {
 });
 
 describe.skipIf(!HAS_DB)("sentinel account routes kept", () => {
-	test("resolve auto-links a created account", async () => {
+	test("resolve on a new email creates the account without linking it", async () => {
 		const email = `fresh-${crypto.randomUUID()}@example.test`;
 		const res = await internal("/accounts/resolve", {
 			method: "POST",
@@ -295,17 +295,53 @@ describe.skipIf(!HAS_DB)("sentinel account routes kept", () => {
 		const body = (await res.json()) as {
 			accountId: string;
 			created: boolean;
+			hadAccount: boolean;
 			linked: boolean;
 		};
 		seededAccountIds.push(body.accountId);
 		expect(body.created).toBe(true);
-		expect(body.linked).toBe(true);
+		expect(body.hadAccount).toBe(false);
+		expect(body.linked).toBe(false);
 		const row = await db
 			.selectFrom("sentinel_accounts")
 			.selectAll()
 			.where("account_id", "=", body.accountId)
+			.executeTakeFirst();
+		expect(row).toBeUndefined();
+	});
+
+	test("a just-created account can't mint keys until the owner allows", async () => {
+		const email = `fresh-${crypto.randomUUID()}@example.test`;
+		const resolved = (await (
+			await internal("/accounts/resolve", { method: "POST", body: { email } })
+		).json()) as { accountId: string };
+		seededAccountIds.push(resolved.accountId);
+
+		const minted = await internal("/keys", {
+			method: "POST",
+			body: {
+				accountId: resolved.accountId,
+				name: "k",
+				areas: { plans: "read", monitoring: "read", alerts: "read" },
+			},
+		});
+		expect(minted.status).toBe(403);
+		expect(((await minted.json()) as { error: string }).error).toBe(
+			"account_not_linked",
+		);
+
+		const requested = await requestLink(resolved.accountId);
+		expect(requested.status).toBe(202);
+		expect(emailed).toHaveLength(1);
+		expect(emailed[0]?.to).toBe(email);
+
+		expect((await consentPost(lastEmailedToken(), "allow")).status).toBe(200);
+		const row = await db
+			.selectFrom("sentinel_accounts")
+			.selectAll()
+			.where("account_id", "=", resolved.accountId)
 			.executeTakeFirstOrThrow();
-		expect(row.via).toBe("created");
+		expect(row.via).toBe("consent");
 	});
 
 	test("resolve leaves an existing account unlinked", async () => {

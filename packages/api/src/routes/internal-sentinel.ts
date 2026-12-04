@@ -4,11 +4,12 @@
  * `SENTINEL_ALLOWED_IPS` is set, the caller's IP (via `getClientIp`) must be
  * listed or the route answers 403 `ip_not_allowed` before the key is checked.
  * Every route past resolve and link-requests also requires the account to be
- * in `sentinel_accounts` (created by Sentinel, or linked after the owner
- * clicked Allow on secondlayer.tools), else 403 `account_not_linked`: a leaked
- * key can't touch an arbitrary account. Linking an existing account goes
- * through `/accounts/link-requests`, which emails the owner a one-time consent
- * link.
+ * in `sentinel_accounts`, else 403 `account_not_linked`: a leaked key can't
+ * touch an arbitrary account. Every Sentinel link needs the owner's click:
+ * `/accounts/resolve` never links, including for an account it just created,
+ * and `/accounts/link-requests` emails the owner a one-time consent link. The
+ * one exception is `/api/auth/verify` with `product: "sentinel"`, where the
+ * owner proves their inbox to secondlayer directly.
  */
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -19,7 +20,6 @@ import {
 	findOrCreateAccountByEmail,
 	getAccountById,
 	isSentinelLinked,
-	linkSentinelAccount,
 	openSentinelLinkRequest,
 	sentinelLinkedAt,
 } from "@secondlayer/platform/db/queries/accounts";
@@ -193,12 +193,6 @@ export function createInternalSentinelRouter() {
 			.transaction()
 			.execute(async (trx) => {
 				const found = await findOrCreateAccountByEmail(trx, email);
-				// Only an account Sentinel itself created is linked here; an
-				// existing account waits for /accounts/link (owner consent).
-				if (found.created) {
-					await linkSentinelAccount(trx, found.account.id, "created");
-					return { ...found, linked: true };
-				}
 				return {
 					...found,
 					linked: await isSentinelLinked(trx, found.account.id),
