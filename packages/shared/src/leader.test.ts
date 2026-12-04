@@ -19,6 +19,7 @@ async function waitFor(cond: () => boolean, timeoutMs = 5_000) {
 /** A single shared lock across "instances", simulating one Postgres lock. */
 function lockRegistry() {
 	const held = new Set<number>();
+	let releases = 0;
 	function backend(): LeaderBackend {
 		let mine: number | null = null;
 		return {
@@ -30,12 +31,15 @@ function lockRegistry() {
 			},
 			async ping() {},
 			async close() {
-				if (mine !== null) held.delete(mine);
+				if (mine !== null) {
+					held.delete(mine);
+					releases++;
+				}
 				mine = null;
 			},
 		};
 	}
-	return { held, backend };
+	return { held, backend, releases: () => releases };
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -107,25 +111,24 @@ describe("withLeaderLock", () => {
 	});
 
 	test("startWork throwing releases the lock and allows retry", async () => {
-		const { held, backend } = lockRegistry();
+		const { held, backend, releases } = lockRegistry();
 		let attempts = 0;
+		let releasesBeforeRetry = -1;
 
 		const stopA = withLeaderLock(
 			1,
 			async () => {
 				attempts++;
 				if (attempts === 1) throw new Error("boom");
+				releasesBeforeRetry = releases();
 				return () => {};
 			},
 			{ createBackend: backend, pollMs: 25 },
 		);
 
-		await waitFor(() => attempts === 1);
-		await tick();
-		expect(held.has(1)).toBe(false);
-
 		await waitFor(() => attempts === 2 && held.has(1));
 		expect(attempts).toBe(2);
+		expect(releasesBeforeRetry).toBe(1);
 		expect(held.has(1)).toBe(true);
 
 		await stopA();
