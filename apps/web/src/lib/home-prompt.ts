@@ -22,7 +22,7 @@ export const VERIFY_PROMPT = `Add Secondlayer verification to this project. It c
 3. Before writing code, read https://www.secondlayer.tools/docs/verification.md.
 4. Ask me what this project should only do on proven data, such as a payout, a bridge release or an alert. If I'm not sure, suggest three that fit this project.
 5. Build it with \`verifyBlock\` from \`@secondlayer/verify\`. Act only when \`result.ok\` is true; otherwise log \`result.failures[0]\` and stop.
-6. Show me it works: run \`secondlayer verify block 9137005 --json\`, then run the new code path on the same block and compare. Before anything ships, tell me what the check still trusts: the checkpoint in the release.
+6. Show me it works: run \`secondlayer verify block latest --json\`, then run the new code path on the same block and compare. Before anything ships, tell me what the check still trusts: the checkpoint in the release.
 `;
 
 const STEP_FOUR = /^4\. .*$/m;

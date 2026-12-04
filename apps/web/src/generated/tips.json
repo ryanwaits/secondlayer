@@ -12425,6 +12425,26 @@
 			}
 		},
 		{
+			"path": "/v1/proofs/tip",
+			"method": "GET",
+			"tip": {
+				"kind": "endpoint",
+				"summary": "The Stacks node's current tip: height, index_block_hash and Bitcoin height.",
+				"route": "/docs/api-reference",
+				"anchor": "get-proofs-tip"
+			}
+		},
+		{
+			"path": "/v1/proofs/transactions/{tx_id}",
+			"method": "GET",
+			"tip": {
+				"kind": "endpoint",
+				"summary": "The same proof as GET /v1/index/transactions/{tx_id}/proof, without a key.",
+				"route": "/docs/api-reference",
+				"anchor": "get-proofs-transaction"
+			}
+		},
+		{
 			"path": "/v1/proofs/witness/{index_block_hash}",
 			"method": "GET",
 			"tip": {
