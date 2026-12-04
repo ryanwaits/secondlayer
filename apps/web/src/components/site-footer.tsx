@@ -2,9 +2,7 @@
 
 import { IntentLink } from "@/components/intent-link";
 import { Logo } from "@/components/logo";
-import { dataPath, liveDataTopics } from "@/lib/data-topics";
 import { GITHUB_URL } from "@/lib/site";
-import { PRODUCTS } from "@/lib/site";
 import { usePathname } from "next/navigation";
 
 interface FooterLink {
@@ -15,30 +13,39 @@ interface FooterLink {
 
 const COLS: { title: string; links: readonly FooterLink[] }[] = [
 	{
-		title: "Products",
-		links: PRODUCTS.map((p) => ({ label: p.noun, href: p.href })),
+		title: "Build",
+		links: [
+			{ label: "Read decoded data", href: "/docs/index" },
+			{ label: "Define tables", href: "/docs/subgraphs" },
+			{ label: "Get webhooks", href: "/docs/webhooks" },
+			{ label: "Stream raw blocks", href: "/docs/streams" },
+			{ label: "Download history", href: "/docs/archive" },
+		],
 	},
 	{
 		title: "Data",
-		links: liveDataTopics().map((t) => ({
-			label: t.eyebrow,
-			href: dataPath(t),
-		})),
+		links: [
+			{ label: "Contract state", href: "/data/contract-state" },
+			{ label: "PoX-5", href: "/data/pox5" },
+			{ label: "sBTC", href: "/data/sbtc" },
+			{ label: "Runes", href: "/data/runes" },
+		],
 	},
 	{
 		title: "Developers",
 		links: [
+			{ label: "Docs", href: "/docs" },
+			{ label: "API reference", href: "/docs/api-reference" },
 			{ label: "CLI", href: "/docs/cli" },
-			{ label: "SDK", href: "/docs/sdk" },
-			{ label: "MCP", href: "/docs/mcp" },
+			{ label: "Self-host", href: "/docs/self-host" },
 			{ label: "Verify", href: "/verify" },
+			{ label: "llms.txt", href: "/llms.txt", external: true },
 		],
 	},
 	{
-		title: "Resources",
+		title: "Company",
 		links: [
 			{ label: "Pricing", href: "/pricing" },
-			{ label: "Self-host", href: "/docs/self-host" },
 			{ label: "Blog", href: "/blog" },
 			{ label: "Changelog", href: "/docs/changelog" },
 			{ label: "GitHub", href: GITHUB_URL, external: true },
@@ -59,16 +66,8 @@ export function SiteFooter() {
 							<Logo size={22} />
 							<span>secondlayer</span>
 						</IntentLink>
-						<p className="site-footer-tag">
-							Instant data for apps on Bitcoin. Inspired by the ideas behind{" "}
-							<a
-								href="https://paragraph.com/@aulneau/project-kourier"
-								target="_blank"
-								rel="noopener noreferrer"
-							>
-								Project Kourier
-							</a>
-							.
+						<p className="site-footer-copy">
+							© {new Date().getFullYear()} Secondlayer
 						</p>
 					</div>
 					{COLS.map((col) => (

@@ -1,127 +1,557 @@
-import {
-	ButtonLink,
-	CloseBand,
-	Eyebrow,
-	FurtherReading,
-	Highlight,
-	StatusDot,
-} from "@/components/site";
-import { AgentHandoff } from "@/components/site/agent-handoff";
-import { RowsTable } from "@/components/site/assets";
-import { BrandName } from "@/components/site/brand-name";
-import { ChainLink } from "@/components/site/chain-link";
-import mcpTools from "@/generated/mcp-tools.json";
+import { AgentPromptButton } from "@/components/home/agent-prompt-button";
+import { CursorPill } from "@/components/home/cursor-pill";
+import { Footnote } from "@/components/home/footnote";
+import { PromptCard } from "@/components/home/prompt-card";
+import { ButtonLink } from "@/components/site";
+import { ChainMark } from "@/components/site/chain-link";
+import type { Chain } from "@/components/site/chain-marks";
+import { DATA_CARDS, KEY_CARDS } from "@/lib/home-prompt";
 import { socialMeta } from "@/lib/og";
-import { FREE_ROWS_SHORT, FREE_SUBGRAPH_READS_PER_MONTH } from "@/lib/prices";
-import { PRODUCTS } from "@/lib/site";
-import { getPublishedPosts } from "@/lib/writing";
+import {
+	CONTRACT_STATE_PLAN_USD_PER_MONTH,
+	CREDIT_PACKS_USD,
+	FREE_ROWS_SHORT,
+	PRODUCTION_PLAN_USD_PER_MONTH,
+} from "@/lib/prices";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+const TITLE = "Ground truth for apps on Stacks.";
 const SUB =
-	"Index Stacks and Runes from their first block, stream new ones as they land, and prove Stacks data back to Bitcoin.";
+	"Every block from the first one, available for your coding agent. Build on real data, verify it against the chain, and deploy.";
+const START_FREE = "/signin";
 
 export const metadata: Metadata = socialMeta({
-	title: {
-		absolute: "secondlayer · Stacks indexer: decoded data, webhooks, proofs",
-	},
-	description: `${SUB} Hosted, or on your own box.`,
+	title: { absolute: `secondlayer · ${TITLE}` },
+	description: SUB,
 	image: "/og/home.png",
 	path: "/",
 });
 
-const SPINE_LINE: Record<(typeof PRODUCTS)[number]["noun"], string> = {
-	Archive: "Signed history. Check your copy free, repair only what's broken.",
-	Streams: "Exactly what the Stacks node emitted, in order, from any block.",
-	Index: "Every Stacks event, already decoded, from block 1.",
-	Subgraphs: "Your contract, as a table you query.",
-	Webhooks: "Your server, told first. Signed, retried, logged.",
-};
+const SWAP_WRITER = "swap-helper";
+const SWAP_TX = "0xf53d8610…ac7c279b";
+const ALEX_ISSUER =
+	"[22,[64,45,162,192,121,229,211,29,88,185,207,199,40,109,27,30,178,247,131,78]]";
+const SWAPPER =
+	"[22,[92,91,95,12,47,137,206,59,193,93,144,1,20,154,134,5,22,179,53,45]]";
+const ALEX = "SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM";
+const KIKI = "SP26BVHEKMZSAKZ4PZ5SFPZVMRHDKH99D2Z38TK1Y.kiki-token";
+const ACCOUNT = "SP1E5PQRC5Y4WWEY1BP80254TGR2HDCSN5NF0VSFR";
 
-function TileIcon({ children }: { children: ReactNode }) {
+const SWAP_WRITES: readonly (readonly [string, boolean])[] = [
+	[`vm-account::${ACCOUNT}::19`, true],
+	[`vm::${KIKI}::2::kiki::{"Standard":${SWAPPER}}`, true],
+	[
+		`vm::${KIKI}::2::kiki::{"Contract":{"issuer":${ALEX_ISSUER},"name":"amm-vault-v2-01"}}`,
+		true,
+	],
+	[
+		`vm::${ALEX}.token-alex::2::alex::{"Contract":{"issuer":${ALEX_ISSUER},"name":"amm-vault-v2-01"}}`,
+		true,
+	],
+	[`vm::${ALEX}.token-alex::2::alex::{"Standard":${SWAPPER}}`, true],
+	[
+		`vm::${ALEX}.amm-vault-v2-01::0::reserve::0616402da2c079e5d31d58b9cfc7286d1b1eb2f7834e0b746f6b656e2d776b696b69`,
+		true,
+	],
+	[
+		`vm::${ALEX}.amm-registry-v2-01::0::pools-data-map::0c0000000306666163746f720100000000000000000000000005f5e10007746f6b656e2d78`,
+		true,
+	],
+	[`vm-account::${ACCOUNT}::18`, true],
+	["_stx-data::ustx_liquid_supply", false],
+];
+
+const PACK_RANGE = `$${CREDIT_PACKS_USD[0]} to $${CREDIT_PACKS_USD[CREDIT_PACKS_USD.length - 1]}`;
+
+function Chip({ chain, children }: { chain: Chain; children: ReactNode }) {
 	return (
-		<svg
-			viewBox="0 0 22 22"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth={1.5}
-			aria-hidden="true"
-		>
+		<span className="cchip">
+			<ChainMark chain={chain} />
 			{children}
-		</svg>
+		</span>
 	);
 }
 
-const TILES: readonly { icon: ReactNode; title: string; body: ReactNode }[] = [
+function Ground() {
+	const rows = [...SWAP_WRITES, ...SWAP_WRITES];
+	return (
+		<div className="ground" aria-hidden="true">
+			<div className="ground-rows">
+				{rows.map(([key, bySwap], i) => (
+					<div
+						className="ground-row"
+						// biome-ignore lint/suspicious/noArrayIndexKey: a fixed loop drawn twice
+						key={i}
+					>
+						<span>1230200:{i % SWAP_WRITES.length}</span>
+						<span>{key}</span>
+						<span>{bySwap ? SWAP_WRITER : ""}</span>
+						<span>{bySwap ? SWAP_TX : ""}</span>
+					</div>
+				))}
+			</div>
+		</div>
+	);
+}
+
+function Hero() {
+	return (
+		<section className="hero">
+			<div className="shell">
+				<div className="hero-copy">
+					<h1>
+						Ground truth for
+						<br />
+						apps on <Chip chain="stacks">Stacks</Chip>.
+						<Footnote mark="1" label="Other chains covered, note ">
+							Also <Chip chain="runes">Runes</Chip>, from the first rune,
+							checked against ord. Stacks data proves back to{" "}
+							<Chip chain="bitcoin">Bitcoin</Chip>.
+						</Footnote>
+					</h1>
+					<p className="sub">{SUB}</p>
+					<div className="cta">
+						<ButtonLink href={START_FREE}>Start free</ButtonLink>
+						<AgentPromptButton />
+					</div>
+					<p className="fork">
+						Rather run it yourself?{" "}
+						<Link href="/docs/self-host">Self-host, MIT</Link>
+						<span className="dot" aria-hidden="true">
+							·
+						</span>
+						<a href="/llms.txt">llms.txt</a>
+						<span className="dot" aria-hidden="true">
+							·
+						</span>
+						<Link href="/docs/mcp">Hosted MCP</Link>
+					</p>
+				</div>
+				<Ground />
+			</div>
+		</section>
+	);
+}
+
+function CardText({ title, children }: { title: string; children: ReactNode }) {
+	return (
+		<div className="txt">
+			<h3>{title}</h3>
+			<p>{children}</p>
+		</div>
+	);
+}
+
+function Check() {
+	return <b className="ck">✓</b>;
+}
+
+function DataSection() {
+	return (
+		<section className="band" id="data">
+			<div className="shell">
+				<h2>Everything on chain, ready to read.</h2>
+				<p className="lede">
+					Stacks and Runes from their first block, decoded into rows. Read them,
+					shape them into your own tables, or get a POST when one lands.
+				</p>
+				<div className="grid3 data-grid">
+					<PromptCard card={DATA_CARDS.contractState}>
+						<div className="stage">
+							<div className="mbox mtable">
+								<div className="mr mh">
+									<span>key</span>
+									<span>value</span>
+								</div>
+								<div className="roll">
+									<div className="roll-in">
+										<div className="mr">
+											<span>reserve[token-wkiki]</span>
+											<span>u2122910416441083</span>
+										</div>
+										<div className="mr">
+											<span>pools-data-map[alex, wkiki]</span>
+											<span>{"{…}"}</span>
+										</div>
+										<div className="mr">
+											<span>alex[amm-vault-v2-01]</span>
+											<span>u112337033376794</span>
+										</div>
+									</div>
+								</div>
+								<div className="mr mf">
+									<span>
+										<Check /> written in block 1,230,200
+									</span>
+								</div>
+							</div>
+						</div>
+						<CardText title="Contract state">
+							What a contract stored, when it changed, and who changed it.
+						</CardText>
+					</PromptCard>
+					<PromptCard card={DATA_CARDS.events}>
+						<div className="stage">
+							<div className="ev-chips">
+								<span className="mbox on">ft_transfer</span>
+								<span className="mbox">nft_transfer</span>
+								<span className="mbox">stx_transfer</span>
+								<span className="mbox">ft_mint</span>
+								<span className="mbox">nft_mint</span>
+								<span className="mbox">print</span>
+							</div>
+						</div>
+						<CardText title="Transfers and events">
+							Every token transfer, mint and contract event, already decoded.
+						</CardText>
+					</PromptCard>
+					<PromptCard card={DATA_CARDS.pox5}>
+						<div className="stage">
+							<div className="mbox bars">
+								<div className="mr mh">
+									<span>pox-5</span>
+									<span>stacked, by cycle</span>
+								</div>
+								<div className="bb">
+									{[34, 46, 41, 58, 52, 70, 86].map((height, i, all) => (
+										<i
+											key={height}
+											className={i === all.length - 1 ? "now" : undefined}
+											style={{ height: `${height}%` }}
+										/>
+									))}
+								</div>
+							</div>
+						</div>
+						<CardText title="PoX-5 stacking">
+							Stacked amounts for each signer and cycle.
+						</CardText>
+					</PromptCard>
+					<PromptCard card={DATA_CARDS.sbtc}>
+						<div className="stage">
+							<div className="wire-row">
+								<span className="mbox">Bitcoin deposit</span>
+								<span className="wire">
+									<i />
+								</span>
+								<span className="mbox sbtc">sBTC row</span>
+							</div>
+						</div>
+						<CardText title="sBTC">
+							Each deposit and withdrawal as one row, with its Bitcoin side
+							attached.
+						</CardText>
+					</PromptCard>
+					<PromptCard card={DATA_CARDS.runes}>
+						<div className="stage">
+							<div className="mbox mtable parity">
+								<div className="mr mh">
+									<span />
+									<span>ord</span>
+									<span>index</span>
+								</div>
+								{["mints", "balances", "activity"].map((row) => (
+									<div className="mr" key={row}>
+										<span>{row}</span>
+										<span>
+											<Check />
+										</span>
+										<span>
+											<Check />
+										</span>
+									</div>
+								))}
+								<div className="mr mf">
+									<span>0 mismatches</span>
+								</div>
+							</div>
+						</div>
+						<CardText title="Runes">
+							Mints, balances and activity on Bitcoin, checked against ord.
+						</CardText>
+					</PromptCard>
+					<PromptCard card={DATA_CARDS.rawBlocks}>
+						<div className="stage">
+							<div className="wire-row blocks">
+								<span className="mbox">9,649,222</span>
+								<span className="wire short" />
+								<span className="mbox">9,649,223</span>
+								<span className="wire short" />
+								<span className="mbox signed">
+									9,649,224<b>signed</b>
+								</span>
+							</div>
+						</div>
+						<CardText title="Raw blocks">
+							Exactly what the node emitted, in order, each one signed.
+						</CardText>
+					</PromptCard>
+				</div>
+			</div>
+		</section>
+	);
+}
+
+const ASKS: readonly {
+	quote: string;
+	line: string;
+	tags: readonly string[];
+}[] = [
 	{
-		icon: (
-			<TileIcon>
-				<path d="M4 18V9a5 5 0 0 1 5-5h0M4 18h0M11 18v-6a4 4 0 0 1 4-4h3" />
-				<circle cx="4" cy="18" r="1.6" />
-				<circle cx="11" cy="18" r="1.6" />
-			</TileIcon>
-		),
-		title: "Forks, handled",
-		body: "Every page reports the tip, the finalized height and any reorg that crossed your cursor.",
+		quote:
+			"Show me every swap through my pool, including the ones routed through someone else's contract.",
+		line: "One TypeScript file becomes a table you query.",
+		tags: ["Subgraph", "Contract state"],
 	},
 	{
-		icon: (
-			<TileIcon>
-				<rect x="2.5" y="7" width="5" height="8" rx="1" />
-				<rect x="14.5" y="7" width="5" height="8" rx="1" />
-				<path d="M9.5 11h3" strokeDasharray="1.5 1.5" />
-			</TileIcon>
-		),
-		title: "Gaps, hunted",
-		body: "Block count equals span, so a missing block shows up as arithmetic. Repair fetches just that range.",
+		quote: "Tell my server the moment the owner of this contract changes.",
+		line: "A signed POST when the value is written. It replays over past blocks first, so you see what it would have sent.",
+		tags: ["Webhook", "Simulate"],
 	},
 	{
-		icon: (
-			<TileIcon>
-				<path d="M3 11h16M3 11l4-4M3 11l4 4" />
-				<path d="M19 5v12" />
-			</TileIcon>
-		),
-		title: "History included",
-		body: "Backfill from genesis on the same rows you read live. No second pipeline for the past.",
+		quote:
+			"Add each wallet's sBTC deposits and withdrawals to the account page.",
+		line: "Decoded rows with the Bitcoin side attached, read with a cursor.",
+		tags: ["Index", "sBTC"],
 	},
 	{
-		icon: (
-			<TileIcon>
-				<rect x="5" y="4" width="4" height="14" rx="1" />
-				<rect x="13" y="4" width="4" height="14" rx="1" />
-			</TileIcon>
-		),
-		title: "Idle is free",
-		body: `Webhooks bill delivered events only, and a stopped stack bills only the storage it keeps. The first ${FREE_SUBGRAPH_READS_PER_MONTH.toLocaleString("en-US")} reads of your subgraph tables each month are free.`,
-	},
-	{
-		icon: (
-			<TileIcon>
-				<rect x="3" y="4" width="16" height="6" rx="1.5" />
-				<rect x="3" y="12" width="16" height="6" rx="1.5" />
-				<path d="M6 7h.01M6 15h.01" />
-			</TileIcon>
-		),
-		title: "Same API on your box",
-		body: (
-			<>
-				Point <code>SECONDLAYER_API_URL</code> at your instance. The CLI, SDK
-				and routes answer the same.
-			</>
-		),
-	},
-	{
-		icon: (
-			<TileIcon>
-				<path d="M5 7l4 4-4 4M11 16h6" />
-			</TileIcon>
-		),
-		title: "Scriptable end to end",
-		body: `CLI · SDK · ${mcpTools.tools.length} MCP tools · a skill. Every error carries a request id you can report.`,
+		quote: "Prove the block this balance came from.",
+		line: "One command walks from Bitcoin headers to the stored value.",
+		tags: ["Verify"],
 	},
 ];
+
+const FLOW = [
+	["Build", "One TypeScript file, drafted from the contract's own events."],
+	[
+		"Check",
+		"It runs on real blocks before anything deploys. Errors come back as JSON.",
+	],
+	["Ship", "A table you read, or a signed POST to your server."],
+] as const;
+
+function AsksSection() {
+	return (
+		<section className="band" id="ask">
+			<div className="shell">
+				<h2>Then ask for what you need.</h2>
+				<p className="lede">
+					The prompt sets up a key, the SDK and the docs. After that, your
+					coding agent builds on real blocks, checks its work, and ships.
+				</p>
+				<div className="asks">
+					{ASKS.map((ask) => (
+						<div className="ask" key={ask.quote}>
+							<p className="q">“{ask.quote}”</p>
+							<p className="a">{ask.line}</p>
+							<div className="tags">
+								{ask.tags.map((tag) => (
+									<span className="tag" key={tag}>
+										{tag}
+									</span>
+								))}
+							</div>
+						</div>
+					))}
+				</div>
+				<div className="flow">
+					{FLOW.map(([step, line]) => (
+						<div key={step}>
+							<span className="i">{step}</span>
+							<p>{line}</p>
+						</div>
+					))}
+				</div>
+			</div>
+		</section>
+	);
+}
+
+function KeysSection() {
+	return (
+		<section className="band" id="keys">
+			<div className="shell">
+				<h2>Hand over a key, not your account.</h2>
+				<p className="lede">
+					You fund the balance. The key does the work, inside the limits you
+					set.
+				</p>
+				<div className="grid4 keys-grid">
+					<PromptCard card={KEY_CARDS.trial}>
+						<div className="stage">
+							<div className="mbox kchip">
+								<span className="dot" />
+								<span>sk-sl_7f3a…</span>
+								<span className="ttl">24h</span>
+							</div>
+						</div>
+						<CardText title="Try it without an account">
+							One request returns a read-only key for 24 hours and 100,000 rows.
+							Signing in keeps your place.
+						</CardText>
+					</PromptCard>
+					<PromptCard card={KEY_CARDS.scopes}>
+						<div className="stage">
+							<div className="mbox mtable krows">
+								<div className="mr mh">
+									<span>builder</span>
+									<span />
+								</div>
+								<div className="mr">
+									<span>read</span>
+									<span className="on">✓</span>
+								</div>
+								<div className="mr">
+									<span>deploy</span>
+									<span className="on">✓</span>
+								</div>
+								<div className="mr">
+									<span>manage keys</span>
+									<span className="off">–</span>
+								</div>
+							</div>
+						</div>
+						<CardText title="Scope it">
+							Read-only, builder or admin. Only admin keys manage other keys.
+						</CardText>
+					</PromptCard>
+					<PromptCard card={KEY_CARDS.cap}>
+						<div className="stage">
+							<div className="mbox meter">
+								<div className="row">
+									<span>ci</span>
+									<b>$15.50 of $25</b>
+								</div>
+								<div className="track">
+									<div className="fill" />
+								</div>
+								<div className="foot">this month</div>
+							</div>
+						</div>
+						<CardText title="Cap it">
+							Set the most a key may spend in a month. Past it, that key stops
+							and the rest keep working.
+						</CardText>
+					</PromptCard>
+					<PromptCard card={KEY_CARDS.refill}>
+						<div className="stage">
+							<div className="wire-row refill">
+								<span className="mbox">$4.80 left</span>
+								<span className="wire">
+									<i />
+								</span>
+								<span className="mbox pri">+ $50</span>
+							</div>
+						</div>
+						<CardText title="Keep it funded">
+							Auto-refill tops up the balance, in packs from {PACK_RANGE}.
+						</CardText>
+					</PromptCard>
+				</div>
+			</div>
+		</section>
+	);
+}
+
+const PROOF_LINKS = [
+	[
+		"01",
+		"Bitcoin headers",
+		"Proof of work, from a checkpoint that ships in the release.",
+	],
+	["02", "Signer set", "At least 70% of signing weight signed the block."],
+	["03", "Stacks block", "Your transaction sits under its transaction root."],
+	["04", "State root", "The value your row holds, with its witness."],
+] as const;
+
+function VerifySection() {
+	return (
+		<section className="band" id="verify">
+			<div className="shell">
+				<h2>An index you can check, not one you have to trust.</h2>
+				<p className="lede">
+					One command walks every link, from Bitcoin to your row. A lying source
+					can make a link fail. It can never make one pass.
+				</p>
+				<div className="proof-chain">
+					{PROOF_LINKS.map(([n, title, line]) => (
+						<div key={n}>
+							<span className="i">{n}</span>
+							<h3>{title}</h3>
+							<p>{line}</p>
+						</div>
+					))}
+				</div>
+				<div className="after-chain">
+					<ButtonLink href="/verify" variant="secondary">
+						Verify a block
+					</ButtonLink>
+					<p>
+						Checking is free and needs no key. Stored values check against the
+						chain. Calls between contracts are not committed on chain, so they
+						do not.
+					</p>
+				</div>
+			</div>
+		</section>
+	);
+}
+
+const PLANS = [
+	[
+		"Build",
+		"$0",
+		null,
+		`${FREE_ROWS_SHORT} rows free every month, then usage.`,
+	],
+	[
+		"Production",
+		`$${PRODUCTION_PLAN_USD_PER_MONTH}`,
+		"a month",
+		"Higher limits and larger stacks.",
+	],
+	[
+		"Contract state",
+		`$${CONTRACT_STATE_PLAN_USD_PER_MONTH}`,
+		"a month",
+		"For a product that runs on contract state.",
+	],
+] as const;
+
+function CloseSection() {
+	return (
+		<section className="band close" id="pricing">
+			<div className="shell">
+				<h2>Ship with secondlayer today.</h2>
+				<div className="cta">
+					<ButtonLink href={START_FREE}>Start free</ButtonLink>
+					<AgentPromptButton />
+				</div>
+				<div className="plans">
+					{PLANS.map(([name, price, per, line]) => (
+						<div key={name}>
+							<div className="pn">{name}</div>
+							<div className="pp">
+								{price}
+								{per ? <span> {per}</span> : null}
+							</div>
+							<div className="pd">{line}</div>
+						</div>
+					))}
+					<Link className="go" href="/pricing">
+						See pricing →
+					</Link>
+				</div>
+				<p className="fork">
+					Already run a Stacks node? The runtime is MIT and the routes answer
+					the same. <Link href="/docs/self-host">Self-host</Link>
+				</p>
+			</div>
+		</section>
+	);
+}
 
 export default function Home() {
 	return <HomeView />;
@@ -130,192 +560,13 @@ export default function Home() {
 export function HomeView() {
 	return (
 		<main className="site home" id="top">
-			<section className="hero">
-				<div className="shell">
-					<div className="hero-copy">
-						<h1>
-							Instant data for
-							<br /> <Highlight>apps on Bitcoin.</Highlight>
-						</h1>
-						<div className="hero-row">
-							<p className="sub">
-								Index{" "}
-								<ChainLink chain="stacks" href="/p/index">
-									Stacks
-								</ChainLink>{" "}
-								and{" "}
-								<ChainLink chain="runes" href="/docs/runes">
-									Runes
-								</ChainLink>{" "}
-								from their first block, stream new ones as they land, and prove
-								Stacks data back to{" "}
-								<ChainLink chain="bitcoin" href="/verify#chain">
-									Bitcoin
-								</ChainLink>
-								.
-							</p>
-							<div className="hero-cta">
-								<div className="btns">
-									<ButtonLink href="/signin">Start free</ButtonLink>
-									<ButtonLink href="/docs" variant="secondary">
-										Read the docs
-									</ButtonLink>
-								</div>
-								<span className="cap">
-									{FREE_ROWS_SHORT} rows free every month
-								</span>
-								<AgentHandoff />
-							</div>
-						</div>
-					</div>
-					<nav className="spine" aria-label="Products">
-						<div className="spine-head">
-							<span className="eyebrow">
-								From signed history to your server
-							</span>
-						</div>
-						{PRODUCTS.map((p) => (
-							<Link key={p.noun} href={p.href}>
-								<span className="n">{p.noun}</span>
-								<span className="v">{p.verb}</span>
-								<span className="d">{SPINE_LINE[p.noun]}</span>
-								<span className="ar" aria-hidden="true">
-									→
-								</span>
-							</Link>
-						))}
-					</nav>
-				</div>
-			</section>
-
-			<section className="band" id="reliability">
-				<div className="shell">
-					<div className="sec-head">
-						<Eyebrow noun="Reliability" />
-						<h2>Built for apps that can't miss a block.</h2>
-					</div>
-					<div className="tiles">
-						{TILES.map((t) => (
-							<div className="tile" key={t.title}>
-								{t.icon}
-								<h3>{t.title}</h3>
-								<p>{t.body}</p>
-							</div>
-						))}
-					</div>
-				</div>
-			</section>
-
-			<section className="band" id="data">
-				<div className="shell">
-					<div className="sec-head">
-						<Eyebrow noun="Datasets" />
-						<h2>Data you can't get anywhere else on Stacks.</h2>
-						<p className="lede">
-							Metered like every other row while you build.
-						</p>
-					</div>
-					<div className="next-cols">
-						<div className="next-col">
-							<StatusDot state="live" />
-							<p>
-								PoX-5 stacking on{" "}
-								<ChainLink chain="stacks" href="/docs/pox5">
-									Stacks
-								</ChainLink>
-								, decoded per signer and cycle since activation at Bitcoin block
-								960,230. And every{" "}
-								<ChainLink chain="sbtc" href="/docs/sbtc">
-									sBTC
-								</ChainLink>{" "}
-								deposit and withdrawal as one row, with its Bitcoin side
-								attached.
-							</p>
-							<div className="next-example">
-								<RowsTable
-									columns={[
-										"direction",
-										"height",
-										"bitcoin transaction",
-										"sbtc",
-									]}
-									rows={[
-										["in", "9,137,002", "7c1e…a0", "0.5000"],
-										["out", "9,137,004", "e93b…41", "0.1200"],
-										["in", "9,137,006", "2fd0…9c", "2.0000"],
-									]}
-									firstClass={(row) => (row[0] === "in" ? "tag-in" : "tag-out")}
-								/>
-								<span className="cap">example rows · sBTC in and out</span>
-							</div>
-						</div>
-						<div className="next-col">
-							<StatusDot state="live" />
-							<p>
-								<span id="clarity-state-writes">
-									Know what changed in any{" "}
-									<ChainLink chain="clarity" href="/docs/contract-state">
-										Clarity
-									</ChainLink>{" "}
-									contract, when, and who changed it. From block 1. Nowhere else
-									on Stacks.
-								</span>
-							</p>
-							<div className="next-example">
-								<RowsTable
-									columns={["op", "contract", "key", "value"]}
-									rows={[
-										["call", "kiki-token", "transfer", "(ok true)"],
-										[
-											"map_set",
-											"amm-vault-v2-01",
-											"reserve[token-wkiki]",
-											"u2122910416441083",
-										],
-										[
-											"map_set",
-											"amm-registry-v2-01",
-											"pools-data-map[alex, wkiki]",
-											"{…}",
-										],
-									]}
-								/>
-								<span className="cap">
-									real rows · one ALEX swap, block 1,230,200
-								</span>
-							</div>
-						</div>
-					</div>
-				</div>
-			</section>
-
-			<FurtherReading
-				items={getPublishedPosts()
-					.slice(-3)
-					.reverse()
-					.map((post) => ({
-						href: `/blog/${post.slug}`,
-						title: post.title,
-						body: post.dek,
-					}))}
-			/>
-
-			<CloseBand
-				title={
-					<>
-						Ship with <BrandName />
-						<br /> <Highlight>today.</Highlight>
-					</>
-				}
-				cta={
-					<>
-						<ButtonLink href="/signin">Start free</ButtonLink>
-						<ButtonLink href="/verify" variant="secondary">
-							Verify a block
-						</ButtonLink>
-					</>
-				}
-			/>
+			<Hero />
+			<DataSection />
+			<AsksSection />
+			<KeysSection />
+			<VerifySection />
+			<CloseSection />
+			<CursorPill />
 		</main>
 	);
 }

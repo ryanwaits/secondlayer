@@ -10,7 +10,6 @@ import { ViewCommand } from "@/components/dashboard/shell/view-command";
 import { HomeLink } from "@/components/home-link";
 import { IntentLink } from "@/components/intent-link";
 import { Logo } from "@/components/logo";
-import { ProductsMenu } from "@/components/products-menu";
 import {
 	clearAccountData,
 	formatUsd,
@@ -18,7 +17,8 @@ import {
 } from "@/lib/account-data";
 import { accountLabel } from "@/lib/account-label";
 import { useAuth } from "@/lib/auth";
-import { PRODUCTS, SITE_LINKS, isActive } from "@/lib/site";
+import { travelToSection } from "@/lib/scroll";
+import { SITE_LINKS, type SiteLink, isActive, siteLinkHref } from "@/lib/site";
 import { useSubgraphsCache } from "@/lib/subgraphs-store";
 import { commandForPath } from "@/lib/terminal-command";
 import { useWebhooksCache } from "@/lib/webhooks-store";
@@ -83,16 +83,13 @@ export function MarketingNav() {
 			) : (
 				<>
 					<div className="mnav-links">
-						<ProductsMenu className="mnav-products" />
 						{SITE_LINKS.map((l) => (
-							<IntentLink
+							<SiteNavLink
 								key={l.href}
-								href={l.href}
+								link={l}
+								pathname={pathname}
 								className="mnav-plain"
-								aria-current={isActive(pathname, l.href) ? "page" : undefined}
-							>
-								{l.label}
-							</IntentLink>
+							/>
 						))}
 					</div>
 					<span className="marketing-nav-spacer" />
@@ -118,11 +115,7 @@ export function MarketingNav() {
 							<AccountAvatar account={account} size={28} />
 						</span>
 					</>
-				) : (
-					<IntentLink href="/signin" className="start-free">
-						Start free
-					</IntentLink>
-				)}
+				) : null}
 				<button
 					type="button"
 					className="mnav-burger"
@@ -149,17 +142,13 @@ export function MarketingNav() {
 			</div>
 			{open ? (
 				<div className="mnav-sheet">
-					<p className="mnav-sheet-label">Products</p>
-					{PRODUCTS.map((p) => (
-						<Link key={p.href} href={p.href} className="mnav-sheet-product">
-							{p.noun}
-						</Link>
-					))}
-					<p className="mnav-sheet-label">More</p>
 					{SITE_LINKS.map((l) => (
-						<Link key={l.href} href={l.href}>
-							{l.label}
-						</Link>
+						<SiteNavLink
+							key={l.href}
+							link={l}
+							pathname={pathname}
+							onTravel={() => setOpen(false)}
+						/>
 					))}
 					{account ? (
 						<div className="mnav-sheet-account">
@@ -221,5 +210,45 @@ export function MarketingNav() {
 				</div>
 			) : null}
 		</nav>
+	);
+}
+
+function SiteNavLink({
+	link,
+	pathname,
+	className,
+	onTravel,
+}: {
+	link: SiteLink;
+	pathname: string;
+	className?: string;
+	onTravel?: () => void;
+}) {
+	const href = siteLinkHref(link, pathname);
+	if (href.startsWith("#")) {
+		return (
+			<a
+				href={href}
+				className={className}
+				onClick={(event) => {
+					const section = document.getElementById(href.slice(1));
+					if (!section) return;
+					event.preventDefault();
+					onTravel?.();
+					travelToSection(section);
+				}}
+			>
+				{link.label}
+			</a>
+		);
+	}
+	return (
+		<IntentLink
+			href={href}
+			className={className}
+			aria-current={isActive(pathname, href) ? "page" : undefined}
+		>
+			{link.label}
+		</IntentLink>
 	);
 }

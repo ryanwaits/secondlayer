@@ -44,6 +44,67 @@ export function scrollWindowTo(top: number): void {
 	frame = requestAnimationFrame(step);
 }
 
+const SECTION_MIN_MS = 320;
+const SECTION_MAX_MS = 720;
+
+const easeInOutQuart = (t: number) =>
+	t < 0.5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2;
+
+export const sectionTravelMs = (distance: number): number =>
+	Math.max(
+		SECTION_MIN_MS,
+		Math.min(SECTION_MAX_MS, 260 + Math.abs(distance) * 0.18),
+	);
+
+const INTERRUPTS = ["wheel", "touchstart", "keydown", "mousedown"] as const;
+
+let releaseInput = () => {};
+
+function stopOnInput(): () => void {
+	const release = () => {
+		for (const name of INTERRUPTS) window.removeEventListener(name, stop);
+	};
+	const stop = () => {
+		cancelAnimationFrame(frame);
+		release();
+	};
+	for (const name of INTERRUPTS) {
+		window.addEventListener(name, stop, { passive: true });
+	}
+	return release;
+}
+
+export function travelToSection(el: Element): void {
+	cancelAnimationFrame(frame);
+	releaseInput();
+	const margin = Number.parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+	const limit = document.documentElement.scrollHeight - window.innerHeight;
+	const end = Math.max(
+		0,
+		Math.min(el.getBoundingClientRect().top + window.scrollY - margin, limit),
+	);
+	const startY = window.scrollY;
+	const distance = end - startY;
+	if (prefersReducedMotion() || Math.abs(distance) < 2) {
+		window.scrollTo({ top: end, left: 0, behavior: "instant" });
+		return;
+	}
+	const duration = sectionTravelMs(distance);
+	const started = performance.now();
+	releaseInput = stopOnInput();
+	const step = (now: number) => {
+		const t = Math.min(1, (now - started) / duration);
+		window.scrollTo({
+			top: startY + distance * easeInOutQuart(t),
+			left: 0,
+			behavior: "instant",
+		});
+		if (t < 1) frame = requestAnimationFrame(step);
+		else releaseInput();
+	};
+	frame = requestAnimationFrame(step);
+}
+
 export function scrollToElement(el: Element): void {
 	const pad =
 		Number.parseFloat(

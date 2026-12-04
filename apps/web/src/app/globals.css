@@ -40,6 +40,7 @@
 	--on-hi: var(--n-975);
 	--ok: #128a43;
 	--alarm: #e3301e;
+	--sbtc: #fc6432;
 	/* Chart roles: a = the measured series, b/c = lighter steps, mark = what is flagged (fill only), alarm = failure. Dashboard only. */
 	--ch-a: var(--pri);
 	--ch-b: color-mix(in srgb, var(--pri) 42%, var(--paper));
@@ -2655,30 +2656,6 @@ body:has(.marketing-nav) .auth-bar {
 		color: var(--text-main);
 	}
 }
-.start-free {
-	display: inline-flex;
-	align-items: center;
-	height: 38px;
-	margin-left: 6px;
-	padding: 0 16px;
-	border-radius: 999px;
-	background: var(--text-main);
-	color: var(--bg);
-	font-size: 0.875rem;
-	font-weight: 500;
-	text-decoration: none;
-	transition: opacity 150ms ease-out;
-}
-.start-free:hover {
-	opacity: 0.85;
-}
-/* Phones reach sign-up from the burger sheet. */
-@media (max-width: 640px) {
-	.start-free {
-		display: none;
-	}
-}
-
 .mnav-burger {
 	display: none;
 	align-items: center;

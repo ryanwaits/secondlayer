@@ -42,12 +42,24 @@ export const PRODUCTS = [
 	},
 ] as const satisfies readonly Product[];
 
-export const SITE_LINKS = [
-	{ label: "Verify", href: "/verify" },
+export interface SiteLink {
+	label: string;
+	href: string;
+	homeSection?: string;
+}
+
+export const SITE_LINKS: readonly SiteLink[] = [
+	{ label: "Data", href: "/#data", homeSection: "data" },
+	{ label: "Verify", href: "/verify", homeSection: "verify" },
 	{ label: "Pricing", href: "/pricing" },
 	{ label: "Docs", href: "/docs" },
-	{ label: "Blog", href: "/blog" },
-] as const;
+];
+
+export function siteLinkHref(link: SiteLink, pathname: string): string {
+	return pathname === "/" && link.homeSection
+		? `#${link.homeSection}`
+		: link.href;
+}
 
 export function isActive(pathname: string, href: string): boolean {
 	return pathname === href || pathname.startsWith(`${href}/`);
