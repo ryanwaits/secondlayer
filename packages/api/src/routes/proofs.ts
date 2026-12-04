@@ -1,6 +1,7 @@
 import { logger } from "@secondlayer/shared";
 import { RateLimitError, ValidationError } from "@secondlayer/shared/errors";
 import { isPlatformMode } from "@secondlayer/shared/mode";
+import { nakamotoBlockId } from "@secondlayer/shared/node/nakamoto";
 import {
 	type BitcoinRpcConfig,
 	BitcoinSourceError,
@@ -25,6 +26,11 @@ import {
 	indexBearerAuth,
 } from "../index/auth.ts";
 import { readBlockStateWrites } from "../index/state-writes.ts";
+import { type IndexTipProvider, getIndexTip } from "../index/tip.ts";
+import {
+	type TransactionProofReader,
+	serveTransactionProof,
+} from "../index/transaction-proof.ts";
 import { validateQueryParams } from "../middleware/validation.ts";
 import { parseNonNegativeInteger } from "../parse-query.ts";
 
@@ -86,7 +92,40 @@ export type ProofsRouterOptions = {
 	nodeRpcUrl?: () => string;
 	bitcoinRpc?: () => BitcoinRpcConfig | undefined;
 	readBlockWrites?: typeof readBlockStateWrites;
+	readTransactionProof?: TransactionProofReader;
+	getTip?: IndexTipProvider;
 };
+
+type NodeInfo = {
+	stacks_tip_height?: unknown;
+	stacks_tip?: unknown;
+	stacks_tip_consensus_hash?: unknown;
+	burn_block_height?: unknown;
+};
+
+const bareHex = (value: unknown, length: number): string | null => {
+	if (typeof value !== "string") return null;
+	const bare = (value.startsWith("0x") ? value.slice(2) : value).toLowerCase();
+	return bare.length === length && /^[0-9a-f]+$/.test(bare) ? bare : null;
+};
+
+function chainTipFromNodeInfo(info: NodeInfo) {
+	const blockHash = bareHex(info.stacks_tip, 64);
+	const consensusHash = bareHex(info.stacks_tip_consensus_hash, 40);
+	if (
+		typeof info.stacks_tip_height !== "number" ||
+		typeof info.burn_block_height !== "number" ||
+		!blockHash ||
+		!consensusHash
+	) {
+		return null;
+	}
+	return {
+		block_height: info.stacks_tip_height,
+		index_block_hash: nakamotoBlockId(blockHash, consensusHash),
+		burn_block_height: info.burn_block_height,
+	};
+}
 
 type Bucket = keyof typeof PROOFS_RATE_LIMITS.account;
 
@@ -316,6 +355,57 @@ export function createProofsRouter(opts: ProofsRouterOptions = {}) {
 	);
 
 	const limited = proofsRateLimit("default");
+
+	router.get("/tip", limited, async (c) => {
+		validateQueryParams(new URL(c.req.url).searchParams, []);
+		let tip: ReturnType<typeof chainTipFromNodeInfo>;
+		try {
+			const res = await fetch(`${nodeRpcUrl().replace(/\/+$/, "")}/v2/info`, {
+				signal: AbortSignal.any([
+					c.req.raw.signal,
+					AbortSignal.timeout(NODE_TIMEOUT_MS),
+				]),
+			});
+			if (!res.ok) {
+				await res.body?.cancel();
+				return errorResponse(
+					c,
+					502,
+					"PROOF_SOURCE_ERROR",
+					`the stacks node answered ${res.status}`,
+				);
+			}
+			tip = chainTipFromNodeInfo((await res.json()) as NodeInfo);
+		} catch (err) {
+			logger.warn("proofs.upstream_unreachable", {
+				source: "stacks node",
+				error: err instanceof Error ? err.message : String(err),
+			});
+			return errorResponse(
+				c,
+				502,
+				"PROOF_SOURCE_ERROR",
+				"could not reach the stacks node",
+			);
+		}
+		if (!tip) {
+			return errorResponse(
+				c,
+				502,
+				"PROOF_SOURCE_ERROR",
+				"the stacks node answered without a usable tip",
+			);
+		}
+		return c.json(tip, 200, { "cache-control": MUTABLE_CACHE_CONTROL });
+	});
+
+	router.get("/transactions/:tx_id", limited, (c) => {
+		validateQueryParams(new URL(c.req.url).searchParams, []);
+		return serveTransactionProof(c, {
+			read: opts.readTransactionProof,
+			getTip: opts.getTip ?? getIndexTip,
+		});
+	});
 
 	router.get("/witness/:index_block_hash", proofsRateLimit("witness"), (c) => {
 		validateQueryParams(new URL(c.req.url).searchParams, []);

@@ -341,6 +341,10 @@
 		"tag": "proofs",
 		"objects": [
 			{
+				"anchor": "proofs-tip-object",
+				"title": "The Chain tip object"
+			},
+			{
 				"anchor": "proof-burn-block-object",
 				"title": "The Burn block proof object"
 			},
@@ -362,6 +366,16 @@
 			}
 		],
 		"endpoints": [
+			{
+				"anchor": "get-proofs-tip",
+				"method": "GET",
+				"title": "Chain tip"
+			},
+			{
+				"anchor": "get-proofs-transaction",
+				"method": "GET",
+				"title": "Transaction inclusion proof"
+			},
 			{
 				"anchor": "get-state-witness",
 				"method": "GET",

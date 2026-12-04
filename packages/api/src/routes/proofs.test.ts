@@ -8,6 +8,7 @@ import {
 	spyOn,
 	test,
 } from "bun:test";
+import { nakamotoBlockId } from "@secondlayer/shared/node/nakamoto";
 import {
 	bitcoinTxid,
 	doubleSha256,
@@ -26,6 +27,12 @@ import {
 	MUTABLE_CACHE_CONTROL,
 } from "../http/cache.ts";
 import { INDEX_READ_SCOPE, type IndexTokenStore } from "../index/auth.ts";
+import type { IndexTip } from "../index/tip.ts";
+import {
+	IncompleteBlockTxSetError,
+	ProofNodeUnavailableError,
+	type TransactionProofResponse,
+} from "../index/transaction-proof.ts";
 import { errorHandler } from "../middleware/error.ts";
 import {
 	PROOFS_RATE_LIMITS,
@@ -120,12 +127,27 @@ const sidecar = Bun.serve({
 	},
 });
 
+const TIP_BLOCK_HASH = "12".repeat(32);
+const TIP_CONSENSUS_HASH = "34".repeat(20);
+let nodeInfoMode: "ok" | "malformed" | "down" = "ok";
+
 const node = Bun.serve({
 	port: 0,
 	hostname: "127.0.0.1",
 	fetch(req) {
 		const url = new URL(req.url);
 		seen.push(`node ${url.pathname}${url.search}`);
+		if (url.pathname === "/v2/info") {
+			if (nodeInfoMode === "down") return new Response("down", { status: 500 });
+			if (nodeInfoMode === "malformed") return Response.json({ other: 1 });
+			return Response.json({
+				stacks_tip_height: 9650417,
+				stacks_tip: TIP_BLOCK_HASH,
+				stacks_tip_consensus_hash: TIP_CONSENSUS_HASH,
+				burn_block_height: 978793,
+				network_id: 1,
+			});
+		}
 		if (url.pathname.startsWith("/v3/blocks/")) {
 			if (url.pathname.endsWith("/404404")) {
 				return new Response("not found", { status: 404 });
@@ -197,6 +219,7 @@ beforeEach(async () => {
 	process.env.INSTANCE_MODE = "oss";
 	seen.length = 0;
 	sidecarMode = "ok";
+	nodeInfoMode = "ok";
 	await _resetRateLimitStoreForTests();
 });
 
@@ -883,5 +906,131 @@ describe("state writes for naming a block's diff", () => {
 				expect(res.status).toBe(200);
 			}
 		});
+	});
+});
+
+describe("chain tip", () => {
+	test("maps the node's tip to height, index block hash and Bitcoin height, short-cached", async () => {
+		const res = await get("/v1/proofs/tip");
+		expect(res.status).toBe(200);
+		expect(await res.json()).toEqual({
+			block_height: 9650417,
+			index_block_hash: nakamotoBlockId(TIP_BLOCK_HASH, TIP_CONSENSUS_HASH),
+			burn_block_height: 978793,
+		});
+		expect(res.headers.get("cache-control")).toBe(MUTABLE_CACHE_CONTROL);
+		expect(seen).toEqual(["node /v2/info"]);
+	});
+
+	test("hosted anonymous requests need no key and carry rate limit headers", async () => {
+		process.env.INSTANCE_MODE = "platform";
+		const res = await get("/v1/proofs/tip");
+		expect(res.status).toBe(200);
+		expect(res.headers.get("x-ratelimit-limit")).toBe("10");
+	});
+
+	test("a node answering an error is a 502", async () => {
+		nodeInfoMode = "down";
+		const res = await get("/v1/proofs/tip");
+		expect(res.status).toBe(502);
+		expect(((await res.json()) as { code: string }).code).toBe(
+			"PROOF_SOURCE_ERROR",
+		);
+	});
+
+	test("a node answering without a usable tip is a 502", async () => {
+		nodeInfoMode = "malformed";
+		const res = await get("/v1/proofs/tip");
+		expect(res.status).toBe(502);
+	});
+
+	test("an unreachable node is a 502 that does not leak its address", async () => {
+		const res = await get("/v1/proofs/tip", undefined, {
+			nodeRpcUrl: () => "http://127.0.0.1:1",
+		});
+		expect(res.status).toBe(502);
+		expect(await res.json()).toEqual({
+			error: "could not reach the stacks node",
+			code: "PROOF_SOURCE_ERROR",
+		});
+	});
+});
+
+describe("keyless transaction proof", () => {
+	const TIP: IndexTip = {
+		block_height: 10_000,
+		finalized_height: 9_900,
+	} as IndexTip;
+	const PROOF: TransactionProofResponse = {
+		txid: "abc",
+		index_block_hash: "deadbeef",
+		block_height: 9000,
+		tx_index: 0,
+		raw_tx: "00",
+		raw_header: "00",
+		tx_merkle_path: [],
+	};
+	const base = {
+		getTip: async () => TIP,
+		readTransactionProof: async (txId: string) =>
+			txId === "0xabc" ? PROOF : null,
+	};
+
+	test("returns the proof without a key, immutable once final", async () => {
+		const res = await get("/v1/proofs/transactions/0xabc", undefined, base);
+		expect(res.status).toBe(200);
+		expect(await res.json()).toEqual(PROOF);
+		expect(res.headers.get("cache-control")).toContain("immutable");
+	});
+
+	test("hosted anonymous requests are served", async () => {
+		process.env.INSTANCE_MODE = "platform";
+		const res = await get("/v1/proofs/transactions/0xabc", undefined, base);
+		expect(res.status).toBe(200);
+		expect(res.headers.get("x-ratelimit-limit")).toBe("10");
+	});
+
+	test("a block past finality is not cached immutable", async () => {
+		const res = await get("/v1/proofs/transactions/0xabc", undefined, {
+			...base,
+			readTransactionProof: async () => ({ ...PROOF, block_height: 9_901 }),
+		});
+		expect(res.headers.get("cache-control")).not.toContain("immutable");
+	});
+
+	test("an unknown transaction is a 404 PROOF_UNAVAILABLE", async () => {
+		const res = await get("/v1/proofs/transactions/0xnope", undefined, base);
+		expect(res.status).toBe(404);
+		expect(((await res.json()) as { code: string }).code).toBe(
+			"PROOF_UNAVAILABLE",
+		);
+	});
+
+	test("an incomplete block tx set is a 503 PROOF_TX_SET_INCOMPLETE", async () => {
+		const res = await get("/v1/proofs/transactions/0xabc", undefined, {
+			...base,
+			readTransactionProof: async () => {
+				throw new IncompleteBlockTxSetError(9000);
+			},
+		});
+		expect(res.status).toBe(503);
+		expect(((await res.json()) as { code: string }).code).toBe(
+			"PROOF_TX_SET_INCOMPLETE",
+		);
+	});
+
+	test("an unreachable node is a 503 that never echoes the transport error", async () => {
+		const res = await get("/v1/proofs/transactions/0xabc", undefined, {
+			...base,
+			readTransactionProof: async () => {
+				throw new ProofNodeUnavailableError(
+					new Error("connect ECONNREFUSED 10.77.0.2:20443"),
+				);
+			},
+		});
+		expect(res.status).toBe(503);
+		const body = (await res.json()) as { code: string; error: string };
+		expect(body.code).toBe("PROOF_NODE_UNAVAILABLE");
+		expect(body.error).not.toContain("10.77.0.2");
 	});
 });

@@ -76,6 +76,43 @@ const FREE =
 	"Free and keyless: never metered, no account needed. Hosted limits: 10 requests per second per IP (1 for witnesses), or 20 (2) per account with a key. Bytes are passed through unchanged; verify them, do not trust them.";
 
 export const proofsPaths = {
+	"/v1/proofs/tip": {
+		get: {
+			tags: ["proofs"],
+			summary: "Chain tip",
+			"x-nav-title": "Chain tip",
+			description: `The Stacks node's current tip: height, \`index_block_hash\` and Bitcoin height. Use it to pick a recent block to verify; the Index lags the tip by a few blocks, so verify a height a few below it. Short-cached. ${FREE}`,
+			security: READ_SECURITY,
+			responses: {
+				"200": json200(ref("ProofsTip"), "The node's tip"),
+				"400": jsonError(ERROR_400_PARAM),
+				"401": jsonError(ERROR_401),
+				"429": jsonError(ERROR_429),
+				"502": jsonError(ERROR_502),
+			},
+		},
+	},
+	"/v1/proofs/transactions/{tx_id}": {
+		get: {
+			tags: ["proofs"],
+			summary: "Transaction inclusion proof",
+			"x-nav-title": "Transaction proof",
+			description: `The same proof as \`GET /v1/index/transactions/{tx_id}/proof\`, without a key: the raw tx, the raw block header and the tx merkle path, plus \`consensus\` when the node can resolve the cycle's signer set. It shows the transaction is in the block, not that it succeeded: check the transaction's \`tx_status\` before acting on it. Immutable once the block is final. ${FREE}`,
+			security: READ_SECURITY,
+			parameters: [pp("tx_id", "Transaction id, `0x`-prefixed hex.")],
+			responses: {
+				"200": json200(ref("TransactionProof"), "The inclusion proof"),
+				"401": jsonError(ERROR_401),
+				"404": jsonError(
+					"The transaction or its block is not indexed or not on the node (`PROOF_UNAVAILABLE`)",
+				),
+				"429": jsonError(ERROR_429),
+				"503": jsonError(
+					"The Stacks node is unreachable (`PROOF_NODE_UNAVAILABLE`), or the stored transactions do not reproduce the block's merkle root (`PROOF_TX_SET_INCOMPLETE`)",
+				),
+			},
+		},
+	},
 	"/v1/proofs/witness/{index_block_hash}": {
 		get: {
 			tags: ["proofs"],
@@ -298,6 +335,27 @@ export const proofsPaths = {
 };
 
 export const proofsSchemas = {
+	ProofsTip: {
+		type: "object",
+		description: "The Stacks node's current tip.",
+		properties: {
+			block_height: { type: "integer", description: "Stacks tip height." },
+			index_block_hash: {
+				type: "string",
+				description: "The tip block's `index_block_hash`, 64 hex characters.",
+			},
+			burn_block_height: {
+				type: "integer",
+				description: "Bitcoin height the node has seen.",
+			},
+		},
+		required: ["block_height", "index_block_hash", "burn_block_height"],
+		example: {
+			block_height: 9650417,
+			index_block_hash: INDEX_BLOCK_HASH_EXAMPLE,
+			burn_block_height: 978793,
+		},
+	},
 	ProofBurnBlock: {
 		type: "object",
 		description:

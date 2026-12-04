@@ -1,4 +1,3 @@
-import { logger } from "@secondlayer/shared";
 import { readChainReorgsForHeightRange } from "@secondlayer/shared/db/queries/chain-reorgs";
 import { RateLimitError, ValidationError } from "@secondlayer/shared/errors";
 import { isPlatformMode } from "@secondlayer/shared/mode";
@@ -131,10 +130,8 @@ import {
 	protocolReadTip,
 } from "../index/tip.ts";
 import {
-	IncompleteBlockTxSetError,
-	ProofNodeUnavailableError,
 	type TransactionProofReader,
-	getTransactionProofDefault,
+	serveTransactionProof,
 } from "../index/transaction-proof.ts";
 import {
 	TRANSACTIONS_FILTERS,
@@ -772,52 +769,12 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 		return c.json({ transaction, tip });
 	});
 
-	// Trustless tx-inclusion proof. Returns the raw tx, raw Nakamoto header, and
-	// tx-merkle path so a client can verify inclusion against the chain's own
-	// commitments via the SDK's `verifyTransactionProof` — no trust in this API.
-	// Distinct 3-segment path, so no collision with :tx_id.
-	router.get("/transactions/:tx_id/proof", async (c) => {
-		let proof: Awaited<ReturnType<typeof getTransactionProofDefault>>;
-		try {
-			proof = await (opts.readTransactionProof ?? getTransactionProofDefault)(
-				c.req.param("tx_id"),
-			);
-		} catch (err) {
-			if (err instanceof IncompleteBlockTxSetError) {
-				return c.json(
-					{ error: err.message, code: "PROOF_TX_SET_INCOMPLETE" },
-					503,
-				);
-			}
-			if (err instanceof ProofNodeUnavailableError) {
-				logger.warn("proofs.node_unreachable", {
-					error:
-						err.cause instanceof Error ? err.cause.message : String(err.cause),
-				});
-				return c.json(
-					{ error: err.message, code: "PROOF_NODE_UNAVAILABLE" },
-					503,
-				);
-			}
-			throw err;
-		}
-		if (!proof) {
-			return c.json(
-				{
-					error: "Transaction or its block not found",
-					code: "PROOF_UNAVAILABLE",
-				},
-				404,
-			);
-		}
-		const tip = await getTip();
-		c.set("indexTip", tip);
-		c.header(
-			"Cache-Control",
-			cacheControl(proof.block_height <= tip.finalized_height),
-		);
-		return c.json(proof);
-	});
+	router.get("/transactions/:tx_id/proof", (c) =>
+		serveTransactionProof(c, {
+			read: opts.readTransactionProof,
+			getTip,
+		}),
+	);
 
 	// PoX cycle aggregates — reports the CURRENT PoX (PoX-5). Completed cycles
 	// are long-cached (frozen, no new actions land); the current cycle is

@@ -9198,6 +9198,35 @@
 					"clarity_version": "Clarity1"
 				}
 			},
+			"ProofsTip": {
+				"title": "Chain tip",
+				"type": "object",
+				"description": "The Stacks node's current tip.",
+				"properties": {
+					"block_height": {
+						"type": "integer",
+						"description": "Stacks tip height."
+					},
+					"index_block_hash": {
+						"type": "string",
+						"description": "The tip block's `index_block_hash`, 64 hex characters."
+					},
+					"burn_block_height": {
+						"type": "integer",
+						"description": "Bitcoin height the node has seen."
+					}
+				},
+				"required": [
+					"block_height",
+					"index_block_hash",
+					"burn_block_height"
+				],
+				"example": {
+					"block_height": 9650417,
+					"index_block_hash": "990152a894e12288960c8b68e5790ad7994f9d261e9ad8adc13c72e76f914339",
+					"burn_block_height": 978793
+				}
+			},
 			"ProofBurnBlock": {
 				"title": "Burn block proof",
 				"type": "object",
@@ -17037,6 +17066,155 @@
 					},
 					"503": {
 						"description": "No canonical block indexed yet (`CHAIN_DATA_UNAVAILABLE`): wait for the indexer to ingest its first block. With `chain=bitcoin`, the Bitcoin database is configured but unreachable (`BITCOIN_DATA_UNAVAILABLE`): retry shortly",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/proofs/tip": {
+			"get": {
+				"operationId": "getProofsTip",
+				"tags": [
+					"proofs"
+				],
+				"summary": "Chain tip",
+				"x-nav-title": "Chain tip",
+				"description": "The Stacks node's current tip: height, `index_block_hash` and Bitcoin height. Use it to pick a recent block to verify; the Index lags the tip by a few blocks, so verify a height a few below it. Short-cached. Free and keyless: never metered, no account needed. Hosted limits: 10 requests per second per IP (1 for witnesses), or 20 (2) per account with a key. Bytes are passed through unchanged; verify them, do not trust them.",
+				"security": [
+					{},
+					{
+						"bearerAuth": []
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The node's tip",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ProofsTip"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A path or query parameter is malformed (`VALIDATION_ERROR`): hashes must be exact-length hex, heights non-negative integers",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "This bind requires the instance token, and it was missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Rate limited; retry after `Retry-After` seconds",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"502": {
+						"description": "The node or proof sidecar could not be reached, or answered with an unexpected status (`PROOF_SOURCE_ERROR`)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/proofs/transactions/{tx_id}": {
+			"get": {
+				"operationId": "getProofsTransaction",
+				"tags": [
+					"proofs"
+				],
+				"summary": "Transaction inclusion proof",
+				"x-nav-title": "Transaction proof",
+				"description": "The same proof as `GET /v1/index/transactions/{tx_id}/proof`, without a key: the raw tx, the raw block header and the tx merkle path, plus `consensus` when the node can resolve the cycle's signer set. It shows the transaction is in the block, not that it succeeded: check the transaction's `tx_status` before acting on it. Immutable once the block is final. Free and keyless: never metered, no account needed. Hosted limits: 10 requests per second per IP (1 for witnesses), or 20 (2) per account with a key. Bytes are passed through unchanged; verify them, do not trust them.",
+				"security": [
+					{},
+					{
+						"bearerAuth": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "tx_id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						},
+						"description": "Transaction id, `0x`-prefixed hex."
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The inclusion proof",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TransactionProof"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "This bind requires the instance token, and it was missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The transaction or its block is not indexed or not on the node (`PROOF_UNAVAILABLE`)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Rate limited; retry after `Retry-After` seconds",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The Stacks node is unreachable (`PROOF_NODE_UNAVAILABLE`), or the stored transactions do not reproduce the block's merkle root (`PROOF_TX_SET_INCOMPLETE`)",
 						"content": {
 							"application/json": {
 								"schema": {

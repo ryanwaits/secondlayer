@@ -1,3 +1,4 @@
+import { logger } from "@secondlayer/shared";
 import { getSourceDb, sql } from "@secondlayer/shared/db";
 import { StacksNodeClient } from "@secondlayer/shared/node";
 import {
@@ -9,6 +10,9 @@ import {
 	txMerkleProof,
 	txMerkleRoot,
 } from "@secondlayer/shared/node/nakamoto";
+import type { Context } from "hono";
+import { cacheControl } from "../http/cache.ts";
+import type { IndexTipProvider } from "./tip.ts";
 
 /**
  * Transaction-inclusion proof.
@@ -205,4 +209,50 @@ export function getTransactionProofDefault(
 		readBlockTxids: defaultBlockTxidsReader,
 		node: new StacksNodeClient(),
 	});
+}
+
+export async function serveTransactionProof(
+	c: Context,
+	deps: { read?: TransactionProofReader; getTip: IndexTipProvider },
+) {
+	let proof: TransactionProofResponse | null;
+	try {
+		proof = await (deps.read ?? getTransactionProofDefault)(
+			c.req.param("tx_id") ?? "",
+		);
+	} catch (err) {
+		if (err instanceof IncompleteBlockTxSetError) {
+			return c.json(
+				{ error: err.message, code: "PROOF_TX_SET_INCOMPLETE" },
+				503,
+			);
+		}
+		if (err instanceof ProofNodeUnavailableError) {
+			logger.warn("proofs.node_unreachable", {
+				error:
+					err.cause instanceof Error ? err.cause.message : String(err.cause),
+			});
+			return c.json(
+				{ error: err.message, code: "PROOF_NODE_UNAVAILABLE" },
+				503,
+			);
+		}
+		throw err;
+	}
+	if (!proof) {
+		return c.json(
+			{
+				error: "Transaction or its block not found",
+				code: "PROOF_UNAVAILABLE",
+			},
+			404,
+		);
+	}
+	const tip = await deps.getTip();
+	c.set("indexTip", tip);
+	c.header(
+		"Cache-Control",
+		cacheControl(proof.block_height <= tip.finalized_height),
+	);
+	return c.json(proof);
 }
