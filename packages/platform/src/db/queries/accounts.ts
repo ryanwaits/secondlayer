@@ -1,5 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
-import type { Account, Database } from "@secondlayer/shared/db";
+import type {
+	Account,
+	Database,
+	SentinelLinkRequest,
+} from "@secondlayer/shared/db";
 import { type Kysely, sql } from "kysely";
 
 export async function isInternalAccount(
@@ -74,6 +78,129 @@ export async function isSentinelLinked(
 		.where("account_id", "=", accountId)
 		.executeTakeFirst();
 	return row !== undefined;
+}
+
+export async function sentinelLinkedAt(
+	db: Kysely<Database>,
+	accountId: string,
+): Promise<Date | null> {
+	const row = await db
+		.selectFrom("sentinel_accounts")
+		.select("linked_at")
+		.where("account_id", "=", accountId)
+		.executeTakeFirst();
+	return row?.linked_at ?? null;
+}
+
+export type SentinelLinkRequestState =
+	| "pending"
+	| "confirmed"
+	| "declined"
+	| "expired";
+
+export function sentinelLinkRequestState(
+	row: Pick<SentinelLinkRequest, "confirmed_at" | "declined_at" | "expires_at">,
+	now: Date,
+): SentinelLinkRequestState {
+	if (row.confirmed_at) return "confirmed";
+	if (row.declined_at) return "declined";
+	if (row.expires_at.getTime() <= now.getTime()) return "expired";
+	return "pending";
+}
+
+export async function createSentinelLinkRequest(
+	db: Kysely<Database>,
+	input: {
+		accountId: string;
+		tokenHash: string;
+		requesterIp: string | null;
+		ttlMs: number;
+	},
+): Promise<SentinelLinkRequest> {
+	return db.transaction().execute(async (trx) => {
+		const now = new Date();
+		await trx
+			.updateTable("sentinel_link_requests")
+			.set({ expires_at: now })
+			.where("account_id", "=", input.accountId)
+			.where("confirmed_at", "is", null)
+			.where("declined_at", "is", null)
+			.where("expires_at", ">", now)
+			.execute();
+		return trx
+			.insertInto("sentinel_link_requests")
+			.values({
+				account_id: input.accountId,
+				token_hash: input.tokenHash,
+				requester_ip: input.requesterIp,
+				expires_at: new Date(now.getTime() + input.ttlMs),
+			})
+			.returningAll()
+			.executeTakeFirstOrThrow();
+	});
+}
+
+export async function countSentinelLinkRequestsSince(
+	db: Kysely<Database>,
+	accountId: string,
+	since: Date,
+): Promise<number> {
+	const row = await db
+		.selectFrom("sentinel_link_requests")
+		.select((eb) => eb.fn.countAll<string>().as("n"))
+		.where("account_id", "=", accountId)
+		.where("created_at", ">=", since)
+		.executeTakeFirstOrThrow();
+	return Number(row.n);
+}
+
+export async function openSentinelLinkRequest(
+	db: Kysely<Database>,
+	accountId: string,
+	now: Date,
+): Promise<SentinelLinkRequest | null> {
+	return (
+		(await db
+			.selectFrom("sentinel_link_requests")
+			.selectAll()
+			.where("account_id", "=", accountId)
+			.where("confirmed_at", "is", null)
+			.where("declined_at", "is", null)
+			.where("expires_at", ">", now)
+			.orderBy("created_at", "desc")
+			.executeTakeFirst()) ?? null
+	);
+}
+
+export async function findSentinelLinkRequestByHash(
+	db: Kysely<Database>,
+	tokenHash: string,
+): Promise<SentinelLinkRequest | null> {
+	return (
+		(await db
+			.selectFrom("sentinel_link_requests")
+			.selectAll()
+			.where("token_hash", "=", tokenHash)
+			.executeTakeFirst()) ?? null
+	);
+}
+
+export async function claimSentinelLinkRequest(
+	trx: Kysely<Database>,
+	tokenHash: string,
+	decision: "allow" | "decline",
+	now: Date,
+): Promise<string | null> {
+	const row = await trx
+		.updateTable("sentinel_link_requests")
+		.set(decision === "allow" ? { confirmed_at: now } : { declined_at: now })
+		.where("token_hash", "=", tokenHash)
+		.where("confirmed_at", "is", null)
+		.where("declined_at", "is", null)
+		.where("expires_at", ">", now)
+		.returning("account_id")
+		.executeTakeFirst();
+	return row?.account_id ?? null;
 }
 
 export async function sentinelLinkedIds(

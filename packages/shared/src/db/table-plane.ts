@@ -98,6 +98,7 @@ export const TABLE_TO_DB = {
 	hosted_stack_state: "target",
 	webhook_incident_alerts: "target",
 	sentinel_accounts: "target",
+	sentinel_link_requests: "target",
 	waitlists: "target",
 	waitlist_signups: "target",
 	contact_requests: "target",

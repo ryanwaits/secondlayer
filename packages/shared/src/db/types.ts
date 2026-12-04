@@ -1111,6 +1111,7 @@ export interface Database {
 	oauth_tokens: OauthTokensTable;
 	oauth_refresh_retired: OauthRefreshRetiredTable;
 	sentinel_accounts: SentinelAccountsTable;
+	sentinel_link_requests: SentinelLinkRequestsTable;
 	waitlists: WaitlistsTable;
 	waitlist_signups: WaitlistSignupsTable;
 	contact_requests: ContactRequestsTable;
@@ -1417,6 +1418,21 @@ export interface SentinelAccountsTable {
 }
 
 export type SentinelAccount = Selectable<SentinelAccountsTable>;
+
+/** An owner-consent request to link an existing account to Sentinel. Only the
+ *  sha256 of the emailed token is stored. */
+export interface SentinelLinkRequestsTable {
+	id: Generated<string>;
+	account_id: string;
+	token_hash: string;
+	requester_ip: string | null;
+	created_at: Generated<Date>;
+	expires_at: Date;
+	confirmed_at: Date | null;
+	declined_at: Date | null;
+}
+
+export type SentinelLinkRequest = Selectable<SentinelLinkRequestsTable>;
 
 export type AccountBalanceAlerts = Selectable<AccountBalanceAlertsTable>;
 export type InsertAccountBalanceAlerts = Insertable<AccountBalanceAlertsTable>;
