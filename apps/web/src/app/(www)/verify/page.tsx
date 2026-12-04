@@ -4,7 +4,6 @@ import {
 	CloseBand,
 	Eyebrow,
 	FurtherReading,
-	Highlight,
 } from "@/components/site";
 import { VerifyChainArt } from "@/components/site/assets";
 import { VerifyTry } from "@/components/verify/verify-try";
@@ -188,9 +187,7 @@ export default function VerifyPage() {
 				<div className="hero">
 					<div className="hero-copy">
 						<Eyebrow noun="Verify" />
-						<h1>
-							Trust, <Highlight>and verify.</Highlight>
-						</h1>
+						<h1>Trust, and verify.</h1>
 						<p className="lede">{LEDE}</p>
 						<div className="btns">
 							<ButtonLink href="#try">Verify a block</ButtonLink>

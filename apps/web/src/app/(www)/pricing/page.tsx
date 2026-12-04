@@ -1,11 +1,5 @@
 import { JsonLd } from "@/components/json-ld";
-import {
-	ButtonLink,
-	CloseBand,
-	Eyebrow,
-	Faq,
-	Highlight,
-} from "@/components/site";
+import { ButtonLink, CloseBand, Eyebrow, Faq } from "@/components/site";
 import { socialMeta } from "@/lib/og";
 import {
 	BUILD_TIER_LIMITS,
@@ -349,11 +343,7 @@ export default function PricingPage() {
 			</div>
 
 			<CloseBand
-				title={
-					<>
-						Start on Build. <Highlight>Ship</Highlight> on contract state.
-					</>
-				}
+				title="Start on Build. Ship on contract state."
 				cta={
 					<>
 						<ButtonLink href="/signin">Start free</ButtonLink>

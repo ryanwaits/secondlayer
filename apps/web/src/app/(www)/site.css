@@ -892,6 +892,7 @@ html:has(.site.home) {
 	color: var(--ink);
 	border-bottom: 1px solid var(--line);
 	padding-bottom: 1px;
+	white-space: nowrap;
 }
 .site.home .fork .dot {
 	margin: 0 6px;
@@ -2081,15 +2082,6 @@ html:has(.site.home) {
 	height: 0.52em;
 	margin-right: 0.16em;
 	vertical-align: 0.04em;
-}
-/* The hero breaks its own lines; its highlighted line hangs its padding
-   into the margin so both lines start on one edge. */
-.site.home .hero h1 {
-	max-width: none;
-}
-.site.home .hero h1 .hl {
-	margin-left: -0.1em;
-	white-space: nowrap;
 }
 .site .meters.three {
 	grid-template-columns: repeat(3, 1fr);

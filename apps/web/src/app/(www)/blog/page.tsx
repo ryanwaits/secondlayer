@@ -1,4 +1,4 @@
-import { Eyebrow, Highlight } from "@/components/site";
+import { Eyebrow } from "@/components/site";
 import { socialMeta } from "@/lib/og";
 import { getVisiblePosts, isNew, longDate } from "@/lib/writing";
 import type { Metadata } from "next";
@@ -32,9 +32,7 @@ export default function WritingIndexPage() {
 			<div className="shell">
 				<div className="writing-index-head">
 					<Eyebrow noun="Blog" />
-					<h1>
-						Notes from <Highlight>the index.</Highlight>
-					</h1>
+					<h1>Notes from the index.</h1>
 					<p className="lede">{LEDE}</p>
 				</div>
 				<div className="writing-ledger">
