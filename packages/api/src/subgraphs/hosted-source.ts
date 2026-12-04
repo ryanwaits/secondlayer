@@ -1,5 +1,6 @@
 import { getSourceDb } from "@secondlayer/shared/db";
 import { hasNoLocalChain as stackHasNoLocalChain } from "@secondlayer/shared/db/queries/instance";
+import { hasStateTrigger } from "@secondlayer/shared/schemas/chain-triggers";
 import {
 	type SubgraphDefinition,
 	isStreamsIndexEligible,
@@ -25,4 +26,19 @@ export function findUnhostableSource(
 		if (!isStreamsIndexEligible(single)) return name;
 	}
 	return null;
+}
+
+export function hasStateSource(
+	def: Pick<SubgraphDefinition, "sources">,
+): boolean {
+	const sources = def.sources as unknown;
+	const filters = Array.isArray(sources)
+		? sources
+		: Object.values((sources ?? {}) as Record<string, unknown>);
+	return hasStateTrigger(
+		filters.filter(
+			(filter): filter is { type: string } =>
+				typeof (filter as { type?: unknown } | null)?.type === "string",
+		),
+	);
 }

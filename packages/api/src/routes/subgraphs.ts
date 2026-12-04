@@ -49,6 +49,7 @@ import {
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { sql } from "kysely";
+import { refuseWithoutContractStatePlan } from "../billing/contract-state-plan.ts";
 import {
 	fetchHostedPrintSchema,
 	getPrintSchemaBody,
@@ -63,6 +64,7 @@ import { hasNonReplayableWrites } from "../subgraphs/handler-replay-safety.ts";
 import {
 	findUnhostableSource,
 	hasNoLocalChain,
+	hasStateSource,
 } from "../subgraphs/hosted-source.ts";
 import { classifyOperationWeight } from "../subgraphs/operation-weight.ts";
 import { lintPrintFields } from "../subgraphs/print-lint.ts";
@@ -389,6 +391,11 @@ async function executeSubgraphDeploy(
 			},
 			400,
 		);
+	}
+
+	if (hasStateSource(def)) {
+		const refusal = refuseWithoutContractStatePlan(c);
+		if (refusal) return refusal;
 	}
 
 	// Derived, never configured. Provable (state-level) sources put the handler under

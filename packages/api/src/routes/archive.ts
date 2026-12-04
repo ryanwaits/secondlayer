@@ -3,6 +3,7 @@ import { ARCHIVE_DATASETS } from "@secondlayer/shared/archive/datasets";
 import type { ArchiveDataset } from "@secondlayer/shared/archive/datasets";
 import { getDb } from "@secondlayer/shared/db";
 import { type Context, Hono } from "hono";
+import { contractStatePlanRequiredBody } from "../billing/contract-state-plan.ts";
 import {
 	ARCHIVE_PRESIGN_TTL_SECONDS,
 	type ArchiveR2Config,
@@ -12,8 +13,6 @@ import {
 } from "../lib/archive-r2.ts";
 import { getAccountId } from "../lib/ownership.ts";
 import { InvalidJSONError } from "../middleware/error.ts";
-
-const PRICING_URL = "https://www.secondlayer.tools/pricing#plans";
 
 function archiveKeyPrefix(): string {
 	return process.env.ARCHIVE_R2_PREFIX ?? "secondlayer/mainnet/canonical/v1";
@@ -139,11 +138,10 @@ export function createArchiveRouter(options: ArchiveRouterOptions = {}): Hono {
 		if (needsPlan && !(await accountHasContractStatePlan(getAccountId(c)))) {
 			return {
 				response: c.json(
-					{
-						error: "contract_state_plan_required",
-						message: `State writes need the Contract state plan: ${PRICING_URL}. Update the CLI to skip them: npm i -g @secondlayer/cli@latest`,
-						upgrade_url: PRICING_URL,
-					},
+					contractStatePlanRequiredBody(
+						"State writes",
+						"Update the CLI to skip them: npm i -g @secondlayer/cli@latest",
+					),
 					402,
 				),
 			};

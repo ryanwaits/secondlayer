@@ -10,6 +10,7 @@ import {
 	SIMULATE_MAX_LIMIT,
 } from "@secondlayer/shared/schemas/webhooks";
 import {
+	CONTRACT_STATE_PLAN_REQUIRED_402,
 	ERROR_400,
 	ERROR_401,
 	ERROR_429,
@@ -444,6 +445,7 @@ export const webhooksPaths = {
 					"Created. The body carries the signing secret, once",
 				),
 				"400": jsonError(`${ERROR_400}. ${SUBGRAPH_WEBHOOKS_REMOVED_NOTE}`),
+				"402": jsonError(CONTRACT_STATE_PLAN_REQUIRED_402),
 				"409": jsonError("A webhook with that name already exists"),
 				"500": jsonError("The webhook could not be stored (`INTERNAL_ERROR`)"),
 			}),
@@ -592,6 +594,7 @@ export const webhooksPaths = {
 					{ $ref: "#/components/schemas/Webhook" },
 					"The resumed webhook",
 				),
+				"402": jsonError(CONTRACT_STATE_PLAN_REQUIRED_402),
 				"404": NOT_FOUND,
 			}),
 		},

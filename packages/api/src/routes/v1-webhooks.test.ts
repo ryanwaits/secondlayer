@@ -160,6 +160,15 @@ describe("POST /v1/webhooks/simulate on a self-hosted instance", () => {
 		else process.env.INSTANCE_MODE = prevMode;
 	});
 
+	test("simulates a contract state trigger whatever plan the account is on", async () => {
+		const res = await post(
+			createApp({}),
+			{ triggers: MAP_SET, recent_blocks: 3 },
+			{ "x-secondlayer-account-plan": "build" },
+		);
+		expect(res.status).toBe(200);
+	});
+
 	test("returns the envelopes the live matcher builds, reading only the range", async () => {
 		const sources = fakeSources();
 		const res = await post(createApp({ sources }), {

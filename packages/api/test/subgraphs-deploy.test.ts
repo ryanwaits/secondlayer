@@ -448,6 +448,7 @@ describe.skipIf(!HAS_DB)("deploy verification level (route)", () => {
 	const VERIFIABLE = "determinism-l2-clean-sg";
 	const ADVISORY = "determinism-l3-date-sg";
 	const REFUSED = "determinism-l2-date-sg";
+	const GATE_PASSES = "plan-gate-print-sg";
 
 	const app = new Hono();
 	app.onError(errorHandler);
@@ -488,7 +489,7 @@ describe.skipIf(!HAS_DB)("deploy verification level (route)", () => {
 
 	afterAll(async () => {
 		const db = getDb();
-		for (const name of [VERIFIABLE, ADVISORY, REFUSED]) {
+		for (const name of [VERIFIABLE, ADVISORY, REFUSED, GATE_PASSES]) {
 			pruneSubgraphHandlerFiles(
 				join(process.env.DATA_DIR ?? "./data", "subgraphs"),
 				name,
@@ -529,6 +530,47 @@ describe.skipIf(!HAS_DB)("deploy verification level (route)", () => {
 			.where("name", "=", REFUSED)
 			.executeTakeFirst();
 		expect(row).toBeUndefined();
+	});
+
+	const PLAN_HEADER = "x-secondlayer-account-plan";
+	const postWithPlan = (b: object, plan: string) =>
+		app.request("/subgraphs", {
+			method: "POST",
+			headers: { "Content-Type": "application/json", [PLAN_HEADER]: plan },
+			body: JSON.stringify(b),
+		});
+
+	test("a contract state source is refused on the production plan before anything is written", async () => {
+		const res = await postWithPlan(
+			body(
+				REFUSED,
+				{ type: "var_set", contractId: "SP123.vault", varName: "paused" },
+				"ctx.insert('rows', { amount: 1n });",
+			),
+			"production",
+		);
+		expect(res.status).toBe(402);
+		expect(await res.json()).toMatchObject({
+			error: "contract_state_plan_required",
+		});
+		const row = await getDb()
+			.selectFrom("subgraphs")
+			.select("id")
+			.where("name", "=", REFUSED)
+			.executeTakeFirst();
+		expect(row).toBeUndefined();
+	});
+
+	test("a print_event source passes the plan gate on the build plan", async () => {
+		const res = await postWithPlan(
+			body(
+				GATE_PASSES,
+				{ type: "print_event", contractId: "SP123.vault", topic: "event" },
+				"ctx.insert('rows', { amount: 1n });",
+			),
+			"build",
+		);
+		expect(res.status).not.toBe(402);
 	});
 
 	test("the same handler on unprovable sources deploys as before, with the finding as advice", async () => {

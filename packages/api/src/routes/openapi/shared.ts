@@ -198,6 +198,8 @@ export const ERROR_401 =
 	"This bind requires the instance token, and it was missing or wrong";
 export const ERROR_404 = "Not found";
 export const ERROR_429 = "Rate limited; retry after `Retry-After` seconds";
+export const CONTRACT_STATE_PLAN_REQUIRED_402 =
+	"Hosted only: the account is not on the Contract state plan (`contract_state_plan_required`; `upgrade_url` names the plan). Reading and simulating contract state stay open on the meters";
 export const BITCOIN_503 =
 	"The Bitcoin (Runes) database is configured but unreachable (`BITCOIN_DATA_UNAVAILABLE`). Retry shortly";
 

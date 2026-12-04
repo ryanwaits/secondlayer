@@ -31,6 +31,7 @@ import {
 	isSharedWebhookStack,
 	isTestnetWebhookStack,
 } from "@secondlayer/shared/mode";
+import { hasStateTrigger } from "@secondlayer/shared/schemas/chain-triggers";
 import {
 	type ChainTrigger,
 	CreateWebhookRequestSchema,
@@ -53,6 +54,7 @@ import {
 } from "@secondlayer/subgraphs/runtime/replay";
 import { Hono } from "hono";
 import { type RawBuilder, type SqlBool, sql } from "kysely";
+import { refuseWithoutContractStatePlan } from "../billing/contract-state-plan.ts";
 import {
 	type RuneEntryLookupDb,
 	getBitcoinDb,
@@ -345,6 +347,10 @@ app.post("/", async (c) => {
 	if (testnet) {
 		const shapeError = testnetShapeError(input);
 		if (shapeError) return c.json(shapeError, 400);
+	}
+	if (hasStateTrigger(input.triggers)) {
+		const refusal = refuseWithoutContractStatePlan(c);
+		if (refusal) return refusal;
 	}
 	const accountCap =
 		isSharedWebhookStack() && !testnet
@@ -642,6 +648,11 @@ app.post("/:id/pause", async (c) => {
 app.post("/:id/resume", async (c) => {
 	const accountId = getTenantScopedAccountId(c);
 	if (accountId === null) return c.json({ error: "Unauthorized" }, 401);
+	const stored = await getWebhook(getDb(), accountId, c.req.param("id"));
+	if (stored && hasStateTrigger(stored.triggers as ChainTrigger[])) {
+		const refusal = refuseWithoutContractStatePlan(c);
+		if (refusal) return refusal;
+	}
 	const sub = await toggleWebhookStatus(
 		getDb(),
 		accountId,

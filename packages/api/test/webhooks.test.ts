@@ -109,6 +109,83 @@ describe.skipIf(SKIP)("Webhooks API validation", () => {
 		expect(body.code).toBeUndefined();
 	});
 
+	const PLAN_HEADER = "x-secondlayer-account-plan";
+
+	function createWithPlan(
+		name: string,
+		type: string,
+		plan: string | undefined,
+	) {
+		return app.request("/webhooks", {
+			method: "POST",
+			headers: plan ? { [PLAN_HEADER]: plan } : {},
+			body: JSON.stringify({
+				name,
+				triggers: [{ type }],
+				url: "https://example.com/webhook",
+			}),
+		});
+	}
+
+	test("create refuses a contract state trigger on the build plan", async () => {
+		const res = await createWithPlan("state-build", "map_set", "build");
+		expect(res.status).toBe(402);
+		expect(await res.json()).toMatchObject({
+			error: "contract_state_plan_required",
+			upgrade_url: "https://www.secondlayer.tools/pricing#plans",
+		});
+	});
+
+	test("create refuses a contract state trigger on the production plan", async () => {
+		const res = await createWithPlan("state-prod", "var_set", "production");
+		expect(res.status).toBe(402);
+	});
+
+	test("create accepts a print_event trigger on the build plan", async () => {
+		const res = await createWithPlan("print-build", "print_event", "build");
+		expect(res.status).toBe(201);
+	});
+
+	test("create accepts a contract state trigger on the Contract state plan", async () => {
+		const res = await createWithPlan("state-paid", "map_set", "contract_state");
+		expect(res.status).toBe(201);
+	});
+
+	test("create accepts a contract state trigger with no plan header", async () => {
+		const res = await createWithPlan("state-selfhost", "map_set", undefined);
+		expect(res.status).toBe(201);
+	});
+
+	test("resume refuses a paused contract state webhook on the build plan", async () => {
+		const created = await createWithPlan(
+			"state-resume",
+			"map_insert",
+			undefined,
+		);
+		const { webhook } = (await created.json()) as { webhook: { id: string } };
+		await app.request(`/webhooks/${webhook.id}/pause`, { method: "POST" });
+		const refused = await app.request(`/webhooks/${webhook.id}/resume`, {
+			method: "POST",
+			headers: { [PLAN_HEADER]: "build" },
+		});
+		expect(refused.status).toBe(402);
+		const allowed = await app.request(`/webhooks/${webhook.id}/resume`, {
+			method: "POST",
+			headers: { [PLAN_HEADER]: "contract_state" },
+		});
+		expect(allowed.status).toBe(200);
+	});
+
+	test("resume of a webhook without state triggers ignores the plan", async () => {
+		const id = await createTestWebhook("resume-plain");
+		await app.request(`/webhooks/${id}/pause`, { method: "POST" });
+		const res = await app.request(`/webhooks/${id}/resume`, {
+			method: "POST",
+			headers: { [PLAN_HEADER]: "build" },
+		});
+		expect(res.status).toBe(200);
+	});
+
 	test("update answers SUBGRAPH_WEBHOOKS_REMOVED for a body carrying filter", async () => {
 		const created = await app.request("/webhooks", {
 			method: "POST",

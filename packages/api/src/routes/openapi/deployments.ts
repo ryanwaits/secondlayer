@@ -9,6 +9,7 @@ import {
 } from "@secondlayer/shared/schemas/subgraphs";
 import { MAX_LIMIT } from "../subgraph-query-helpers.ts";
 import {
+	CONTRACT_STATE_PLAN_REQUIRED_402,
 	WRITE_SECURITY,
 	apiReadResponses,
 	jsonBody,
@@ -275,6 +276,7 @@ export const deploymentsPaths = {
 				"400": jsonError(
 					"The body failed validation (here `error` is an object of field errors, not a string), the bundle could not be read (`HANDLER_IMPORT_FAILED`), the definition is invalid, or `startBlock` is past the chain tip (`START_BLOCK_PAST_TIP`)",
 				),
+				"402": jsonError(CONTRACT_STATE_PLAN_REQUIRED_402),
 				"409": OPERATION_IN_PROGRESS,
 				"422": jsonError(
 					"The definition deploys but would index wrong: a declared print field is never seen on-chain (`PRINT_FIELD_MISMATCH`), handlers write 0 rows against observed prints (`EMPTY_MAPPING`), a tip-first deploy has delta handlers (`TIP_FIRST_NON_REPLAYABLE_HANDLER`) or a breaking schema change (`TIP_FIRST_BREAKING_CHANGE`), or a subgraph with provable sources has a nondeterministic handler (`NONDETERMINISTIC_HANDLER`, with `verification.reasons` naming each use)",

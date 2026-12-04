@@ -18235,6 +18235,16 @@
 							}
 						}
 					},
+					"402": {
+						"description": "Hosted only: the account is not on the Contract state plan (`contract_state_plan_required`; `upgrade_url` names the plan). Reading and simulating contract state stay open on the meters",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
 					"409": {
 						"description": "A reindex or backfill is already queued or running for this subgraph (`OPERATION_IN_PROGRESS`). Wait for it, or stop it first.",
 						"content": {
@@ -19802,6 +19812,16 @@
 							}
 						}
 					},
+					"402": {
+						"description": "Hosted only: the account is not on the Contract state plan (`contract_state_plan_required`; `upgrade_url` names the plan). Reading and simulating contract state stay open on the meters",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
 					"409": {
 						"description": "A webhook with that name already exists",
 						"content": {
@@ -20301,6 +20321,16 @@
 					},
 					"401": {
 						"description": "This bind requires the instance token, and it was missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"402": {
+						"description": "Hosted only: the account is not on the Contract state plan (`contract_state_plan_required`; `upgrade_url` names the plan). Reading and simulating contract state stay open on the meters",
 						"content": {
 							"application/json": {
 								"schema": {
