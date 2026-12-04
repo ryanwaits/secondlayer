@@ -1,5 +1,11 @@
 # @secondlayer/shared
 
+## 23.2.0
+
+### Minor Changes
+
+- e8f7a4d: `sentinel_link_requests` table and its types.
+
 ## 23.1.0
 
 ### Minor Changes
