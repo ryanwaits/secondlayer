@@ -15,6 +15,11 @@ import { ImageResponse } from "next/og";
 import { STACKS_SYMBOL_PATH } from "../src/app/robinhood/stacks-symbol";
 import { type Chain, MARKS } from "../src/components/site/chain-marks";
 import { parseAnnotations } from "../src/lib/code/annotations";
+import {
+	CONTRACT_STATE_PLAN_USD_PER_MONTH,
+	FREE_ROWS_SHORT,
+	PRODUCTION_PLAN_USD_PER_MONTH,
+} from "../src/lib/prices";
 import { POSTS, getPublishedPosts, longDate } from "../src/lib/writing";
 
 const FONT_DIR = join(process.cwd(), "src/assets/og-fonts");
@@ -343,81 +348,57 @@ function ArtIndex() {
 }
 
 function ArtPricing() {
-	const lines: [string, string, string | null][] = [
-		["Rows delivered", "6,000,000", "$25.00"],
-		["Block headers", "43,800", null],
-		["Hosted stack", "0.5 GB × 730 h", "$10.32"],
-		["Webhook events", "800,000", "$8.00"],
-		["Webhook retries", "3,214", null],
-		["verify · proofs", "31 checks", null],
+	const plans: [string, string, string, string][] = [
+		["Build", "$0", "to start", `${FREE_ROWS_SHORT} rows free each month`],
+		[
+			"Production",
+			`$${PRODUCTION_PLAN_USD_PER_MONTH}`,
+			"/ month",
+			"Higher limits, priority support",
+		],
+		[
+			"Contract state",
+			`$${CONTRACT_STATE_PLAN_USD_PER_MONTH}`,
+			"/ month",
+			"What changed in any contract, from block 1",
+		],
 	];
 	return (
 		<Box style={{ width: 440 }}>
-			<div
-				style={{
-					display: "flex",
-					justifyContent: "space-between",
-					padding: "16px 22px",
-					borderBottom: `1px solid ${LINE}`,
-				}}
-			>
-				<T size={18} weight={500}>
-					Statement · October
-				</T>
-				<T size={14} color={SUB}>
-					example month
-				</T>
-			</div>
-			{lines.map(([label, qty, amt]) => (
+			{plans.map(([name, amount, per, line], i) => (
 				<div
-					key={label}
+					key={name}
 					style={{
 						display: "flex",
-						alignItems: "center",
-						height: 50,
-						padding: "0 22px",
-						borderBottom: `1px solid ${LINE}`,
+						flexDirection: "column",
+						padding: "20px 22px",
+						borderBottom: i < plans.length - 1 ? `1px solid ${LINE}` : "none",
 					}}
 				>
-					<T size={16} style={{ width: 168 }}>
-						{label}
-					</T>
-					<T size={14} color={SUB} style={{ flex: 1 }}>
-						{qty}
-					</T>
-					{amt ? (
-						<T size={17}>{amt}</T>
-					) : (
-						<div
-							style={{
-								display: "flex",
-								padding: "2px 10px",
-								borderRadius: 5,
-								background: SOFT,
-							}}
-						>
-							<T size={15} weight={500} color={OK}>
-								free
+					<div
+						style={{
+							display: "flex",
+							justifyContent: "space-between",
+							alignItems: "baseline",
+						}}
+					>
+						<T size={20} weight={500}>
+							{name}
+						</T>
+						<div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+							<T size={28} weight={500}>
+								{amount}
+							</T>
+							<T size={14} color={SUB}>
+								{per}
 							</T>
 						</div>
-					)}
+					</div>
+					<T size={15} color={SUB} style={{ marginTop: 6 }}>
+						{line}
+					</T>
 				</div>
 			))}
-			<div
-				style={{
-					display: "flex",
-					justifyContent: "space-between",
-					alignItems: "center",
-					padding: "16px 22px",
-				}}
-			>
-				<T size={18} color={SUB}>
-					Total
-				</T>
-				<T size={28} weight={500}>
-					$43.32
-				</T>
-			</div>
 		</Box>
 	);
 }
@@ -1013,9 +994,9 @@ const CARDS: CardSpec[] = [
 	{
 		file: "pricing.png",
 		eyebrow: "PRICING",
-		line1: "Pay for rows delivered.",
-		line2: "Checking is free.",
-		size: 56,
+		line1: "Free to build.",
+		line2: "One plan for contract state.",
+		size: 48,
 		path: `${SITE}/pricing`,
 		artifact: <ArtPricing />,
 	},
