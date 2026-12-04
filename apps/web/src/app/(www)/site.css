@@ -3198,8 +3198,11 @@ html:has(.site.home) {
 	.site.pricing .cmp td {
 		padding: 8px 6px;
 	}
+	.site.pricing .cmp thead th {
+		font-size: 13px;
+	}
 	.site.pricing .cmp thead th:first-child {
-		width: 40%;
+		width: 34%;
 	}
 	.site.pricing .cmp thead th:not(:first-child),
 	.site.pricing .cmp td {

@@ -31,8 +31,6 @@ function Mark({ chain, beat }: { chain: "stacks" | "bitcoin"; beat: number }) {
 	);
 }
 
-type Row = [label: string, value: string];
-
 function label(state: ChainState, tip: ChainTip): string {
 	const heights = `Stacks block ${fmt(tip.height ?? 0)}${tip.bitcoin !== null ? `, Bitcoin block ${fmt(tip.bitcoin)}` : ""}`;
 	if (state.kind === "stalled")
