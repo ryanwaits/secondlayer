@@ -6,6 +6,7 @@ import {
 	type AccountTier,
 } from "@secondlayer/shared/db";
 import {
+	effectiveAccountPlan,
 	effectiveAccountTier,
 	hasContractStatePlan,
 	planForPriceLookupKey,
@@ -55,9 +56,32 @@ describe("effectiveAccountTier", () => {
 
 describe("hasContractStatePlan", () => {
 	test("only the contract state plan has it", () => {
-		expect(hasContractStatePlan({ plan: "contract_state" })).toBe(true);
-		expect(hasContractStatePlan({ plan: "production" })).toBe(false);
-		expect(hasContractStatePlan({ plan: "build" })).toBe(false);
+		expect(
+			hasContractStatePlan({ plan: "contract_state", internal: false }),
+		).toBe(true);
+		expect(hasContractStatePlan({ plan: "production", internal: false })).toBe(
+			false,
+		);
+		expect(hasContractStatePlan({ plan: "build", internal: false })).toBe(
+			false,
+		);
+	});
+
+	test("internal accounts have it on any plan", () => {
+		for (const plan of ["build", "production", "contract_state"] as const) {
+			expect(hasContractStatePlan({ plan, internal: true })).toBe(true);
+		}
+	});
+});
+
+describe("effectiveAccountPlan", () => {
+	test("internal accounts act as contract state, others keep their plan", () => {
+		expect(effectiveAccountPlan({ plan: "build", internal: true })).toBe(
+			"contract_state",
+		);
+		for (const plan of ["build", "production", "contract_state"] as const) {
+			expect(effectiveAccountPlan({ plan, internal: false })).toBe(plan);
+		}
 	});
 });
 

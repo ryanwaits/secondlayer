@@ -71,7 +71,7 @@ async function accountHasContractStatePlan(
 	if (!accountId) return false;
 	const row = await getDb()
 		.selectFrom("accounts")
-		.select("plan")
+		.select(["plan", "internal"])
 		.where("id", "=", accountId)
 		.executeTakeFirst();
 	return row ? hasContractStatePlan(row) : false;

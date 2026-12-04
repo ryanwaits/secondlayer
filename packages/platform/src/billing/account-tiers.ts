@@ -74,8 +74,18 @@ export function effectiveAccountTier(row: {
 	return "standard";
 }
 
-export function hasContractStatePlan(row: { plan: AccountPlan }): boolean {
-	return row.plan === "contract_state";
+export function effectiveAccountPlan(row: {
+	plan: AccountPlan;
+	internal: boolean;
+}): AccountPlan {
+	return row.internal ? "contract_state" : row.plan;
+}
+
+export function hasContractStatePlan(row: {
+	plan: AccountPlan;
+	internal: boolean;
+}): boolean {
+	return effectiveAccountPlan(row) === "contract_state";
 }
 
 export function planForPriceLookupKey(

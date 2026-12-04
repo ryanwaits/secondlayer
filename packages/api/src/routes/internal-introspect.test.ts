@@ -147,6 +147,7 @@ async function seedKey(opts: {
 	spentUsdMicros?: bigint;
 	accountTier?: "standard" | "production" | "production_xl";
 	plan?: "build" | "production" | "contract_state";
+	internal?: boolean;
 }) {
 	const account = await db
 		.insertInto("accounts")
@@ -154,6 +155,7 @@ async function seedKey(opts: {
 			email: `introspect-${crypto.randomUUID()}@test.local`,
 			account_tier: opts.accountTier ?? "standard",
 			plan: opts.plan ?? "build",
+			internal: opts.internal ?? false,
 		})
 		.returning("id")
 		.executeTakeFirstOrThrow();
@@ -268,6 +270,13 @@ describe.skipIf(!HAS_DB)("POST /internal/keys/introspect", () => {
 				(await introspect((await seedKey({ plan })).raw)).body,
 			).toMatchObject({ plan });
 		}
+	});
+
+	test("an internal account forwards the contract state plan and production tier", async () => {
+		expect(
+			(await introspect((await seedKey({ plan: "build", internal: true })).raw))
+				.body,
+		).toMatchObject({ plan: "contract_state", account_tier: "production" });
 	});
 
 	test("the database refuses an unknown account tier", async () => {

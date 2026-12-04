@@ -12,7 +12,10 @@
  * never say a credential is good when `/api/*` would refuse it.
  */
 
-import { effectiveAccountTier } from "@secondlayer/platform/billing/account-tiers";
+import {
+	effectiveAccountPlan,
+	effectiveAccountTier,
+} from "@secondlayer/platform/billing/account-tiers";
 import { getCreditsStatus } from "@secondlayer/platform/db/queries/account-credits";
 import {
 	OAUTH_ACCESS_PREFIX,
@@ -123,13 +126,14 @@ app.post("/", async (c) => {
 	// stack, same as the ghost write-guard in requireAuth().
 	const owner = await db
 		.selectFrom("accounts")
-		.select(["ghost", "account_tier", "plan"])
+		.select(["ghost", "account_tier", "plan", "internal"])
 		.where("id", "=", accountId)
 		.executeTakeFirst();
 	if (owner?.ghost) {
 		return c.json({ error: "invalid_key" }, 401);
 	}
 
+	const plan = owner ? effectiveAccountPlan(owner) : "build";
 	const status = await getCreditsStatus(db, accountId);
 	const keyCapped =
 		apiKeyId !== null &&
@@ -150,8 +154,10 @@ app.post("/", async (c) => {
 				: null,
 		scopes,
 		read_only: readOnly,
-		account_tier: owner ? effectiveAccountTier(owner) : "standard",
-		plan: owner?.plan ?? "build",
+		account_tier: owner
+			? effectiveAccountTier({ account_tier: owner.account_tier, plan })
+			: "standard",
+		plan,
 	});
 });
 
