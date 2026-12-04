@@ -149,17 +149,54 @@ export interface RunSubgraphTestInput {
 	trace?: boolean;
 }
 
+function stringField(
+	r: Record<string, unknown>,
+	from: string,
+	to: keyof TxMeta,
+): Partial<TxMeta> {
+	return typeof r[from] === "string" ? { [to]: r[from] } : {};
+}
+
+function isEventRow(row: IndexTestRow): row is IndexEventRow {
+	return typeof (row as IndexEventRow).event_type === "string";
+}
+
+class MissingTxContextError extends Error {
+	constructor(txId: string) {
+		super(
+			`Index row for tx ${txId || "(unknown)"} has no tx_sender, so ctx.tx can't be filled from the chain. Fetch events with txContext: true, or delete the cassette and run again with --from or --recent.`,
+		);
+		this.name = "MissingTxContextError";
+	}
+}
+
 function txFromRow(row: IndexTestRow): Partial<TxMeta> {
 	const r = row as Record<string, unknown>;
+	if (!isEventRow(row)) {
+		return {
+			...stringField(r, "tx_id", "txId"),
+			...stringField(r, "sender", "sender"),
+			...stringField(r, "status", "status"),
+			...stringField(r, "contract_id", "contractId"),
+			...stringField(r, "function_name", "functionName"),
+		};
+	}
 	return {
-		...(typeof r.tx_id === "string" ? { txId: r.tx_id } : {}),
-		...(typeof r.sender === "string" ? { sender: r.sender } : {}),
-		...(typeof r.status === "string" ? { status: r.status } : {}),
-		...(typeof r.contract_id === "string" ? { contractId: r.contract_id } : {}),
-		...(typeof r.function_name === "string"
-			? { functionName: r.function_name }
-			: {}),
+		...stringField(r, "tx_id", "txId"),
+		...stringField(r, "tx_sender", "sender"),
+		...stringField(r, "tx_type", "type"),
+		...stringField(r, "tx_status", "status"),
+		...stringField(r, "tx_contract_id", "contractId"),
+		...stringField(r, "tx_function_name", "functionName"),
 	};
+}
+
+function txFromChainRow(row: IndexTestRow): Partial<TxMeta> {
+	const tx = txFromRow(row);
+	if (isEventRow(row) && tx.sender === undefined) {
+		throw new MissingTxContextError(tx.txId ?? "");
+	}
+	return tx;
 }
 
 function indexPrintWhereAllows(
@@ -408,10 +445,11 @@ export async function runSubgraphTest(
 				};
 			}
 			matched++;
+			const tx = txFromChainRow(row);
 			const checkpoint = ctx.opsCheckpoint();
 			try {
 				ctx.setBlock(blockMetaFromRow(row));
-				ctx.setTx(txFromRow(row));
+				ctx.setTx(tx);
 				const event = buildEvent(
 					filter as Parameters<typeof buildEvent>[0],
 					payload as Record<string, unknown>,

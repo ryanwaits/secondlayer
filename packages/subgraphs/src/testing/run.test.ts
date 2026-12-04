@@ -14,9 +14,75 @@ function printRow(height: number) {
 		contract_id: "SP1.token",
 		block_height: height,
 		tx_id: `0x${height}`,
+		tx_sender: "SP_SIGNER",
+		tx_type: "contract_call",
+		tx_status: "success",
 		payload: { topic: "print", value: { note: "hi" } },
 	};
 }
+
+describe("runSubgraphTest tx context", () => {
+	test("ctx.tx comes from the row's submitting transaction", async () => {
+		const seen: unknown[] = [];
+		const result = await runSubgraphTest({
+			schema,
+			sources: { prints: printSource },
+			handlers: {
+				prints: (_e: unknown, ctx: { tx: unknown }) => {
+					seen.push(ctx.tx);
+				},
+			},
+			events: { prints: [printRow(10)] },
+		});
+		expect(result.matched).toBe(1);
+		expect(seen[0]).toMatchObject({
+			txId: "0x10",
+			sender: "SP_SIGNER",
+			type: "contract_call",
+			status: "success",
+		});
+	});
+
+	test("a transfer's asset sender never becomes ctx.tx.sender", async () => {
+		const seen: Array<{ sender: string }> = [];
+		await runSubgraphTest({
+			schema,
+			sources: { moves: { type: "ft_transfer" } },
+			handlers: {
+				moves: (_e: unknown, ctx: { tx: { sender: string } }) => {
+					seen.push(ctx.tx);
+				},
+			},
+			events: {
+				moves: [
+					{
+						event_type: "ft_transfer",
+						tx_id: "0x1",
+						block_height: 1,
+						sender: "SP_ASSET_FROM",
+						recipient: "SP_ASSET_TO",
+						amount: "5",
+						asset_identifier: "SP1.t::t",
+						tx_sender: "SP_SIGNER",
+					},
+				],
+			},
+		});
+		expect(seen[0]?.sender).toBe("SP_SIGNER");
+	});
+
+	test("an event row without tx context fails the run instead of guessing", async () => {
+		const { tx_sender: _drop, ...bare } = printRow(10);
+		await expect(
+			runSubgraphTest({
+				schema,
+				sources: { prints: printSource },
+				handlers: { prints: () => {} },
+				events: { prints: [bare] },
+			}),
+		).rejects.toThrow("has no tx_sender");
+	});
+});
 
 describe("runSubgraphTest handler errors", () => {
 	test("a throwing handler returns HANDLER_ERROR with the message", async () => {
