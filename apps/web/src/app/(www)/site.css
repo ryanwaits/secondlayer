@@ -180,12 +180,6 @@
 	.site .btn-pri:hover {
 		background: color-mix(in srgb, var(--pri) 86%, var(--paper));
 	}
-	.site .btn-sec:hover {
-		border-color: var(--ink);
-	}
-	.site .btn-ghost:hover {
-		border-color: var(--sub);
-	}
 }
 .site .btn:disabled {
 	opacity: 0.5;
@@ -853,9 +847,6 @@ html:has(.site.home) {
 	transform: none;
 }
 @media (hover: hover) and (pointer: fine) {
-	.site.home .btn-agent:hover {
-		border-color: var(--ink);
-	}
 }
 .site.home .btn-agent .ic {
 	display: inline-grid;
@@ -2898,7 +2889,7 @@ html:has(.site.home) {
 	color: var(--ink);
 }
 .site .pick[aria-pressed="true"] {
-	border-color: var(--ink);
+	border-color: var(--pri);
 	background: var(--ink);
 	color: var(--paper);
 }
@@ -3724,11 +3715,6 @@ html:has(.site.home) {
 .site.contact textarea {
 	resize: vertical;
 	min-height: 120px;
-}
-.site.contact input[type="text"]:hover,
-.site.contact input[type="email"]:hover,
-.site.contact textarea:hover {
-	border-color: var(--sub);
 }
 .site.contact input[type="text"]:focus-visible,
 .site.contact input[type="email"]:focus-visible,

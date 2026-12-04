@@ -975,7 +975,7 @@ a mark {
 }
 
 .login-input:focus {
-	border-color: var(--text-muted);
+	border-color: var(--pri);
 }
 
 .login-input::placeholder {
@@ -1445,9 +1445,6 @@ a.acct-menu-row:hover {
 	.acct-btn.solid:hover {
 		opacity: 0.88;
 	}
-	.acct-btn.line:hover {
-		border-color: var(--ink);
-	}
 	.acct-btn.danger:hover {
 		background: color-mix(in srgb, var(--alarm) 8%, transparent);
 	}
@@ -1557,7 +1554,7 @@ a.acct-menu-row:hover {
 }
 .acct-input:focus {
 	outline: none;
-	border-color: var(--text-main);
+	border-color: var(--pri);
 }
 .acct-checkout {
 	display: flex;
@@ -1704,9 +1701,6 @@ html[data-acct-card] .www > :not(.marketing-nav) {
 	color: var(--ink);
 	cursor: pointer;
 	transition: border-color 150ms ease-out;
-}
-.acct-card-icon:hover {
-	border-color: var(--ink);
 }
 .acct-card-icon:disabled {
 	opacity: 0.35;
@@ -3214,10 +3208,6 @@ body:has(.marketing-nav) .auth-bar {
 	cursor: pointer;
 	min-height: 32px;
 	transition: border-color var(--duration-snappy) var(--ease-snappy);
-}
-
-.fig-btn:hover {
-	border-color: var(--sub);
 }
 
 .fig-btn:focus-visible {
@@ -5735,9 +5725,6 @@ a.acct-strip-link:hover .acct-strip-k {
 	cursor: pointer;
 	transition: border-color var(--duration-snappy) var(--ease-snappy);
 }
-.amount-box:hover {
-	border-color: var(--sub);
-}
 .amount-box:has(input:checked) {
 	border-color: var(--pri);
 	background: var(--pri-tint);
@@ -7613,9 +7600,6 @@ button.dash-row {
 	cursor: pointer;
 	transition: border-color 0.12s;
 }
-.wd-btn:hover {
-	border-color: var(--ink);
-}
 .wd-btn:disabled {
 	opacity: 0.5;
 	cursor: default;
@@ -8364,9 +8348,6 @@ button.dash-row {
 	font: 400 12px / 1 var(--font-sans-stack);
 	cursor: pointer;
 }
-.use-copy:hover:not(:disabled) {
-	border-color: var(--ink);
-}
 .use-copy:disabled {
 	color: var(--faint);
 	cursor: default;
@@ -8701,9 +8682,6 @@ button.dash-row {
 	color: var(--faint);
 	cursor: text;
 	flex: none;
-}
-.bl-field:hover {
-	border-color: var(--sub);
 }
 .bl-field:has(input:focus),
 .bl-field:has(select:focus) {

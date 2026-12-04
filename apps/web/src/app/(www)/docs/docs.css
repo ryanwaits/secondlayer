@@ -59,13 +59,10 @@ html:has(.docs-search input:focus) {
 	background: var(--paper);
 	color: var(--faint);
 }
-.docs-search-field:hover {
-	border-color: var(--sub);
-}
 .docs-search-field:focus-within,
 .docs-search[data-open] .docs-search-field {
 	background: var(--paper);
-	border-color: var(--sub);
+	border-color: var(--pri);
 }
 .docs-search[data-open] .docs-search-field {
 	border-radius: 8px 8px 0 0;
@@ -2499,9 +2496,6 @@ html[data-acct-card] .docs-content {
 	text-decoration: none;
 	transition: border-color 0.15s;
 }
-.docs-article a.card:hover {
-	border-color: var(--faint);
-}
 .card b {
 	display: block;
 	margin-bottom: 4px;
@@ -2606,9 +2600,6 @@ html[data-acct-card] .docs-content {
 	position: absolute;
 	opacity: 0;
 	pointer-events: none;
-}
-.qs-tile:hover {
-	border-color: var(--faint);
 }
 .qs-tile:has(.qs-radio:checked) {
 	border-color: var(--pri);

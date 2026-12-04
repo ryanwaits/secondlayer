@@ -500,7 +500,7 @@
 	color: var(--pri);
 }
 .picker button[aria-pressed="true"] {
-	border-color: var(--ink);
+	border-color: var(--pri);
 	color: var(--ink);
 }
 .picker button:focus-visible,
