@@ -35,9 +35,9 @@ describe("llms.txt When to use", () => {
 	});
 
 	test("every MCP tool it names exists", () => {
-		const cited = [...section.matchAll(/MCP ([a-z_]+(?:, [a-z_]+)*)/g)].flatMap(
-			(m) => (m[1] ?? "").split(", "),
-		);
+		const cited = [
+			...section.matchAll(/MCP ([a-z]+_[a-z_]+(?:, [a-z]+_[a-z_]+)*)/g),
+		].flatMap((m) => (m[1] ?? "").split(", "));
 		expect(cited.length).toBeGreaterThan(5);
 		for (const name of cited) expect(toolNames.has(name), name).toBe(true);
 	});
