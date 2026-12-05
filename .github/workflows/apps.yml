@@ -19,6 +19,8 @@ jobs:
           bun-version: "1.4.3"
       - run: bun install --frozen-lockfile
       - run: bun run build
+      - run: bun scripts/ci/check-repo-rules.ts
+      - run: bun scripts/ci/comments.ts
       - run: bun run --filter @secondlayer/web test
       - run: bun run --filter @secondlayer/stacks-docs test
       - run: bun run --filter './apps/*' typecheck

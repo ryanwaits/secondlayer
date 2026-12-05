@@ -62,6 +62,10 @@ jobs:
       - run: bun run typecheck
       - name: Biome check
         run: bunx biome check
+      - name: Repo rules check
+        run: bun scripts/ci/check-repo-rules.ts
+      - name: Comment ratchet check
+        run: bun scripts/ci/comments.ts
       # The docs site renders these files rather than restating the API, the
       # packages and the MCP tools by hand. Regenerating must be a no-op, or
       # /docs/api-reference, the package reference pages and /docs/mcp are
@@ -115,7 +119,7 @@ jobs:
       - name: Raw status writes (no new sites outside casTransition)
         run: bun scripts/ci/status-writes.ts
       - name: Scripts tests
-        run: bun test docker/scripts/witness-check-alert.test.ts docker/workload-host/workload-self-upgrade.test.ts scripts/ci/indexnow.test.ts scripts/ci/remote-deploy-systemd.test.ts scripts/ci/remote-rollback-systemd.test.ts scripts/ci/test-packages.test.ts scripts/ops
+        run: bun test docker/scripts/witness-check-alert.test.ts docker/workload-host/workload-self-upgrade.test.ts scripts/ci/check-repo-rules.test.ts scripts/ci/indexnow.test.ts scripts/ci/remote-deploy-systemd.test.ts scripts/ci/remote-rollback-systemd.test.ts scripts/ci/test-packages.test.ts scripts/ops
 
   build-images:
     needs: [typecheck, test]

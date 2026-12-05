@@ -21,6 +21,9 @@ changed=$(git diff --name-only '@{push}...HEAD' 2>/dev/null || git diff --name-o
 CI=true bun run build >"$log" 2>&1 || fail "build failed." "$log"
 bun run typecheck >"$log" 2>&1 || fail "typecheck failed." "$log"
 bunx biome check . >"$log" 2>&1 || fail "biome check failed." "$log"
+bun scripts/ci/check-repo-rules.ts >"$log" 2>&1 || fail "repo rules check failed." "$log"
+bun scripts/ci/comments.ts >"$log" 2>&1 || fail "comments check failed." "$log"
+bun scripts/ci/status-writes.ts >"$log" 2>&1 || fail "status writes check failed." "$log"
 
 if echo "$changed" | grep -Eq '^packages/(api|sdk|subgraphs|verify|stacks|mcp)/'; then
   pids=""

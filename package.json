@@ -32,6 +32,8 @@
 		"changeset": "changeset",
 		"version": "bun run scripts/ci/rotate-verify-checkpoint.ts && changeset version && biome check --write --no-errors-on-unmatched packages/*/package.json apps/*/package.json && bun run --filter @secondlayer/api openapi && bun run --filter @secondlayer/sdk openpkg && bun run --filter @secondlayer/subgraphs openpkg && bun run --filter @secondlayer/verify openpkg && bun run --filter @secondlayer/stacks openpkg && bun run --filter @secondlayer/mcp tools && bun run scripts/ci/check-changelogs.ts && bun run scripts/ci/check-site-changelog.ts",
 		"check:changelogs": "bun run scripts/ci/check-changelogs.ts",
+		"check:rules": "bun run scripts/ci/check-repo-rules.ts",
+		"check:comments": "bun run scripts/ci/comments.ts",
 		"release": "bun run build && changeset publish"
 	},
 	"devDependencies": {

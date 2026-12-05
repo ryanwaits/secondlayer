@@ -1,24 +1,24 @@
 /**
  * Comment ratchet. Product code (`packages/<name>/src`, `apps/web/src`, tests
  * excluded) carries no comments: names, types and tests say what code does.
- * Fails when a file has more comment lines than `baseline.json`
- * records. The baseline only shrinks; run the /delete-comment skill to cut it.
+ * Fails when a file has more comment lines than `comments.baseline.json`
+ * records. The baseline only shrinks.
  *
  * Exempt: tool directives (biome-ignore, @ts-*, pragmas), license headers,
  * and, in published packages, JSDoc on exported symbols, type members and every
  * type declaration, exported or not (openpkg specs + IDE hovers read it, including
  * non-exported types a public signature names; that is customer documentation).
  *
- *   bun .agents/skills/delete-comment/comments.ts                  check
- *   bun .agents/skills/delete-comment/comments.ts --write          rewrite the baseline
- *   bun .agents/skills/delete-comment/comments.ts --list <path>    print every counted comment under path
- *   bun .agents/skills/delete-comment/comments.ts --count <path>   comment lines under path
+ *   bun scripts/ci/comments.ts                  check (CI)
+ *   bun scripts/ci/comments.ts --write          rewrite the baseline
+ *   bun scripts/ci/comments.ts --list <path>    print every counted comment under path
+ *   bun scripts/ci/comments.ts --count <path>   comment lines under path
  */
 import { Glob } from "bun";
 import ts from "typescript";
 
-const ROOT = new URL("../../../", import.meta.url).pathname;
-const BASELINE = `${ROOT}.agents/skills/delete-comment/baseline.json`;
+const ROOT = new URL("../../", import.meta.url).pathname;
+const BASELINE = `${ROOT}scripts/ci/comments.baseline.json`;
 const SCOPE = ["packages/*/src/**/*.{ts,tsx}", "apps/web/src/**/*.{ts,tsx}"];
 const SKIP =
 	/(^|\/)(node_modules|dist|generated|test|tests|__tests__)\/|\.(test|spec|type-test)\.tsx?$|test-preload\.tsx?$|\.d\.ts$/;
