@@ -1,6 +1,6 @@
 ---
 name: Secondlayer
-description: Ground truth for apps on Stacks. Geist + Geist Mono, "Primaries" color roles (blue acts, yellow marks, red fails), neutrals everywhere else, code figures as the product stage.
+description: Give your agent all of Stacks. Geist + Geist Mono, "Primaries" color roles (blue acts, yellow marks, red fails), neutrals everywhere else, code figures as the product stage.
 register: brand
 colors:
   light:
@@ -153,7 +153,7 @@ FILLS use `--hi`. New work reads the role tokens, never literals.
 
 ## 1. Overview
 
-**Creative North Star: "Ground truth for apps on Stacks."**
+**Creative North Star: "Give your agent all of Stacks."**
 
 One brand, one system. A near-silent page in ink on paper, one family of type, three
 color roles that each mean exactly one thing, and the product itself, shown as code
@@ -162,7 +162,8 @@ figures, as the only imagery. The page whispers; the code demonstrates. Nothing 
 **Key characteristics:**
 - Geist for everything proportional, Geist Mono for data and code. Weights 400 and
   500 only. Hierarchy is size, one weight step, and tracking.
-- Radii are 4 / 8 / 999px. Nothing else.
+- Radii are 4 / 8 / 999px. Nothing else, except the home panel (16px): the one surface that
+  holds every section below the home hero, inset from the viewport edges.
 - No gradients, bevels, glows, or dot-grids. Flat SVG assets and code figures are the only
   imagery.
 - Motion is scroll-position opacity, the home hero's drift and card-figure hover motion.
@@ -366,7 +367,9 @@ about, the way the logo's top layer is blue (see Product glyphs). sBTC in a figu
 `--sbtc`, its own orange; no other chain color enters a figure.
 **Yellow marks.** Yellow never signals status. It marks new, finalized, signed.
 **Headlines do not invert.** A headline names its chain with an inline chain chip (mark, then
-name) and puts qualifiers in a blue footnote mark whose note opens on hover, tap or focus.
+name) and puts qualifiers in a blue footnote mark. On the home hero its notes are three
+separate cards around the headline, one per chain chip, each readable alone; they open on
+headline hover (150ms intent delay), a tap on the mark (pinned) or keyboard focus.
 No highlighted beat, never yellow. Pages still on `<Highlight>` / `.hl` move off it when next touched.
 **Red fails.** Red appears only for failures and reorgs.
 Dashboard: attention/failing color the row's chart; values get the `.hl` / inverted mark; rows stay plain. Healthy shows nothing.
@@ -458,7 +461,10 @@ One mechanism owns the page: **scroll-position opacity**.
 - Header transitions at 200ms. Hovers are color/border/opacity at 150–200ms ease-out.
 - The docs Trail bar appears and disappears instantly; its hover is the 150ms color shift.
 - The chain status pill: its heights roll with NumberFlow and each chain mark rings once per new block (0.9s); reduced motion drops both.
-- The home hero's ground drifts at a constant rate under an opacity mask.
+- The home hero's ground drifts at a constant rate, full width, under a mask that fades all
+  four edges.
+- The home headline notes enter in sequence (0 / 60 / 130ms), 200ms ease-out from
+  `scale(.96)` toward the headline; they leave together in 120ms. Reduced motion: opacity only.
 - Card figures move on hover (fine pointers only): a row rolls in, bars cascade, a dot
   flows along a wire, checks pop row by row, a meter grows. Transform and opacity only;
   the card itself never shifts, lifts or changes border.
@@ -466,7 +472,7 @@ One mechanism owns the page: **scroll-position opacity**.
   the drift and figure motion stop, transitions off.
 
 **The One-Motion Rule.** If a proposed animation is not the scroll-opacity mechanism, the
-hero drift, a card-figure hover, a hover color shift, or the header retract, it does not
+hero drift, the headline notes, a card-figure hover, a hover color shift, or the header retract, it does not
 ship on brand surfaces.
 
 ## 6. Components

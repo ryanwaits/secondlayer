@@ -60,7 +60,7 @@ Confirmed:
 - We do not host their webhook endpoint. We send to it.
 - Same payload shapes on hosted and self-host so a team can fork later.
 - OSS loopback `/v1` reads are keyless; hosted `/v1` is keyed (`Authorization: Bearer`, account key `sk-sl_*`). Keys gate hosted reads and all writes.
-- Voice: calm infrastructure. No exclamation points, no emoji, no hype, no competitor naming in public copy. Agent hand-off is one quiet link row (`llms.txt` · `Hosted MCP` · `Copy prompt`), never a headline; customer copy never says "your agent" or "AI agent".
+- Voice: calm infrastructure. No exclamation points, no emoji, no hype, no competitor naming in public copy. Agent hand-off: the home headline and sub name the coding agent ("Give your agent all of Stacks.", 2026-12-04) and "Build with your agent" is a co-primary CTA. Everywhere else, customer copy names the key and the call, never "your agent" or "AI agent". STRATEGY.md Voice rule 3 is the canon.
 - Hosted decoded reads stay. Generic decoders power hosted Index, and self-hosted Subgraphs and webhook triggers. Protocol decoders (sBTC, pox-5 today) earn their place; on Bitcoin, BRC-20, sats names, Alkanes and similar are noted and deferred until a customer asks.
 - Bitcoin scope excludes general L1 address/UTXO indexing (BTC balances, address tx history) and inscription content serving; rune-bearing outputs carry their address, as data about the rune, not a separate Bitcoin index. `ord` is the parity reference for Runes and inscriptions.
 - Team is 1–2 people. Hosts are listed in `docs/ops/PRODUCTION.md`. Every product noun is a door and a parity tax; the family is five nouns, not a junk drawer.
@@ -82,7 +82,7 @@ Resolved 2026-09-12 (was open):
 - Deployments (grant-funded, one-off, public goods): a fourth tier. Built with the products, so they inherit the brand. Named by job, path under `secondlayer.tools`, one mono tag, "built on Subgraphs and Webhooks" line, open-source verifier, subgraph under our account. Never a sub-brand, never a product noun, never a catalog. See STRATEGY.md "Deployments".
 - One visual world for everything on the plane: DESIGN.md (Geist, ink on paper, Primaries roles (blue acts, yellow marks, red fails), terminal as the product stage). Products have their own job, not their own world.
 - The library's world: `stacks.secondlayer.tools`, viem-style shell, egg-white / gold, wordmark "stacks · by secondlayer". Endorsement in wordmark and footer, never a second Secondlayer hero.
-- Homepage: jobs-first hero, then one fork the reader can answer about themselves (need rows to query, or already have an API layer). Subgraphs and Webhooks are the two answers. Archive, Index, Streams appear once, in a footer band, as what the answers are built on.
+- Homepage (2026-12-04): one page. Agent-ready hero, then the build, verify, deploy loop in sections (data, asks, keys, verify, close) inside one panel. Product nouns appear as loop steps and in the footer, never as a menu.
 - Fungible Systems (https://fungible.systems/) is an organizational analogue only. Do not copy script wordmark, iridescent NFT case-study hero, or 2021 web3 studio gloss.
 - Presentation analogues: Vercel / Next.js, Prisma ORM / Pulse (platform plus endorsed library); Alchemy, Goldsky (descriptive nouns inside one brand). Grok / Grok Build / Grok CLI is retired.
 - No "vs Hiro" in public.
