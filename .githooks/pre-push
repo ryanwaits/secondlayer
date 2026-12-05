@@ -1,6 +1,7 @@
 #!/bin/sh
 # Mirror CI's typecheck job before a push: build (CI=true), typecheck, Biome,
-# generated-reference drift, then tests for touched packages when DATABASE_URL is set.
+# generated-reference drift, web tests when apps/web changed (no database), then
+# tests for touched packages when DATABASE_URL is set.
 # Bypass a one-off with: git push --no-verify
 
 start=$(date +%s)
@@ -36,6 +37,10 @@ if echo "$changed" | grep -Eq '^packages/(api|sdk|subgraphs|verify|stacks|mcp)/'
   [ "$status" -eq 0 ] || fail "reference generators failed." "$log"
   git diff --exit-code --quiet -- apps/web/src/generated \
     || fail "generated reference changed; commit apps/web/src/generated"
+fi
+
+if echo "$changed" | grep -q '^apps/web/'; then
+  bun run --filter @secondlayer/web test >"$log" 2>&1 || fail "web tests failed." "$log"
 fi
 
 names=""

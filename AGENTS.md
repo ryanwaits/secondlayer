@@ -63,7 +63,8 @@ request), supported, documented.
 - Prefer delete over refactor when removing deprecated surfaces.
 
 `.githooks/pre-push` mirrors CI's typecheck job (build with `CI=true`, typecheck,
-Biome, generated drift) plus touched-package tests when `DATABASE_URL` is set.
+Biome, generated drift), web tests when `apps/web` changed, plus touched-package
+tests when `DATABASE_URL` is set.
 `git push --no-verify` is for humans only; agents fix the failure instead.
 
 ### Voice (user-facing copy)
