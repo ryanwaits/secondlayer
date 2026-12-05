@@ -73,6 +73,7 @@ export function markdownTwin(pathname: string): string | null {
 export const TOP_LEVEL_SEGMENTS: ReadonlySet<string> = new Set([
 	"",
 	"a047a0d6f603e4724c8f021c46a27170.txt",
+	"about",
 	"account",
 	"api",
 	"apple-icon",
@@ -99,6 +100,7 @@ export const TOP_LEVEL_SEGMENTS: ReadonlySet<string> = new Set([
 	"oauth",
 	"og",
 	"pricing",
+	"privacy",
 	"robinhood",
 	"robinhood-chain",
 	"robots.txt",
@@ -108,6 +110,7 @@ export const TOP_LEVEL_SEGMENTS: ReadonlySet<string> = new Set([
 	"sitemap.xml",
 	"skill.sh",
 	"stacks",
+	"terms",
 ]);
 
 const DOCS_PAGES: ReadonlySet<string> = new Set(

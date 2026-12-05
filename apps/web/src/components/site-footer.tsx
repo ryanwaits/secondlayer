@@ -49,6 +49,9 @@ const COLS: { title: string; links: readonly FooterLink[] }[] = [
 			{ label: "Blog", href: "/blog" },
 			{ label: "Changelog", href: "/docs/changelog" },
 			{ label: "GitHub", href: GITHUB_URL, external: true },
+			{ label: "About", href: "/about" },
+			{ label: "Privacy", href: "/privacy" },
+			{ label: "Terms", href: "/terms" },
 		],
 	},
 ];

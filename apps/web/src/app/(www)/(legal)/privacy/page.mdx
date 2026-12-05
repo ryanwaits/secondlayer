@@ -1,0 +1,91 @@
+export const metadata = {
+	title: "Privacy",
+	description:
+		"What Secondlayer collects, why, who processes it, and how long it is kept.",
+	alternates: { canonical: "/privacy" },
+};
+
+<header className="writing-header">
+	<h1 className="writing-title">Privacy</h1>
+	<p className="writing-dek">
+		What we collect when you use secondlayer.tools and the hosted API, who
+		processes it, and how long it is kept.
+	</p>
+	<p className="writing-meta">Updated December 5, 2026</p>
+</header>
+
+This policy covers the website at secondlayer.tools, the hosted API at api.secondlayer.tools, and archive downloads from archive.secondlayer.tools. A Secondlayer instance you run yourself sends us no telemetry. The CLI and SDK talk to the hosted API unless you set your own instance URL, and to the archive when you download from it.
+
+Chain data is public. Blocks, transactions, events and contract state come from the Stacks and Bitcoin networks, and nothing in this policy changes that.
+
+## What we collect
+
+- **Account.** Your email address, your plan, and a display name, bio and avatar URL if you set them through the API. An account is created when you first sign in, buy credits as a guest, mint a key from the docs, or link Sentinel.
+- **Sign-in.** We email you a one-time code and link and store them with your email. For each session we store a hash of its token, the IP address it signed in from, and when it was last used. Signing in from the CLI also stores your computer's hostname.
+- **API keys.** For each key, a hash of the key, its name, the IP address it was created from, and when it was last used.
+- **What you set up.** Your subgraphs, webhooks, webhook URLs and signing secrets, and the other settings you create on the hosted service.
+- **Billing.** Payments go through Stripe. We store your Stripe customer ID, your credit balance, spend cap and refill settings. Card details stay with Stripe.
+- **Usage.** For each metered request, the account, key, unit, quantity and price. For reads made with an account key, the method, path, a hash of the parameters, row count, status and duration. These records hold no request bodies or tokens.
+- **Access logs.** The API's web server logs each request's IP address, URL and headers, with authorization and cookie values redacted.
+- **Failed requests.** When a request fails, we record its method, path, query parameters, origin and error, and which key it used if that key was revoked.
+- **Webhook deliveries.** For each delivery attempt, we store your server's response status, headers and body.
+- **Messages you send us.** The contact form stores your name, email, company, expected volume, message, the page you came from, your account if signed in, and a hash of your IP address, and emails the message to us. Waitlist signups store the contact detail and answers you give. Problem reports sent to `/v1/feedback` store what you or your agent wrote and our record of the failed call.
+- **Connected apps.** When you connect an app such as an MCP client, we store the app's name and redirect addresses, the IP address that registered it, and your grant. Tokens are stored as hashes.
+- **Sentinel.** If you link Sentinel, we store the link request and the IP address it came from.
+- **Website analytics.** The website uses PostHog for analytics, error tracking and session recordings. When you are signed in, PostHog receives your account ID, email address and display name. API keys and sign-in tokens are removed from analytics events, and requests to key and sign-in endpoints are left out of recordings.
+- **Product events.** The API tells PostHog when a sign-in link is sent, an account or key is created, a docs key is minted, and an account makes its first metered read. These events carry no email address, key or IP address.
+- **Older records.** Signups from a retired update list and subscriptions from a retired phone-app notification feature are still stored.
+
+## How we use it
+
+We use this information to run the service: to sign you in, serve and meter your requests, bill you, send the emails below, answer your messages, prevent abuse, and improve the product. We do not sell personal information, and we do not use it for advertising.
+
+## Email
+
+We email you only about your account: sign-in codes, Sentinel access requests, balance and spend-cap alerts, failed refills, webhooks that can't reach your server, the end of a plan, and finished subgraph reindexes. The 7-day and 2-day balance alerts can be turned off in your account, and reindex emails through the API. Our emails load their fonts from Google Fonts, so Google sees your IP address when your mail client displays one.
+
+## Who processes it
+
+- **Vercel** hosts the website. Its server functions run in Frankfurt.
+- **Hetzner** hosts the servers that run the API and database.
+- **Cloudflare R2** stores encrypted database backups and the public archive files.
+- **Stripe** processes payments. It receives your email, account ID and payment details.
+- **Resend** sends email. It receives the recipient's address and the message.
+- **PostHog** (US) runs analytics. It receives website activity with your IP address and user agent, your account ID, email and display name when you are signed in, and the product events above.
+- **Vercel AI Gateway** or **Cloudflare Workers AI** sorts problem reports that no rule could classify. It receives the report and the details of the failed call, and the AI Gateway passes them to the model that does the sorting.
+
+Some of these process data in the United States.
+
+## Cookies and browser storage
+
+- `sl_session` keeps you signed in. It lasts 90 days and is removed when you sign out.
+- `sl_index_view` remembers a display preference in your account. It lasts one year.
+- PostHog stores an identifier in your browser so visits can be counted.
+- Browser storage holds a key minted from the docs, where to return after signing in, a pending credit purchase, recent commands, docs pages you saved, the API reference's base URL, and whether you skipped onboarding.
+
+## How long we keep it
+
+- Sign-in codes and links expire after 15 minutes, and sessions 90 days after they were last used. Both are deleted 30 days after they expire.
+- A CLI sign-in's hostname is deleted a day after the sign-in attempt expires.
+- Logs of reads made with an account key are deleted after 7 days, and records of failed requests after 24 hours.
+- Rotated web server access logs are deleted after 30 days.
+- Webhook delivery records are kept for 30 days.
+- Rate-limit counters, keyed by IP address or email, expire with their window, which is at most 24 hours.
+- Connected-app tokens expire after an hour and refresh tokens after 30 days. Expired ones are deleted.
+- Accounts created by minting a key from the docs, unless you sign in to keep them, are deleted a week after the key expires.
+- Database backups are kept for about four weeks.
+- Everything else, including accounts, usage and billing records, messages and waitlist signups, is kept until it is deleted.
+
+## Your choices
+
+- Revoke any API key or connected app from your account.
+- Turn off the balance alerts in your account.
+- To ask for a copy of your data, or for your account and its data to be deleted, write to us through the [contact form](/contact) from your account email.
+
+## Changes
+
+When this policy changes, we update the date at the top of this page.
+
+## Contact
+
+Questions about this policy go through the [contact form](/contact).

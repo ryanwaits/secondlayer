@@ -1,0 +1,63 @@
+export const metadata = {
+	title: "Terms",
+	description:
+		"The terms for using secondlayer.tools and the hosted Secondlayer API: accounts, billing, acceptable use and limits.",
+	alternates: { canonical: "/terms" },
+};
+
+<header className="writing-header">
+	<h1 className="writing-title">Terms</h1>
+	<p className="writing-dek">
+		The terms for using secondlayer.tools and the hosted Secondlayer API.
+	</p>
+	<p className="writing-meta">Updated December 5, 2026</p>
+</header>
+
+These terms apply when you use the website at secondlayer.tools or the hosted API at api.secondlayer.tools ("the service"). By creating an account, using an API key or connecting an app, you agree to them. If you use the service for an organization, you agree on its behalf.
+
+The open-source Secondlayer software is licensed separately under the [MIT license](https://github.com/ryanwaits/secondlayer/blob/main/LICENSE). These terms do not limit what that license allows when you run it yourself.
+
+## Your account
+
+You sign in with your email address. Keep your API keys secret: anyone holding a key can use the service as you, and usage on your keys is billed to your account. Revoke a key as soon as you think it has leaked.
+
+## Billing
+
+Prices are on the [pricing page](/pricing). Usage past the free monthly allowance is drawn from your prepaid credit balance, and a Contract state plan adds its included usage to that balance. When metered spend reaches the cap you set, reads past the free allowance return `402`, webhook deliveries are held and hosted stacks stop until the next month or a higher cap. Payments are processed by Stripe.
+
+If a payment is refunded or disputed, the credit it added is taken back from your balance, up to what the balance holds: for a top-up, the refunded or disputed amount; for a plan, its included usage in proportion to a refund, or what is left of it on a dispute.
+
+## Acceptable use
+
+Don't use the service to:
+
+- break the law or infringe anyone's rights,
+- get around rate limits, spend caps or authentication, or share one free allowance across many accounts,
+- probe, scan or load-test the service without our written agreement,
+- disrupt the service or other users' access to it.
+
+We may limit, suspend or close accounts that do.
+
+## Data
+
+Chain data served by the service comes from the public Stacks and Bitcoin networks. You may use what you read from the service in your own products. The subgraphs, webhooks and other configuration you create remain yours. How we handle personal information is described in the [privacy policy](/privacy).
+
+## Availability and changes
+
+Stacks blocks we serve can be [checked independently](/docs/verification). The service is provided as is: unless we have signed a separate agreement with you, there is no uptime guarantee. We may change or retire features. Notable changes are listed in the [changelog](/docs/changelog).
+
+## Liability
+
+To the extent the law allows, we are not liable for indirect or consequential losses, and our total liability for any claim is limited to what you paid us in the 12 months before it.
+
+## Ending
+
+You can stop using the service at any time and ask us to delete your account through the [contact form](/contact). We may end these terms if you break them. Sections on billing owed, data and liability continue after that.
+
+## Changes to these terms
+
+When these terms change, we update the date at the top of this page.
+
+## Contact
+
+For signed agreements, invoices or questions about these terms, use the [contact form](/contact).

@@ -1,0 +1,36 @@
+export const metadata = {
+	title: "About",
+	description:
+		"Secondlayer indexes the Stacks blockchain from genesis and lets you check what it serves against Bitcoin.",
+	alternates: { canonical: "/about" },
+};
+
+<header className="writing-header">
+	<h1 className="writing-title">About Secondlayer</h1>
+	<p className="writing-dek">
+		Stacks, fully indexed. Every block since genesis, decoded, and checkable
+		against Bitcoin.
+	</p>
+</header>
+
+## What we build
+
+Secondlayer is data infrastructure for applications on Stacks, the Bitcoin layer for smart contracts. It reads every Stacks block from genesis and serves it four ways: raw node events in order ([Streams](/docs/streams)), every event decoded ([Index](/docs/index)), tables you define for your own contracts ([Subgraphs](/docs/subgraphs)), and HTTP calls to your server when chain events land ([Webhooks](/docs/webhooks)).
+
+It also records what every contract stored and when it changed, so you can ask what a contract held at any block and who wrote it. That is [Contract state](/docs/contract-state).
+
+## An index you can check
+
+You shouldn't have to take an index's word for it. A Stacks block we serve can be [checked on your own machine](/docs/verification) against Bitcoin proof of work, with no account and no key. The verification docs list exactly what each check covers.
+
+## Hosted or yours
+
+Metered reads on the hosted API at `api.secondlayer.tools` use an account key and are billed by usage or by plan, with a free monthly allowance. See [Pricing](/pricing). The same runtime is open source under the MIT license, and you can [run it yourself](/docs/self-host) beside your own Stacks node. A self-hosted instance sends us nothing.
+
+## Built for agents
+
+Secondlayer is made to be used by coding agents. The docs are available as markdown, the API is described by [OpenAPI](https://api.secondlayer.tools/v1/openapi.json), and a hosted MCP server at `api.secondlayer.tools/mcp` lets an agent read chain data, query subgraphs and check proofs. Start at [llms.txt](/llms.txt).
+
+## Who we are
+
+Secondlayer is built by [Ryan Waits](https://github.com/ryanwaits) and developed in the open on [GitHub](https://github.com/ryanwaits/secondlayer). For pricing, contracts or anything else, use the [contact form](/contact).

@@ -82,10 +82,12 @@ describe("isServedPath", () => {
 
 	test("TOP_LEVEL_SEGMENTS matches app routes, metadata files and public/", () => {
 		const app = join(import.meta.dir, "../app");
-		const routeDirs = (dir: string) =>
+		const routeDirs = (dir: string): string[] =>
 			readdirSync(dir, { withFileTypes: true })
-				.filter((e) => e.isDirectory() && !/^[(_[]/.test(e.name))
-				.map((e) => e.name);
+				.filter((e) => e.isDirectory() && !/^[_[]/.test(e.name))
+				.flatMap((e) =>
+					e.name.startsWith("(") ? routeDirs(join(dir, e.name)) : [e.name],
+				);
 		const METADATA: Record<string, string> = {
 			"sitemap.ts": "sitemap.xml",
 			"robots.ts": "robots.txt",
@@ -98,7 +100,6 @@ describe("isServedPath", () => {
 		const expected = new Set([
 			"",
 			...routeDirs(app),
-			...routeDirs(join(app, "(www)")),
 			...metadata,
 			...readdirSync(join(import.meta.dir, "../../public")),
 		]);
