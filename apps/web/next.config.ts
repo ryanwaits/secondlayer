@@ -89,6 +89,12 @@ const nextConfig: NextConfig = {
 				destination: "/account/credits",
 				permanent: false,
 			},
+			// Agents look for the API description at the site root.
+			{
+				source: "/openapi.json",
+				destination: "https://api.secondlayer.tools/v1/openapi.json",
+				permanent: false,
+			},
 			// Sign-in moved from /login to match its label; shipped links follow.
 			{
 				source: "/login",

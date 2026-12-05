@@ -27,7 +27,8 @@ const INTRO = `# Secondlayer: Stacks, fully indexed
   SECONDLAYER_API_KEY. The SDK, MCP and CLI then use api.secondlayer.tools.
 - Self-host: bun add -g @secondlayer/cli && secondlayer init --network mainnet
 - Local API: http://127.0.0.1:3800  (default with no account key)
-- Hosted OpenAPI: https://api.secondlayer.tools/v1/openapi.json
+- Hosted OpenAPI: https://api.secondlayer.tools/v1/openapi.json (also ${SITE}/openapi.json)
+- Markdown: send Accept: text/markdown to the home page or any docs page, or append .md to a docs URL
 - OpenAPI on your instance: http://127.0.0.1:3800/v1/openapi.json
 - Docs: ${SITE}/docs
 
