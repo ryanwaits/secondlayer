@@ -2,17 +2,14 @@ import { JsonLd } from "@/components/json-ld";
 import { ButtonLink, CloseBand, Faq } from "@/components/site";
 import { socialMeta } from "@/lib/og";
 import {
-	BUILD_TIER_LIMITS,
 	CONTRACT_STATE_PLAN_MONEY_LINE_USD,
 	CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH,
 	CONTRACT_STATE_PLAN_USD_PER_MONTH,
 	FREE_ROWS_SHORT,
 	FREE_SUBGRAPH_READS_PER_MONTH,
 	HOURS_PER_MONTH,
-	LARGEST_STACK_POSTGRES_MB,
 	MEMORY_USD_PER_GB_HOUR,
 	PRODUCTION_PLAN_USD_PER_MONTH,
-	PRODUCTION_TIER_LIMITS,
 	REFILL_STACK_GRACE_HOURS,
 	ROWS_VOLUME_BREAK_USD,
 	ROW_USD_PER_M,
@@ -24,7 +21,6 @@ import {
 	usd,
 } from "@/lib/prices";
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 import { PRICING_LEDE, PlanLadder } from "./plan-ladder";
 
 export const metadata: Metadata = socialMeta({
@@ -73,146 +69,52 @@ const FREE_ROWS_LABEL = `${FREE_ROWS_SHORT} rows`;
 const MONEY_LINE = dollars(CONTRACT_STATE_PLAN_MONEY_LINE_USD);
 const PLAN_CREDIT = dollars(CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH);
 
-function megabytes(mb: number): string {
-	return mb >= 1024 ? `${mb / 1024} GB` : `${mb} MB`;
-}
-
-function Mark() {
-	return (
-		<svg
-			className="ck"
-			viewBox="0 0 16 16"
-			role="img"
-			aria-label="Included"
-			focusable="false"
-		>
-			<path
-				d="M3 8.5l3.2 3L13 4.5"
-				fill="none"
-				stroke="currentColor"
-				strokeWidth="1.7"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-			/>
-		</svg>
-	);
-}
-
-function Absent() {
-	return (
-		<span className="no" role="img" aria-label="Not included">
-			—
-		</span>
-	);
-}
-
-type Cell = ReactNode;
-type CompareRow =
-	| { group: string }
-	| { label: string; cells: readonly [Cell, Cell, Cell] };
-
-const COMPARE: readonly CompareRow[] = [
-	{ group: "Data" },
-	{
-		label: "Rows free each month",
-		cells: [
-			FREE_ROWS_SHORT,
-			FREE_ROWS_SHORT,
-			`${FREE_ROWS_SHORT} + ${PLAN_CREDIT} usage`,
-		],
-	},
-	{
-		label: "Index, Streams, Runes, decoded datasets",
-		cells: [<Mark key="a" />, <Mark key="b" />, <Mark key="c" />],
-	},
-	{
-		label: "Contract state from block 1",
-		cells: [<Absent key="a" />, <Absent key="b" />, <Mark key="c" />],
-	},
-	{
-		label: "Proofs and verify",
-		cells: [<Mark key="a" />, <Mark key="b" />, <Mark key="c" />],
-	},
-	{
-		label: "Archive blocks, transactions, events",
-		cells: [<Mark key="a" />, <Mark key="b" />, <Mark key="c" />],
-	},
-	{
-		label: "Archive state writes",
-		cells: [<Absent key="a" />, <Absent key="b" />, <Mark key="c" />],
-	},
-	{ group: "Hosting" },
-	{
-		label: "Hosted Subgraphs and Webhooks",
-		cells: [<Mark key="a" />, <Mark key="b" />, <Mark key="c" />],
-	},
-	{
-		label: "Stack Postgres",
-		cells: [
-			megabytes(BUILD_TIER_LIMITS.stackPostgresMb),
-			megabytes(PRODUCTION_TIER_LIMITS.stackPostgresMb),
-			`${megabytes(PRODUCTION_TIER_LIMITS.stackPostgresMb)}, ${megabytes(LARGEST_STACK_POSTGRES_MB)} on request`,
-		],
-	},
-	{ group: "Limits" },
-	{
-		label: "Reads a minute",
-		cells: [
-			count.format(BUILD_TIER_LIMITS.readsPerMinute),
-			count.format(PRODUCTION_TIER_LIMITS.readsPerMinute),
-			count.format(PRODUCTION_TIER_LIMITS.readsPerMinute),
-		],
-	},
-	{
-		label: "Streams connections",
-		cells: [
-			String(BUILD_TIER_LIMITS.streamConnections),
-			String(PRODUCTION_TIER_LIMITS.streamConnections),
-			String(PRODUCTION_TIER_LIMITS.streamConnections),
-		],
-	},
-	{ group: "Support" },
-	{
-		label: "Help",
-		cells: ["Docs", "Priority", "Named contact"],
-	},
-	{
-		label: "Commercial use of contract state",
-		cells: [<Absent key="a" />, <Absent key="b" />, <Mark key="c" />],
-	},
-];
-
-const USAGE: readonly {
+const METERS: readonly {
 	meter: string;
 	price: string;
-	note: ReactNode;
+	unit: string;
+	note: string;
 }[] = [
 	{
 		meter: "Rows delivered",
-		price: `${usd(ROW_USD_PER_M)} / 1M`,
-		note: `${usd(ROW_USD_PER_M_VOLUME)} / 1M once rows cost ${usd(ROWS_VOLUME_BREAK_USD)} in a month. Block headers never billed.`,
+		price: usd(ROW_USD_PER_M),
+		unit: "per 1M rows",
+		note: `${FREE_ROWS_SHORT} free a month. ${usd(ROW_USD_PER_M_VOLUME)} / 1M once rows cost ${usd(ROWS_VOLUME_BREAK_USD)} in a month.`,
 	},
 	{
 		meter: "Subgraph reads",
-		price: `${usd(SUBGRAPH_READ_USD_PER_M)} / 1M`,
-		note: `First ${count.format(FREE_SUBGRAPH_READS_PER_MONTH)} each month free. Dashboard reads free.`,
+		price: usd(SUBGRAPH_READ_USD_PER_M),
+		unit: "per 1M reads",
+		note: `${count.format(FREE_SUBGRAPH_READS_PER_MONTH)} free a month. Dashboard reads free.`,
 	},
 	{
 		meter: "Webhook events",
-		price: `${usd(WEBHOOK_USD_PER_M)} / 1M`,
-		note: "Retries free.",
+		price: usd(WEBHOOK_USD_PER_M),
+		unit: "per 1M events",
+		note: "Retries free. No stack needed.",
 	},
 	{
 		meter: "Stack memory",
-		price: `~${usd(MEMORY_USD_PER_GB_MONTH)} / GB-month`,
-		note: `${STACK_FLOOR} a month minimum with subgraphs. Webhooks need no stack. A stopped stack bills storage only.`,
+		price: `~${usd(MEMORY_USD_PER_GB_MONTH)}`,
+		unit: "per GB-month",
+		note: `${STACK_FLOOR} a month minimum while subgraphs run.`,
 	},
 	{
 		meter: "Stack storage",
-		price: `~${usd(STORAGE_USD_PER_GB_MONTH)} / GB-month`,
-		note: "Billed daily.",
+		price: `~${usd(STORAGE_USD_PER_GB_MONTH)}`,
+		unit: "per GB-month",
+		note: "Billed daily, also while stopped.",
 	},
 ];
+
+const ALWAYS_FREE = [
+	"Archive history",
+	"Proofs and verify",
+	"Block headers",
+	"Webhook retries",
+	"Dashboard reads",
+	"Self-host, MIT",
+] as const;
 
 const FAQ_ITEMS = [
 	{
@@ -258,100 +160,57 @@ export default function PricingPage() {
 			<JsonLd data={PRICING_JSON_LD} />
 			<PlanLadder />
 
-			<div className="band band-soft" id="compare">
-				<div className="shell">
-					<div className="sec-head">
-						<h2>Compare plans</h2>
-						<p className="lede">
-							Every plan uses the same data, the same cursors and the same
-							envelope. Plans change limits and access, not correctness.
+			<div className="panel">
+				<div className="band" id="usage">
+					<div className="shell">
+						<div className="sec-head">
+							<h2>Usage, on every plan</h2>
+							<p className="lede">
+								Prepaid balance with a monthly cap you set. Contract state
+								includes {PLAN_CREDIT} of it each month.
+							</p>
+						</div>
+						<ul className="meters">
+							{METERS.map((m) => (
+								<li key={m.meter}>
+									<span className="k">{m.meter}</span>
+									<span className="v">{m.price}</span>
+									<span className="u">{m.unit}</span>
+									<p className="n">{m.note}</p>
+								</li>
+							))}
+						</ul>
+						<p className="free">
+							<span>Always free</span>
+							{ALWAYS_FREE.map((item) => (
+								<i key={item}>{item}</i>
+							))}
 						</p>
-					</div>
-					<div className="tblwrap">
-						<table className="cmp">
-							<thead>
-								<tr>
-									<th scope="col">
-										<span className="sr-only">Feature</span>
-									</th>
-									<th scope="col">Build</th>
-									<th scope="col">Production</th>
-									<th scope="col" className="lead">
-										Contract state
-									</th>
-								</tr>
-							</thead>
-							<tbody>
-								{COMPARE.map((row) =>
-									"group" in row ? (
-										<tr className="grp" key={row.group}>
-											<th scope="colgroup" colSpan={4}>
-												{row.group}
-											</th>
-										</tr>
-									) : (
-										<tr key={row.label}>
-											<th scope="row">{row.label}</th>
-											<td>{row.cells[0]}</td>
-											<td>{row.cells[1]}</td>
-											<td className="lead">{row.cells[2]}</td>
-										</tr>
-									),
-								)}
-							</tbody>
-						</table>
+						<p className="cap">State writes need the Contract state plan.</p>
 					</div>
 				</div>
-			</div>
 
-			<div className="band" id="usage">
-				<div className="shell">
-					<div className="sec-head">
-						<h2>Usage, on every plan</h2>
-						<p className="lede">
-							Prepaid balance with a monthly cap you set. Contract state
-							includes {PLAN_CREDIT} of it each month.
-						</p>
+				<div className="band">
+					<div className="shell faq-grid">
+						<div className="sec-head">
+							<h2>Questions</h2>
+						</div>
+						<Faq items={FAQ_ITEMS} />
 					</div>
-					<div className="tblwrap">
-						<table className="rates">
-							<tbody>
-								{USAGE.map((row) => (
-									<tr key={row.meter}>
-										<th scope="row">{row.meter}</th>
-										<td>{row.price}</td>
-										<td>{row.note}</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
-					<p className="cap">
-						Archive history is free. State writes need the Contract state plan.
-					</p>
 				</div>
-			</div>
 
-			<div className="band band-soft">
-				<div className="shell faq-grid">
-					<div className="sec-head" style={{ margin: 0 }}>
-						<h2>Questions</h2>
-					</div>
-					<Faq items={FAQ_ITEMS} />
-				</div>
+				<CloseBand
+					title="Start on Build. Ship on contract state."
+					cta={
+						<>
+							<ButtonLink href="/signin">Start free</ButtonLink>
+							<ButtonLink href="#plans" variant="secondary">
+								Upgrade
+							</ButtonLink>
+						</>
+					}
+				/>
 			</div>
-
-			<CloseBand
-				title="Start on Build. Ship on contract state."
-				cta={
-					<>
-						<ButtonLink href="/signin">Start free</ButtonLink>
-						<ButtonLink href="#plans" variant="secondary">
-							Upgrade
-						</ButtonLink>
-					</>
-				}
-			/>
 		</main>
 	);
 }

@@ -162,8 +162,8 @@ figures, as the only imagery. The page whispers; the code demonstrates. Nothing 
 **Key characteristics:**
 - Geist for everything proportional, Geist Mono for data and code. Weights 400 and
   500 only. Hierarchy is size, one weight step, and tracking.
-- Radii are 4 / 8 / 999px. Nothing else, except the home panel (16px): the one surface that
-  holds every section below the home hero, inset from the viewport edges.
+- Radii are 4 / 8 / 999px. Nothing else, except the marketing panel (16px): the one surface
+  that holds every section below the hero on home and pricing, inset from the viewport edges.
 - No gradients, bevels, glows, or dot-grids. Flat SVG assets and code figures are the only
   imagery.
 - Motion is scroll-position opacity, the home hero's drift and card-figure hover motion.
