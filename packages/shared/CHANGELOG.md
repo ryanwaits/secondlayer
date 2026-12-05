@@ -1,5 +1,11 @@
 # @secondlayer/shared
 
+## 23.4.1
+
+### Patch Changes
+
+- Migration 0239 indexes inner calls by function name, so a chain-wide `function_name` filter on `nested_contract_call` is one index seek. On a large `vm_events` table it skips and the operator builds it `CONCURRENTLY` (see the migration header). Migration 0240 removes `contracts` rows for deploys that never succeeded.
+
 ## 23.4.0
 
 ### Minor Changes
