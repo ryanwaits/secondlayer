@@ -28,9 +28,9 @@ import { isStreamingPath } from "./batch.ts";
  * token works there and, for subgraph and webhook GETs sent to the workload
  * gateway with an api-signed MCP proof (auth/mcp-proof.ts), nowhere else.
  *
- * No bearer: `initialize`, `tools/list`, `ping` and notifications are
- * answered, so anyone (or an agent choosing a server) sees what it does before
- * signing up. Anything else, tool calls included, is 401 with
+ * No bearer: `initialize`, `ping`, `tools/list`, `resources/list`,
+ * `resources/templates/list` and notifications are answered, so anyone (or an agent choosing a server) sees what it does before
+ * signing up. Anything else, tool calls and resource reads included, is 401 with
  * `WWW-Authenticate` naming the protected-resource metadata, so a client like
  * Claude Code runs the browser sign-in. A bearer that does not resolve is 401
  * on every method.
@@ -154,7 +154,13 @@ function unauthorized(c: Context, invalid: boolean) {
 	);
 }
 
-const OPEN_METHODS = new Set(["initialize", "ping", "tools/list"]);
+const OPEN_METHODS = new Set([
+	"initialize",
+	"ping",
+	"tools/list",
+	"resources/list",
+	"resources/templates/list",
+]);
 
 function anonymousAllowed(body: ArrayBuffer): boolean {
 	let parsed: unknown;

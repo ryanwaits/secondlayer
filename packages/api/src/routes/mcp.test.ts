@@ -81,6 +81,58 @@ describe("/mcp rate limit", () => {
 	});
 });
 
+describe("/mcp without a credential", () => {
+	let prevMode: string | undefined;
+
+	beforeEach(async () => {
+		prevMode = process.env.INSTANCE_MODE;
+		process.env.INSTANCE_MODE = "platform";
+		await _resetRateLimitStoreForTests();
+	});
+
+	afterEach(async () => {
+		await _resetRateLimitStoreForTests();
+		if (prevMode === undefined) delete process.env.INSTANCE_MODE;
+		else process.env.INSTANCE_MODE = prevMode;
+	});
+
+	const call = (method: string, params: Record<string, unknown> = {}) =>
+		createApiApp("platform").request("/mcp", {
+			method: "POST",
+			headers: {
+				"content-type": "application/json",
+				accept: "application/json, text/event-stream",
+			},
+			body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+		});
+
+	test("resources/list names the static resources an agent can read after sign-in", async () => {
+		const res = await call("resources/list");
+		expect(res.status).toBe(200);
+		const { result } = (await res.json()) as {
+			result: { resources: { uri: string }[] };
+		};
+		expect(result.resources.map((r) => r.uri)).toContain(
+			"secondlayer://context",
+		);
+	});
+
+	test("resources/templates/list is answered", async () => {
+		const res = await call("resources/templates/list");
+		expect(res.status).toBe(200);
+		const { result } = (await res.json()) as {
+			result: { resourceTemplates: { uriTemplate: string }[] };
+		};
+		expect(result.resourceTemplates.length).toBeGreaterThan(0);
+	});
+
+	test("reading a resource still needs sign-in", async () => {
+		const res = await call("resources/read", { uri: "secondlayer://context" });
+		expect(res.status).toBe(401);
+		expect(res.headers.get("WWW-Authenticate")).toContain("resource_metadata");
+	});
+});
+
 describe("hosted /mcp inner paths", () => {
 	test("billing status and usage are readable with GET only", () => {
 		for (const path of ["/api/billing/status", "/api/billing/usage"]) {
