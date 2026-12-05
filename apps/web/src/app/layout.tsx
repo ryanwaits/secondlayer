@@ -4,7 +4,7 @@ import { FastAnchorScroll } from "@/components/fast-anchor-scroll";
 import { JsonLd } from "@/components/json-ld";
 import { AuthProvider } from "@/lib/auth";
 import { ogImage } from "@/lib/og";
-import { GITHUB_URL } from "@/lib/site";
+import { ORGANIZATION, WEBSITE } from "@/lib/structured-data";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -63,26 +63,6 @@ export const metadata: Metadata = {
 			"Stacks, fully indexed. Hand your coding agent a scoped key: it builds on real data, verifies it against the chain, and deploys.",
 		images: [ogImage("/og/home.png")],
 	},
-};
-
-const SITE_URL = "https://www.secondlayer.tools";
-
-const ORGANIZATION = {
-	"@context": "https://schema.org",
-	"@type": "Organization",
-	name: "secondlayer",
-	url: SITE_URL,
-	logo: `${SITE_URL}/logo-light.svg`,
-	description:
-		"secondlayer: a Stacks indexer. Decoded Stacks and Bitcoin Runes data from genesis, hosted webhooks, and tools to index your own app (Index API, Streams, Subgraphs, Webhooks), checkable against Bitcoin. Hosted or self-hosted.",
-	sameAs: [GITHUB_URL, "https://www.npmjs.com/org/secondlayer"],
-};
-
-const WEBSITE = {
-	"@context": "https://schema.org",
-	"@type": "WebSite",
-	name: "secondlayer",
-	url: SITE_URL,
 };
 
 export default function RootLayout({
