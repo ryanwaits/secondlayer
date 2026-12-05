@@ -20,9 +20,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-const TITLE = "Give your agent all of Stacks.";
+const TITLE = "Stacks, fully indexed.";
 const SUB =
-	"Every block since genesis, available for your coding agent. Build on real data, verify it against the chain, and deploy.";
+	"Hand your coding agent a scoped key. It builds on real data, verifies it against the chain, and deploys.";
 
 const ALSO_COVERED: readonly HeadlineNote[] = [
 	{
@@ -248,9 +248,9 @@ function Hero() {
 						label="Also covered, note "
 						notes={ALSO_COVERED}
 					>
-						Give your agent
+						<Chip chain="stacks">Stacks</Chip>,
 						<br />
-						all of <Chip chain="stacks">Stacks</Chip>.
+						fully indexed.
 					</HeadlineNotes>
 					<p className="sub">{SUB}</p>
 					<div className="cta">

@@ -6,11 +6,11 @@ import {
 	PRODUCTION_PLAN_USD_PER_MONTH,
 } from "./prices";
 
-const INTRO = `# Secondlayer: give your agent all of Stacks
+const INTRO = `# Secondlayer: Stacks, fully indexed
 
-> Every Stacks block since genesis, ready for your coding agent: decoded
-> events, what every contract stored, tables you define, and webhooks. Build on
-> real data, verify it against the chain, and deploy. Also Runes, checked
+> Every Stacks block since genesis, decoded: events, what every contract
+> stored, tables you define, and webhooks. Hand your coding agent a scoped key;
+> it builds on real data, verifies it against the chain, and deploys. Also Runes, checked
 > against ord. Hosted on api.secondlayer.tools, or self-hosted: Postgres plus
 > one container beside your node.
 

@@ -167,29 +167,19 @@ function hero(p: Palette, id: string) {
 
 	const size = 58;
 	const tracking = -size * 0.025;
-	fg += text(sansMed, "Give your agent", 56, 152, size, p.ink, tracking);
-	const lead = "all of ";
-	fg += text(sansMed, lead, 56, 216, size, p.ink, tracking);
 	const markSize = size * 0.8;
-	const markX = 56 + measure(sansMed, lead, size, tracking) + size * 0.04;
-	fg += stacksMark(markX, 216 - size * 0.72, markSize);
+	fg += stacksMark(56, 152 - size * 0.72, markSize);
 	fg += text(
 		sansMed,
-		"Stacks.",
-		markX + markSize + size * 0.22,
-		216,
+		"Stacks,",
+		56 + markSize + size * 0.22,
+		152,
 		size,
 		p.ink,
 		tracking,
 	);
-	fg += text(
-		sans,
-		"Every block since genesis, available for your coding agent.",
-		56,
-		266,
-		17,
-		p.sub,
-	);
+	fg += text(sansMed, "fully indexed.", 56, 216, size, p.ink, tracking);
+	fg += text(sans, "Hand your coding agent a scoped key.", 56, 266, 17, p.sub);
 
 	FACTS.forEach(([n, label], i) => {
 		const x = 56 + i * 196;
@@ -198,7 +188,7 @@ function hero(p: Palette, id: string) {
 	});
 
 	const defs = `<defs><linearGradient id="h-${id}" gradientUnits="userSpaceOnUse" x1="440" y1="0" x2="720" y2="0"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="v-${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${H}"><stop offset="0" stop-color="#000"/><stop offset=".2" stop-color="#fff"/><stop offset=".62" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="mh-${id}"><rect width="${W}" height="${H}" fill="url(#h-${id})"/></mask><mask id="mv-${id}"><rect width="${W}" height="${H}" fill="url(#v-${id})"/></mask>${[...glyphDefs.values()].map((g) => `<path id="${g.id}" d="${g.d}"/>`).join("")}</defs>`;
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Secondlayer: Give your agent all of Stacks.">${defs}<rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="10" fill="${p.paper}" stroke="${p.line}"/><g mask="url(#mv-${id})"><g mask="url(#mh-${id})" opacity=".75">${bg}</g></g>${fg}</svg>\n`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Secondlayer: Stacks, fully indexed.">${defs}<rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="10" fill="${p.paper}" stroke="${p.line}"/><g mask="url(#mv-${id})"><g mask="url(#mh-${id})" opacity=".75">${bg}</g></g>${fg}</svg>\n`;
 }
 
 for (const [name, palette] of Object.entries(PALETTES)) {

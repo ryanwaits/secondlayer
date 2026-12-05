@@ -240,7 +240,7 @@ function ArtHome() {
 				maxWidth: 900,
 			}}
 		>
-			Every block since genesis, available for your coding agent.
+			Hand your coding agent a scoped key.
 		</span>
 	);
 }
@@ -738,7 +738,7 @@ type CardSpec = {
 	/** Highlight color behind line 2; a partner card may pass its own. Site
 	    headlines are unmarked. */
 	highlight?: string;
-	/** A chain mark set inline before line 2's last beat, as the home hero does. */
+	/** A chain mark set inline before line 1, as the home hero does (wide only). */
 	chain?: Chain;
 	/** A status seal (the pages' yellow "live" chip) closing the headline. It
 	    carries the yellow, so line 2 goes unmarked. */
@@ -791,10 +791,6 @@ function highlightStyle(spec: CardSpec) {
 
 function WideFrame(spec: CardSpec) {
 	const { size } = spec;
-	const [plain, marked] = spec.line2.includes("|")
-		? spec.line2.split("|")
-		: ["", spec.line2];
-	const hl = highlightStyle(spec);
 	const line = {
 		fontFamily: "Geist",
 		fontWeight: 500,
@@ -833,28 +829,15 @@ function WideFrame(spec: CardSpec) {
 						alignItems: "flex-start",
 					}}
 				>
-					<span style={line}>{spec.line1}</span>
-					{/* "plain|highlighted": line 2 can lead with unmarked words. */}
 					<div style={{ display: "flex", alignItems: "center" }}>
-						{plain ? (
-							<span style={{ ...line, marginRight: 22 }}>{plain}</span>
-						) : null}
 						{spec.chain ? (
 							<span style={{ display: "flex", marginRight: size * 0.2 }}>
 								<Mark chain={spec.chain} size={Math.round(size * 0.8)} />
 							</span>
 						) : null}
-						<span
-							style={{
-								...line,
-								...(hl
-									? { ...hl, padding: "0 16px", marginLeft: plain ? 0 : -16 }
-									: {}),
-							}}
-						>
-							{marked}
-						</span>
+						<span style={line}>{spec.line1}</span>
 					</div>
+					<span style={line}>{spec.line2}</span>
 				</div>
 				{spec.artifact}
 			</div>
@@ -974,8 +957,8 @@ const CARDS: CardSpec[] = [
 	{
 		file: "home.png",
 		eyebrow: null,
-		line1: "Give your agent",
-		line2: "all of|Stacks.",
+		line1: "Stacks,",
+		line2: "fully indexed.",
 		chain: "stacks",
 		size: 88,
 		path: SITE,
@@ -1003,7 +986,7 @@ const CARDS: CardSpec[] = [
 	{
 		file: "docs.png",
 		eyebrow: "DOCS",
-		line1: "Give your agent all of Stacks.",
+		line1: "Stacks, fully indexed.",
 		line2: "Read the docs.",
 		size: 56,
 		path: `${SITE}/docs`,

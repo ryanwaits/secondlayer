@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.svg">
-    <img alt="Secondlayer: Give your agent all of Stacks. Every block since genesis, available for your coding agent." src=".github/assets/hero-light.svg" width="100%">
+    <img alt="Secondlayer: Stacks, fully indexed. Hand your coding agent a scoped key." src=".github/assets/hero-light.svg" width="100%">
   </picture>
 </p>
 

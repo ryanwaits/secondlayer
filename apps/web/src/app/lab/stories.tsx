@@ -213,7 +213,7 @@ const SCALE: {
 			fontWeight: 500,
 			letterSpacing: "-0.025em",
 		},
-		sample: "Give your agent all of Stacks.",
+		sample: "Stacks, fully indexed.",
 	},
 	{
 		name: "Section heading",

@@ -35,7 +35,7 @@ export const metadata: Metadata = {
 		template: "%s · secondlayer",
 	},
 	description:
-		"Give your agent all of Stacks. Every block since genesis, available for your coding agent.",
+		"Stacks, fully indexed. Hand your coding agent a scoped key: it builds on real data, verifies it against the chain, and deploys.",
 	appleWebApp: {
 		capable: true,
 		title: "secondlayer",
@@ -44,7 +44,7 @@ export const metadata: Metadata = {
 	openGraph: {
 		title: "secondlayer",
 		description:
-			"Give your agent all of Stacks. Every block since genesis, available for your coding agent.",
+			"Stacks, fully indexed. Hand your coding agent a scoped key: it builds on real data, verifies it against the chain, and deploys.",
 		siteName: "secondlayer",
 		type: "website",
 		images: [
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
 		card: "summary_large_image",
 		title: "secondlayer",
 		description:
-			"Give your agent all of Stacks. Every block since genesis, available for your coding agent.",
+			"Stacks, fully indexed. Hand your coding agent a scoped key: it builds on real data, verifies it against the chain, and deploys.",
 		images: [ogImage("/og/home.png")],
 	},
 };
