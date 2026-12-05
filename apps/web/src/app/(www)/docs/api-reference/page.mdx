@@ -54,6 +54,17 @@ Results come back in order as `{ "results": [{ "path", "status", "body" }] }`.
 - Each item runs through the same auth and limits as a direct call, with your `Authorization` header forwarded.
 - Only paths under `/v1/index/`, `/v1/subgraphs`, `/v1/streams/` and `/v1/contracts` are allowed. Anything else is a per-item `400`.
 
+## Rate limits
+
+Hosted reads are limited per key, or per IP without one. Every limited response says where you stand, so a client can pace itself. Self-hosted instances don't throttle `/v1` reads.
+
+| Header | Meaning |
+| --- | --- |
+| `RateLimit-Policy` | `"<name>";q=<requests>;w=<seconds>`: the quota and its window |
+| `RateLimit` | `"<name>";r=<remaining>;t=<seconds>`: what's left and seconds until it resets |
+| `Retry-After` | On `429`: seconds to wait before retrying |
+| `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` | The same numbers in the older form; `Reset` is a Unix time in seconds |
+
 <ApiReference />
 
 export const agent = `
