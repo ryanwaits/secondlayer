@@ -356,7 +356,14 @@ docker compose pull
 docker compose up -d --remove-orphans
 ```
 
-Migrations run at boot, forward-only.
+Migrations run at boot, forward-only. On a table past 1M rows, an index migration skips with a `SKIPPED` notice in `docker compose logs secondlayer`. Build it yourself, off-peak, while no upgrade is running:
+
+| Notice | Build it with |
+| --- | --- |
+| `vm_events_contract_type_height_idx` | `CREATE INDEX CONCURRENTLY vm_events_contract_type_height_idx ON vm_events ((data->>'contract_identifier'), type, block_height, ordinal);` |
+| `vm_events_function_height_idx` | `CREATE INDEX CONCURRENTLY vm_events_function_height_idx ON vm_events ((data->>'function_name'), block_height, ordinal) WHERE (data->>'function_name') IS NOT NULL;` |
+
+Run `SET statement_timeout = 0;` first. If a build stops, `DROP INDEX CONCURRENTLY` the invalid index and run it again.
 
 ```bash
 curl "$SECONDLAYER_API_URL/health"
