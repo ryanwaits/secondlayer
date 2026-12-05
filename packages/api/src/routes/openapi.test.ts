@@ -169,6 +169,26 @@ describe("operationIds (the reference's # anchors)", () => {
 	});
 });
 
+describe("servers", () => {
+	test("the hosted spec points callers at the public API origin, not loopback", () => {
+		const prior = process.env.API_PUBLIC_URL;
+		delete process.env.API_PUBLIC_URL;
+		try {
+			expect(openapiSpec("platform").servers).toEqual([
+				{ url: "https://api.secondlayer.tools", description: "Hosted" },
+			]);
+		} finally {
+			if (prior !== undefined) process.env.API_PUBLIC_URL = prior;
+		}
+	});
+
+	test("the self-host spec stays relative to the instance", () => {
+		expect(openapiSpec("oss").servers).toEqual([
+			{ url: "/", description: "This instance" },
+		]);
+	});
+});
+
 describe("key routes", () => {
 	const KEY_OPERATIONS = [
 		"GET /api/keys",

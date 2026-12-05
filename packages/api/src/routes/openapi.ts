@@ -2,6 +2,7 @@ import type { InstanceMode } from "@secondlayer/shared/mode";
 import { getInstanceMode } from "@secondlayer/shared/mode";
 import { WEBHOOK_STATUSES } from "@secondlayer/shared/schemas/webhooks";
 import { Hono } from "hono";
+import { issuerOrigin } from "../auth/oauth/config.ts";
 import {
 	HOSTED_OPENAPI_PATHS,
 	WORKLOAD_OPENAPI_PREFIXES,
@@ -708,6 +709,7 @@ function platformSpec(): typeof OPENAPI_SPEC {
 			description:
 				"Hosted Secondlayer API. Index, Streams and Bitcoin are served here with an account API key (`sk-sl_*`) as `Authorization: Bearer`. Proofs are free and unkeyed. Discovery `GET /v1/index` and `/v1/streams` stay open. Hosted Subgraphs and Webhooks are routed by the gateway to each account's private tenant stack.",
 		},
+		servers: [{ url: issuerOrigin(), description: "Hosted" }],
 		tags: [
 			...OPENAPI_SPEC.tags.filter(
 				(tag) =>
