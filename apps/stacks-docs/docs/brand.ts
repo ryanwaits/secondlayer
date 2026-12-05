@@ -1,6 +1,6 @@
-/* Brand roles for the Vocs config. These mirror the `colors` frontmatter in
-   the repo-root DESIGN.md; test/brand.test.ts fails on drift. They live here
-   because vocs.config.tsx cannot read CSS variables. */
+/* Brand roles for the Vocs config. Mirror apps/web/src/app/globals.css;
+   test/brand.test.ts fails on drift. They live here because vocs.config.tsx
+   cannot read CSS variables. */
 
 export type Roles = {
 	paper: string;

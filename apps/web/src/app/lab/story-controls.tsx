@@ -71,7 +71,7 @@ import {
 import type { NavItem } from "./tree";
 
 const DESIGN_URL =
-	"https://github.com/ryanwaits/secondlayer/blob/main/DESIGN.md#6-components";
+	"https://github.com/ryanwaits/secondlayer/blob/main/apps/web/src/app/globals.css";
 
 export function LabChrome({
 	items,
@@ -116,7 +116,7 @@ export function LabChrome({
 					target="_blank"
 					rel="noreferrer"
 				>
-					DESIGN.md §6
+					globals.css
 				</a>
 			</header>
 			<div className="lab-body">
