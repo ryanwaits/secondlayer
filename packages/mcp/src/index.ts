@@ -7,3 +7,4 @@ export {
 	type ToolDeps,
 	createServer,
 } from "./server.ts";
+export { REFERENCE_RESOURCE_URIS } from "./resources.ts";

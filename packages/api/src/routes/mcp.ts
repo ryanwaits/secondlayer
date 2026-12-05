@@ -1,5 +1,9 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { createApiRequest, createServer } from "@secondlayer/mcp";
+import {
+	REFERENCE_RESOURCE_URIS,
+	createApiRequest,
+	createServer,
+} from "@secondlayer/mcp";
 import {
 	OAUTH_ACCESS_PREFIX,
 	resolveOauthAccessToken,
@@ -29,8 +33,9 @@ import { isStreamingPath } from "./batch.ts";
  * gateway with an api-signed MCP proof (auth/mcp-proof.ts), nowhere else.
  *
  * No bearer: `initialize`, `ping`, `tools/list`, `resources/list`,
- * `resources/templates/list` and notifications are answered, so anyone (or an agent choosing a server) sees what it does before
- * signing up. Anything else, tool calls and resource reads included, is 401 with
+ * `resources/templates/list`, reads of the reference resources and
+ * notifications are answered, so anyone (or an agent choosing a server) sees what it does before
+ * signing up. Anything else, tool calls and the account context included, is 401 with
  * `WWW-Authenticate` naming the protected-resource metadata, so a client like
  * Claude Code runs the browser sign-in. A bearer that does not resolve is 401
  * on every method.
@@ -175,10 +180,12 @@ function anonymousAllowed(body: ArrayBuffer): boolean {
 		messages.every((m) => {
 			if (typeof m !== "object" || m === null) return false;
 			const method = (m as { method?: unknown }).method;
-			return (
-				typeof method === "string" &&
-				(OPEN_METHODS.has(method) || method.startsWith("notifications/"))
-			);
+			if (typeof method !== "string") return false;
+			if (method === "resources/read") {
+				const uri = (m as { params?: { uri?: unknown } }).params?.uri;
+				return typeof uri === "string" && REFERENCE_RESOURCE_URIS.includes(uri);
+			}
+			return OPEN_METHODS.has(method) || method.startsWith("notifications/");
 		})
 	);
 }
@@ -239,6 +246,7 @@ export function createMcpRouter(
 				body,
 				createServer({
 					hosted: true,
+					signedOut: true,
 					clientProvider: signInFirst,
 					apiRequest: signInFirst,
 				}),

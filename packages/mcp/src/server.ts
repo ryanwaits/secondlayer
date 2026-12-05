@@ -6,7 +6,7 @@ import type { Icon } from "@modelcontextprotocol/sdk/types.js";
 import { resolveBaseUrl } from "@secondlayer/sdk";
 import { isHostedArchiveUrl } from "./lib/hosted.ts";
 import { restrictTools } from "./lib/tool.ts";
-import { registerResources } from "./resources.ts";
+import { registerReferenceResources, registerResources } from "./resources.ts";
 import {
 	ENV_TOOL_DEPS,
 	TOOL_GROUPS,
@@ -43,6 +43,12 @@ export interface CreateServerOptions extends Partial<ToolDeps> {
 	 * Omitted, the server is the stdio/self-host one, reading env as always.
 	 */
 	hosted?: boolean;
+	/**
+	 * With `hosted`: the caller sent no credential. Tools still list, and only
+	 * the reference resources (no account context) are registered, so every
+	 * listed resource reads without signing in.
+	 */
+	signedOut?: boolean;
 }
 
 export function createServer(options: CreateServerOptions = {}): McpServer {
@@ -63,10 +69,14 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
 			group.register(server, deps);
 		}
 		restrictTools(server, () => false);
-		registerResources(server, {
-			clientProvider: deps.clientProvider,
-			hosted: true,
-		});
+		if (options.signedOut) {
+			registerReferenceResources(server);
+		} else {
+			registerResources(server, {
+				clientProvider: deps.clientProvider,
+				hosted: true,
+			});
+		}
 		return server;
 	}
 

@@ -192,29 +192,14 @@ export async function buildContext(
 	};
 }
 
-export function registerResources(
-	server: McpServer,
-	deps: Omit<ContextDeps, "server"> = { clientProvider: getClient },
-) {
-	const contextDeps: ContextDeps = deps.hosted ? { ...deps, server } : deps;
-	server.resource(
-		"context",
-		"secondlayer://context",
-		{
-			description:
-				"Live agent context — what exists (your subgraphs, webhooks, account), what you can do, and read-auth tiers. Read this first.",
-		},
-		async () => ({
-			contents: [
-				{
-					uri: "secondlayer://context",
-					mimeType: "application/json",
-					text: JSON.stringify(await buildContext(contextDeps), null, 2),
-				},
-			],
-		}),
-	);
+export const REFERENCE_RESOURCE_URIS: readonly string[] = [
+	"secondlayer://filters",
+	"secondlayer://column-types",
+	"secondlayer://traits",
+];
 
+/** Fixed reference data: readable without an account, signed in or not. */
+export function registerReferenceResources(server: McpServer) {
 	server.resource(
 		"filters",
 		"secondlayer://filters",
@@ -271,6 +256,32 @@ export function registerResources(
 			],
 		}),
 	);
+}
+
+export function registerResources(
+	server: McpServer,
+	deps: Omit<ContextDeps, "server"> = { clientProvider: getClient },
+) {
+	const contextDeps: ContextDeps = deps.hosted ? { ...deps, server } : deps;
+	server.resource(
+		"context",
+		"secondlayer://context",
+		{
+			description:
+				"Live agent context — what exists (your subgraphs, webhooks, account), what you can do, and read-auth tiers. Read this first.",
+		},
+		async () => ({
+			contents: [
+				{
+					uri: "secondlayer://context",
+					mimeType: "application/json",
+					text: JSON.stringify(await buildContext(contextDeps), null, 2),
+				},
+			],
+		}),
+	);
+
+	registerReferenceResources(server);
 
 	if (!deps.hosted) {
 		server.resource(

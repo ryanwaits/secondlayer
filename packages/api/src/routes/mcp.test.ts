@@ -9,7 +9,11 @@ import {
 } from "bun:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { createApiRequest, createServer } from "@secondlayer/mcp";
+import {
+	REFERENCE_RESOURCE_URIS,
+	createApiRequest,
+	createServer,
+} from "@secondlayer/mcp";
 import { SecondLayer } from "@secondlayer/sdk";
 import { MCP_PROOF_HEADER, verifyMcpProof } from "../auth/mcp-proof.ts";
 import { isMcpRequest } from "../auth/oauth/audience.ts";
@@ -106,30 +110,42 @@ describe("/mcp without a credential", () => {
 			body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
 		});
 
-	test("resources/list names the static resources an agent can read after sign-in", async () => {
+	test("resources/list names only what reads without signing in", async () => {
 		const res = await call("resources/list");
 		expect(res.status).toBe(200);
 		const { result } = (await res.json()) as {
 			result: { resources: { uri: string }[] };
 		};
-		expect(result.resources.map((r) => r.uri)).toContain(
-			"secondlayer://context",
+		expect(result.resources.map((r) => r.uri).sort()).toEqual(
+			[...REFERENCE_RESOURCE_URIS].sort(),
 		);
+	});
+
+	test("every listed resource reads with a mime type and content", async () => {
+		for (const uri of REFERENCE_RESOURCE_URIS) {
+			const res = await call("resources/read", { uri });
+			expect(res.status, uri).toBe(200);
+			const { result } = (await res.json()) as {
+				result: { contents: { mimeType: string; text: string }[] };
+			};
+			expect(result.contents[0]?.mimeType, uri).toBe("application/json");
+			expect(JSON.parse(result.contents[0]?.text ?? "null"), uri).toBeTruthy();
+		}
 	});
 
 	test("resources/templates/list is answered", async () => {
 		const res = await call("resources/templates/list");
 		expect(res.status).toBe(200);
-		const { result } = (await res.json()) as {
-			result: { resourceTemplates: { uriTemplate: string }[] };
-		};
-		expect(result.resourceTemplates.length).toBeGreaterThan(0);
 	});
 
-	test("reading a resource still needs sign-in", async () => {
-		const res = await call("resources/read", { uri: "secondlayer://context" });
-		expect(res.status).toBe(401);
-		expect(res.headers.get("WWW-Authenticate")).toContain("resource_metadata");
+	test("the account context and unknown resources still need sign-in", async () => {
+		for (const uri of ["secondlayer://context", "secondlayer://samples/x.y"]) {
+			const res = await call("resources/read", { uri });
+			expect(res.status, uri).toBe(401);
+			expect(res.headers.get("WWW-Authenticate")).toContain(
+				"resource_metadata",
+			);
+		}
 	});
 });
 
