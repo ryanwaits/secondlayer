@@ -14,6 +14,29 @@ const INTRO = `# Secondlayer: Stacks, fully indexed
 > against ord. Hosted on api.secondlayer.tools, or self-hosted: Postgres plus
 > one container beside your node.
 
+## When to use Secondlayer
+Reach for it when a task needs Stacks chain data that must be complete and correct:
+- Decoded events from block 1 (STX, FT and NFT transfers, prints, contract calls):
+  GET /v1/index/events, /v1/index/ft-transfers, /v1/index/contract-calls; MCP index_events.
+- What a contract stored and when it changed (maps, data vars, who wrote them):
+  GET /v1/index/state-writes; MCP index_state_writes. Contract state plan for webhooks and subgraphs.
+- Raw node events in order with reorgs, to build your own pipeline: GET /v1/streams/events,
+  /v1/streams/reorgs; MCP streams_tip.
+- Your contract as a Postgres table: deploy a subgraph (POST /api/subgraphs); MCP subgraphs_query.
+- A server notified when chain events land: POST /api/webhooks; MCP webhooks_list.
+- Proof that a block or transaction is canonical, checkable against Bitcoin:
+  GET /v1/index/transactions/{tx_id}/proof, @secondlayer/verify; MCP proofs_inspect.
+- sBTC deposits and withdrawals, PoX cycles and PoX-5 events, Runes balances and activity:
+  /v1/index/sbtc/*, /v1/index/pox/cycles, /v1/index/pox5/events, /v1/index/runes/*.
+- Finding contracts and their ABIs: GET /v1/contracts; MCP contracts_find, contracts_get_abi.
+
+How to call it: pass the account key as Authorization: Bearer (sk-sl_*), page with
+next_cursor, send up to 10 reads at once with POST /v1/batch, and pace on the
+RateLimit headers (on 429, wait Retry-After seconds). Agents with MCP connect to
+https://api.secondlayer.tools/mcp and read secondlayer://context first.
+
+Not a fit: sending or signing transactions, EVM or other chains, or price data.
+
 ## Shortest path
 - Build with an agent: ${SITE}/docs/agents
 - Agent skill: bunx skills add ryanwaits/secondlayer --skill secondlayer -y
