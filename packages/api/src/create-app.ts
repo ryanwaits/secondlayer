@@ -84,6 +84,16 @@ const ACCOUNT_PATHS = [
 	"/api/auth/logout",
 ];
 
+export const OPEN_READS_PER_MINUTE = 120;
+
+export const OPEN_READ_PATHS = [
+	"/v1",
+	"/v1/openapi.json",
+	"/v1/index",
+	"/v1/streams",
+	"/v1/streams/tip",
+] as const;
+
 export const OAUTH_READABLE_PATHS = new Set([
 	"/api/accounts/me",
 	"/api/billing/status",
@@ -268,6 +278,12 @@ export function createApiApp(mode: InstanceMode): Hono {
 			);
 			return c.html(renderLocalConsole());
 		});
+	}
+	if (mode === "platform") {
+		const openReads = ipRateLimit(OPEN_READS_PER_MINUTE, "open", {
+			failClosed: false,
+		});
+		for (const path of OPEN_READ_PATHS) app.get(path, openReads);
 	}
 	app.route("/v1", v1IndexRouter);
 	app.route("/v1/openapi.json", openApiRouter);

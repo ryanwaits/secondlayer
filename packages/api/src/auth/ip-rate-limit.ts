@@ -11,16 +11,21 @@ const WINDOW_MS = 60_000;
  * limiter shares one bucket per IP, so a chatty route (the CLI's sign-in poll)
  * would eat the budget of a stricter one (`/api/auth/*`).
  */
-export function ipRateLimit(max: number, scope: string): MiddlewareHandler {
+export function ipRateLimit(
+	max: number,
+	scope: string,
+	{ failClosed = true }: { failClosed?: boolean } = {},
+): MiddlewareHandler {
 	return async (c, next) => {
 		const ip = ipBucket(getClientIp(c));
 		// An unknown IP (no trusted proxy header) must NOT bypass — that would
 		// grant uncapped auth attempts. Fail closed under one shared bucket. Auth
-		// routes also fail closed if Redis is down (abuse-sensitive, not a read).
+		// routes also fail closed if Redis is down (abuse-sensitive); open reads
+		// pass failClosed: false.
 		const prefix = `ip:${scope}`;
 		const key = ip === "unknown" ? `${prefix}:unknown` : `${prefix}:${ip}`;
 		const result = await getRateLimitStore().check(key, max, WINDOW_MS, {
-			failClosed: true,
+			failClosed,
 		});
 
 		setRateLimitHeaders(c, scope, max, WINDOW_MS, result);

@@ -56,7 +56,7 @@ Results come back in order as `{ "results": [{ "path", "status", "body" }] }`.
 
 ## Rate limits
 
-Hosted reads are limited per key, or per IP without one. Every limited response says where you stand, so a client can pace itself. Self-hosted instances don't throttle `/v1` reads.
+Hosted reads are limited per key, or per IP without one. Discovery reads (`/v1`, `/v1/index`, `/v1/streams`, `/v1/streams/tip`, `/v1/openapi.json`) allow 120 a minute per IP. Self-hosted instances don't throttle `/v1` reads.
 
 | Header | Meaning |
 | --- | --- |
