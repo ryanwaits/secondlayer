@@ -4,12 +4,14 @@ import {
 	insertChainReorg,
 	readChainReorgsForRange,
 } from "@secondlayer/shared/db/queries/chain-reorgs";
+import { sql } from "kysely";
 import {
 	getIndexEventsResponse,
 	parseIndexEventsQuery,
 	readIndexEvents,
 } from "./events.ts";
 import type { IndexTip } from "./tip.ts";
+import { VM_INDEX_EVENT_CONFIG } from "./vm-events.ts";
 
 const HAS_DB = !!process.env.DATABASE_URL;
 const H = 990_301;
@@ -72,6 +74,14 @@ describe("Index VM resume reorgs", () => {
 			expect(response.reorgs.map((r) => r.id)).toEqual(["orphaned-map"]);
 		});
 	}
+});
+
+describe("Index vm_events config", () => {
+	test("nested_contract_call requires function_name so the partial index stays usable", () => {
+		expect(
+			VM_INDEX_EVENT_CONFIG.nested_contract_call.requiredNonNull,
+		).toContain("function_name");
+	});
 });
 
 describe("Index vm_events query parse", () => {
@@ -229,6 +239,59 @@ describe.skipIf(!HAS_DB)("Index vm_events read", () => {
 		expect(maps.events).toHaveLength(1);
 		expect(maps.events[0]?.event_index).toBe(1);
 		expect(maps.events[0]?.map).toBe("store");
+	});
+
+	test("function_name filter returns only that function's inner calls across the range", async () => {
+		await seed();
+		if (!db) throw new Error("missing db");
+		await db
+			.insertInto("vm_events")
+			.values({
+				block_height: H,
+				ordinal: 2,
+				tx_index: 0,
+				type: "nested_contract_call",
+				data: {
+					contract_identifier: "SP.store",
+					sender: "SP1",
+					caller: "SP.caller",
+					function_name: "other-fn",
+					function_args: ["0x0d"],
+					raw_result: "0x0703",
+				},
+			})
+			.execute();
+		const page = await readIndexEvents({
+			eventType: "nested_contract_call",
+			fromHeight: 0,
+			toHeight: H,
+			limit: 25,
+			filters: { function_name: "set-value" },
+			db,
+		});
+		expect(page.events.map((e) => e.event_index)).toEqual([0]);
+	});
+
+	test("a chain-wide function_name read is served by vm_events_function_height_idx", async () => {
+		await seed();
+		if (!db) throw new Error("missing db");
+		const plan = await db.transaction().execute(async (trx) => {
+			await sql`SET LOCAL enable_seqscan = off`.execute(trx);
+			const { rows } = await sql<{ "QUERY PLAN": string }>`
+				EXPLAIN SELECT vm.block_height, vm.ordinal FROM vm_events vm
+				WHERE vm.type = ${"nested_contract_call"}
+					AND vm.block_height >= 0 AND vm.block_height <= ${H}
+					AND vm.data->>'contract_identifier' IS NOT NULL
+					AND vm.data->>'caller' IS NOT NULL
+					AND vm.data->>'function_name' IS NOT NULL
+					AND vm.data->>'function_name' = ${"set-value"}
+				ORDER BY vm.block_height, vm.ordinal LIMIT 26
+			`.execute(trx);
+			return rows.map((r) => r["QUERY PLAN"]).join("\n");
+		});
+		expect(plan).toMatch(
+			/Index (Only )?Scan using vm_events_function_height_idx|Bitmap Index Scan on vm_events_function_height_idx/,
+		);
 	});
 
 	describe("decoded state values", () => {
