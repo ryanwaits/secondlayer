@@ -11,6 +11,7 @@ import {
 } from "@secondlayer/stacks/bitcoin";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { getClientIp, ipBucket } from "../auth/http.ts";
+import { setRateLimitHeaders } from "../auth/rate-limit-headers.ts";
 import { getRateLimitStore } from "../auth/rate-limit-store.ts";
 import { bitcoinRpcFromEnv } from "../bitcoin/rpc.ts";
 import {
@@ -147,14 +148,8 @@ function proofsRateLimit(bucket: Bucket): MiddlewareHandler<IndexEnv> {
 			windowMs,
 			checkOpts,
 		);
-		c.header("X-RateLimit-Limit", String(limit));
-		c.header(
-			"X-RateLimit-Remaining",
-			String(Math.max(0, limit - result.count)),
-		);
-		c.header("X-RateLimit-Reset", String(result.resetAt));
+		setRateLimitHeaders(c, `proofs-${bucket}`, limit, windowMs, result);
 		if (!result.allowed) {
-			c.header("Retry-After", String(result.retryAfter));
 			throw new RateLimitError(
 				isWrites ? WRITES_BULK_HINT : "Rate limit exceeded",
 			);

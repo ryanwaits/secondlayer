@@ -7,6 +7,7 @@ import { cors } from "hono/cors";
 import { ipRateLimit, keysRouter, requireAuth } from "./auth/index.ts";
 import { isMcpRequest, markMcpRequest } from "./auth/oauth/audience.ts";
 import { createOauthRouter, oauthCors } from "./auth/oauth/routes.ts";
+import { RATE_LIMIT_HEADERS } from "./auth/rate-limit-headers.ts";
 import { v1InstanceGate } from "./auth/read-plane.ts";
 import { instanceTokenAuth } from "./middleware/auth-modes.ts";
 import { requireJsonWrites } from "./middleware/csrf.ts";
@@ -90,10 +91,7 @@ export const OAUTH_READABLE_PATHS = new Set([
 ]);
 
 const PUBLIC_EXPOSE_HEADERS = [
-	"X-RateLimit-Limit",
-	"X-RateLimit-Remaining",
-	"X-RateLimit-Reset",
-	"Retry-After",
+	...RATE_LIMIT_HEADERS,
 	"ETag",
 	"X-Signature",
 	"X-Signature-KeyId",

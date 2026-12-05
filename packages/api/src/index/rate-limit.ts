@@ -2,6 +2,7 @@ import { RateLimitError } from "@secondlayer/shared/errors";
 import { isPlatformMode } from "@secondlayer/shared/mode";
 import type { MiddlewareHandler } from "hono";
 import { getClientIp, ipBucket } from "../auth/http.ts";
+import { setRateLimitHeaders } from "../auth/rate-limit-headers.ts";
 import { getRateLimitStore } from "../auth/rate-limit-store.ts";
 import { CREDITED_RATE_LIMIT_PER_SECOND } from "../lib/read-credits.ts";
 import type { IndexEnv } from "./auth.ts";
@@ -29,14 +30,8 @@ export function indexRateLimit(): MiddlewareHandler<IndexEnv> {
 				limit,
 				WINDOW_MS,
 			);
-			c.header("X-RateLimit-Limit", String(limit));
-			c.header(
-				"X-RateLimit-Remaining",
-				String(Math.max(0, limit - result.count)),
-			);
-			c.header("X-RateLimit-Reset", String(result.resetAt));
+			setRateLimitHeaders(c, "index", limit, WINDOW_MS, result);
 			if (!result.allowed) {
-				c.header("Retry-After", String(result.retryAfter));
 				throw new RateLimitError("Rate limit exceeded");
 			}
 			await next();
@@ -56,17 +51,10 @@ export function indexRateLimit(): MiddlewareHandler<IndexEnv> {
 			limit,
 			WINDOW_MS,
 		);
+		setRateLimitHeaders(c, "index", limit, WINDOW_MS, result);
 		if (!result.allowed) {
-			c.header("Retry-After", String(result.retryAfter));
-			c.header("X-RateLimit-Limit", String(limit));
-			c.header("X-RateLimit-Remaining", "0");
-			c.header("X-RateLimit-Reset", String(result.resetAt));
 			throw new RateLimitError("Rate limit exceeded");
 		}
-
-		c.header("X-RateLimit-Limit", String(limit));
-		c.header("X-RateLimit-Remaining", String(limit - result.count));
-		c.header("X-RateLimit-Reset", String(result.resetAt));
 
 		await next();
 	};

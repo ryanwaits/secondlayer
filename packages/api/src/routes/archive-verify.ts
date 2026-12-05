@@ -40,6 +40,7 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { createApiKeyTokenStore } from "../auth/api-key-store.ts";
 import { getClientIp, ipBucket } from "../auth/http.ts";
 import { isKeyLive } from "../auth/key-state.ts";
+import { setRateLimitHeaders } from "../auth/rate-limit-headers.ts";
 import { getRateLimitStore } from "../auth/rate-limit-store.ts";
 import {
 	DEFAULT_INDEX_TOKENS,
@@ -110,14 +111,8 @@ function archiveVerifyRateLimit(): MiddlewareHandler<IndexEnv> {
 		const result = await getRateLimitStore().check(key, limit, windowMs, {
 			failClosed: true,
 		});
-		c.header("X-RateLimit-Limit", String(limit));
-		c.header(
-			"X-RateLimit-Remaining",
-			String(Math.max(0, limit - result.count)),
-		);
-		c.header("X-RateLimit-Reset", String(result.resetAt));
+		setRateLimitHeaders(c, "archive-verify", limit, windowMs, result);
 		if (!result.allowed) {
-			c.header("Retry-After", String(result.retryAfter));
 			throw new RateLimitError("Rate limit exceeded");
 		}
 		return next();

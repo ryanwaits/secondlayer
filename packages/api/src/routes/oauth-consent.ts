@@ -15,6 +15,7 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { requireAuth } from "../auth/middleware.ts";
 import { issuerOrigin } from "../auth/oauth/config.ts";
 import { redirectWith } from "../auth/oauth/routes.ts";
+import { setRateLimitHeaders } from "../auth/rate-limit-headers.ts";
 import { getRateLimitStore } from "../auth/rate-limit-store.ts";
 
 /**
@@ -67,13 +68,8 @@ app.use("*", async (c, next) => {
 		60_000,
 		{ failClosed: true },
 	);
-	c.header("X-RateLimit-Limit", String(PER_ACCOUNT_PER_MIN));
-	c.header(
-		"X-RateLimit-Remaining",
-		String(Math.max(0, PER_ACCOUNT_PER_MIN - r.count)),
-	);
+	setRateLimitHeaders(c, "oauth-consent", PER_ACCOUNT_PER_MIN, 60_000, r);
 	if (!r.allowed) {
-		c.header("Retry-After", String(r.retryAfter));
 		throw new RateLimitError("Too many requests. Try again in a minute.");
 	}
 	await next();

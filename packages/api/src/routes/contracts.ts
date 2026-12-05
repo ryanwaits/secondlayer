@@ -15,6 +15,7 @@ import {
 import { Hono, type MiddlewareHandler } from "hono";
 import { sql } from "kysely";
 import { getClientIp, ipBucket } from "../auth/http.ts";
+import { setRateLimitHeaders } from "../auth/rate-limit-headers.ts";
 import { getRateLimitStore } from "../auth/rate-limit-store.ts";
 import {
 	DEFAULT_INDEX_TOKEN_STORE,
@@ -50,14 +51,8 @@ function contractsRateLimit(): MiddlewareHandler<IndexEnv> {
 			? `contracts:${tenant.tenant_id}`
 			: `contracts:anon:${ipBucket(getClientIp(c))}`;
 		const result = await getRateLimitStore().check(key, limit, windowMs);
-		c.header("X-RateLimit-Limit", String(limit));
-		c.header(
-			"X-RateLimit-Remaining",
-			String(Math.max(0, limit - result.count)),
-		);
-		c.header("X-RateLimit-Reset", String(result.resetAt));
+		setRateLimitHeaders(c, "contracts", limit, windowMs, result);
 		if (!result.allowed) {
-			c.header("Retry-After", String(result.retryAfter));
 			throw new RateLimitError("Rate limit exceeded");
 		}
 		return next();

@@ -3,6 +3,7 @@ import { isPlatformMode } from "@secondlayer/shared/mode";
 import type { BitcoinRpcConfig } from "@secondlayer/stacks/bitcoin";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { getClientIp, ipBucket } from "../auth/http.ts";
+import { setRateLimitHeaders } from "../auth/rate-limit-headers.ts";
 import { getRateLimitStore } from "../auth/rate-limit-store.ts";
 import {
 	OutspendBusyError,
@@ -47,14 +48,8 @@ function outspendRateLimit(): MiddlewareHandler<IndexEnv> {
 			? `bitcoin:outspend:${tenant.tenant_id}`
 			: `bitcoin:outspend:anon:${ipBucket(getClientIp(c))}`;
 		const result = await getRateLimitStore().check(key, limit, windowMs);
-		c.header("X-RateLimit-Limit", String(limit));
-		c.header(
-			"X-RateLimit-Remaining",
-			String(Math.max(0, limit - result.count)),
-		);
-		c.header("X-RateLimit-Reset", String(result.resetAt));
+		setRateLimitHeaders(c, "outspend", limit, windowMs, result);
 		if (!result.allowed) {
-			c.header("Retry-After", String(result.retryAfter));
 			throw new RateLimitError("Rate limit exceeded");
 		}
 		return next();

@@ -2,6 +2,7 @@ import { RateLimitError } from "@secondlayer/shared/errors";
 import { isPlatformMode } from "@secondlayer/shared/mode";
 import type { MiddlewareHandler } from "hono";
 import { getClientIp, ipBucket } from "../auth/http.ts";
+import { setRateLimitHeaders } from "../auth/rate-limit-headers.ts";
 import { getRateLimitStore } from "../auth/rate-limit-store.ts";
 import { CREDITED_RATE_LIMIT_PER_SECOND } from "../lib/read-credits.ts";
 import type { StreamsEnv } from "./auth.ts";
@@ -28,14 +29,8 @@ export function streamsRateLimit(): MiddlewareHandler<StreamsEnv> {
 				anonLimit,
 				WINDOW_MS,
 			);
-			c.header("X-RateLimit-Limit", String(anonLimit));
-			c.header(
-				"X-RateLimit-Remaining",
-				String(Math.max(0, anonLimit - anon.count)),
-			);
-			c.header("X-RateLimit-Reset", String(anon.resetAt));
+			setRateLimitHeaders(c, "streams", anonLimit, WINDOW_MS, anon);
 			if (!anon.allowed) {
-				c.header("Retry-After", String(anon.retryAfter));
 				throw new RateLimitError("Rate limit exceeded");
 			}
 			await next();
@@ -55,17 +50,10 @@ export function streamsRateLimit(): MiddlewareHandler<StreamsEnv> {
 			limit,
 			WINDOW_MS,
 		);
+		setRateLimitHeaders(c, "streams", limit, WINDOW_MS, result);
 		if (!result.allowed) {
-			c.header("Retry-After", String(result.retryAfter));
-			c.header("X-RateLimit-Limit", String(limit));
-			c.header("X-RateLimit-Remaining", "0");
-			c.header("X-RateLimit-Reset", String(result.resetAt));
 			throw new RateLimitError("Rate limit exceeded");
 		}
-
-		c.header("X-RateLimit-Limit", String(limit));
-		c.header("X-RateLimit-Remaining", String(limit - result.count));
-		c.header("X-RateLimit-Reset", String(result.resetAt));
 
 		await next();
 	};
