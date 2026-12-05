@@ -192,12 +192,6 @@ export async function buildContext(
 	};
 }
 
-export const REFERENCE_RESOURCE_URIS: readonly string[] = [
-	"secondlayer://filters",
-	"secondlayer://column-types",
-	"secondlayer://traits",
-];
-
 /** Fixed reference data: readable without an account, signed in or not. */
 export function registerReferenceResources(server: McpServer) {
 	server.resource(
