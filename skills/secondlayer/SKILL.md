@@ -12,7 +12,7 @@ MUST run subgraphs_test and see matched≥1, written≥1 before deploy.
 NEVER treat dryRun or tsc as proof of a mapping.
 event.data is camelCase; schema columns are snake_case; you are writing a projection.
 
-Secondlayer is ground truth for apps on Stacks: every Stacks block and Bitcoin rune from the first one, decoded and checkable. Use it hosted on `api.secondlayer.tools`, or self-host (Postgres plus one container).
+Secondlayer gives your agent all of Stacks: every Stacks block and Bitcoin rune since genesis, decoded and checkable. Use it hosted on `api.secondlayer.tools`, or self-host (Postgres plus one container).
 
 | Surface | Package / Surface | What it does |
 |---|---|---|

@@ -35,7 +35,7 @@ export const metadata: Metadata = {
 		template: "%s · secondlayer",
 	},
 	description:
-		"Ground truth for apps on Stacks. Every block from the first one, available for your coding agent.",
+		"Give your agent all of Stacks. Every block since genesis, available for your coding agent.",
 	appleWebApp: {
 		capable: true,
 		title: "secondlayer",
@@ -44,7 +44,7 @@ export const metadata: Metadata = {
 	openGraph: {
 		title: "secondlayer",
 		description:
-			"Ground truth for apps on Stacks. Every block from the first one, available for your coding agent.",
+			"Give your agent all of Stacks. Every block since genesis, available for your coding agent.",
 		siteName: "secondlayer",
 		type: "website",
 		images: [
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
 		card: "summary_large_image",
 		title: "secondlayer",
 		description:
-			"Ground truth for apps on Stacks. Every block from the first one, available for your coding agent.",
+			"Give your agent all of Stacks. Every block since genesis, available for your coding agent.",
 		images: [ogImage("/og/home.png")],
 	},
 };

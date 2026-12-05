@@ -213,7 +213,7 @@ const SCALE: {
 			fontWeight: 500,
 			letterSpacing: "-0.025em",
 		},
-		sample: "Ground truth for apps on Stacks.",
+		sample: "Give your agent all of Stacks.",
 	},
 	{
 		name: "Section heading",

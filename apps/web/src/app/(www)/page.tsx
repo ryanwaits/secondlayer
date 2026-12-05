@@ -1,6 +1,9 @@
 import { AgentPromptButton } from "@/components/home/agent-prompt-button";
 import { CursorPill } from "@/components/home/cursor-pill";
-import { Footnote } from "@/components/home/footnote";
+import {
+	type HeadlineNote,
+	HeadlineNotes,
+} from "@/components/home/headline-notes";
 import { PromptCard } from "@/components/home/prompt-card";
 import { ButtonLink } from "@/components/site";
 import { ChainMark } from "@/components/site/chain-link";
@@ -17,9 +20,27 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-const TITLE = "Ground truth for apps on Stacks.";
+const TITLE = "Give your agent all of Stacks.";
 const SUB =
-	"Every block from the first one, available for your coding agent. Build on real data, verify it against the chain, and deploy.";
+	"Every block since genesis, available for your coding agent. Build on real data, verify it against the chain, and deploy.";
+
+const ALSO_COVERED: readonly HeadlineNote[] = [
+	{
+		chain: "clarity",
+		title: "Clarity",
+		body: "Every contract's state, with when it changed and who changed it.",
+	},
+	{
+		chain: "runes",
+		title: "Runes",
+		body: "On Bitcoin too, from the first rune, checked against ord.",
+	},
+	{
+		chain: "bitcoin",
+		title: "Bitcoin",
+		body: "Every Stacks row proves back to Bitcoin.",
+	},
+];
 const START_FREE = "/signin";
 
 export const metadata: Metadata = socialMeta({
@@ -29,38 +50,156 @@ export const metadata: Metadata = socialMeta({
 	path: "/",
 });
 
-const SWAP_WRITER = "swap-helper";
-const SWAP_TX = "0xf53d8610…ac7c279b";
 const ALEX_ISSUER =
 	"[22,[64,45,162,192,121,229,211,29,88,185,207,199,40,109,27,30,178,247,131,78]]";
 const SWAPPER =
 	"[22,[92,91,95,12,47,137,206,59,193,93,144,1,20,154,134,5,22,179,53,45]]";
 const ALEX = "SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM";
 const KIKI = "SP26BVHEKMZSAKZ4PZ5SFPZVMRHDKH99D2Z38TK1Y.kiki-token";
-const ACCOUNT = "SP1E5PQRC5Y4WWEY1BP80254TGR2HDCSN5NF0VSFR";
+const VAULT = `{"Contract":{"issuer":${ALEX_ISSUER},"name":"amm-vault-v2-01"}}`;
+const POOLS_KEY =
+	"0c0000000306666163746f720100000000000000000000000005f5e10007746f6b656e2d78";
 
-const SWAP_WRITES: readonly (readonly [string, boolean])[] = [
-	[`vm-account::${ACCOUNT}::19`, true],
-	[`vm::${KIKI}::2::kiki::{"Standard":${SWAPPER}}`, true],
-	[
-		`vm::${KIKI}::2::kiki::{"Contract":{"issuer":${ALEX_ISSUER},"name":"amm-vault-v2-01"}}`,
-		true,
-	],
-	[
-		`vm::${ALEX}.token-alex::2::alex::{"Contract":{"issuer":${ALEX_ISSUER},"name":"amm-vault-v2-01"}}`,
-		true,
-	],
-	[`vm::${ALEX}.token-alex::2::alex::{"Standard":${SWAPPER}}`, true],
-	[
-		`vm::${ALEX}.amm-vault-v2-01::0::reserve::0616402da2c079e5d31d58b9cfc7286d1b1eb2f7834e0b746f6b656e2d776b696b69`,
-		true,
-	],
-	[
-		`vm::${ALEX}.amm-registry-v2-01::0::pools-data-map::0c0000000306666163746f720100000000000000000000000005f5e10007746f6b656e2d78`,
-		true,
-	],
-	[`vm-account::${ACCOUNT}::18`, true],
-	["_stx-data::ustx_liquid_supply", false],
+type GroundRow = {
+	cursor: string;
+	key: string;
+	value: string;
+	contract: string;
+	call: string;
+	sender: string;
+	tx: string;
+};
+
+const SWAP_A = {
+	contract: "amm-pool-v2-01",
+	call: "swap-helper",
+	sender: "SP1E5P…0VSFR",
+	tx: "0xf53d8610…ac7c279b",
+};
+const SWAP_B = { ...SWAP_A, tx: "0x5b01bc8f…295c34b1" };
+const TRANSFER = {
+	contract: "",
+	call: "stx-transfer",
+	sender: "SP3XXK…0SMCR",
+	tx: "0xbef24736…1c525fd6",
+};
+const STACKING = {
+	contract: "pox-4",
+	call: "stack-aggregation-commit-indexed",
+	sender: "SP264M…DVDYVP",
+	tx: "0xcf49d9af…dd3d102",
+};
+const NO_TX = { contract: "", call: "", sender: "", tx: "" };
+
+const GROUND_ROWS: readonly GroundRow[] = [
+	{
+		cursor: "1230200:0",
+		key: "vm-account::SP1E5PQRC5Y4WWEY1BP80254TGR2HDCSN5NF0VSFR::19",
+		value: "0x…0cf539…",
+		...SWAP_A,
+	},
+	{
+		cursor: "1230200:1",
+		key: `vm::${KIKI}::2::kiki::{"Standard":${SWAPPER}}`,
+		value: "u7983520285668",
+		...SWAP_A,
+	},
+	{
+		cursor: "1230200:2",
+		key: `vm::${KIKI}::2::kiki::${VAULT}`,
+		value: "u2427877549611613",
+		...SWAP_A,
+	},
+	{
+		cursor: "1230200:3",
+		key: `vm::${ALEX}.token-alex::2::alex::${VAULT}`,
+		value: "u11233703337676794",
+		...SWAP_A,
+	},
+	{
+		cursor: "1230200:4",
+		key: `vm::${ALEX}.token-alex::2::alex::{"Standard":${SWAPPER}}`,
+		value: "u43556952616",
+		...SWAP_A,
+	},
+	{
+		cursor: "1230200:5",
+		key: `vm::${ALEX}.amm-vault-v2-01::0::reserve::0616402da2c079e5d31d58b9cfc7286d1b1eb2f7834e0b746f6b656e2d776b696b69`,
+		value: "(some u2122910416441083)",
+		...SWAP_A,
+	},
+	{
+		cursor: "1230200:6",
+		key: `vm::${ALEX}.amm-registry-v2-01::0::pools-data-map::${POOLS_KEY}`,
+		value: "(tuple balance-x …)",
+		...SWAP_A,
+	},
+	{
+		cursor: "1230200:7",
+		key: "vm-account::SP1E5PQRC5Y4WWEY1BP80254TGR2HDCSN5NF0VSFR::18",
+		value: "23618",
+		...SWAP_A,
+	},
+	{
+		cursor: "1230200:8",
+		key: "_stx-data::ustx_liquid_supply",
+		value: "u1578644337778300",
+		...NO_TX,
+	},
+	{
+		cursor: "1230201:0",
+		key: "vm-account::SP3XXK8BG5X7CRH7W07RRJK3JZJXJ799WX3Y0SMCR::19",
+		value: "0x…3a5ec2…",
+		...TRANSFER,
+	},
+	{
+		cursor: "1230201:1",
+		key: "vm-account::SP3SBQ9PZEMBNBAWTR7FRPE3XK0EFW9JWVX4G80S2::19",
+		value: "0x…4081bb…",
+		...TRANSFER,
+	},
+	{
+		cursor: "1230201:3",
+		key: "vm-account::SP3XXK8BG5X7CRH7W07RRJK3JZJXJ799WX3Y0SMCR::18",
+		value: "158187",
+		...TRANSFER,
+	},
+	{
+		cursor: "1230205:4",
+		key: "vm-account::SP264M69DKHWD4NZS12R7WTMF073X19V3F6DVDYVP::19",
+		value: "0x…1ed4bca7…",
+		...STACKING,
+	},
+	{
+		cursor: "1230205:5",
+		key: "vm-account::SP264M69DKHWD4NZS12R7WTMF073X19V3F6DVDYVP::18",
+		value: "4058",
+		...STACKING,
+	},
+	{
+		cursor: "1230207:1",
+		key: `vm::${ALEX}.token-alex::2::alex::{"Standard":${SWAPPER}}`,
+		value: "u37756952616",
+		...SWAP_B,
+	},
+	{
+		cursor: "1230207:2",
+		key: `vm::${ALEX}.token-alex::2::alex::${VAULT}`,
+		value: "u11233709137676794",
+		...SWAP_B,
+	},
+	{
+		cursor: "1230207:4",
+		key: `vm::${KIKI}::2::kiki::{"Standard":${SWAPPER}}`,
+		value: "u8694546778136",
+		...SWAP_B,
+	},
+	{
+		cursor: "1230207:5",
+		key: `vm::${ALEX}.amm-vault-v2-01::0::reserve::0616402da2c079e5d31d58b9cfc7286d1b1eb2f7834e0a746f6b656e2d616c6578`,
+		value: "(some u31430780319955)",
+		...SWAP_B,
+	},
 ];
 
 const PACK_RANGE = `$${CREDIT_PACKS_USD[0]} to $${CREDIT_PACKS_USD[CREDIT_PACKS_USD.length - 1]}`;
@@ -75,20 +214,23 @@ function Chip({ chain, children }: { chain: Chain; children: ReactNode }) {
 }
 
 function Ground() {
-	const rows = [...SWAP_WRITES, ...SWAP_WRITES];
+	const rows = [...GROUND_ROWS, ...GROUND_ROWS];
 	return (
 		<div className="ground" aria-hidden="true">
 			<div className="ground-rows">
-				{rows.map(([key, bySwap], i) => (
+				{rows.map((row, i) => (
 					<div
 						className="ground-row"
 						// biome-ignore lint/suspicious/noArrayIndexKey: a fixed loop drawn twice
 						key={i}
 					>
-						<span>1230200:{i % SWAP_WRITES.length}</span>
-						<span>{key}</span>
-						<span>{bySwap ? SWAP_WRITER : ""}</span>
-						<span>{bySwap ? SWAP_TX : ""}</span>
+						<span>{row.cursor}</span>
+						<span>{row.key}</span>
+						<span>{row.value}</span>
+						<span>{row.contract}</span>
+						<span>{row.call}</span>
+						<span>{row.sender}</span>
+						<span>{row.tx}</span>
 					</div>
 				))}
 			</div>
@@ -101,16 +243,15 @@ function Hero() {
 		<section className="hero">
 			<div className="shell">
 				<div className="hero-copy">
-					<h1>
-						Ground truth for
+					<HeadlineNotes
+						mark="1"
+						label="Also covered, note "
+						notes={ALSO_COVERED}
+					>
+						Give your agent
 						<br />
-						apps on <Chip chain="stacks">Stacks</Chip>.
-						<Footnote mark="1" label="Other chains covered, note ">
-							Also <Chip chain="runes">Runes</Chip>, from the first rune,
-							checked against ord. Stacks data proves back to{" "}
-							<Chip chain="bitcoin">Bitcoin</Chip>.
-						</Footnote>
-					</h1>
+						all of <Chip chain="stacks">Stacks</Chip>.
+					</HeadlineNotes>
 					<p className="sub">{SUB}</p>
 					<div className="cta">
 						<ButtonLink href={START_FREE}>Start free</ButtonLink>
@@ -129,8 +270,8 @@ function Hero() {
 						<Link href="/docs/mcp">Hosted MCP</Link>
 					</p>
 				</div>
-				<Ground />
 			</div>
+			<Ground />
 		</section>
 	);
 }
@@ -177,7 +318,7 @@ function DataSection() {
 										</div>
 										<div className="mr">
 											<span>alex[amm-vault-v2-01]</span>
-											<span>u112337033376794</span>
+											<span>u11233703337676794</span>
 										</div>
 									</div>
 								</div>
@@ -562,11 +703,13 @@ export function HomeView() {
 	return (
 		<main className="site home" id="top">
 			<Hero />
-			<DataSection />
-			<AsksSection />
-			<KeysSection />
-			<VerifySection />
-			<CloseSection />
+			<div className="panel">
+				<DataSection />
+				<AsksSection />
+				<KeysSection />
+				<VerifySection />
+				<CloseSection />
+			</div>
 			<CursorPill />
 		</main>
 	);

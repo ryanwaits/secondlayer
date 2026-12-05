@@ -6,9 +6,9 @@ import {
 	PRODUCTION_PLAN_USD_PER_MONTH,
 } from "./prices";
 
-const INTRO = `# Secondlayer: ground truth for apps on Stacks
+const INTRO = `# Secondlayer: give your agent all of Stacks
 
-> Every Stacks block from the first one, ready for your coding agent: decoded
+> Every Stacks block since genesis, ready for your coding agent: decoded
 > events, what every contract stored, tables you define, and webhooks. Build on
 > real data, verify it against the chain, and deploy. Also Runes, checked
 > against ord. Hosted on api.secondlayer.tools, or self-hosted: Postgres plus

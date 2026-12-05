@@ -240,7 +240,7 @@ function ArtHome() {
 				maxWidth: 900,
 			}}
 		>
-			Every block from the first one, available for your coding agent.
+			Every block since genesis, available for your coding agent.
 		</span>
 	);
 }
@@ -974,8 +974,8 @@ const CARDS: CardSpec[] = [
 	{
 		file: "home.png",
 		eyebrow: null,
-		line1: "Ground truth for",
-		line2: "apps on|Stacks.",
+		line1: "Give your agent",
+		line2: "all of|Stacks.",
 		chain: "stacks",
 		size: 88,
 		path: SITE,
@@ -1003,7 +1003,7 @@ const CARDS: CardSpec[] = [
 	{
 		file: "docs.png",
 		eyebrow: "DOCS",
-		line1: "Ground truth for apps on Stacks.",
+		line1: "Give your agent all of Stacks.",
 		line2: "Read the docs.",
 		size: 56,
 		path: `${SITE}/docs`,
