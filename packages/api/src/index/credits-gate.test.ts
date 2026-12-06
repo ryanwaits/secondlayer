@@ -33,6 +33,7 @@ const UNMETERED_PATHS = [
 
 const METERED_PATHS = [
 	"/v1/index/events",
+	"/v1/index/state",
 	"/v1/index/transactions",
 	"/v1/index/ft-transfers",
 	"/v1/index/runes",
@@ -58,6 +59,9 @@ describe("isUnmeteredRead", () => {
 describe("resolveIndexLedgerSource", () => {
 	test("state writes and vm events get their own ledger source", () => {
 		expect(resolveIndexLedgerSource("/v1/index/state-writes", null)).toBe(
+			"index:state_writes",
+		);
+		expect(resolveIndexLedgerSource("/v1/index/state", null)).toBe(
 			"index:state_writes",
 		);
 		for (const type of [

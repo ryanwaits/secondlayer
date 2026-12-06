@@ -98,11 +98,11 @@ const CONTRACT_ID = /^S[0-9A-Z]{1,40}\.[a-zA-Z][a-zA-Z0-9_-]{0,127}$/;
  * `vm::<c>::1::…`, and its FT/NFT keys). `starts_with`, not LIKE: `_` in a
  * contract name would be a wildcard.
  */
-function contractKeyPrefix(contractId: string): string {
+export function contractKeyPrefix(contractId: string): string {
 	return `vm::${contractId}::`;
 }
 
-const TX_CONTEXT_JOIN = sql`
+export const TX_CONTEXT_JOIN = sql`
 	LEFT JOIN LATERAL (
 		SELECT t.tx_id, t.sender AS tx_sender, t.type AS tx_type,
 			t.status AS tx_status, t.contract_id AS tx_contract_id,
@@ -112,7 +112,7 @@ const TX_CONTEXT_JOIN = sql`
 		LIMIT 1
 	) tx ON true`;
 
-const TX_CONTEXT_COLUMNS = sql`, tx.tx_id, tx.tx_sender, tx.tx_type, tx.tx_status, tx.tx_contract_id, tx.tx_function_name`;
+export const TX_CONTEXT_COLUMNS = sql`, tx.tx_id, tx.tx_sender, tx.tx_type, tx.tx_status, tx.tx_contract_id, tx.tx_function_name`;
 
 export function stateWritesQuery(
 	params: Omit<ReadStateWritesParams, "db">,

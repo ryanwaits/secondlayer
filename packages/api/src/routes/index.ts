@@ -41,6 +41,11 @@ import {
 	type ContractCallsReader,
 	getContractCallsResponse,
 } from "../index/contract-calls.ts";
+import {
+	CONTRACT_STATE_FILTERS,
+	type ContractStateReader,
+	getContractStateResponse,
+} from "../index/contract-state.ts";
 import { debitCreditedRead, indexCreditsGate } from "../index/credits-gate.ts";
 import {
 	ALL_INDEX_EVENT_TYPES,
@@ -191,6 +196,7 @@ export type IndexRouterOptions = {
 	readNftTransfers?: NftTransfersReader;
 	readCanonical?: CanonicalRangeReader;
 	readStateWrites?: StateWritesReader;
+	readContractState?: ContractStateReader;
 	readBlocks?: BlocksReader;
 	readBlockByRef?: BlockByRefReader;
 	readTransactions?: TransactionsReader;
@@ -357,6 +363,14 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 					description:
 						"The exact MARF writes each canonical block committed, in node order: {block_height, ordinal, tx_index, key, value_hex}. `block_height` reads one block. Hosted mainnet serves them from genesis. A self-hosted instance has them from the height its node subscribed to the state_writes observer key. Cursor: <block_height>:<ordinal>.",
 					filters: STATE_WRITES_FILTERS,
+				},
+				{
+					path: "/v1/index/state",
+					method: "GET",
+					description:
+						"A contract's current state: the latest write of every key under vm::<contract_id>:: at or below `at_height` (default the ingest tip), ordered by key: {key, block_height, ordinal, tx_index, value_hex}. Map keys whose latest write is a delete are omitted. `principal` keeps one principal's keys. Returns state[], next_cursor, at_height, tip. Pin `at_height` at or below `tip.finalized_height` for a stable snapshot.",
+					required: ["contract_id"],
+					filters: CONTRACT_STATE_FILTERS,
 				},
 				{
 					path: "/v1/index/blocks",
@@ -623,6 +637,29 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 		});
 		if (notModified) return notModified;
 		await meterRows(c, response.state_writes);
+		return c.json(response);
+	});
+
+	router.get("/state", async (c) => {
+		const query = new URL(c.req.url).searchParams;
+		validateQueryParams(query, CONTRACT_STATE_FILTERS);
+		const response = await getContractStateResponse({
+			query,
+			tip: await getTip(),
+			readContractState: opts.readContractState,
+		});
+		c.set("indexTip", response.tip);
+		const pinned = new URLSearchParams();
+		if (query.has("at_height")) {
+			pinned.set("to_height", String(response.at_height));
+		}
+		const notModified = applyIndexCache(c, pinned, response.tip, {
+			state: response.state,
+			next_cursor: response.next_cursor,
+			at_height: response.at_height,
+		});
+		if (notModified) return notModified;
+		await meterRows(c, response.state);
 		return c.json(response);
 	});
 

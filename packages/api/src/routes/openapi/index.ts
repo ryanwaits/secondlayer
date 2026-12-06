@@ -445,6 +445,55 @@ export const indexPaths = {
 			responses: envelope("state_writes", ref("StateWrite")),
 		},
 	},
+	"/v1/index/state": {
+		get: {
+			tags: ["index"],
+			summary: "Contract state",
+			"x-nav-title": "Contract state",
+			description:
+				"A contract's current state in one read: the latest write of every key under `vm::<contract_id>::` at or below `at_height`, ordered by key. Map keys whose latest write is a delete are omitted. Rows carry the same fields as state writes, so the same decoder reads them. Each call answers fresh; pin `at_height` at or below `tip.finalized_height` for a stable snapshot. On contracts with very many writes, such as token contracts, pass `principal`.",
+			security: READ_SECURITY,
+			parameters: [
+				LIMIT,
+				qp(
+					"contract_id",
+					"string",
+					true,
+					"One contract, `<address>.<contract-name>`: its data maps, data vars and token balances. Exact, no wildcards.",
+				),
+				qp(
+					"principal",
+					"string",
+					false,
+					"One address or contract principal. Keeps the contract's data map keys that contain it and its token balance keys owned by it. Matches keys only, never values.",
+				),
+				qp(
+					"at_height",
+					"integer",
+					false,
+					"Read the state as of this block. Defaults to the ingest tip; above it is refused.",
+				),
+				qp(
+					"cursor",
+					"string",
+					false,
+					"A previous page's `next_cursor`. Resumes after that key.",
+				),
+				qp(
+					"tx_context",
+					"boolean",
+					false,
+					"`true` adds the latest writing transaction's `tx_id`, `tx_sender`, `tx_type`, `tx_status`, `tx_contract_id` and `tx_function_name` to each row; null for block-level writes.",
+				),
+			],
+			responses: {
+				...contractStateEnvelope(),
+				"503": jsonError(
+					"The read took too long and was stopped (`QUERY_TIMEOUT`). Pass `principal`",
+				),
+			},
+		},
+	},
 	"/v1/index/blocks": {
 		get: {
 			tags: ["index"],
@@ -796,6 +845,38 @@ function mempoolEnvelope() {
 	};
 }
 
+function contractStateEnvelope() {
+	const out = envelopeWithoutReorgs("state", ref("ContractStateRow"));
+	const schema = out["200"].content["application/json"].schema;
+	return {
+		...out,
+		"200": {
+			...out["200"],
+			content: {
+				"application/json": {
+					schema: {
+						...schema,
+						required: ["state", "next_cursor", "at_height", "tip"],
+						properties: {
+							...schema.properties,
+							next_cursor: {
+								type: ["string", "null"],
+								description:
+									"The last row's key, base64url. Pass it back as `cursor` with the same `at_height` to continue. `null` on the last page.",
+								example: "dm06OlNQLnN0b3JlOjoxOjp4",
+							},
+							at_height: {
+								type: "integer",
+								description: "The block the state was read at.",
+							},
+						},
+					},
+				},
+			},
+		},
+	};
+}
+
 const CURSOR_PROP = {
 	type: "string",
 	description: "`<block_height>:<event_index>`. Pass as `cursor`.",
@@ -890,6 +971,56 @@ const TX_DECODED_PROPS = {
 		properties: {
 			cause: { type: "integer", description: "Tenure-change cause code." },
 		},
+	},
+};
+
+const STATE_WRITE_ROW_PROPS = {
+	block_height: { type: "integer", description: "Stacks block height." },
+	ordinal: {
+		type: "integer",
+		description:
+			"Position in the block's write order, from 0. A separate clock from event_index.",
+	},
+	tx_index: {
+		type: ["integer", "null"],
+		description:
+			"The writing transaction's index in the block; null for block-level writes.",
+	},
+	key: {
+		type: "string",
+		description:
+			"The full MARF key, e.g. `vm::<contract>::0::map::<hex>` or `vm-account::<address>::19`.",
+	},
+	value_hex: {
+		type: "string",
+		description: "The value written, hex as the node sent it.",
+	},
+	tx_id: {
+		type: ["string", "null"],
+		description:
+			"Writing transaction's id. Only with `tx_context=true`; null for block-level writes.",
+	},
+	tx_sender: {
+		type: ["string", "null"],
+		description: "Writing transaction's sender. Only with `tx_context=true`.",
+	},
+	tx_type: {
+		type: ["string", "null"],
+		description: "Writing transaction's type. Only with `tx_context=true`.",
+	},
+	tx_status: {
+		type: ["string", "null"],
+		description: "Writing transaction's status. Only with `tx_context=true`.",
+	},
+	tx_contract_id: {
+		type: ["string", "null"],
+		description:
+			"Contract the writing transaction called or deployed. Only with `tx_context=true`.",
+	},
+	tx_function_name: {
+		type: ["string", "null"],
+		description:
+			"Function the writing transaction called. Only with `tx_context=true`.",
 	},
 };
 
@@ -1276,6 +1407,21 @@ export const indexSchemas = {
 			result_hex: "0x0703",
 		},
 	},
+	ContractStateRow: {
+		type: "object",
+		description:
+			"The latest write of one key at or below `at_height`: the same fields as a state write, without the feed cursor.",
+		required: ["block_height", "ordinal", "tx_index", "key", "value_hex"],
+		properties: STATE_WRITE_ROW_PROPS,
+		example: {
+			block_height: 100,
+			ordinal: 1,
+			tx_index: 0,
+			key: "vm::ST3FEXKRAY93SR2MERXNSAXWGV9XSDNM1MVEFY5TH.store::0::map::0d0000000568656c6c6f",
+			value_hex:
+				"30313030303030303030303030303030303030303030303030303030303030303031",
+		},
+	},
 	StateWrite: {
 		type: "object",
 		description:
@@ -1293,55 +1439,7 @@ export const indexSchemas = {
 				type: "string",
 				description: "`<block_height>:<ordinal>`. Pass as `cursor`.",
 			},
-			block_height: { type: "integer", description: "Stacks block height." },
-			ordinal: {
-				type: "integer",
-				description:
-					"Position in the block's write order, from 0. A separate clock from event_index.",
-			},
-			tx_index: {
-				type: ["integer", "null"],
-				description:
-					"The writing transaction's index in the block; null for block-level writes.",
-			},
-			key: {
-				type: "string",
-				description:
-					"The full MARF key, e.g. `vm::<contract>::0::map::<hex>` or `vm-account::<address>::19`.",
-			},
-			value_hex: {
-				type: "string",
-				description: "The value written, hex as the node sent it.",
-			},
-			tx_id: {
-				type: ["string", "null"],
-				description:
-					"Writing transaction's id. Only with `tx_context=true`; null for block-level writes.",
-			},
-			tx_sender: {
-				type: ["string", "null"],
-				description:
-					"Writing transaction's sender. Only with `tx_context=true`.",
-			},
-			tx_type: {
-				type: ["string", "null"],
-				description: "Writing transaction's type. Only with `tx_context=true`.",
-			},
-			tx_status: {
-				type: ["string", "null"],
-				description:
-					"Writing transaction's status. Only with `tx_context=true`.",
-			},
-			tx_contract_id: {
-				type: ["string", "null"],
-				description:
-					"Contract the writing transaction called or deployed. Only with `tx_context=true`.",
-			},
-			tx_function_name: {
-				type: ["string", "null"],
-				description:
-					"Function the writing transaction called. Only with `tx_context=true`.",
-			},
+			...STATE_WRITE_ROW_PROPS,
 		},
 		// The observer contract fixture (indexer/test/fixtures/observer), verbatim.
 		example: {

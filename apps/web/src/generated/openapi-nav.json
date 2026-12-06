@@ -61,6 +61,10 @@
 				"title": "The State write object"
 			},
 			{
+				"anchor": "contract-state-row-object",
+				"title": "The Contract state row object"
+			},
+			{
 				"anchor": "block-object",
 				"title": "The Block object"
 			},
@@ -152,6 +156,11 @@
 				"anchor": "list-state-writes",
 				"method": "GET",
 				"title": "State writes"
+			},
+			{
+				"anchor": "list-contract-state",
+				"method": "GET",
+				"title": "Contract state"
 			},
 			{
 				"anchor": "list-blocks",

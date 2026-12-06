@@ -75,7 +75,7 @@ export function indexCreditsGate(): MiddlewareHandler<IndexEnv> {
 	};
 }
 
-const STATE_WRITES_ROUTE = /\/state-writes\/?$/;
+const STATE_WRITES_ROUTE = /\/state(-writes)?\/?$/;
 const EVENTS_ROUTE = /\/events\/?$/;
 
 export function resolveIndexLedgerSource(
