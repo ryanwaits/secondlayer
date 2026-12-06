@@ -1,5 +1,11 @@
 # @secondlayer/sdk
 
+## 21.5.0
+
+### Minor Changes
+
+- 19d814f: `index.principals.contracts(principal)` lists the contracts that store state keyed by a principal: map keys that contain it and token balances it owns, with the first and last block that wrote them and the write count.
+
 ## 21.4.0
 
 ### Minor Changes
