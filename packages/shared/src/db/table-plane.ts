@@ -29,6 +29,7 @@ export const TABLE_TO_DB = {
 	events_archive: "source",
 	vm_events_archive: "source",
 	state_writes_archive: "source",
+	state_write_principals: "source",
 	dead_letter_events: "source",
 	mempool_transactions: "source",
 	index_progress: "source",

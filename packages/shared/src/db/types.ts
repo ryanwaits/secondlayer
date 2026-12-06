@@ -150,6 +150,13 @@ export interface StateWritesTable {
 	value: ColumnType<Buffer, Buffer, Buffer>;
 }
 
+export interface StateWritePrincipalsTable {
+	principal: string;
+	contract_id: string;
+	block_height: number;
+	ordinal: number;
+}
+
 export interface StateWritesArchiveTable {
 	archive_id: Generated<string>;
 	/** `block_height:ordinal`. */
@@ -1051,6 +1058,7 @@ export interface Database {
 	events_archive: EventsArchiveTable;
 	vm_events_archive: VmEventsArchiveTable;
 	state_writes_archive: StateWritesArchiveTable;
+	state_write_principals: StateWritePrincipalsTable;
 	dead_letter_events: DeadLetterEventsTable;
 	mempool_transactions: MempoolTransactionsTable;
 	index_progress: IndexProgressTable;
