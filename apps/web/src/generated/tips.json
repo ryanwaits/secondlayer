@@ -6140,10 +6140,11 @@
 					"type": "string"
 				},
 				{
-					"name": "txContext",
-					"type": "boolean"
+					"name": "principal",
+					"type": "string"
 				}
 			],
+			"more": 1,
 			"route": "/docs/sdk",
 			"anchor": "t-index-StateWritesListParams"
 		},
@@ -6176,15 +6177,15 @@
 					"type": "number"
 				},
 				{
-					"name": "txContext",
-					"type": "boolean"
+					"name": "principal",
+					"type": "string"
 				},
 				{
-					"name": "retryCount",
-					"type": "number"
+					"name": "txContext",
+					"type": "boolean"
 				}
 			],
-			"more": 4,
+			"more": 5,
 			"route": "/docs/sdk",
 			"anchor": "t-index-StateWritesWalkParams"
 		},

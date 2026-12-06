@@ -430,6 +430,12 @@ export const indexPaths = {
 					"One contract, `<address>.<contract-name>`: only keys under `vm::<contract_id>::` (its data maps, data vars and token balances). Exact, no wildcards.",
 				),
 				qp(
+					"principal",
+					"string",
+					false,
+					"One address or contract principal; needs `contract_id`. Keeps that contract's data map keys that contain the principal and its token balance keys owned by it. Matches keys only, never values.",
+				),
+				qp(
 					"tx_context",
 					"boolean",
 					false,

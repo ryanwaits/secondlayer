@@ -2,6 +2,12 @@
 
 Notable changes to Secondlayer and its SDKs. Entries dated before August 2026 describe the hosted service as it worked then (per-row read metering, API keys, `402` past the free window); it was withdrawn in August 2026 and has since returned, with hosted Index, Streams, subgraphs and webhooks at `api.secondlayer.tools` on an account key and prepaid [credits](/docs/authentication), while on a self-hosted instance reads stay yours and unmetered and archive bootstrap, backfill and repair are [free](/docs/archive).
 
+## Index — December 2026
+
+### Read one wallet's state in a contract
+
+`GET /v1/index/state-writes?contract_id=…&principal=…` keeps only the writes a contract made for one address: map entries keyed by it and its token balances in that contract. Pass `principal` with `contract_id`; it matches keys, never values. The SDK takes `principal` on `index.stateWrites.list` and `walk`.
+
 ## Verify — December 2026
 
 ### Verify the latest block, prove a transaction without a key

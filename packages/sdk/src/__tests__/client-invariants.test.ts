@@ -208,3 +208,35 @@ describe("assertCursorForward", () => {
 		expect(() => assertCursorForward("50:2", "40:0")).toThrow(ApiError);
 	});
 });
+
+describe("index.stateWrites principal", () => {
+	test("list and walk send principal with contract_id", async () => {
+		const urls: URL[] = [];
+		const index = new Index({
+			baseUrl: "http://secondlayer.test",
+			apiKey: "key",
+			fetchImpl: async (input) => {
+				urls.push(new URL(String(input)));
+				return jsonResponse({
+					state_writes: [],
+					next_cursor: null,
+					tip: TIP,
+					reorgs: [],
+				});
+			},
+		});
+		const filters = {
+			contractId: "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token",
+			principal: "SP182A5TQC0E1BNPKKXQW5Y17ACJC0PNM007AKY4Q",
+		};
+		await index.stateWrites.list(filters);
+		for await (const _ of index.stateWrites.walk(filters)) {
+		}
+		expect(urls).toHaveLength(2);
+		for (const url of urls) {
+			expect(url.pathname).toBe("/v1/index/state-writes");
+			expect(url.searchParams.get("contract_id")).toBe(filters.contractId);
+			expect(url.searchParams.get("principal")).toBe(filters.principal);
+		}
+	});
+});

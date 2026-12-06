@@ -583,6 +583,8 @@ export type StateWritesListParams = {
 	blockHeight?: number;
 	/** One contract (`<address>.<name>`): only keys under `vm::<contractId>::`. */
 	contractId?: string;
+	/** One address or contract principal; needs `contractId`. Keeps that contract's data map keys that contain it and its token balance keys owned by it. Matches keys only, never values. */
+	principal?: string;
 	/** Join the writing transaction's `tx_*` fields onto each row. */
 	txContext?: boolean;
 };
@@ -2574,6 +2576,7 @@ export class Index extends BaseClient {
 				...indexPageQuery(params),
 				block_height: params.blockHeight,
 				contract_id: params.contractId,
+				principal: params.principal,
 				tx_context: params.txContext ? "true" : undefined,
 			})}`,
 			undefined,
