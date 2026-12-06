@@ -1,5 +1,16 @@
 # @secondlayer/mcp
 
+## 12.2.0
+
+### Minor Changes
+
+- 4ca78ca: `createServer({ hosted: true, signedOut: true })` registers only the reference resources (`secondlayer://filters`, `secondlayer://column-types`, `secondlayer://traits`), so every resource a signed-out caller lists also reads. `REFERENCE_RESOURCE_URIS` is exported.
+
+### Patch Changes
+
+- Updated dependencies [1f2962f]
+  - @secondlayer/shared@23.4.2
+
 ## 12.1.1
 
 ### Patch Changes

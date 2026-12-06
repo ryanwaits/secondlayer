@@ -1,5 +1,11 @@
 # @secondlayer/shared
 
+## 23.4.2
+
+### Patch Changes
+
+- 1f2962f: Public API reads against the chain database now stop after 30 seconds and return a 503 QUERY_TIMEOUT error instead of tying up the database.
+
 ## 23.4.1
 
 ### Patch Changes
