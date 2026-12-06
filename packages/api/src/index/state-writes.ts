@@ -1,6 +1,7 @@
 import { getSourceReadDb, sql } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db/schema";
 import { ValidationError } from "@secondlayer/shared/errors";
+import { parsePrincipal } from "@secondlayer/stacks/utils";
 import type { Kysely, RawBuilder } from "kysely";
 import type { StreamsReorg, StreamsReorgsReader } from "../streams/reorgs.ts";
 import {
@@ -32,6 +33,7 @@ export const STATE_WRITES_FILTERS = [
 	"to_height",
 	"block_height",
 	"contract_id",
+	"principal",
 	"tx_context",
 ] as const;
 
@@ -67,6 +69,7 @@ export type ReadStateWritesParams = {
 	toHeight: number;
 	limit: number;
 	contractId?: string;
+	principal?: string;
 	txContext?: boolean;
 	db?: Kysely<Database>;
 };
@@ -114,17 +117,33 @@ const TX_CONTEXT_COLUMNS = sql`, tx.tx_id, tx.tx_sender, tx.tx_type, tx.tx_statu
 export function stateWritesQuery(
 	params: Omit<ReadStateWritesParams, "db">,
 ): RawBuilder<StateWriteRow> {
+	const principalSource =
+		params.principal && params.contractId
+			? sql`state_write_principals p
+				CROSS JOIN LATERAL (
+					SELECT s.block_height, s.ordinal, s.tx_index, s.key, s.value
+					FROM state_writes s
+					WHERE s.block_height = p.block_height AND s.ordinal = p.ordinal
+					LIMIT 1
+				) sw`
+			: null;
+	const order = principalSource ? sql.raw("p") : sql.raw("sw");
 	const predicates: RawBuilder<unknown>[] = [
 		sql`b.canonical = true`,
-		sql`sw.block_height >= ${params.fromHeight}`,
-		sql`sw.block_height <= ${params.toHeight}`,
+		sql`${order}.block_height >= ${params.fromHeight}`,
+		sql`${order}.block_height <= ${params.toHeight}`,
 	];
 	if (params.after) {
 		predicates.push(
-			sql`(sw.block_height, sw.ordinal) > (${params.after.block_height}, ${params.after.event_index})`,
+			sql`(${order}.block_height, ${order}.ordinal) > (${params.after.block_height}, ${params.after.event_index})`,
 		);
 	}
-	if (params.contractId) {
+	if (principalSource) {
+		predicates.push(
+			sql`p.principal = ${params.principal}`,
+			sql`p.contract_id = ${params.contractId}`,
+		);
+	} else if (params.contractId) {
 		predicates.push(
 			sql`starts_with(sw.key, 'vm::')`,
 			sql`split_part(sw.key, '::', 2) = ${params.contractId}`,
@@ -134,11 +153,11 @@ export function stateWritesQuery(
 	return sql<StateWriteRow>`
 		SELECT sw.block_height, sw.ordinal, sw.tx_index, sw.key, encode(sw.value, 'hex') AS value_hex
 			${params.txContext ? TX_CONTEXT_COLUMNS : sql``}
-		FROM state_writes sw
+		FROM ${principalSource ?? sql`state_writes sw`}
 		INNER JOIN blocks b ON b.height = sw.block_height
 		${params.txContext ? TX_CONTEXT_JOIN : sql``}
 		WHERE ${sql.join(predicates, sql` AND `)}
-		ORDER BY sw.block_height ASC, sw.ordinal ASC
+		ORDER BY ${order}.block_height ASC, ${order}.ordinal ASC
 		LIMIT ${params.limit}
 	`;
 }
@@ -204,6 +223,7 @@ export async function readBlockStateWrites(
 
 export function parseStateWritesFilters(query: URLSearchParams): {
 	contractId?: string;
+	principal?: string;
 	txContext: boolean;
 } {
 	const contractId = query.get("contract_id") ?? undefined;
@@ -212,11 +232,26 @@ export function parseStateWritesFilters(query: URLSearchParams): {
 			"contract_id must be one contract principal, <address>.<contract-name>",
 		);
 	}
+	const principal = query.get("principal") ?? undefined;
+	if (principal !== undefined) {
+		if (parsePrincipal(principal) === null) {
+			throw new ValidationError(
+				"principal must be one Stacks address or contract principal",
+			);
+		}
+		if (contractId === undefined) {
+			throw new ValidationError("principal needs contract_id");
+		}
+	}
 	const raw = query.get("tx_context");
 	if (raw !== null && raw !== "true" && raw !== "false") {
 		throw new ValidationError("tx_context must be true or false");
 	}
-	return { contractId, txContext: raw === "true" };
+	return {
+		contractId,
+		...(principal === undefined ? {} : { principal }),
+		txContext: raw === "true",
+	};
 }
 
 export function resolveStateWritesQuery(

@@ -6,11 +6,12 @@ import {
 	expect,
 	test,
 } from "bun:test";
-import { getSourceDb, sql } from "@secondlayer/shared/db";
+import { getRawClient, getSourceDb, sql } from "@secondlayer/shared/db";
 import {
 	insertChainReorg,
 	readChainReorgsForRange,
 } from "@secondlayer/shared/db/queries/chain-reorgs";
+import { backfillStateWritePrincipals } from "@secondlayer/shared/state-write-principals";
 import { Hono } from "hono";
 import { errorHandler } from "../middleware/error.ts";
 import { createIndexRouter } from "../routes/index.ts";
@@ -235,6 +236,42 @@ describe("GET /v1/index/state-writes", () => {
 				`/v1/index/state-writes?block_height=${H}&${bad}`,
 			);
 			expect(refused.status).toBe(400);
+		}
+	});
+
+	test("principal reaches the reader with contract_id; a bad principal or a missing contract_id is refused", async () => {
+		process.env.INSTANCE_MODE = "oss";
+		let seen: ReadStateWritesParams | undefined;
+		const res = await app(async (p) => {
+			seen = p;
+			return { state_writes: [], next_cursor: null };
+		}).request(
+			`/v1/index/state-writes?block_height=${H}&contract_id=SP000000000000000000002Q6VF78.pox-4&principal=SP2C2YFP12AJZB4MABJBAJ55XECVS7E4PMMZ89YZR.arkadiko-token`,
+		);
+		expect(res.status).toBe(200);
+		expect(seen?.contractId).toBe("SP000000000000000000002Q6VF78.pox-4");
+		expect(seen?.principal).toBe(
+			"SP2C2YFP12AJZB4MABJBAJ55XECVS7E4PMMZ89YZR.arkadiko-token",
+		);
+		for (const [query, message] of [
+			[
+				"contract_id=SP000000000000000000002Q6VF78.pox-4&principal=SP1",
+				"principal must be one Stacks address or contract principal",
+			],
+			[
+				"contract_id=SP000000000000000000002Q6VF78.pox-4&principal=SP2C2YFP12AJZB4MABJBAJ55XECVS7E4PMMZ89YZR.a.b",
+				"principal must be one Stacks address or contract principal",
+			],
+			[
+				"principal=SP2C2YFP12AJZB4MABJBAJ55XECVS7E4PMMZ89YZR",
+				"principal needs contract_id",
+			],
+		]) {
+			const refused = await app(ONE_PAGE).request(
+				`/v1/index/state-writes?block_height=${H}&${query}`,
+			);
+			expect(refused.status).toBe(400);
+			expect(JSON.stringify(await refused.json())).toContain(message);
 		}
 	});
 
@@ -527,6 +564,71 @@ describe.skipIf(!HAS_DB)("state_writes read", () => {
 		]);
 		const page = await read({ contractId: VAULT });
 		expect(page.state_writes.map((r) => r.ordinal)).toEqual([0, 3]);
+	});
+
+	test("principal keeps the contract's map keys naming it and its own token balance, through the principal index", async () => {
+		if (!db) throw new Error("missing db");
+		const owner = "SP182A5TQC0E1BNPKKXQW5Y17ACJC0PNM007AKY4Q";
+		const ownerBytes =
+			"[22,[80,37,23,87,96,28,21,214,211,159,111,194,248,39,83,36,192,90,180,0]]";
+		const otherBytes =
+			"[22,[152,47,62,193,18,165,245,146,138,92,150,169,20,189,115,55,147,184,150,165]]";
+		const ownerMapKey = "051650251757601c15d6d39f6fc2f8275324c05ab400";
+		await seedBlocks();
+		await seedKeyed([
+			[0, 0, `vm::${VAULT}::0::stakers::${ownerMapKey}`],
+			[1, 0, `vm::${VAULT}::2::lp::{"Standard":${ownerBytes}}`],
+			[2, 0, `vm::${VAULT}::2::lp::{"Standard":${otherBytes}}`],
+			[3, 0, `vm::${LOOKALIKE}::0::stakers::${ownerMapKey}`],
+			[4, 0, `vm::${VAULT}::1::total`],
+		]);
+		await backfillStateWritePrincipals(getRawClient("source"), H, H);
+
+		const page = await read({ contractId: VAULT, principal: owner });
+		expect(page.state_writes.map((r) => r.ordinal)).toEqual([0, 1]);
+		const resumed = await read({
+			contractId: VAULT,
+			principal: owner,
+			after: { block_height: H, event_index: 0 },
+		});
+		expect(resumed.state_writes.map((r) => r.ordinal)).toEqual([1]);
+		expect(
+			(
+				await read({
+					contractId: LOOKALIKE,
+					principal: "SP2C2YFP12AJZB4MABJBAJ55XECVS7E4PMMZ89YZR",
+				})
+			).state_writes,
+		).toEqual([]);
+
+		const plan = await db.transaction().execute(async (trx) => {
+			await sql`SET LOCAL enable_seqscan = off`.execute(trx);
+			const query = stateWritesQuery({
+				fromHeight: 0,
+				toHeight: H + 2,
+				limit: 100,
+				contractId: VAULT,
+				principal: owner,
+				after: { block_height: 10, event_index: 0 },
+			});
+			const { rows } = await sql<{
+				"QUERY PLAN": string;
+			}>`EXPLAIN ${query}`.execute(trx);
+			return rows.map((r) => r["QUERY PLAN"]).join("\n");
+		});
+		expect(plan).toMatch(
+			/Index (Only )?Scan using state_write_principals_pkey on state_write_principals p/,
+		);
+		expect(plan.indexOf("state_write_principals_pkey")).toBeLessThan(
+			plan.indexOf("state_writes_pkey"),
+		);
+		expect(plan).toMatch(
+			/Index Cond: \(\(principal = .*\) AND \(contract_id = .*\) AND .*\(ROW\(block_height, ordinal\) > ROW/,
+		);
+		expect(plan).not.toContain("state_writes_contract_height_idx");
+		expect(plan).toMatch(
+			/Index Scan using state_writes_pkey on state_writes s .*\n\s+Index Cond: \(\(block_height = p\.block_height\) AND \(ordinal = p\.ordinal\)\)/,
+		);
 	});
 
 	test("tx_context joins the writing tx; a block-level write gets null tx fields", async () => {
