@@ -34,6 +34,7 @@ const UNMETERED_PATHS = [
 const METERED_PATHS = [
 	"/v1/index/events",
 	"/v1/index/state",
+	"/v1/index/principals/SP123/contracts",
 	"/v1/index/transactions",
 	"/v1/index/ft-transfers",
 	"/v1/index/runes",
@@ -64,6 +65,9 @@ describe("resolveIndexLedgerSource", () => {
 		expect(resolveIndexLedgerSource("/v1/index/state", null)).toBe(
 			"index:state_writes",
 		);
+		expect(
+			resolveIndexLedgerSource("/v1/index/principals/SP123/contracts", null),
+		).toBe("index:state_writes");
 		for (const type of [
 			"var_set",
 			"map_set",

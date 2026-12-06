@@ -84,6 +84,11 @@ import {
 	getPox5EventsResponse,
 } from "../index/pox5-events.ts";
 import {
+	PRINCIPAL_CONTRACTS_FILTERS,
+	type PrincipalContractsReader,
+	getPrincipalContractsResponse,
+} from "../index/principal-contracts.ts";
+import {
 	type PrintSchemaCache,
 	type PrintSchemaReader,
 	getPrintSchemaResponse,
@@ -197,6 +202,7 @@ export type IndexRouterOptions = {
 	readCanonical?: CanonicalRangeReader;
 	readStateWrites?: StateWritesReader;
 	readContractState?: ContractStateReader;
+	readPrincipalContracts?: PrincipalContractsReader;
 	readBlocks?: BlocksReader;
 	readBlockByRef?: BlockByRefReader;
 	readTransactions?: TransactionsReader;
@@ -371,6 +377,13 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 						"A contract's current state: the latest write of every key under vm::<contract_id>:: at or below `at_height` (default the ingest tip), ordered by key: {key, block_height, ordinal, tx_index, value_hex}. Map keys whose latest write is a delete are omitted. `principal` keeps one principal's keys. Returns state[], next_cursor, at_height, tip. Pin `at_height` at or below `tip.finalized_height` for a stable snapshot.",
 					required: ["contract_id"],
 					filters: CONTRACT_STATE_FILTERS,
+				},
+				{
+					path: "/v1/index/principals/:principal/contracts",
+					method: "GET",
+					description:
+						"Every contract that stores state keyed by a principal, ordered by contract_id: {contract_id, first_height, last_height, writes} over canonical writes. Keys only: map keys that contain the principal and fungible token balances it owns. STX balances, NFT ownership and principals inside values are not covered. Returns contracts[], next_cursor, tip.",
+					filters: PRINCIPAL_CONTRACTS_FILTERS,
 				},
 				{
 					path: "/v1/index/blocks",
@@ -660,6 +673,27 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 		});
 		if (notModified) return notModified;
 		await meterRows(c, response.state);
+		return c.json(response);
+	});
+
+	router.get("/principals/:principal/contracts", async (c) => {
+		const query = new URL(c.req.url).searchParams;
+		validateQueryParams(query, PRINCIPAL_CONTRACTS_FILTERS);
+		const response = await getPrincipalContractsResponse({
+			principal: c.req.param("principal"),
+			query,
+			tip: await getTip(),
+			readPrincipalContracts: opts.readPrincipalContracts,
+		});
+		c.set("indexTip", response.tip);
+		const notModified = applyIndexCache(
+			c,
+			new URLSearchParams(),
+			response.tip,
+			{ contracts: response.contracts, next_cursor: response.next_cursor },
+		);
+		if (notModified) return notModified;
+		await meterRows(c, response.contracts);
 		return c.json(response);
 	});
 
