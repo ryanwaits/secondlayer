@@ -9,7 +9,8 @@ import { onChainPlane } from "../src/db/migration-role.ts";
  * The primary key `(principal, contract_id, block_height, ordinal)` serves
  * `GET /v1/index/state-writes?contract_id=…&principal=…` as one range, and
  * "which contracts hold state for this principal". The height index serves the
- * per-height replace in `persistBlock`.
+ * per-height replace in `persistBlock` and the `blocks` cascade, which removes
+ * rows with their block like `state_writes` (0154).
  *
  * Creates an empty table: no rows are derived here. History is filled by the
  * indexer's `backfill-state-write-principals` tool, run by the operator.
@@ -22,7 +23,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 			CREATE TABLE IF NOT EXISTS state_write_principals (
 				principal TEXT NOT NULL,
 				contract_id TEXT NOT NULL,
-				block_height INTEGER NOT NULL,
+				block_height BIGINT NOT NULL
+					REFERENCES blocks (height) ON DELETE CASCADE,
 				ordinal INTEGER NOT NULL,
 				PRIMARY KEY (principal, contract_id, block_height, ordinal)
 			)
