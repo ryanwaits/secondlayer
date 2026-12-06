@@ -1,9 +1,23 @@
 import { type ClarityValue, deserializeCV } from "@secondlayer/stacks/clarity";
 import { c32address } from "@secondlayer/stacks/utils";
+import type { Sql } from "postgres";
 
 export type StateWritePrincipals = {
 	contractId: string;
 	principals: string[];
+};
+
+export type StateWritePrincipalRow = {
+	principal: string;
+	contract_id: string;
+	block_height: number;
+	ordinal: number;
+};
+
+export type StateWriteKeyRow = {
+	block_height: number | string | bigint;
+	ordinal: number;
+	key: string;
 };
 
 const KEY_SEPARATOR = "::";
@@ -104,4 +118,84 @@ function ownerAddress([version, hash]: OwnerAddress): string {
 		throw new Error("token owner is not a version byte and 20-byte hash");
 	}
 	return c32address(version, Buffer.from(hash).toString("hex"));
+}
+
+export function stateWritePrincipalRows(
+	writes: readonly StateWriteKeyRow[],
+): StateWritePrincipalRow[] {
+	const rows: StateWritePrincipalRow[] = [];
+	for (const write of writes) {
+		const named = principalsInStateWriteKey(write.key);
+		if (named === null) continue;
+		for (const principal of named.principals) {
+			rows.push({
+				principal,
+				contract_id: named.contractId,
+				block_height: Number(write.block_height),
+				ordinal: write.ordinal,
+			});
+		}
+	}
+	return rows;
+}
+
+type RawSql = Pick<Sql, "unsafe">;
+
+const BACKFILL_PAGE_ROWS = 5_000;
+
+export async function backfillStateWritePrincipals(
+	sql: RawSql,
+	fromHeight: number,
+	toHeight: number,
+): Promise<number> {
+	let inserted = 0;
+	let cursor = { height: fromHeight, ordinal: -1 };
+	for (;;) {
+		const page = (await sql.unsafe(
+			`SELECT block_height, ordinal, key FROM state_writes
+			WHERE (block_height, ordinal) > ($1::bigint, $2::integer)
+				AND block_height <= $3::bigint
+			ORDER BY block_height, ordinal
+			LIMIT ${BACKFILL_PAGE_ROWS}`,
+			[cursor.height, cursor.ordinal, toHeight],
+		)) as unknown as StateWriteKeyRow[];
+		if (page.length === 0) return inserted;
+		inserted += await insertStateWritePrincipals(
+			sql,
+			stateWritePrincipalRows(page),
+		);
+		const last = page[page.length - 1] as StateWriteKeyRow;
+		cursor = { height: Number(last.block_height), ordinal: last.ordinal };
+		if (page.length < BACKFILL_PAGE_ROWS) return inserted;
+	}
+}
+
+export async function insertStateWritePrincipals(
+	sql: RawSql,
+	rows: readonly StateWritePrincipalRow[],
+): Promise<number> {
+	if (rows.length === 0) return 0;
+	const result = await sql.unsafe(
+		`INSERT INTO state_write_principals (principal, contract_id, block_height, ordinal)
+		SELECT * FROM unnest($1::text[], $2::text[], $3::bigint[], $4::integer[])
+		ON CONFLICT DO NOTHING`,
+		[
+			rows.map((row) => row.principal),
+			rows.map((row) => row.contract_id),
+			rows.map((row) => row.block_height),
+			rows.map((row) => row.ordinal),
+		],
+	);
+	return result.count;
+}
+
+export async function deleteStateWritePrincipals(
+	sql: RawSql,
+	fromHeight: number,
+	toHeight: number,
+): Promise<void> {
+	await sql.unsafe(
+		"DELETE FROM state_write_principals WHERE block_height BETWEEN $1 AND $2",
+		[fromHeight, toHeight],
+	);
 }
