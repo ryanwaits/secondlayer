@@ -36,6 +36,7 @@ const config: DefineConfigItem = defineConfig({
 		"src/error-envelope.ts",
 		"src/index-internal-auth.ts",
 		"src/chain-read.ts",
+		"src/state-write-principals.ts",
 		"src/index-http.ts",
 		"src/logger.ts",
 		"src/leader.ts",

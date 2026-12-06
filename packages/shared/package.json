@@ -125,6 +125,10 @@
 			"types": "./dist/src/chain-read.d.ts",
 			"import": "./dist/src/chain-read.js"
 		},
+		"./state-write-principals": {
+			"types": "./dist/src/state-write-principals.d.ts",
+			"import": "./dist/src/state-write-principals.js"
+		},
 		"./index-internal-auth": {
 			"types": "./dist/src/index-internal-auth.d.ts",
 			"import": "./dist/src/index-internal-auth.js"
