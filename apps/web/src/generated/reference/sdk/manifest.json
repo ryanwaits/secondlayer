@@ -13,7 +13,7 @@
 			"slug": "index",
 			"title": "Index",
 			"root": "sl.index",
-			"methodCount": 54
+			"methodCount": 55
 		},
 		{
 			"slug": "subgraphs",
@@ -429,6 +429,7 @@
 		"Index.mempool.list": "/docs/sdk-reference/index#m-mempool-list",
 		"Index.mempool.walk": "/docs/sdk-reference/index#m-mempool-walk",
 		"Index.nftTransfers": "/docs/sdk-reference/index#m-nftTransfers",
+		"Index.principals.contracts": "/docs/sdk-reference/index#m-principals-contracts",
 		"Index.printSchema": "/docs/sdk-reference/index#m-printSchema",
 		"Index.state.list": "/docs/sdk-reference/index#m-state-list",
 		"Index.state.walk": "/docs/sdk-reference/index#m-state-walk",
@@ -468,6 +469,7 @@
 		"IndexPox5Event": "/docs/sdk-reference/index#t-IndexPox5Event",
 		"IndexPoxCycle": "/docs/sdk-reference/index#t-IndexPoxCycle",
 		"IndexPoxCycleSigner": "/docs/sdk-reference/index#t-IndexPoxCycleSigner",
+		"IndexPrincipalContract": "/docs/sdk-reference/index#t-IndexPrincipalContract",
 		"IndexPrint": "/docs/sdk-reference/index#t-IndexPrint",
 		"IndexReorg": "/docs/sdk-reference/index#t-IndexReorg",
 		"IndexRuneBalance": "/docs/sdk-reference/index#t-IndexRuneBalance",
@@ -532,6 +534,8 @@
 		"PoxResource.cycles.get": "/docs/sdk-reference/index#m-pox-cycles-get",
 		"PoxResource.cycles.list": "/docs/sdk-reference/index#m-pox-cycles-list",
 		"PoxResource.cycles.walk": "/docs/sdk-reference/index#m-pox-cycles-walk",
+		"PrincipalContractsEnvelope": "/docs/sdk-reference/index#t-PrincipalContractsEnvelope",
+		"PrincipalContractsListParams": "/docs/sdk-reference/index#t-PrincipalContractsListParams",
 		"PrintDiscriminant": "/docs/sdk-reference/index#t-PrintDiscriminant",
 		"PrintPayload": "/docs/sdk-reference/streams#t-PrintPayload",
 		"PrintSchemaResponse": "/docs/sdk-reference/index#t-PrintSchemaResponse",
@@ -650,6 +654,7 @@
 		"sl.index.pox5.events.consume": "/docs/sdk-reference/index#m-pox5-events-consume",
 		"sl.index.pox5.events.list": "/docs/sdk-reference/index#m-pox5-events-list",
 		"sl.index.pox5.events.walk": "/docs/sdk-reference/index#m-pox5-events-walk",
+		"sl.index.principals.contracts": "/docs/sdk-reference/index#m-principals-contracts",
 		"sl.index.printSchema": "/docs/sdk-reference/index#m-printSchema",
 		"sl.index.runes.activity.list": "/docs/sdk-reference/index#m-runes-activity-list",
 		"sl.index.runes.activity.walk": "/docs/sdk-reference/index#m-runes-activity-walk",

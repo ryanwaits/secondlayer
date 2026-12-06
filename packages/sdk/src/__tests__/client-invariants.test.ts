@@ -295,3 +295,47 @@ describe("index.state", () => {
 		expect(urls[0]?.searchParams.get("tx_context")).toBe("true");
 	});
 });
+
+describe("index.principals.contracts", () => {
+	test("reads the principal's contracts with the cursor and limit", async () => {
+		const urls: URL[] = [];
+		const index = new Index({
+			baseUrl: "http://secondlayer.test",
+			apiKey: "key",
+			fetchImpl: async (input) => {
+				urls.push(new URL(String(input)));
+				return jsonResponse({
+					contracts: [
+						{
+							contract_id:
+								"SP1A27KFY4XERQCCRCARCYD1CC5N7M6688BSYADJ7.v0-market-vault",
+							first_height: 150,
+							last_height: 180,
+							writes: 3,
+						},
+					],
+					next_cursor: null,
+					tip: TIP,
+				});
+			},
+		});
+		const principal = "SP2MYQF316JWNY0M6MBGRFPZS17GJKRA26ZPB35HM";
+		const page = await index.principals.contracts(principal, {
+			cursor: "U1Aw",
+			limit: 50,
+		});
+		expect(page.contracts[0]?.writes).toBe(3);
+		expect(urls[0]?.pathname).toBe(
+			`/v1/index/principals/${principal}/contracts`,
+		);
+		expect(urls[0]?.searchParams.get("cursor")).toBe("U1Aw");
+		expect(urls[0]?.searchParams.get("limit")).toBe("50");
+
+		urls.length = 0;
+		await index.principals.contracts(`${principal}.vault`);
+		expect(urls[0]?.pathname).toBe(
+			`/v1/index/principals/${principal}.vault/contracts`,
+		);
+		expect([...(urls[0]?.searchParams.keys() ?? [])]).toEqual([]);
+	});
+});

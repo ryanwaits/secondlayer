@@ -1703,6 +1703,13 @@
 			"route": "/docs/sdk",
 			"anchor": "m-index-nftTransfers"
 		},
+		"Index.principals.contracts": {
+			"kind": "method",
+			"summary": "List the contracts that store state keyed by a principal.",
+			"sig": "sl.index.principals.contracts(principal: string, params?: PrincipalContractsListParams): Promise<PrincipalContractsEnvelope>",
+			"route": "/docs/sdk",
+			"anchor": "m-index-principals-contracts"
+		},
 		"Index.printSchema": {
 			"kind": "method",
 			"summary": "Get the print payload schema a contract actually emits.",
@@ -2674,6 +2681,30 @@
 			],
 			"route": "/docs/sdk",
 			"anchor": "t-index-IndexPoxCycleSigner"
+		},
+		"IndexPrincipalContract": {
+			"kind": "type",
+			"summary": "One contract that stores state keyed by a principal.",
+			"fields": [
+				{
+					"name": "contract_id",
+					"type": "string"
+				},
+				{
+					"name": "first_height",
+					"type": "number"
+				},
+				{
+					"name": "last_height",
+					"type": "number"
+				},
+				{
+					"name": "writes",
+					"type": "number"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexPrincipalContract"
 		},
 		"IndexPrint": {
 			"kind": "type",
@@ -4165,6 +4196,42 @@
 			"sig": "sl.index.pox.cycles.walk(params?: PoxCyclesWalkParams): AsyncIterable<IndexPoxCycle, any, any>",
 			"route": "/docs/sdk",
 			"anchor": "m-index-pox-cycles-walk"
+		},
+		"PrincipalContractsEnvelope": {
+			"kind": "type",
+			"summary": "One page of the contracts holding a principal's state.",
+			"fields": [
+				{
+					"name": "contracts",
+					"type": "IndexPrincipalContract[]"
+				},
+				{
+					"name": "next_cursor",
+					"type": "string | null"
+				},
+				{
+					"name": "tip",
+					"type": "IndexTip"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-index-PrincipalContractsEnvelope"
+		},
+		"PrincipalContractsListParams": {
+			"kind": "type",
+			"summary": "Paging for the contracts holding a principal's state.",
+			"fields": [
+				{
+					"name": "cursor",
+					"type": "string | null"
+				},
+				{
+					"name": "limit",
+					"type": "number"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-index-PrincipalContractsListParams"
 		},
 		"PrintDiscriminant": {
 			"kind": "type",
@@ -5709,6 +5776,13 @@
 			"sig": "sl.index.pox5.events.walk(params?: Pox5EventsWalkParams): AsyncIterable<IndexPox5Event, any, any>",
 			"route": "/docs/sdk",
 			"anchor": "m-index-pox5-events-walk"
+		},
+		"sl.index.principals.contracts": {
+			"kind": "method",
+			"summary": "List the contracts that store state keyed by a principal.",
+			"sig": "sl.index.principals.contracts(principal: string, params?: PrincipalContractsListParams): Promise<PrincipalContractsEnvelope>",
+			"route": "/docs/sdk",
+			"anchor": "m-index-principals-contracts"
 		},
 		"sl.index.printSchema": {
 			"kind": "method",
@@ -12300,6 +12374,16 @@
 				"summary": "A contract's current state in one read: the latest write of every key under vm::<contract_id>:: at or below at_height, ordered by key.",
 				"route": "/docs/api-reference",
 				"anchor": "list-contract-state"
+			}
+		},
+		{
+			"path": "/v1/index/principals/{principal}/contracts",
+			"method": "GET",
+			"tip": {
+				"kind": "endpoint",
+				"summary": "Every contract that stores state keyed by one principal, ordered by contract_id, with the first and last block that wrote it and the count of canonical writes.",
+				"route": "/docs/api-reference",
+				"anchor": "list-principal-contracts"
 			}
 		},
 		{

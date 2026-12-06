@@ -628,6 +628,31 @@ export type ContractStateListParams = {
 export type ContractStateWalkParams = Omit<ContractStateListParams, "limit"> &
 	WalkOptions;
 
+/** One contract that stores state keyed by a principal. */
+export type IndexPrincipalContract = {
+	contract_id: string;
+	/** First block that wrote one of the principal's keys here. */
+	first_height: number;
+	/** Latest block that wrote one of the principal's keys here. */
+	last_height: number;
+	/** Canonical writes to the principal's keys in this contract. */
+	writes: number;
+};
+
+/** One page of the contracts holding a principal's state. */
+export type PrincipalContractsEnvelope = {
+	contracts: IndexPrincipalContract[];
+	/** The last contract's id, base64url; null on the last page. */
+	next_cursor: string | null;
+	tip: IndexTip;
+};
+
+/** Paging for the contracts holding a principal's state. */
+export type PrincipalContractsListParams = {
+	cursor?: string | null;
+	limit?: number;
+};
+
 /** A block resource. Metadata is intentionally thin — only chain-linkage and
  *  burn-anchor fields are persisted (no miner / tx_count / signer). */
 export type IndexBlock = {
@@ -2165,6 +2190,31 @@ export class Index extends BaseClient {
 		walk: (
 			params: ContractStateWalkParams,
 		): AsyncIterable<IndexContractStateRow> => this.walkContractState(params),
+	};
+
+	/** What a principal holds across contracts (`/v1/index/principals`). */
+	readonly principals: {
+		/**
+		 * List the contracts that store state keyed by a principal.
+		 *
+		 * One page, ordered by contract id. Matches keys only: data map keys that contain the principal and token balances it owns. STX balances, NFT ownership and principals inside values are not covered. Read one contract's rows next with `index.state.list({ contractId, principal })`.
+		 */
+		contracts: (
+			principal: string,
+			params?: PrincipalContractsListParams,
+		) => Promise<PrincipalContractsEnvelope>;
+	} = {
+		contracts: (
+			principal: string,
+			params: PrincipalContractsListParams = {},
+		): Promise<PrincipalContractsEnvelope> =>
+			this.request<PrincipalContractsEnvelope>(
+				"GET",
+				`/v1/index/principals/${seg(principal)}/contracts${buildQuery({
+					cursor: params.cursor,
+					limit: params.limit,
+				})}`,
+			),
 	};
 
 	/** Canonical blocks: paginated `list`/`walk`, plus `get` by height or hash
