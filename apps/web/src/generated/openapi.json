@@ -2776,6 +2776,41 @@
 					"value_hex": "30313030303030303030303030303030303030303030303030303030303030303031"
 				}
 			},
+			"PrincipalContract": {
+				"title": "Principal contract",
+				"type": "object",
+				"description": "One contract that stores state keyed by the principal, counted over canonical blocks.",
+				"required": [
+					"contract_id",
+					"first_height",
+					"last_height",
+					"writes"
+				],
+				"properties": {
+					"contract_id": {
+						"type": "string",
+						"description": "The contract, `<address>.<contract-name>`."
+					},
+					"first_height": {
+						"type": "integer",
+						"description": "First block that wrote a key of the principal here."
+					},
+					"last_height": {
+						"type": "integer",
+						"description": "Latest block that wrote a key of the principal here."
+					},
+					"writes": {
+						"type": "integer",
+						"description": "Writes to the principal's keys in this contract."
+					}
+				},
+				"example": {
+					"contract_id": "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token",
+					"first_height": 328228,
+					"last_height": 9048502,
+					"writes": 12
+				}
+			},
 			"StateWrite": {
 				"title": "State write",
 				"type": "object",
@@ -12585,6 +12620,122 @@
 					},
 					"503": {
 						"description": "The read took too long and was stopped (`QUERY_TIMEOUT`). Pass `principal`",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/index/principals/{principal}/contracts": {
+			"get": {
+				"operationId": "listPrincipalContracts",
+				"tags": [
+					"index"
+				],
+				"summary": "Contracts holding a principal's state",
+				"x-nav-title": "Principal contracts",
+				"description": "Every contract that stores state keyed by one principal, ordered by `contract_id`, with the first and last block that wrote it and the count of canonical writes. Matches keys only: data map keys that contain the principal and token balances it owns. STX balances, NFT ownership and principals inside values are not covered. Read a contract's rows next with `/v1/index/state?contract_id=…&principal=…`.",
+				"security": [
+					{},
+					{
+						"bearerAuth": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "principal",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						},
+						"description": "One address or contract principal."
+					},
+					{
+						"$ref": "#/components/parameters/Limit"
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string"
+						},
+						"description": "A previous page's `next_cursor`. Resumes after that contract."
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Cursor-paginated envelope",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": [
+										"contracts",
+										"next_cursor",
+										"tip"
+									],
+									"properties": {
+										"contracts": {
+											"type": "array",
+											"items": {
+												"$ref": "#/components/schemas/PrincipalContract"
+											}
+										},
+										"next_cursor": {
+											"type": [
+												"string",
+												"null"
+											],
+											"description": "The last contract's id, base64url. Pass it back as `cursor` to continue. `null` on the last page.",
+											"example": "7960000:42"
+										},
+										"tip": {
+											"$ref": "#/components/schemas/Tip"
+										}
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter, filter, cursor or body field was refused; `code` says which",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "This bind requires the instance token, and it was missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Rate limited; retry after `Retry-After` seconds",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The read took too long and was stopped (`QUERY_TIMEOUT`). Retry with a smaller `limit`",
 						"content": {
 							"application/json": {
 								"schema": {

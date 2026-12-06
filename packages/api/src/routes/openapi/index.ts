@@ -40,8 +40,9 @@ const TX_RANGE_PARAMS = INDEX_RANGE_PARAMS.map((p) =>
 function envelopeWithoutReorgs(
 	arrayKey: string,
 	item: Record<string, unknown>,
+	nextCursorDescription?: string,
 ) {
-	const out = envelope(arrayKey, item);
+	const out = envelope(arrayKey, item, nextCursorDescription);
 	const schema = out["200"].content["application/json"].schema;
 	const { reorgs: _reorgs, ...properties } = schema.properties;
 	return {
@@ -490,6 +491,36 @@ export const indexPaths = {
 				...contractStateEnvelope(),
 				"503": jsonError(
 					"The read took too long and was stopped (`QUERY_TIMEOUT`). Pass `principal`",
+				),
+			},
+		},
+	},
+	"/v1/index/principals/{principal}/contracts": {
+		get: {
+			tags: ["index"],
+			summary: "Contracts holding a principal's state",
+			"x-nav-title": "Principal contracts",
+			description:
+				"Every contract that stores state keyed by one principal, ordered by `contract_id`, with the first and last block that wrote it and the count of canonical writes. Matches keys only: data map keys that contain the principal and token balances it owns. STX balances, NFT ownership and principals inside values are not covered. Read a contract's rows next with `/v1/index/state?contract_id=…&principal=…`.",
+			security: READ_SECURITY,
+			parameters: [
+				pp("principal", "One address or contract principal."),
+				LIMIT,
+				qp(
+					"cursor",
+					"string",
+					false,
+					"A previous page's `next_cursor`. Resumes after that contract.",
+				),
+			],
+			responses: {
+				...envelopeWithoutReorgs(
+					"contracts",
+					ref("PrincipalContract"),
+					"The last contract's id, base64url. Pass it back as `cursor` to continue. `null` on the last page.",
+				),
+				"503": jsonError(
+					"The read took too long and was stopped (`QUERY_TIMEOUT`). Retry with a smaller `limit`",
 				),
 			},
 		},
@@ -1420,6 +1451,36 @@ export const indexSchemas = {
 			key: "vm::ST3FEXKRAY93SR2MERXNSAXWGV9XSDNM1MVEFY5TH.store::0::map::0d0000000568656c6c6f",
 			value_hex:
 				"30313030303030303030303030303030303030303030303030303030303030303031",
+		},
+	},
+	PrincipalContract: {
+		type: "object",
+		description:
+			"One contract that stores state keyed by the principal, counted over canonical blocks.",
+		required: ["contract_id", "first_height", "last_height", "writes"],
+		properties: {
+			contract_id: {
+				type: "string",
+				description: "The contract, `<address>.<contract-name>`.",
+			},
+			first_height: {
+				type: "integer",
+				description: "First block that wrote a key of the principal here.",
+			},
+			last_height: {
+				type: "integer",
+				description: "Latest block that wrote a key of the principal here.",
+			},
+			writes: {
+				type: "integer",
+				description: "Writes to the principal's keys in this contract.",
+			},
+		},
+		example: {
+			contract_id: "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token",
+			first_height: 328228,
+			last_height: 9048502,
+			writes: 12,
 		},
 	},
 	StateWrite: {

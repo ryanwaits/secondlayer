@@ -65,6 +65,10 @@
 				"title": "The Contract state row object"
 			},
 			{
+				"anchor": "principal-contract-object",
+				"title": "The Principal contract object"
+			},
+			{
 				"anchor": "block-object",
 				"title": "The Block object"
 			},
@@ -161,6 +165,11 @@
 				"anchor": "list-contract-state",
 				"method": "GET",
 				"title": "Contract state"
+			},
+			{
+				"anchor": "list-principal-contracts",
+				"method": "GET",
+				"title": "Contracts holding a principal's state"
 			},
 			{
 				"anchor": "list-blocks",
