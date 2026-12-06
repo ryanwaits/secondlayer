@@ -1,4 +1,4 @@
-import { getSourceDb } from "@secondlayer/shared/db";
+import { getSourceReadDb } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db/schema";
 import { ValidationError } from "@secondlayer/shared/errors";
 import type { Kysely } from "kysely";
@@ -117,7 +117,7 @@ export async function readBlocks(
 		return { blocks: [], next_cursor: null };
 	}
 
-	const db = params.db ?? getSourceDb();
+	const db = params.db ?? getSourceReadDb();
 	let query = db
 		.selectFrom("blocks")
 		.select(BLOCK_COLUMNS)
@@ -180,7 +180,7 @@ function tipForTipOnly(opts: {
  *  an orphaned hash via the `canonical` flag). */
 export async function readBlockByRef(
 	ref: string,
-	db: Kysely<Database> = getSourceDb(),
+	db: Kysely<Database> = getSourceReadDb(),
 ): Promise<IndexBlock | null> {
 	const isHeight = /^(0|[1-9]\d*)$/.test(ref);
 	let query = db.selectFrom("blocks").select(BLOCK_COLUMNS);

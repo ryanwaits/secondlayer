@@ -1,5 +1,5 @@
 import type { VmEventType } from "@secondlayer/shared";
-import { getSourceDb, sql } from "@secondlayer/shared/db";
+import { getSourceReadDb, sql } from "@secondlayer/shared/db";
 import { resolveTraitContractIds } from "@secondlayer/shared/db/queries/contracts";
 import type { Database } from "@secondlayer/shared/db/schema";
 import { ValidationError } from "@secondlayer/shared/errors";
@@ -425,7 +425,7 @@ export async function readIndexEvents(
 	}
 
 	const config = INDEX_EVENT_CONFIG[params.eventType];
-	const db = params.db ?? getSourceDb();
+	const db = params.db ?? getSourceReadDb();
 	const filters = params.filters ?? {};
 
 	const predicates: RawBuilder<unknown>[] = [
@@ -762,7 +762,7 @@ function parseFieldsParam(
 export type TxHeightResolver = (txId: string) => Promise<number | null>;
 
 async function readCanonicalTxHeight(txId: string): Promise<number | null> {
-	const row = await getSourceDb()
+	const row = await getSourceReadDb()
 		.selectFrom("transactions as t")
 		.innerJoin("blocks as b", "b.height", "t.block_height")
 		.select("t.block_height")

@@ -1,5 +1,5 @@
 import { isSbtcDecoderEnabled } from "@secondlayer/shared";
-import { getSourceDb, sql } from "@secondlayer/shared/db";
+import { getSourceReadDb, sql } from "@secondlayer/shared/db";
 import type { SbtcEventTopic } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db/schema";
 import { ValidationError } from "@secondlayer/shared/errors";
@@ -363,7 +363,7 @@ export async function readSbtcEvents(
 	if (params.toHeight < params.fromHeight) {
 		return { events: [], next_cursor: null };
 	}
-	const db = params.db ?? getSourceDb();
+	const db = params.db ?? getSourceReadDb();
 	const predicates: RawBuilder<unknown>[] = [
 		sql`canonical = true`,
 		sql`block_height >= ${params.fromHeight}`,
@@ -517,7 +517,7 @@ export async function readSbtcDeposits(
 	if (params.toHeight < params.fromHeight) {
 		return { deposits: [], next_cursor: null };
 	}
-	const db = params.db ?? getSourceDb();
+	const db = params.db ?? getSourceReadDb();
 	const predicates: RawBuilder<unknown>[] = [
 		sql`canonical = true`,
 		sql`topic = ${DEPOSIT_TOPIC}`,
@@ -718,7 +718,7 @@ export async function readSbtcWithdrawals(
 	if (params.toHeight < params.fromHeight) {
 		return { withdrawals: [], next_cursor: null };
 	}
-	const db = params.db ?? getSourceDb();
+	const db = params.db ?? getSourceReadDb();
 
 	const createPredicates: RawBuilder<unknown>[] = [
 		sql`c.canonical = true`,
@@ -1005,7 +1005,7 @@ export async function readSbtcWithdrawalById(
 	requestId: number,
 	opts?: { db?: Kysely<Database>; btcTipHeight?: number },
 ): Promise<SbtcWithdrawalLifecycle | null> {
-	const db = opts?.db ?? getSourceDb();
+	const db = opts?.db ?? getSourceReadDb();
 	const { rows } = await sql<SbtcLifecycleDbRow>`
 		SELECT
 			block_height, block_time, event_index, tx_id, topic,
@@ -1116,7 +1116,7 @@ export async function readSbtcDepositByBitcoinTxid(
 	bitcoinTxid: string,
 	opts?: { db?: Kysely<Database> },
 ): Promise<SbtcDepositDetail | null> {
-	const db = opts?.db ?? getSourceDb();
+	const db = opts?.db ?? getSourceReadDb();
 	const { rows } = await sql<SbtcEventDbRow>`
 		SELECT ${SBTC_EVENT_COLUMNS}
 		FROM sbtc_events
@@ -1235,7 +1235,7 @@ export async function readSbtcTokenSupply(opts?: {
 export async function readSbtcSummary(opts?: {
 	db?: Kysely<Database>;
 }): Promise<SbtcSummary> {
-	const db = opts?.db ?? getSourceDb();
+	const db = opts?.db ?? getSourceReadDb();
 
 	// One scan of canonical peg events (the CTE is materialized once; the table is
 	// tens of thousands of rows, so no extra index is needed beyond the existing

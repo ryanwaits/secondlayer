@@ -45,7 +45,7 @@
  * long-running explorer's full active set, and is weaker for exhaustive
  * MEV/front-running (which wants every node's view).
  */
-import { getSourceDb, sql } from "@secondlayer/shared/db";
+import { getSourceReadDb, sql } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db/schema";
 import { ValidationError } from "@secondlayer/shared/errors";
 import type { Kysely, RawBuilder } from "kysely";
@@ -241,7 +241,7 @@ export function parseMempoolQuery(query: URLSearchParams): MempoolQuery {
 export async function readMempool(
 	params: ReadMempoolParams,
 ): Promise<ReadMempoolResult> {
-	const db = params.db ?? getSourceDb();
+	const db = params.db ?? getSourceReadDb();
 	const predicates: RawBuilder<unknown>[] = [];
 	if (params.after !== undefined) predicates.push(sql`seq > ${params.after}`);
 	if (params.sender) predicates.push(sql`sender = ${params.sender}`);
@@ -272,7 +272,7 @@ export async function readMempool(
 
 export async function readMempoolByTxId(
 	txId: string,
-	db: Kysely<Database> = getSourceDb(),
+	db: Kysely<Database> = getSourceReadDb(),
 ): Promise<MempoolTransaction | null> {
 	const { rows } = await sql<MempoolDbRow>`
 		SELECT

@@ -33,13 +33,20 @@ interface PoolEntry {
 const pools = new Map<string, PoolEntry>();
 let poolSeq = 0;
 
+const READ_POOL_PREFIX = "read:";
+const READ_STATEMENT_TIMEOUT_MS = 30_000;
+
 function maxPools(): number {
 	return Number.parseInt(process.env.DATABASE_MAX_POOLS ?? "25", 10);
 }
 
 function evictIfNeeded(): void {
 	if (pools.size <= maxPools()) return;
-	const protectedUrls = new Set([resolveSourceUrl(), resolveTargetUrl()]);
+	const protectedUrls = new Set([
+		resolveSourceUrl(),
+		resolveTargetUrl(),
+		READ_POOL_PREFIX + resolveSourceUrl(),
+	]);
 	let lruUrl: string | undefined;
 	let lruEntry: PoolEntry | undefined;
 	for (const [url, entry] of pools) {
@@ -253,8 +260,12 @@ export function assertDbSplit(): void {
 	}
 }
 
-function getOrCreatePool(url: string): PoolEntry {
-	const existing = pools.get(url);
+function getOrCreatePool(
+	url: string,
+	options: { key?: string; statementTimeoutMs?: number } = {},
+): PoolEntry {
+	const key = options.key ?? url;
+	const existing = pools.get(key);
 	if (existing) {
 		existing.lastUsed = Date.now();
 		existing.seq = poolSeq++;
@@ -269,6 +280,9 @@ function getOrCreatePool(url: string): PoolEntry {
 	const rawClient = postgres(url, {
 		max: poolMax,
 		idle_timeout: idleTimeout,
+		...(options.statementTimeoutMs
+			? { connection: { statement_timeout: options.statementTimeoutMs } }
+			: {}),
 		...tlsOptions(url),
 	});
 	const db = new Kysely<Database>({
@@ -294,7 +308,7 @@ function getOrCreatePool(url: string): PoolEntry {
 		lastUsed: Date.now(),
 		seq: poolSeq++,
 	};
-	pools.set(url, entry);
+	pools.set(key, entry);
 	evictIfNeeded();
 	return entry;
 }
@@ -305,6 +319,18 @@ function getOrCreatePool(url: string): PoolEntry {
  */
 export function getSourceDb(): Kysely<Database> {
 	return getOrCreatePool(resolveSourceUrl()).db;
+}
+
+/**
+ * Source DB pool whose statements are cancelled after 30 s. Public API reads
+ * use this; the indexer and decoders keep the uncapped `getSourceDb()`.
+ */
+export function getSourceReadDb(): Kysely<Database> {
+	const url = resolveSourceUrl();
+	return getOrCreatePool(url, {
+		key: READ_POOL_PREFIX + url,
+		statementTimeoutMs: READ_STATEMENT_TIMEOUT_MS,
+	}).db;
 }
 
 /**

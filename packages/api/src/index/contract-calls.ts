@@ -1,4 +1,4 @@
-import { getSourceDb, sql } from "@secondlayer/shared/db";
+import { getSourceReadDb, sql } from "@secondlayer/shared/db";
 import { resolveTraitContractIds } from "@secondlayer/shared/db/queries/contracts";
 import type { Database } from "@secondlayer/shared/db/schema";
 import { ValidationError } from "@secondlayer/shared/errors";
@@ -165,7 +165,7 @@ export async function readContractCalls(
 		return { contract_calls: [], next_cursor: null };
 	}
 
-	const db = params.db ?? getSourceDb();
+	const db = params.db ?? getSourceReadDb();
 	// transactions has no canonical column, so canonicality is keyed off the
 	// block at that height. Rare reorg edge: a contract_call that was orphaned
 	// but not re-mined can linger at a height that now has a different canonical

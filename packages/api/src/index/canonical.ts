@@ -1,4 +1,4 @@
-import { getSourceDb } from "@secondlayer/shared/db";
+import { getSourceReadDb } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db/schema";
 import type { Kysely } from "kysely";
 import { encodeIndexCursor, parseIndexBaseQuery } from "./_shared.ts";
@@ -58,7 +58,7 @@ export async function readCanonicalRange(
 		return { canonical: [], next_cursor: null };
 	}
 
-	const db = params.db ?? getSourceDb();
+	const db = params.db ?? getSourceReadDb();
 	let query = db
 		.selectFrom("blocks")
 		.select([

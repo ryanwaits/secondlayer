@@ -1,6 +1,6 @@
 import { decodeClarityValue } from "@secondlayer/sdk";
 import { VM_EVENT_TYPES, type VmEventType } from "@secondlayer/shared";
-import { getSourceDb, sql } from "@secondlayer/shared/db";
+import { getSourceReadDb, sql } from "@secondlayer/shared/db";
 import { resolveTraitContractIds } from "@secondlayer/shared/db/queries/contracts";
 import type { RawBuilder } from "kysely";
 import {
@@ -241,7 +241,7 @@ export async function readVmIndexEvents(
 	}
 
 	const config = VM_INDEX_EVENT_CONFIG[params.eventType];
-	const db = params.db ?? getSourceDb();
+	const db = params.db ?? getSourceReadDb();
 	const filters = params.filters ?? {};
 
 	const predicates: RawBuilder<unknown>[] = [

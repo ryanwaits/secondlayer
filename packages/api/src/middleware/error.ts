@@ -22,6 +22,15 @@ export function isUniqueViolation(error: unknown): boolean {
 	);
 }
 
+export function isStatementTimeout(error: unknown): boolean {
+	return (
+		typeof error === "object" &&
+		error !== null &&
+		"code" in error &&
+		(error as { code?: unknown }).code === "57014"
+	);
+}
+
 export const errorHandler: ErrorHandler = (error, c) => {
 	if (error instanceof ZodError) {
 		return c.json(
@@ -54,6 +63,18 @@ export const errorHandler: ErrorHandler = (error, c) => {
 				code: "CONFLICT",
 			},
 			409,
+		);
+	}
+
+	if (isStatementTimeout(error)) {
+		c.header("Retry-After", "5");
+		return c.json(
+			{
+				error:
+					"This read took too long and was stopped. Narrow it with a height range or a contract_id.",
+				code: "QUERY_TIMEOUT",
+			},
+			503,
 		);
 	}
 

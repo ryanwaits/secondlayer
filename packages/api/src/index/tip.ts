@@ -9,7 +9,7 @@ import {
 	committedHeight,
 	finalizedBurnHeight,
 } from "@secondlayer/shared";
-import { describeDbUrl, getSourceDb } from "@secondlayer/shared/db";
+import { describeDbUrl, getSourceReadDb } from "@secondlayer/shared/db";
 import { cachedRegistryClassifiedThrough } from "@secondlayer/shared/db/queries/contracts";
 import type { Database } from "@secondlayer/shared/db/schema";
 import { logger } from "@secondlayer/shared/logger";
@@ -113,7 +113,7 @@ export type ProtocolDecodedHeightsReader = () => Promise<
 >;
 
 export async function getProtocolDecoderCommittedHeights(
-	db: Kysely<Database> = getSourceDb(),
+	db: Kysely<Database> = getSourceReadDb(),
 ): Promise<Record<string, number | null>> {
 	const decoderNames = Object.keys(PROTOCOL_DECODER_KEYS);
 	const rows = await db
@@ -145,7 +145,7 @@ export function protocolReadTip(
 }
 
 export async function getDecoderCommittedHeights(
-	db: Kysely<Database> = getSourceDb(),
+	db: Kysely<Database> = getSourceReadDb(),
 ): Promise<DecodedTypeHeights> {
 	const decoderNames = Object.keys(DECODER_EVENT_TYPES);
 	if (decoderNames.length === 0) return {};
@@ -183,7 +183,7 @@ export async function getDecoderCommittedHeights(
  * the whole tip undefined.
  */
 async function getDecoderCommittedTipBlock(
-	db: Kysely<Database> = getSourceDb(),
+	db: Kysely<Database> = getSourceReadDb(),
 ): Promise<DecodedTipBlock | null> {
 	const heights = await getDecoderCommittedHeights(db);
 	const values = Object.values(heights).map((h) => h ?? 0);
@@ -213,7 +213,7 @@ async function getDecoderCommittedTipBlock(
  * writes its first checkpoint.
  */
 export async function getLatestDecodedTipBlock(
-	db: Kysely<Database> = getSourceDb(),
+	db: Kysely<Database> = getSourceReadDb(),
 ): Promise<DecodedTipBlock | null> {
 	const row = await db
 		.selectFrom("decoded_events")
@@ -365,7 +365,7 @@ const indexTipInvalidators = new Set<() => void>();
 export const getIndexTip = createIndexTipProvider({
 	readDecodedHeights: getDecoderCommittedHeights,
 	readProtocolDecodedHeights: getProtocolDecoderCommittedHeights,
-	readRegistryHeight: () => cachedRegistryClassifiedThrough(getSourceDb()),
+	readRegistryHeight: () => cachedRegistryClassifiedThrough(getSourceReadDb()),
 	onInvalidate: (invalidate) => {
 		indexTipInvalidators.add(invalidate);
 	},

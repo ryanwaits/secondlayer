@@ -1,4 +1,4 @@
-import { getSourceDb, sql } from "@secondlayer/shared/db";
+import { getSourceReadDb, sql } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db/schema";
 import type { Kysely, RawBuilder } from "kysely";
 import type { StreamsReorg } from "../streams/reorgs.ts";
@@ -306,7 +306,7 @@ export async function readTransactions(
 		return { transactions: [], next_cursor: null };
 	}
 
-	const db = params.db ?? getSourceDb();
+	const db = params.db ?? getSourceReadDb();
 	const { rows } = await transactionsQuery(params).execute(db);
 
 	// Cursor comes from the RAW rows: `tx_index` is itself projectable, so
@@ -332,7 +332,7 @@ export async function readTransactions(
 
 export async function readTransactionById(
 	txId: string,
-	db: Kysely<Database> = getSourceDb(),
+	db: Kysely<Database> = getSourceReadDb(),
 ): Promise<IndexTransaction | null> {
 	const { rows } = await sql<TransactionDbRow>`
 		SELECT ${TRANSACTION_COLUMNS}

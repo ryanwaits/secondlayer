@@ -1,5 +1,5 @@
 import { isPox5DecoderEnabled } from "@secondlayer/shared";
-import { getSourceDb, sql } from "@secondlayer/shared/db";
+import { getSourceReadDb, sql } from "@secondlayer/shared/db";
 import type { Pox5EventTopic } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db/schema";
 import { ValidationError } from "@secondlayer/shared/errors";
@@ -264,7 +264,7 @@ export async function readPox5Events(
 	if (params.toHeight < params.fromHeight) {
 		return { events: [], next_cursor: null };
 	}
-	const db = params.db ?? getSourceDb();
+	const db = params.db ?? getSourceReadDb();
 	const predicates: RawBuilder<unknown>[] = [
 		sql`canonical = true`,
 		sql`block_height >= ${params.fromHeight}`,

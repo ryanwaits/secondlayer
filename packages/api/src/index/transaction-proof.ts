@@ -1,5 +1,5 @@
 import { logger } from "@secondlayer/shared";
-import { getSourceDb, sql } from "@secondlayer/shared/db";
+import { getSourceReadDb, sql } from "@secondlayer/shared/db";
 import { StacksNodeClient } from "@secondlayer/shared/node";
 import {
 	type RewardSet,
@@ -188,7 +188,7 @@ const defaultProofTxReader: ProofTxReader = async (txId) => {
 		JOIN blocks b ON b.height = t.block_height AND b.canonical = true
 		WHERE t.tx_id = ${txId}
 		LIMIT 1
-	`.execute(getSourceDb());
+	`.execute(getSourceReadDb());
 	return rows.at(0) ?? null;
 };
 
@@ -202,7 +202,7 @@ const defaultBlockTxidsReader: BlockTxidsReader = async (height) => {
 				WHERE b.height = t.block_height AND b.canonical = true
 			)
 		ORDER BY t.tx_index ASC
-	`.execute(getSourceDb());
+	`.execute(getSourceReadDb());
 	return rows.map((r) => r.tx_id);
 };
 

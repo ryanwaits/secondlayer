@@ -1,4 +1,4 @@
-import { getSourceDb, sql } from "@secondlayer/shared/db";
+import { getSourceReadDb, sql } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db/schema";
 import { ValidationError } from "@secondlayer/shared/errors";
 import type { Kysely, RawBuilder } from "kysely";
@@ -149,7 +149,7 @@ export async function readStateWrites(
 	if (params.toHeight < params.fromHeight) {
 		return { state_writes: [], next_cursor: null };
 	}
-	const db = params.db ?? getSourceDb();
+	const db = params.db ?? getSourceReadDb();
 	const { rows } = await stateWritesQuery(params).execute(db);
 
 	const stateWrites = rows.map((row): IndexStateWrite => {
@@ -185,7 +185,7 @@ export async function readStateWrites(
 
 export async function readBlockStateWrites(
 	height: number,
-	db: Kysely<Database> = getSourceDb(),
+	db: Kysely<Database> = getSourceReadDb(),
 ): Promise<Omit<IndexStateWrite, "cursor" | "block_height">[]> {
 	const { rows } = await sql<StateWriteRow>`
 		SELECT sw.ordinal, sw.tx_index, sw.key, encode(sw.value, 'hex') AS value_hex

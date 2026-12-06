@@ -1,4 +1,4 @@
-import { getSourceDb, sql } from "@secondlayer/shared/db";
+import { getSourceReadDb, sql } from "@secondlayer/shared/db";
 import { ValidationError } from "@secondlayer/shared/errors";
 import {
 	defaultInternalIndexBaseUrl,
@@ -66,9 +66,9 @@ type WindowRow = {
 
 export async function readPrintSchemaWindows(params: {
 	contractId: string;
-	db?: ReturnType<typeof getSourceDb>;
+	db?: ReturnType<typeof getSourceReadDb>;
 }): Promise<PrintSchemaReadResult> {
-	const db = params.db ?? getSourceDb();
+	const db = params.db ?? getSourceReadDb();
 	const where = sql`contract_id = ${params.contractId} AND event_type = 'print' AND canonical = true`;
 
 	const newest = await sql<WindowRow>`

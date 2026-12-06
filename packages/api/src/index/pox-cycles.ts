@@ -11,7 +11,7 @@
  * changes.
  */
 
-import { getSourceDb, parseJsonb, sql } from "@secondlayer/shared/db";
+import { getSourceReadDb, parseJsonb, sql } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db/schema";
 import { ValidationError } from "@secondlayer/shared/errors";
 import { burnHeightToRewardCycle } from "@secondlayer/stacks/pox5";
@@ -184,7 +184,7 @@ export type PoxTipBurnHeightReader = (tip: IndexTip) => Promise<number>;
 
 export async function readTipBurnHeight(
 	tip: IndexTip,
-	db: Kysely<Database> = getSourceDb(),
+	db: Kysely<Database> = getSourceReadDb(),
 ): Promise<number> {
 	const row = await db
 		.selectFrom("blocks")
@@ -234,7 +234,7 @@ export type PoxCycleReader = (
 
 export async function readPoxCycles(
 	params: PoxCyclesQuery,
-	db: Kysely<Database> = getSourceDb(),
+	db: Kysely<Database> = getSourceReadDb(),
 ): Promise<{ cycles: Pox5CycleData[]; next_cursor: number | null }> {
 	const { limit, before } = params;
 
@@ -266,7 +266,7 @@ export async function readPoxCycles(
 
 export async function readPoxCycle(
 	rewardCycle: number,
-	db: Kysely<Database> = getSourceDb(),
+	db: Kysely<Database> = getSourceReadDb(),
 ): Promise<{ cycle: Pox5CycleData; signers: Pox5CycleSigner[] } | null> {
 	const { rows } = await sql<CycleDbRow>`
 		SELECT
