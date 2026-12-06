@@ -593,6 +593,41 @@ export type StateWritesListParams = {
 export type StateWritesWalkParams = Omit<StateWritesListParams, "limit"> &
 	WalkOptions;
 
+/**
+ * One contract key's latest write at or below `at_height`.
+ *
+ * The same fields as a state write, without the feed cursor.
+ */
+export type IndexContractStateRow = Omit<IndexStateWrite, "cursor">;
+
+/** One page of a contract's current state. */
+export type ContractStateEnvelope = {
+	state: IndexContractStateRow[];
+	/** The last row's key, base64url; null on the last page. */
+	next_cursor: string | null;
+	/** The block the state was read at. */
+	at_height: number;
+	tip: IndexTip;
+};
+
+/** Filters and paging for reading a contract's current state. */
+export type ContractStateListParams = {
+	/** One contract (`<address>.<name>`). */
+	contractId: string;
+	/** One address or contract principal: only the contract's keys naming it. */
+	principal?: string;
+	/** Read the state as of this block. Defaults to the tip. */
+	atHeight?: number;
+	cursor?: string | null;
+	limit?: number;
+	/** Join the latest writing transaction's `tx_*` fields onto each row. */
+	txContext?: boolean;
+};
+
+/** `ContractStateListParams` without `limit`, plus walk options. */
+export type ContractStateWalkParams = Omit<ContractStateListParams, "limit"> &
+	WalkOptions;
+
 /** A block resource. Metadata is intentionally thin — only chain-linkage and
  *  burn-anchor fields are persisted (no miner / tx_count / signer). */
 export type IndexBlock = {
@@ -2108,6 +2143,30 @@ export class Index extends BaseClient {
 		): AsyncIterable<IndexStateWrite> => this.walkStateWrites(params),
 	};
 
+	/** A contract's current state (`/v1/index/state`). */
+	readonly state: {
+		/**
+		 * Read one page of a contract's current state, ordered by key.
+		 *
+		 * Each row is a key's latest value. Map keys whose latest write is a delete are omitted. `principal` keeps one principal's keys; on contracts with very many writes, such as token contracts, pass it. `atHeight` reads an earlier block; pin it at or below `tip.finalized_height` for a stable snapshot.
+		 */
+		list: (params: ContractStateListParams) => Promise<ContractStateEnvelope>;
+		/**
+		 * Iterate a contract's whole current state, paging for you.
+		 *
+		 * Pins `atHeight` to the first page's `at_height`, so every page reads the same block. `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.
+		 */
+		walk: (
+			params: ContractStateWalkParams,
+		) => AsyncIterable<IndexContractStateRow>;
+	} = {
+		list: (params: ContractStateListParams): Promise<ContractStateEnvelope> =>
+			this.listContractState(params),
+		walk: (
+			params: ContractStateWalkParams,
+		): AsyncIterable<IndexContractStateRow> => this.walkContractState(params),
+	};
+
 	/** Canonical blocks: paginated `list`/`walk`, plus `get` by height or hash
 	 *  (resolves to null on 404). */
 	readonly blocks: {
@@ -2599,6 +2658,45 @@ export class Index extends BaseClient {
 						params.blockHeight === undefined ? page.fromHeight : undefined,
 				}),
 			(e) => e.state_writes,
+		);
+	}
+
+	private async listContractState(
+		params: ContractStateListParams & RequestSignal,
+	): Promise<ContractStateEnvelope> {
+		return this.request<ContractStateEnvelope>(
+			"GET",
+			`/v1/index/state${buildQuery({
+				contract_id: params.contractId,
+				principal: params.principal,
+				at_height: params.atHeight,
+				cursor: params.cursor,
+				limit: params.limit,
+				tx_context: params.txContext ? "true" : undefined,
+			})}`,
+			undefined,
+			{ signal: params.signal },
+		);
+	}
+
+	private walkContractState(
+		params: ContractStateWalkParams,
+	): AsyncGenerator<IndexContractStateRow> {
+		let atHeight = params.atHeight;
+		return this.keysetWalk(
+			params,
+			async (page) => {
+				const envelope = await this.listContractState({
+					...params,
+					atHeight,
+					cursor: page.cursor,
+					limit: page.limit,
+					signal: page.signal,
+				});
+				atHeight ??= envelope.at_height;
+				return envelope;
+			},
+			(e) => e.state,
 		);
 	}
 

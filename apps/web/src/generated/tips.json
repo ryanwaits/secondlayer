@@ -867,6 +867,103 @@
 			"route": "/docs/sdk",
 			"anchor": "t-contracts-ContractsListParams"
 		},
+		"ContractStateEnvelope": {
+			"kind": "type",
+			"summary": "One page of a contract's current state.",
+			"fields": [
+				{
+					"name": "state",
+					"type": "IndexContractStateRow[]"
+				},
+				{
+					"name": "next_cursor",
+					"type": "string | null"
+				},
+				{
+					"name": "at_height",
+					"type": "number"
+				},
+				{
+					"name": "tip",
+					"type": "IndexTip"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-index-ContractStateEnvelope"
+		},
+		"ContractStateListParams": {
+			"kind": "type",
+			"summary": "Filters and paging for reading a contract's current state.",
+			"fields": [
+				{
+					"name": "contractId",
+					"type": "string"
+				},
+				{
+					"name": "principal",
+					"type": "string"
+				},
+				{
+					"name": "atHeight",
+					"type": "number"
+				},
+				{
+					"name": "cursor",
+					"type": "string | null"
+				},
+				{
+					"name": "limit",
+					"type": "number"
+				},
+				{
+					"name": "txContext",
+					"type": "boolean"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-index-ContractStateListParams"
+		},
+		"ContractStateWalkParams": {
+			"kind": "type",
+			"summary": "ContractStateListParams without limit, plus walk options.",
+			"fields": [
+				{
+					"name": "cursor",
+					"type": "string | null"
+				},
+				{
+					"name": "contractId",
+					"type": "string"
+				},
+				{
+					"name": "principal",
+					"type": "string"
+				},
+				{
+					"name": "txContext",
+					"type": "boolean"
+				},
+				{
+					"name": "atHeight",
+					"type": "number"
+				},
+				{
+					"name": "retryCount",
+					"type": "number"
+				},
+				{
+					"name": "retryDelay",
+					"type": "number"
+				},
+				{
+					"name": "onError",
+					"type": "…"
+				}
+			],
+			"more": 2,
+			"route": "/docs/sdk",
+			"anchor": "t-index-ContractStateWalkParams"
+		},
 		"ContractSummary": {
 			"kind": "type",
 			"summary": "A deployed contract with its traits, standards, and ABI status.",
@@ -1613,6 +1710,20 @@
 			"route": "/docs/sdk",
 			"anchor": "m-index-printSchema"
 		},
+		"Index.state.list": {
+			"kind": "method",
+			"summary": "Read one page of a contract's current state, ordered by key.",
+			"sig": "sl.index.state.list(params: ContractStateListParams): Promise<ContractStateEnvelope>",
+			"route": "/docs/sdk",
+			"anchor": "m-index-state-list"
+		},
+		"Index.state.walk": {
+			"kind": "method",
+			"summary": "Iterate a contract's whole current state, paging for you.",
+			"sig": "sl.index.state.walk(params: ContractStateWalkParams): AsyncIterable<IndexContractStateRow, any, any>",
+			"route": "/docs/sdk",
+			"anchor": "m-index-state-walk"
+		},
 		"Index.stateWrites.list": {
 			"kind": "method",
 			"summary": "Read one page of the contract-state writes each block committed.",
@@ -1868,6 +1979,47 @@
 			"more": 4,
 			"route": "/docs/sdk",
 			"anchor": "t-index-IndexContractCall"
+		},
+		"IndexContractStateRow": {
+			"kind": "type",
+			"summary": "One contract key's latest write at or below at_height.",
+			"fields": [
+				{
+					"name": "block_height",
+					"type": "number"
+				},
+				{
+					"name": "tx_id",
+					"type": "string | null"
+				},
+				{
+					"name": "tx_index",
+					"type": "number | null"
+				},
+				{
+					"name": "ordinal",
+					"type": "number"
+				},
+				{
+					"name": "key",
+					"type": "string"
+				},
+				{
+					"name": "value_hex",
+					"type": "string"
+				},
+				{
+					"name": "tx_sender",
+					"type": "string | null"
+				},
+				{
+					"name": "tx_type",
+					"type": "string | null"
+				}
+			],
+			"more": 3,
+			"route": "/docs/sdk",
+			"anchor": "t-index-IndexContractStateRow"
 		},
 		"IndexDiscovery": {
 			"kind": "type",
@@ -5676,6 +5828,20 @@
 			"sig": "sl.index.sbtc.withdrawals.walk(params?: SbtcWithdrawalsWalkParams): AsyncIterable<IndexSbtcWithdrawal, any, any>",
 			"route": "/docs/sdk",
 			"anchor": "m-index-sbtc-withdrawals-walk"
+		},
+		"sl.index.state.list": {
+			"kind": "method",
+			"summary": "Read one page of a contract's current state, ordered by key.",
+			"sig": "sl.index.state.list(params: ContractStateListParams): Promise<ContractStateEnvelope>",
+			"route": "/docs/sdk",
+			"anchor": "m-index-state-list"
+		},
+		"sl.index.state.walk": {
+			"kind": "method",
+			"summary": "Iterate a contract's whole current state, paging for you.",
+			"sig": "sl.index.state.walk(params: ContractStateWalkParams): AsyncIterable<IndexContractStateRow, any, any>",
+			"route": "/docs/sdk",
+			"anchor": "m-index-state-walk"
 		},
 		"sl.index.stateWrites.list": {
 			"kind": "method",
@@ -12124,6 +12290,16 @@
 				"summary": "The exact MARF writes each canonical block committed, in the node's write order: every changed leaf of the block's state trie, named.",
 				"route": "/docs/api-reference",
 				"anchor": "list-state-writes"
+			}
+		},
+		{
+			"path": "/v1/index/state",
+			"method": "GET",
+			"tip": {
+				"kind": "endpoint",
+				"summary": "A contract's current state in one read: the latest write of every key under vm::<contract_id>:: at or below at_height, ordered by key.",
+				"route": "/docs/api-reference",
+				"anchor": "list-contract-state"
 			}
 		},
 		{

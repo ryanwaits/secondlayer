@@ -4,6 +4,10 @@ Notable changes to Secondlayer and its SDKs. Entries dated before August 2026 de
 
 ## Index — December 2026
 
+### Read a contract's current state
+
+`GET /v1/index/state?contract_id=…` returns the latest value of every key in a contract, ordered by key, so you no longer replay its writes. Map keys whose latest write is a delete are omitted. Add `principal` to keep one address's keys, and `at_height` to read an earlier block. The SDK reads it with `index.state.list` and `walk`.
+
 ### Read one wallet's state in a contract
 
 `GET /v1/index/state-writes?contract_id=…&principal=…` keeps only the writes a contract made for one address: map entries keyed by it and its token balances in that contract. Pass `principal` with `contract_id`; it matches keys, never values. The SDK takes `principal` on `index.stateWrites.list` and `walk`.

@@ -9,7 +9,7 @@
 			"description": "Callable: `index.ftTransfers(params)` ≡ `index.ftTransfers.list(params)`.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1961
+				"line": 1996
 			},
 			"overloads": [
 				{
@@ -54,7 +54,7 @@
 			"description": "Read one page of fungible-token transfers, plus the cursor for the next.\n\nFilter by `contractId`, `assetIdentifier`, `sender`, `recipient`, and a height range. Filters are equality only: there is no amount filter. `order: \"desc\"` reads newest first. Pass `next_cursor` back as `cursor` to continue. `fields` returns only those columns and narrows the row type; `cursor`, `block_height`, and `event_type` always come back. `reorgs` on the envelope lists forks that overlap the page.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1815
+				"line": 1850
 			},
 			"overloads": [
 				{
@@ -145,7 +145,7 @@
 			"description": "Iterate every fungible-token transfer, paging for you.\n\nTakes the same filters as `list`. Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip, or with `order: \"desc\"` when it reaches `fromHeight` (genesis by default). `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1824
+				"line": 1859
 			},
 			"overloads": [
 				{
@@ -236,7 +236,7 @@
 			"description": "Callable: `index.nftTransfers(params)` ≡ `index.nftTransfers.list(params)`.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1974
+				"line": 2009
 			},
 			"overloads": [
 				{
@@ -281,7 +281,7 @@
 			"description": "Read one page of NFT transfers, plus the cursor for the next.\n\nFilter by `contractId`, `assetIdentifier`, `sender`, `recipient`, and a height range. `order: \"desc\"` reads newest first. Pass `next_cursor` back as `cursor` to continue. `fields` returns only those columns and narrows the row type; `cursor`, `block_height`, and `event_type` always come back.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1843
+				"line": 1878
 			},
 			"overloads": [
 				{
@@ -372,7 +372,7 @@
 			"description": "Iterate every NFT transfer, paging for you.\n\nTakes the same filters as `list`. Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip, or with `order: \"desc\"` when it reaches `fromHeight` (genesis by default). `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1852
+				"line": 1887
 			},
 			"overloads": [
 				{
@@ -463,7 +463,7 @@
 			"description": "Generic decoded events by `event_type` (the full /v1/index/events surface).\nCallable: `index.events(params)` ≡ `index.events.list(params)`.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1988
+				"line": 2023
 			},
 			"overloads": [
 				{
@@ -508,7 +508,7 @@
 			"description": "Read one page of decoded events of one type.\n\n`eventType` is required: a decoded type (`ft_transfer`, `print`, ...) or a VM type (`nested_contract_call`, `map_set`, ...), and a literal narrows the row type. Scope with `contractId` (one id or up to 20) or `trait`, never both, plus `assetIdentifier`, `sender`, `recipient`, `functionName`, `caller`, `map`, `varName`, `txId`, and a height range. `order: \"desc\"` reads newest first. `txContext: true` joins the submitting transaction onto each event. `fields` returns only those columns and narrows the row type; it saves wire bytes but does not change what you are billed, since rows are metered, not columns.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1873
+				"line": 1908
 			},
 			"overloads": [
 				{
@@ -619,7 +619,7 @@
 			"description": "Iterate every decoded event of one type, paging for you.\n\nTakes the same filters as `list`, including `eventType`. Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip, or with `order: \"desc\"` when it reaches `fromHeight` (genesis by default). `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1887
+				"line": 1922
 			},
 			"overloads": [
 				{
@@ -730,7 +730,7 @@
 			"description": "Run a checkpointed, reorg-aware indexer over decoded events.\n\nWrite your rows in `onBatch` and commit `ctx.cursor` in the same transaction; resume with `fromCursor`. Without `fromCursor` or `fromHeight` the API serves only its recent default window, so pass `fromHeight: 0` for a full backfill. A reorg at or below your checkpoint calls `onReorg`, then the loop re-reads from the fork point. Delivery is at-least-once, so keep writes idempotent. With a `sink`, the checkpoint and rollback are handled for you. `finalizedOnly` holds delivery to finalized rows, so no reorg handling is needed. `mode: \"tail\"` (default) keeps polling at the tip; `mode: \"bounded\"` returns on the first empty page. Resolves to `{ cursor, pages, emptyPolls }`.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1901
+				"line": 1936
 			},
 			"overloads": [
 				{
@@ -774,7 +774,7 @@
 			"description": "Read one page of decoded contract calls.\n\nFilter by `contractId` (one id or up to 20) or `trait`, never both, plus `functionName`, `sender`, and a height range. Each row has the function name, arguments, result, and status. Pass `next_cursor` back as `cursor` to continue.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2026
+				"line": 2061
 			},
 			"overloads": [
 				{
@@ -803,7 +803,7 @@
 			"description": "Iterate every decoded contract call, paging for you.\n\nTakes the same filters as `list`. Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip. `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2032
+				"line": 2067
 			},
 			"overloads": [
 				{
@@ -832,7 +832,7 @@
 			"description": "Run a checkpointed, reorg-aware indexer over contract calls.\n\nWrite your rows in `onBatch` and commit `ctx.cursor` in the same transaction; resume with `fromCursor`. Without `fromCursor` or `fromHeight` the API serves only its recent default window, so pass `fromHeight: 0` for a full backfill. A reorg at or below your checkpoint calls `onReorg`, then the loop re-reads from the fork point. Delivery is at-least-once, so keep writes idempotent. With a `sink`, the checkpoint and rollback are handled for you. `finalizedOnly` holds delivery to finalized rows, so no reorg handling is needed. `mode: \"tail\"` (default) keeps polling at the tip; `mode: \"bounded\"` returns on the first empty page. Resolves to `{ cursor, pages, emptyPolls }`. Calls already carry `sender` and `function_name`, so there is no `txContext`.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2040
+				"line": 2075
 			},
 			"overloads": [
 				{
@@ -861,7 +861,7 @@
 			"description": "Read one page of the canonical block-hash map.\n\nEach row is a block's hash, its parent hash, and its burn-chain anchor. Compare it with your own tables to confirm you follow the current chain.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2074
+				"line": 2109
 			},
 			"overloads": [
 				{
@@ -890,7 +890,7 @@
 			"description": "Iterate every canonical block hash, paging for you.\n\nTakes the same filters as `list`. Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip. `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2080
+				"line": 2115
 			},
 			"overloads": [
 				{
@@ -919,7 +919,7 @@
 			"description": "Read one page of the contract-state writes each block committed.\n\nRows are the exact key and value writes, in the node's write order (`ordinal`), so you can see which key a transaction changed when events alone do not show it. Filter by `blockHeight` (excludes `fromHeight` and `toHeight`) or `contractId`. `txContext: true` joins the writing transaction. Hosted mainnet serves them from block 1; a self-hosted instance from the height its node first subscribed to state writes.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2096
+				"line": 2131
 			},
 			"overloads": [
 				{
@@ -948,7 +948,7 @@
 			"description": "Iterate every state write, paging for you.\n\nTakes the same filters as `list`. Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip. `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2102
+				"line": 2137
 			},
 			"overloads": [
 				{
@@ -971,13 +971,71 @@
 			"examples": []
 		},
 		{
+			"id": "state.list",
+			"path": "sl.index.state.list",
+			"summary": "Read one page of a contract's current state, ordered by key.",
+			"description": "Read one page of a contract's current state, ordered by key.\n\nEach row is a key's latest value. Map keys whose latest write is a delete are omitted. `principal` keeps one principal's keys; on contracts with very many writes, such as token contracts, pass it. `atHeight` reads an earlier block; pin it at or below `tip.finalized_height` for a stable snapshot.",
+			"source": {
+				"file": "packages/sdk/src/index-api/client.ts",
+				"line": 2153
+			},
+			"overloads": [
+				{
+					"label": "",
+					"description": "",
+					"params": [
+						{
+							"name": "params",
+							"type": "ContractStateListParams",
+							"required": true,
+							"description": ""
+						}
+					],
+					"returns": {
+						"type": "Promise<ContractStateEnvelope>",
+						"description": ""
+					}
+				}
+			],
+			"examples": []
+		},
+		{
+			"id": "state.walk",
+			"path": "sl.index.state.walk",
+			"summary": "Iterate a contract's whole current state, paging for you.",
+			"description": "Iterate a contract's whole current state, paging for you.\n\nPins `atHeight` to the first page's `at_height`, so every page reads the same block. `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.",
+			"source": {
+				"file": "packages/sdk/src/index-api/client.ts",
+				"line": 2159
+			},
+			"overloads": [
+				{
+					"label": "",
+					"description": "",
+					"params": [
+						{
+							"name": "params",
+							"type": "ContractStateWalkParams",
+							"required": true,
+							"description": ""
+						}
+					],
+					"returns": {
+						"type": "AsyncIterable<IndexContractStateRow, any, any>",
+						"description": ""
+					}
+				}
+			],
+			"examples": []
+		},
+		{
 			"id": "blocks.list",
 			"path": "sl.index.blocks.list",
 			"summary": "Read one page of canonical blocks.",
 			"description": "Read one page of canonical blocks.\n\nEach block has its hash, parent hash, burn-chain anchor, and `block_time`. Filter by a height range.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2119
+				"line": 2178
 			},
 			"overloads": [
 				{
@@ -1006,7 +1064,7 @@
 			"description": "Iterate every canonical block, paging for you.\n\nTakes the same filters as `list`. Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip. `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2125
+				"line": 2184
 			},
 			"overloads": [
 				{
@@ -1035,7 +1093,7 @@
 			"description": "Get one block by height or hash, or `null`.\n\nResolves to `null` when no such block exists (404).",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2131
+				"line": 2190
 			},
 			"overloads": [
 				{
@@ -1064,7 +1122,7 @@
 			"description": "Read one page of full transaction documents.\n\nFilter by `type`, `sender`, `contractId`, and a height range. Each document has the decoded post conditions and the payload for its `tx_type`; enrichment fields are null when the raw transaction cannot be decoded. `fields` returns only those columns and narrows the row type; `cursor`, `block_height`, and `tx_id` always come back.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2149
+				"line": 2208
 			},
 			"overloads": [
 				{
@@ -1109,7 +1167,7 @@
 			"description": "Iterate every transaction document, paging for you.\n\nTakes the same filters as `list`. Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip. `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2160
+				"line": 2219
 			},
 			"overloads": [
 				{
@@ -1138,7 +1196,7 @@
 			"description": "Get one transaction by id, or `null`.\n\nResolves to `null` when the transaction is not found (404).",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2166
+				"line": 2225
 			},
 			"overloads": [
 				{
@@ -1167,7 +1225,7 @@
 			"description": "Get a transaction's inclusion proof, or `null`.\n\nThe proof is the raw transaction, the Nakamoto block header, and the merkle path. Check it yourself with `verifyTransactionProof`; nothing in it needs to be trusted. Resolves to `null` on 404. A 503 (`PROOF_TX_SET_INCOMPLETE` or `PROOF_NODE_UNAVAILABLE`) throws an `ApiError`: the proof cannot be assembled on this deployment right now.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2172
+				"line": 2231
 			},
 			"overloads": [
 				{
@@ -1201,7 +1259,7 @@
 			"description": "Read one page of pending, unconfirmed transactions.\n\nFilter by `sender`, `type`, `contractId`, and `functionName`. There is no height filter: rows carry `received_at` and a sequence cursor instead of a block position.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2194
+				"line": 2253
 			},
 			"overloads": [
 				{
@@ -1230,7 +1288,7 @@
 			"description": "Iterate every pending transaction, paging for you.\n\nTakes the same filters as `list`. Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip. `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2200
+				"line": 2259
 			},
 			"overloads": [
 				{
@@ -1259,7 +1317,7 @@
 			"description": "Get one pending transaction, or `null`.\n\nResolves to `null` once the transaction has confirmed or dropped.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 2208
+				"line": 2267
 			},
 			"overloads": [
 				{
@@ -1288,7 +1346,7 @@
 			"description": "Read one page of completed sBTC deposits.\n\nFilter by `recipient`, `bitcoinTxid`, and a height range. `confirmed: true` keeps only deposits past the finality boundary. `fields` returns only those columns and narrows the row type; `cursor` and `block_height` always come back.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1144
+				"line": 1179
 			},
 			"overloads": [
 				{
@@ -1333,7 +1391,7 @@
 			"description": "Iterate every completed sBTC deposit, paging for you.\n\nTakes the same filters as `list`. Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip. `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1153
+				"line": 1188
 			},
 			"overloads": [
 				{
@@ -1362,7 +1420,7 @@
 			"description": "Run a checkpointed, reorg-aware indexer over completed deposits.\n\nDeposits are append-only, so they are safe to mirror. See [`IndexConsumeOptions`](/docs/sdk-reference/index#t-IndexConsumeOptions).",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1160
+				"line": 1195
 			},
 			"overloads": [
 				{
@@ -1391,7 +1449,7 @@
 			"description": "Fetch a completed deposit by Bitcoin txid; 404 → null.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1168
+				"line": 1203
 			},
 			"overloads": [
 				{
@@ -1420,7 +1478,7 @@
 			"description": "Read one page of sBTC withdrawals, each with its current status.\n\nFilter by `status` (`REQUESTED`, `ACCEPTED`, `REJECTED`), `sender`, `requestId`, `settlementConfirmed`, and a height range. A row changes as the peg-out moves along, which is why withdrawals have no `consume`. `fields` returns only those columns and narrows the row type; `cursor` and `request_id` always come back.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1176
+				"line": 1211
 			},
 			"overloads": [
 				{
@@ -1465,7 +1523,7 @@
 			"description": "Iterate every sBTC withdrawal, paging for you.\n\nTakes the same filters as `list`. Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip. `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1185
+				"line": 1220
 			},
 			"overloads": [
 				{
@@ -1494,7 +1552,7 @@
 			"description": "Fetch a withdrawal's full lifecycle by request id; 404 → null.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1189
+				"line": 1224
 			},
 			"overloads": [
 				{
@@ -1523,7 +1581,7 @@
 			"description": "Read one page of the raw sBTC peg event log.\n\nFilter by `topic`, `sender`, `recipient`, `requestId`, `bitcoinTxid`, and a height range. `confirmed: true` keeps only events past the finality boundary.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1203
+				"line": 1238
 			},
 			"overloads": [
 				{
@@ -1552,7 +1610,7 @@
 			"description": "Iterate every sBTC peg event, paging for you.\n\nTakes the same filters as `list`. Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip. `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1209
+				"line": 1244
 			},
 			"overloads": [
 				{
@@ -1581,7 +1639,7 @@
 			"description": "Run a checkpointed, reorg-aware indexer over the raw peg event log.\n\nThe log is append-only across all six topics. See [`IndexConsumeOptions`](/docs/sdk-reference/index#t-IndexConsumeOptions).",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1216
+				"line": 1251
 			},
 			"overloads": [
 				{
@@ -1610,7 +1668,7 @@
 			"description": "Get the all-time sBTC peg scoreboard.\n\nA single aggregate, with no pagination.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1229
+				"line": 1264
 			},
 			"overloads": [
 				{
@@ -1632,7 +1690,7 @@
 			"description": "Read one page of PoX reward cycles, newest first.\n\n`cursor` is a `reward_cycle` number, and the page returns the cycles below it. `next_cursor` is the next cycle number to page from, or `null` at the end. This reports the current PoX (PoX-5); PoX-4 history is not served here, so read `stacking` for it.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1330
+				"line": 1365
 			},
 			"overloads": [
 				{
@@ -1661,7 +1719,7 @@
 			"description": "Iterate every reward cycle, paging for you.\n\nTakes the same filters as `list` (it pages by reward cycle number). Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip. `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1336
+				"line": 1371
 			},
 			"overloads": [
 				{
@@ -1690,7 +1748,7 @@
 			"description": "Get one reward cycle by number, or `null`.\n\nResolves to `null` on 404: an unknown cycle, or one below pox-5's first\nreward cycle (141), whose PoX-4 history is final and not served here.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1343
+				"line": 1378
 			},
 			"overloads": [
 				{
@@ -1719,7 +1777,7 @@
 			"description": "Read one page of decoded PoX-5 staking events.\n\nFilter by `topic`, `staker`, `signer`, `signerManager`, `bondIndex`, `rewardCycle`, and a height range. `confirmed: true` keeps only rows past the finality boundary. `fields` returns only those columns and narrows the row type; `cursor`, `block_height`, and `topic` always come back.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1442
+				"line": 1477
 			},
 			"overloads": [
 				{
@@ -1764,7 +1822,7 @@
 			"description": "Iterate every PoX-5 event, paging for you.\n\nTakes the same filters as `list`. Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip. `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1451
+				"line": 1486
 			},
 			"overloads": [
 				{
@@ -1793,7 +1851,7 @@
 			"description": "Run a checkpointed, reorg-aware indexer over PoX-5 events.\n\nThe pox-5 print log is append-only across all 19 topics. See [`IndexConsumeOptions`](/docs/sdk-reference/index#t-IndexConsumeOptions).",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1458
+				"line": 1493
 			},
 			"overloads": [
 				{
@@ -1822,7 +1880,7 @@
 			"description": "Read one page of Rune etch, mint, transfer, and burn events.\n\nFilter by `rune` (an id or a name), `address`, `kind`, `txid`, and a height range. The cursor is `<block_height>:<event_index>`, and the envelope's tip is a Bitcoin tip. `notes` says so when Runes is not configured on the instance.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1734
+				"line": 1769
 			},
 			"overloads": [
 				{
@@ -1851,7 +1909,7 @@
 			"description": "Iterate every Rune event, paging for you.\n\nTakes the same filters as `list`. Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip. `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1740
+				"line": 1775
 			},
 			"overloads": [
 				{
@@ -1880,7 +1938,7 @@
 			"description": "The rune catalog. `search` prefix-matches the name; `sort` is etch\norder (default) or busiest-first.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1717
+				"line": 1752
 			},
 			"overloads": [
 				{
@@ -1909,7 +1967,7 @@
 			"description": "Get one rune by id or name, or `null`.\n\nResolves to `null` on 404: no such rune, or Runes isn't configured on\nthis instance.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1724
+				"line": 1759
 			},
 			"overloads": [
 				{
@@ -1938,7 +1996,7 @@
 			"description": "Current per-outpoint rune balances by address or outpoint.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1726
+				"line": 1761
 			},
 			"overloads": [
 				{
@@ -1967,7 +2025,7 @@
 			"description": "Whether a Bitcoin output is spent, and by which transaction.\n\nA mempool spend shows on the next read (`mempool: true`); a confirmed\none names its block. Resolves to `null` on 404: no such transaction,\nno output at `vout`, or an OP_RETURN output.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1707
+				"line": 1742
 			},
 			"overloads": [
 				{
@@ -2002,7 +2060,7 @@
 			"description": "Get the live vocabulary of what Index can query.\n\nThe discovery doc lists every endpoint and each event type's columns,\nallowed and equality filters, and required-non-null fields. Read it to\nlearn what's queryable (and which types accept `trait`) instead of\nhardcoding.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1942
+				"line": 1977
 			},
 			"rest": "GET /v1/index",
 			"overloads": [
@@ -2025,7 +2083,7 @@
 			"description": "Get the print payload schema a contract actually emits.\n\nLists the topics it emits and each field's observed Clarity, TS, and\ncolumn types. Keyless on a loopback self-host; hosted needs your account\nkey. Resolves to `null` on 404.",
 			"source": {
 				"file": "packages/sdk/src/index-api/client.ts",
-				"line": 1953
+				"line": 1988
 			},
 			"rest": "GET /v1/index/contracts/{contractId}/print-schema",
 			"overloads": [
@@ -2628,6 +2686,144 @@
 					"type": "string",
 					"required": false,
 					"description": "Restrict to contracts conforming to a trait/standard (e.g. \"sip-010\").\nMutually exclusive with contractId."
+				},
+				{
+					"name": "retryCount",
+					"type": "number",
+					"required": false,
+					"description": "Retries after the first failure. Default 3; `0` disables."
+				},
+				{
+					"name": "retryDelay",
+					"type": "number",
+					"required": false,
+					"description": "Base delay in ms; the n-th retry waits `retryDelay * n` (matches the\nstacks transport). A server `Retry-After` overrides it. Default 1000."
+				},
+				{
+					"name": "onError",
+					"type": "(err: unknown, ctx: { attempt: number; retriesLeft: number; delayMs: number }) => void",
+					"required": false,
+					"description": "Void observer, called before each retry sleep (metrics/logging). The\nretry policy owns the decision; this cannot change it."
+				},
+				{
+					"name": "batchSize",
+					"type": "number",
+					"required": false,
+					"description": "Rows per page request. Default 200, max `INDEX_MAX_PAGE_SIZE` (1000)."
+				},
+				{
+					"name": "signal",
+					"type": "AbortSignal",
+					"required": false,
+					"description": ""
+				}
+			]
+		},
+		{
+			"name": "ContractStateEnvelope",
+			"summary": "One page of a contract's current state.",
+			"fields": [
+				{
+					"name": "state",
+					"type": "IndexContractStateRow[]",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "next_cursor",
+					"type": "string | null",
+					"required": true,
+					"description": "The last row's key, base64url; null on the last page."
+				},
+				{
+					"name": "at_height",
+					"type": "number",
+					"required": true,
+					"description": "The block the state was read at."
+				},
+				{
+					"name": "tip",
+					"type": "IndexTip",
+					"required": true,
+					"description": ""
+				}
+			]
+		},
+		{
+			"name": "ContractStateListParams",
+			"summary": "Filters and paging for reading a contract's current state.",
+			"fields": [
+				{
+					"name": "contractId",
+					"type": "string",
+					"required": true,
+					"description": "One contract (`<address>.<name>`)."
+				},
+				{
+					"name": "principal",
+					"type": "string",
+					"required": false,
+					"description": "One address or contract principal: only the contract's keys naming it."
+				},
+				{
+					"name": "atHeight",
+					"type": "number",
+					"required": false,
+					"description": "Read the state as of this block. Defaults to the tip."
+				},
+				{
+					"name": "cursor",
+					"type": "string | null",
+					"required": false,
+					"description": ""
+				},
+				{
+					"name": "limit",
+					"type": "number",
+					"required": false,
+					"description": ""
+				},
+				{
+					"name": "txContext",
+					"type": "boolean",
+					"required": false,
+					"description": "Join the latest writing transaction's `tx_*` fields onto each row."
+				}
+			]
+		},
+		{
+			"name": "ContractStateWalkParams",
+			"summary": "`ContractStateListParams` without `limit`, plus walk options.",
+			"fields": [
+				{
+					"name": "cursor",
+					"type": "string | null",
+					"required": false,
+					"description": ""
+				},
+				{
+					"name": "contractId",
+					"type": "string",
+					"required": true,
+					"description": "One contract (`<address>.<name>`)."
+				},
+				{
+					"name": "principal",
+					"type": "string",
+					"required": false,
+					"description": "One address or contract principal: only the contract's keys naming it."
+				},
+				{
+					"name": "txContext",
+					"type": "boolean",
+					"required": false,
+					"description": "Join the latest writing transaction's `tx_*` fields onto each row."
+				},
+				{
+					"name": "atHeight",
+					"type": "number",
+					"required": false,
+					"description": "Read the state as of this block. Defaults to the tip."
 				},
 				{
 					"name": "retryCount",
@@ -3617,6 +3813,78 @@
 					"name": "result_hex",
 					"type": "string | null",
 					"required": true,
+					"description": ""
+				}
+			]
+		},
+		{
+			"name": "IndexContractStateRow",
+			"summary": "One contract key's latest write at or below `at_height`.",
+			"fields": [
+				{
+					"name": "block_height",
+					"type": "number",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "tx_id",
+					"type": "string | null",
+					"required": false,
+					"description": "The writing transaction, present only when `txContext: true` was\npassed; null for block-level writes."
+				},
+				{
+					"name": "tx_index",
+					"type": "number | null",
+					"required": true,
+					"description": "Null for block-level writes."
+				},
+				{
+					"name": "ordinal",
+					"type": "number",
+					"required": true,
+					"description": "Position in the block's write order: a separate clock from\n`event_index`."
+				},
+				{
+					"name": "key",
+					"type": "string",
+					"required": true,
+					"description": "Full MARF key, e.g. `vm::<contract>::0::map::<hex>`."
+				},
+				{
+					"name": "value_hex",
+					"type": "string",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "tx_sender",
+					"type": "string | null",
+					"required": false,
+					"description": ""
+				},
+				{
+					"name": "tx_type",
+					"type": "string | null",
+					"required": false,
+					"description": ""
+				},
+				{
+					"name": "tx_status",
+					"type": "string | null",
+					"required": false,
+					"description": ""
+				},
+				{
+					"name": "tx_contract_id",
+					"type": "string | null",
+					"required": false,
+					"description": ""
+				},
+				{
+					"name": "tx_function_name",
+					"type": "string | null",
+					"required": false,
 					"description": ""
 				}
 			]

@@ -240,3 +240,58 @@ describe("index.stateWrites principal", () => {
 		}
 	});
 });
+
+describe("index.state", () => {
+	test("walk pins the first page's at_height and pages by key cursor", async () => {
+		const urls: URL[] = [];
+		const row = (key: string) => ({
+			key,
+			block_height: 150,
+			ordinal: 0,
+			tx_index: 0,
+			value_hex: "3031",
+		});
+		const index = new Index({
+			baseUrl: "http://secondlayer.test",
+			apiKey: "key",
+			fetchImpl: async (input) => {
+				const url = new URL(String(input));
+				urls.push(url);
+				const first = !url.searchParams.has("cursor");
+				return jsonResponse({
+					state: first ? [row("vm::a"), row("vm::b")] : [row("vm::c")],
+					next_cursor: first ? "dm06OmI" : null,
+					at_height: 180,
+					tip: TIP,
+				});
+			},
+		});
+		const contractId =
+			"SP1A27KFY4XERQCCRCARCYD1CC5N7M6688BSYADJ7.v0-market-vault";
+		const principal = "SP2MYQF316JWNY0M6MBGRFPZS17GJKRA26ZPB35HM";
+		const keys: string[] = [];
+		for await (const r of index.state.walk({
+			contractId,
+			principal,
+			batchSize: 2,
+		})) {
+			keys.push(r.key);
+		}
+		expect(keys).toEqual(["vm::a", "vm::b", "vm::c"]);
+		expect(urls).toHaveLength(2);
+		for (const url of urls) {
+			expect(url.pathname).toBe("/v1/index/state");
+			expect(url.searchParams.get("contract_id")).toBe(contractId);
+			expect(url.searchParams.get("principal")).toBe(principal);
+			expect(url.searchParams.has("from_height")).toBe(false);
+		}
+		expect(urls[0]?.searchParams.has("at_height")).toBe(false);
+		expect(urls[1]?.searchParams.get("at_height")).toBe("180");
+		expect(urls[1]?.searchParams.get("cursor")).toBe("dm06OmI");
+
+		urls.length = 0;
+		await index.state.list({ contractId, atHeight: 100, txContext: true });
+		expect(urls[0]?.searchParams.get("at_height")).toBe("100");
+		expect(urls[0]?.searchParams.get("tx_context")).toBe("true");
+	});
+});
