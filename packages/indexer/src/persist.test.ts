@@ -594,6 +594,65 @@ describe.skipIf(!HAS_DB)("persistBlock replace-per-height", () => {
 		]);
 	});
 
+	test("a persisted height indexes the principals its keys name and a reorg replaces them", async () => {
+		if (!db) throw new Error("missing db");
+		const owner = "SP182A5TQC0E1BNPKKXQW5Y17ACJC0PNM007AKY4Q";
+		const other = "SP2C2YFP12AJZB4MABJBAJ55XECVS7E4PMMZ89YZR";
+		const ownerBalance = `vm::SP3.token::2::coin::{"Standard":[22,[80,37,23,87,96,28,21,214,211,159,111,194,248,39,83,36,192,90,180,0]]}`;
+		const otherBalance = `vm::SP3.token::2::coin::{"Standard":[22,[152,47,62,193,18,165,245,146,138,92,150,169,20,189,115,55,147,184,150,165]]}`;
+		const first = payload("0xblockA", "0xtxA");
+		first.stateWrites = [
+			{
+				block_height: H,
+				ordinal: 0,
+				tx_index: 0,
+				key: "vm::SP3.vault::0::stakers::051650251757601c15d6d39f6fc2f8275324c05ab400",
+				value: Buffer.from("03", "hex"),
+			},
+			{
+				block_height: H,
+				ordinal: 1,
+				tx_index: 0,
+				key: ownerBalance,
+				value: Buffer.from("0100", "hex"),
+			},
+			{
+				block_height: H,
+				ordinal: 2,
+				tx_index: 0,
+				key: "vm::SP3.vault::1::total",
+				value: Buffer.from("0100", "hex"),
+			},
+		];
+		await persistBlock(db, first);
+		const principalsAtH = () =>
+			db
+				.selectFrom("state_write_principals")
+				.select(["principal", "contract_id", "ordinal"])
+				.where("block_height", "=", H)
+				.orderBy("ordinal", "asc")
+				.execute();
+		expect(await principalsAtH()).toEqual([
+			{ principal: owner, contract_id: "SP3.vault", ordinal: 0 },
+			{ principal: owner, contract_id: "SP3.token", ordinal: 1 },
+		]);
+
+		const second = payload("0xblockB", "0xtxB");
+		second.stateWrites = [
+			{
+				block_height: H,
+				ordinal: 0,
+				tx_index: 0,
+				key: otherBalance,
+				value: Buffer.from("0100", "hex"),
+			},
+		];
+		await persistBlock(db, second);
+		expect(await principalsAtH()).toEqual([
+			{ principal: other, contract_id: "SP3.token", ordinal: 0 },
+		]);
+	});
+
 	test("a block with more state_writes than one INSERT can bind lands in full", async () => {
 		// 14,000 rows × 5 columns = 70,000 binds, past Postgres' 65,535 limit for
 		// one statement: only the chunked insert (same chunk as vm_events) lands it.

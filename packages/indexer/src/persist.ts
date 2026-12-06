@@ -6,7 +6,11 @@ import {
 	seedContiguousFloor,
 } from "@secondlayer/shared/db/queries/integrity";
 import { logger } from "@secondlayer/shared/logger";
-import type { Insertable, Kysely } from "kysely";
+import {
+	insertStateWritePrincipalsStatement,
+	stateWritePrincipalRows,
+} from "@secondlayer/shared/state-write-principals";
+import { CompiledQuery, type Insertable, type Kysely } from "kysely";
 import { evictSupersededMempoolTxs, removeMempoolTxs } from "./mempool.ts";
 
 const TX_CHUNK_SIZE = 500;
@@ -211,6 +215,10 @@ export async function persistBlock(
 			.where("block_height", "=", blockHeight)
 			.execute();
 		await tx
+			.deleteFrom("state_write_principals")
+			.where("block_height", "=", blockHeight)
+			.execute();
+		await tx
 			.deleteFrom("events")
 			.where("block_height", "=", blockHeight)
 			.execute();
@@ -335,6 +343,13 @@ export async function persistBlock(
 				// biome-ignore lint/suspicious/noExplicitAny: kysely onConflict builder
 				.onConflict((oc: any) => oc.doNothing())
 				.execute();
+		}
+
+		const principalRows = stateWritePrincipalRows(stateWrites);
+		if (principalRows.length > 0) {
+			const { text, params } =
+				insertStateWritePrincipalsStatement(principalRows);
+			await tx.executeQuery(CompiledQuery.raw(text, params));
 		}
 
 		// Evict now-confirmed txs from the mempool, in the same transaction so it

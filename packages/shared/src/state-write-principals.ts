@@ -170,22 +170,29 @@ export async function backfillStateWritePrincipals(
 	}
 }
 
-export async function insertStateWritePrincipals(
-	sql: RawSql,
+export function insertStateWritePrincipalsStatement(
 	rows: readonly StateWritePrincipalRow[],
-): Promise<number> {
-	if (rows.length === 0) return 0;
-	const result = await sql.unsafe(
-		`INSERT INTO state_write_principals (principal, contract_id, block_height, ordinal)
+): { text: string; params: [string[], string[], number[], number[]] } {
+	return {
+		text: `INSERT INTO state_write_principals (principal, contract_id, block_height, ordinal)
 		SELECT * FROM unnest($1::text[], $2::text[], $3::bigint[], $4::integer[])
 		ON CONFLICT DO NOTHING`,
-		[
+		params: [
 			rows.map((row) => row.principal),
 			rows.map((row) => row.contract_id),
 			rows.map((row) => row.block_height),
 			rows.map((row) => row.ordinal),
 		],
-	);
+	};
+}
+
+export async function insertStateWritePrincipals(
+	sql: RawSql,
+	rows: readonly StateWritePrincipalRow[],
+): Promise<number> {
+	if (rows.length === 0) return 0;
+	const { text, params } = insertStateWritePrincipalsStatement(rows);
+	const result = await sql.unsafe(text, params);
 	return result.count;
 }
 
