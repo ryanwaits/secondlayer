@@ -1,5 +1,11 @@
 # @secondlayer/shared
 
+## 23.5.0
+
+### Minor Changes
+
+- f6a709e: Add `state_write_principals`, a chain-plane table of the principals each state-write key names, and the `@secondlayer/shared/state-write-principals` export that derives them.
+
 ## 23.4.2
 
 ### Patch Changes

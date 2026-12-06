@@ -1,6 +1,6 @@
 {
 	"name": "@secondlayer/sdk",
-	"version": "21.2.0",
+	"version": "21.3.0",
 	"description": "Stacks events and contract changes from block 1, in TypeScript: tables, streams, webhooks and proofs.",
 	"license": "MIT",
 	"repository": {
@@ -68,7 +68,7 @@
 		"prepublishOnly": "bun run build"
 	},
 	"dependencies": {
-		"@secondlayer/shared": "^23.4.0",
+		"@secondlayer/shared": "^23.5.0",
 		"@secondlayer/stacks": "^7.2.3",
 		"@secondlayer/subgraphs": "^8.6.0"
 	},

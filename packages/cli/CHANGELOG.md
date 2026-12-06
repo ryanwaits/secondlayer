@@ -1,5 +1,15 @@
 # @secondlayer/cli
 
+## 24.7.1
+
+### Patch Changes
+
+- 1fdf60f: `bootstrap` and `repair` now fill `state_write_principals` for the `state_writes` heights they load, and clear it for the heights they replace.
+- Updated dependencies [f6a709e]
+- Updated dependencies [24e05d9]
+  - @secondlayer/shared@23.5.0
+  - @secondlayer/sdk@21.3.0
+
 ## 24.7.0
 
 ### Minor Changes

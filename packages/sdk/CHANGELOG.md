@@ -1,5 +1,16 @@
 # @secondlayer/sdk
 
+## 21.3.0
+
+### Minor Changes
+
+- 24e05d9: `index.stateWrites.list` and `walk` take `principal`: with `contractId`, only that contract's map entries keyed by the principal and its token balances in the contract.
+
+### Patch Changes
+
+- Updated dependencies [f6a709e]
+  - @secondlayer/shared@23.5.0
+
 ## 21.2.0
 
 ### Minor Changes
