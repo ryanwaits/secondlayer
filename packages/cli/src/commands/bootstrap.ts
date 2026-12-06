@@ -16,6 +16,7 @@ import {
 } from "@secondlayer/shared/archive/range-digest";
 import { getDb, getRawClient, sql } from "@secondlayer/shared/db";
 import { upsertSyncScope } from "@secondlayer/shared/db/queries/sync-scope";
+import { backfillStateWritePrincipals } from "@secondlayer/shared/state-write-principals";
 import type { Command } from "commander";
 import {
 	type ArchiveGate,
@@ -168,6 +169,13 @@ async function loadPartition(
 			`${partition.path}: loaded ${written} rows, manifest declares ${partition.row_count}`,
 		);
 	}
+	if (partition.dataset === "state_writes") {
+		await backfillStateWritePrincipals(
+			rawClient,
+			partition.from_block,
+			partition.to_block,
+		);
+	}
 	return written;
 }
 
@@ -229,6 +237,11 @@ async function truncateDatasetFrom(
 	dataset: ArchiveDataset,
 	from: number,
 ): Promise<void> {
+	if (dataset === "state_writes") {
+		await sql`
+			DELETE FROM state_write_principals WHERE block_height >= ${from}
+		`.execute(db);
+	}
 	await sql`
 		DELETE FROM ${sql.table(dataset)}
 		WHERE ${sql.ref(archiveHeightColumn(dataset))} >= ${from}

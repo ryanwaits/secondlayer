@@ -201,6 +201,61 @@ describe.skipIf(!HAS_DB)("canonical snapshot restore proof", () => {
 		]);
 	});
 
+	test("restore indexes state-write principals and a torn resume replaces them", async () => {
+		if (!db) throw new Error("missing db");
+		const owner = "SP182A5TQC0E1BNPKKXQW5Y17ACJC0PNM007AKY4Q";
+		const balance = `vm::SP3.token::2::coin::{"Standard":[22,[80,37,23,87,96,28,21,214,211,159,111,194,248,39,83,36,192,90,180,0]]}`;
+		for (let height = 1; height <= 9; height++) {
+			await sql`INSERT INTO state_writes (block_height, ordinal, tx_index, key, value)
+				VALUES (${height}, 0, NULL, ${`vm-metadata::${height}`}, decode('00', 'hex'))`.execute(
+				db,
+			);
+		}
+		for (const height of [6, 7]) {
+			await sql`INSERT INTO state_writes (block_height, ordinal, tx_index, key, value)
+				VALUES (${height}, 1, 0, ${balance}, decode('01', 'hex'))`.execute(db);
+		}
+		const { dir, manifest } = await exportSeeded();
+		await wipe();
+		const restore = (resume: boolean, label: string) =>
+			restoreCanonicalSnapshot({
+				network: "testnet",
+				dir,
+				manifest,
+				db,
+				range: { fromBlock: 0, toBlock: 9 },
+				proofDir: label,
+				resume,
+			});
+		const principals = async () =>
+			(
+				await sql<{
+					principal: string;
+					contract_id: string;
+					block_height: number;
+				}>`
+					SELECT principal, contract_id, block_height::int AS block_height
+					FROM state_write_principals ORDER BY block_height, ordinal
+				`.execute(db)
+			).rows;
+
+		await restore(false, await makeDir("proof"));
+		const expected = [6, 7].map((block_height) => ({
+			principal: owner,
+			contract_id: "SP3.token",
+			block_height,
+		}));
+		expect(await principals()).toEqual(expected);
+
+		await sql`DELETE FROM state_writes WHERE block_height = 7 AND ordinal = 0`.execute(
+			db,
+		);
+		await sql`INSERT INTO state_write_principals (principal, contract_id, block_height, ordinal)
+			VALUES ('SP000000000000000000002Q6VF78', 'SP3.token', 8, 9)`.execute(db);
+		await restore(true, await makeDir("proof-resume"));
+		expect(await principals()).toEqual(expected);
+	});
+
 	test("COPY encoding survives commas, quotes, and nulls intact", async () => {
 		if (!db) throw new Error("missing db");
 		// Stress the CSV encoder directly, not just via the digest proof: a

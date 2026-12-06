@@ -80,6 +80,10 @@ export type FixtureChain = {
 /** The datasets an archive carried before `state_writes` existed. */
 export const CORE_DATASETS = ["blocks", "transactions", "events"] as const;
 
+export const FIXTURE_BALANCE_OWNER =
+	"SP182A5TQC0E1BNPKKXQW5Y17ACJC0PNM007AKY4Q";
+export const FIXTURE_BALANCE_KEY = `vm::SP000.c::2::t::{"Standard":[22,[80,37,23,87,96,28,21,214,211,159,111,194,248,39,83,36,192,90,180,0]]}`;
+
 export function fixtureChain(
 	fromHeight: number,
 	toHeight: number,
@@ -132,7 +136,7 @@ export function fixtureChain(
 				block_height: h,
 				ordinal: 1,
 				tx_index: 0,
-				key: `vm::SP000.c::1::k${h}`,
+				key: FIXTURE_BALANCE_KEY,
 				value_hex: h.toString(16).padStart(4, "0"),
 			},
 		);

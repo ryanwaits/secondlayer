@@ -28,6 +28,8 @@ import {
 	loadReference,
 } from "../lib/archive-reference.ts";
 import {
+	FIXTURE_BALANCE_KEY,
+	FIXTURE_BALANCE_OWNER,
 	type WrittenArchive,
 	clearChain,
 	digestsFor,
@@ -1435,6 +1437,8 @@ describe.skipIf(!HAS_DB)("state_writes in the archive", () => {
 		);
 		await sql`INSERT INTO state_writes (block_height, ordinal, tx_index, key, value)
 			VALUES (5, 2, 0, 'fork-only', decode('ff', 'hex'))`.execute(db);
+		await sql`INSERT INTO state_write_principals (principal, contract_id, block_height, ordinal)
+			VALUES ('SP000000000000000000002Q6VF78', 'SP000.c', 5, 2)`.execute(db);
 
 		const res = runCli(
 			"repair",
@@ -1465,7 +1469,16 @@ describe.skipIf(!HAS_DB)("state_writes in the archive", () => {
 		);
 		expect(writes.rows).toEqual([
 			{ ordinal: 0, key: "vm-metadata::5::burn" },
-			{ ordinal: 1, key: "vm::SP000.c::1::k5" },
+			{ ordinal: 1, key: FIXTURE_BALANCE_KEY },
+		]);
+		const principals = await sql<{
+			principal: string;
+			ordinal: number;
+		}>`SELECT principal, ordinal FROM state_write_principals WHERE block_height = 5 ORDER BY principal`.execute(
+			db,
+		);
+		expect(principals.rows).toEqual([
+			{ principal: FIXTURE_BALANCE_OWNER, ordinal: 1 },
 		]);
 	});
 
@@ -1522,6 +1535,8 @@ describe.skipIf(!HAS_DB)("state_writes in the archive", () => {
 		await sql`DELETE FROM state_writes WHERE block_height = 3 AND ordinal = 1`.execute(
 			db,
 		);
+		await sql`INSERT INTO state_write_principals (principal, contract_id, block_height, ordinal)
+			VALUES ('SP000000000000000000002Q6VF78', 'SP000.c', 3, 1)`.execute(db);
 		const res = runCli(
 			"repair",
 			["--yes", "--against", blockDigests.manifestPath, "--apply"],
@@ -1543,5 +1558,17 @@ describe.skipIf(!HAS_DB)("state_writes in the archive", () => {
 			db,
 		);
 		expect(Number(rows.rows[0]?.n)).toBe(10);
+		const principals = await sql<{
+			principal: string;
+			block_height: number;
+		}>`SELECT principal, block_height::int AS block_height FROM state_write_principals WHERE block_height BETWEEN 0 AND 4 ORDER BY block_height`.execute(
+			db,
+		);
+		expect(principals.rows).toEqual(
+			[0, 1, 2, 3, 4].map((block_height) => ({
+				principal: FIXTURE_BALANCE_OWNER,
+				block_height,
+			})),
+		);
 	});
 });

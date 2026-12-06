@@ -14,6 +14,8 @@ import { ARCHIVE_ROOT_PUBLIC_KEY_PEM } from "@secondlayer/shared/archive/root-ke
 import { closeDb, getDb, sql } from "@secondlayer/shared/db";
 import { resolveArchivePublicKey } from "../lib/archive-reference.ts";
 import {
+	FIXTURE_BALANCE_KEY,
+	FIXTURE_BALANCE_OWNER,
 	type WrittenArchive,
 	clearChain,
 	digestsFor,
@@ -324,7 +326,17 @@ describe.skipIf(!HAS_DB)("bootstrap against a real database", () => {
 		);
 		expect(writes.rows).toEqual([
 			{ tx_index: null, key: "vm-metadata::7::burn" },
-			{ tx_index: 0, key: "vm::SP000.c::1::k7" },
+			{ tx_index: 0, key: FIXTURE_BALANCE_KEY },
+		]);
+		const principals = await sql<{
+			principal: string;
+			contract_id: string;
+			n: number;
+		}>`SELECT principal, contract_id, count(*)::int AS n FROM state_write_principals GROUP BY 1, 2`.execute(
+			db,
+		);
+		expect(principals.rows).toEqual([
+			{ principal: FIXTURE_BALANCE_OWNER, contract_id: "SP000.c", n: 20 },
 		]);
 	});
 

@@ -11,6 +11,7 @@ import {
 } from "@secondlayer/shared/archive/datasets";
 import { closeDb, getRawClient, getSourceDb } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db/schema";
+import { backfillStateWritePrincipals } from "@secondlayer/shared/state-write-principals";
 import type { Kysely } from "kysely";
 import { readJsonFile, sha256File } from "../streams-bulk/file.ts";
 import {
@@ -109,6 +110,13 @@ async function copyPartitionFile(params: {
 			`COPY wrote ${count} rows for ${params.partition.path}, manifest declares ${params.partition.row_count}`,
 		);
 	}
+	if (params.dataset === "state_writes") {
+		await backfillStateWritePrincipals(
+			params.rawClient,
+			params.partition.from_block,
+			params.partition.to_block,
+		);
+	}
 	return count;
 }
 
@@ -135,6 +143,13 @@ async function deletePartitionRows(
 ): Promise<void> {
 	const table = dataset;
 	const column = archiveHeightColumn(dataset);
+	if (dataset === "state_writes") {
+		await db
+			.deleteFrom("state_write_principals")
+			.where("block_height", ">=", partition.from_block)
+			.where("block_height", "<=", partition.to_block)
+			.execute();
+	}
 	await db
 		.deleteFrom(table)
 		.where(column, ">=", partition.from_block)

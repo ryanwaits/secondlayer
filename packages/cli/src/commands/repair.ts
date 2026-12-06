@@ -19,6 +19,10 @@ import {
 	countRangeRows,
 } from "@secondlayer/shared/archive/range-digest";
 import { getDb, getRawClient } from "@secondlayer/shared/db";
+import {
+	backfillStateWritePrincipals,
+	deleteStateWritePrincipals,
+} from "@secondlayer/shared/state-write-principals";
 import type { Command } from "commander";
 import {
 	type ArchiveGate,
@@ -391,6 +395,9 @@ async function applyFixes(
 		// events out before the transactions they reference.
 		for (const dataset of [...CHILD_DATASETS].reverse()) {
 			for (const height of children.rewritable[dataset] ?? []) {
+				if (dataset === "state_writes") {
+					await deleteStateWritePrincipals(tx, height, height);
+				}
 				await tx.unsafe(`DELETE FROM ${dataset} WHERE block_height = $1`, [
 					height,
 				]);
@@ -443,6 +450,9 @@ async function applyFixes(
 					),
 				});
 			}
+		}
+		for (const height of children.rewritable.state_writes ?? []) {
+			await backfillStateWritePrincipals(tx, height, height);
 		}
 	});
 	return applied;
@@ -658,6 +668,13 @@ async function applyChildRangeFix(
 			);
 		}
 		for (const dataset of [...rewrite].reverse()) {
+			if (dataset === "state_writes") {
+				await deleteStateWritePrincipals(
+					tx,
+					mismatch.from_block,
+					mismatch.to_block,
+				);
+			}
 			await tx.unsafe(
 				`DELETE FROM ${dataset} WHERE block_height BETWEEN $1 AND $2`,
 				[mismatch.from_block, mismatch.to_block],
@@ -675,6 +692,13 @@ async function applyChildRangeFix(
 					`repair-${dataset}-${mismatch.from_block}`,
 				),
 			});
+		}
+		if (rewrite.includes("state_writes")) {
+			await backfillStateWritePrincipals(
+				tx,
+				mismatch.from_block,
+				mismatch.to_block,
+			);
 		}
 		if (!parksVmEvents) return;
 		// Restore only rows whose parent transaction is back at the same height.
