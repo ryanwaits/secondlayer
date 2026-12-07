@@ -57,9 +57,14 @@ export const API_PAGES: ApiPage[] = [
 				paths: ["/v1/contracts", "/v1/contracts/*", "/v1/index/contracts/*"],
 			},
 			{
-				title: "State writes",
-				summary: "Every map and variable write, in order.",
-				paths: ["/v1/index/state-writes"],
+				title: "Contract state",
+				summary:
+					"Every map and variable write, current values, and which contracts hold a wallet's state.",
+				paths: [
+					"/v1/index/state-writes",
+					"/v1/index/state",
+					"/v1/index/principals/*",
+				],
 			},
 			{
 				title: "PoX",
