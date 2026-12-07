@@ -54,6 +54,8 @@ services:
     volumes:
       - ${DATA_DIR:-/opt/secondlayer/data}/postgres-platform:/var/lib/postgresql/data
       - ${DATA_DIR:-/opt/secondlayer/data}/wal_archive_platform:/wal_archive
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   # Offsite backups for the control-plane DB: ships the WAL postgres-platform
   # archives to /wal_archive up to R2 and takes periodic base backups. Its prefix
@@ -75,6 +77,10 @@ services:
       - ${DATA_DIR:-/opt/secondlayer/data}/postgres-platform:/var/lib/postgresql/data:ro
       - ${DATA_DIR:-/opt/secondlayer/data}/wal_archive_platform:/wal_archive
 
+  migrate:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
   api:
     environment:
       # The tx-inclusion proof route fetches signed block headers from the node's
@@ -86,6 +92,7 @@ services:
       BITCOIN_RPC_URL: ${BITCOIN_RPC_URL:-}
       BITCOIN_RPC_USERNAME: ${BITCOIN_RPC_USERNAME:-}
       BITCOIN_RPC_PASSWORD: ${BITCOIN_RPC_PASSWORD:-}
+      BITCOIN_ESPLORA_URL: ${BITCOIN_ESPLORA_URL:-}
       # Reorg-safety margin (blocks) the public Streams tip is held back from the
       # raw tip. Matches the code default; pinned here so it's tunable without a
       # redeploy (deploys git reset --hard, so prod stays in sync). Raising it
@@ -114,12 +121,18 @@ services:
       ARCHIVE_PUBLIC_DIR: /data/archive/canonical-v1-staging
     volumes: &indexer-hetzner-volumes
       - ${DATA_DIR:-/opt/secondlayer/data}/archive:/data/archive
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   archive-job:
     environment: *indexer-hetzner-env
     volumes: *indexer-hetzner-volumes
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   decoder:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     deploy:
       resources:
         limits:
@@ -150,6 +163,7 @@ services:
       BASE_DOMAIN: ${BASE_DOMAIN:-secondlayer.tools}
       CADDY_ACME_EMAIL: ${CADDY_ACME_EMAIL:-ryan.waits@gmail.com}
       WORKLOAD_HOST_IP: ${WORKLOAD_HOST_IP:-2.28.108.204}
+      WORKLOAD_HOST_ADDR: ${WORKLOAD_HOST_ADDR:-workload-host.secondlayer.tools}
     depends_on:
       api:
         condition: service_healthy
