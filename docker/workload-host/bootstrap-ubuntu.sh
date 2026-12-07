@@ -12,7 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get update
-apt-get install -y apt-transport-https ca-certificates curl gnupg unattended-upgrades iptables-persistent ufw
+apt-get install -y apt-transport-https ca-certificates curl gnupg unattended-upgrades ufw
 dpkg-reconfigure -f noninteractive unattended-upgrades
 
 # Docker CE + Compose plugin (official Docker apt repo).
@@ -24,7 +24,7 @@ apt-get update
 apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
 # gVisor runsc (registered runtime, not default).
-curl -fsSL https://gvisor.dev/archive.key | gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
+curl -fsSL https://gvisor.dev/archive.key | gpg --yes --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
 echo "deb [signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main" > /etc/apt/sources.list.d/gvisor.list
 apt-get update
 apt-get install -y runsc
@@ -49,7 +49,7 @@ ufw allow from "$APP_SERVER_IP" to any port 443 proto tcp
 ufw --force enable
 
 # Egress firewall + persistence across reboots.
-install -m 0755 "$SCRIPT_DIR/docker-user-egress.sh" /opt/workload-host/docker-user-egress.sh
+install -D -m 0755 "$SCRIPT_DIR/docker-user-egress.sh" /opt/workload-host/docker-user-egress.sh
 APP_SERVER_IP="$APP_SERVER_IP" /opt/workload-host/docker-user-egress.sh
 
 cat > /etc/systemd/system/workload-egress-firewall.service <<EOF

@@ -140,4 +140,6 @@ ip6tables -C WORKLOAD-INPUT -j DROP
 ip6tables -C INPUT -i docker0 -j WORKLOAD-INPUT
 ip6tables -C INPUT -i br+ -j WORKLOAD-INPUT
 
-netfilter-persistent save
+if command -v netfilter-persistent >/dev/null 2>&1; then
+	netfilter-persistent save
+fi
