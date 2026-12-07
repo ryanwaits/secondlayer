@@ -8,6 +8,8 @@ import {
 	bitcoinRpcSource,
 	blockHash,
 	buildTxProof,
+	esploraSource,
+	fallbackProofSource,
 } from "@secondlayer/stacks/bitcoin";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { getClientIp, ipBucket } from "../auth/http.ts";
@@ -469,11 +471,19 @@ export function createProofsRouter(opts: ProofsRouterOptions = {}) {
 			AbortSignal.timeout(NODE_TIMEOUT_MS),
 		]);
 		const doFetch = config.fetch ?? fetch;
-		const source = bitcoinRpcSource({
+		const wrappedFetch = ((input, init) =>
+			doFetch(input, { ...init, signal })) as typeof fetch;
+		const rpcSource = bitcoinRpcSource({
 			...config,
-			fetch: ((input, init) =>
-				doFetch(input, { ...init, signal })) as typeof fetch,
+			esploraUrl: undefined,
+			fetch: wrappedFetch,
 		});
+		const source = config.esploraUrl
+			? fallbackProofSource([
+					rpcSource,
+					esploraSource({ url: config.esploraUrl, fetch: wrappedFetch }),
+				])
+			: rpcSource;
 		let proof: Awaited<ReturnType<typeof buildTxProof>>;
 		try {
 			proof = await buildTxProof(source, { txid });

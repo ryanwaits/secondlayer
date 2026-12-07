@@ -106,10 +106,10 @@ export function bitcoinConfirmationReader(config: BitcoinRpcConfig): {
 			}
 
 			// Verbose getrawtransaction gives `confirmations` but not the block
-			// height — fetch it from the block header (verbosity 1, no tx data).
-			const block = await rpc<{ height: number }>("getblock", [
+			// height — fetch it from the block header (headers are never pruned).
+			const block = await rpc<{ height: number }>("getblockheader", [
 				tx.blockhash,
-				1,
+				true,
 			]);
 			return {
 				txid,

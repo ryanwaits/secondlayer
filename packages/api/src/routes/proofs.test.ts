@@ -624,6 +624,92 @@ describe("bitcoin-tx", () => {
 		expect(body.error).toContain("BITCOIN_RPC_URL");
 	});
 
+	test("a pruned bitcoind (-5) still serves the proof via esploraUrl fallback", async () => {
+		const esplora = Bun.serve({
+			port: 0,
+			hostname: "127.0.0.1",
+			fetch(req) {
+				const url = new URL(req.url);
+				if (url.pathname === `/tx/${TXID}/hex`)
+					return new Response(toHex(RAW_TX));
+				if (url.pathname === `/tx/${TXID}`)
+					return Response.json({
+						txid: TXID,
+						status: {
+							confirmed: true,
+							block_height: 968461,
+							block_hash: BLOCK_HASH,
+						},
+					});
+				if (url.pathname === `/block/${BLOCK_HASH}/header`)
+					return new Response(toHex(HEADER));
+				if (url.pathname === `/block/${BLOCK_HASH}/txids`)
+					return Response.json(BLOCK_TXIDS.map((t) => toHex(reverseBytes(t))));
+				return new Response("unexpected", { status: 500 });
+			},
+		});
+		const pruned = Bun.serve({
+			port: 0,
+			hostname: "127.0.0.1",
+			fetch() {
+				return Response.json(
+					{
+						result: null,
+						error: {
+							code: -5,
+							message: "No such mempool or blockchain transaction",
+						},
+					},
+					{ status: 500 },
+				);
+			},
+		});
+		try {
+			const res = await get(`/v1/proofs/bitcoin-tx/${TXID}`, undefined, {
+				bitcoinRpc: () => ({
+					url: `http://127.0.0.1:${pruned.port}`,
+					esploraUrl: `http://127.0.0.1:${esplora.port}`,
+				}),
+			});
+			expect(res.status).toBe(200);
+			const body = (await res.json()) as Record<string, unknown>;
+			expect(body.txid).toBe(TXID);
+			expect(body.block_hash).toBe(BLOCK_HASH);
+			expect(body.block_height).toBe(968461);
+			expect(body.raw_tx).toBe(toHex(RAW_TX));
+		} finally {
+			esplora.stop(true);
+			pruned.stop(true);
+		}
+	});
+
+	test("without esploraUrl, a pruned -5 still returns 404", async () => {
+		const pruned = Bun.serve({
+			port: 0,
+			hostname: "127.0.0.1",
+			fetch() {
+				return Response.json(
+					{
+						result: null,
+						error: {
+							code: -5,
+							message: "No such mempool or blockchain transaction",
+						},
+					},
+					{ status: 500 },
+				);
+			},
+		});
+		try {
+			const res = await get(`/v1/proofs/bitcoin-tx/${TXID}`, undefined, {
+				bitcoinRpc: () => ({ url: `http://127.0.0.1:${pruned.port}` }),
+			});
+			expect(res.status).toBe(404);
+		} finally {
+			pruned.stop(true);
+		}
+	});
+
 	for (const path of [
 		`/v1/proofs/bitcoin-tx/${TXID.slice(2)}`,
 		`/v1/proofs/bitcoin-tx/${"zz".repeat(32)}`,

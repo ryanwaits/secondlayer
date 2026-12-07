@@ -19,6 +19,7 @@ export interface BitcoinRpcConfig {
 	timeoutMs?: number;
 	sleep?: (ms: number) => Promise<void>;
 	timeoutSignal?: (ms: number) => AbortSignal;
+	esploraUrl?: string;
 }
 
 export class BitcoinRpcError extends Error {
@@ -145,6 +146,7 @@ export function bitcoinRpcClient(config: BitcoinRpcConfig): BitcoinRpcClient {
 			url: config.url,
 			auth: { username: config.username, password: config.password },
 			fetch: config.fetch,
+			esploraUrl: config.esploraUrl,
 		},
 		{ id: "secondlayer-bitcoin", timeoutSignal: config.timeoutSignal },
 	);
@@ -252,7 +254,11 @@ export function bitcoinRpcClientFromEnv(): BitcoinRpcClient {
 			"BITCOIN_RPC_URL and either BITCOIN_RPC_AUTH or BITCOIN_RPC_USERNAME + BITCOIN_RPC_PASSWORD are required",
 		);
 	}
-	return bitcoinRpcClient({ url: config.url, ...credentials });
+	return bitcoinRpcClient({
+		url: config.url,
+		esploraUrl: config.esploraUrl,
+		...credentials,
+	});
 }
 
 /** `BITCOIN_RPC_AUTH` is base64 `username:password`; split on the first `:` only. */

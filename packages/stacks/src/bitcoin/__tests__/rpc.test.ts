@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { bytesToHex, hexToBytes } from "../../utils/encoding.ts";
 import {
 	BitcoinRpcError,
 	BitcoinRpcTransportError,
 	bitcoinRpcCall,
 	bitcoinRpcConfigFromEnv,
 } from "../rpc.ts";
+import { bitcoinTxid, parseBitcoinTx, reverseBytes } from "../serialize.ts";
 
 type Seen = { url: string; init: RequestInit };
 
@@ -194,5 +196,198 @@ describe("bitcoinRpcConfigFromEnv", () => {
 		});
 		expect(config).toBeDefined();
 		expect(config && "auth" in config).toBe(false);
+	});
+
+	test("BITCOIN_ESPLORA_URL is trimmed and read; blank is omitted", () => {
+		expect(
+			bitcoinRpcConfigFromEnv({
+				BITCOIN_RPC_URL: "http://b.test",
+				BITCOIN_ESPLORA_URL: " https://esplora.test/api ",
+			}),
+		).toEqual({ url: "http://b.test", esploraUrl: "https://esplora.test/api" });
+		expect(
+			bitcoinRpcConfigFromEnv({
+				BITCOIN_RPC_URL: "http://b.test",
+				BITCOIN_ESPLORA_URL: "  ",
+			}),
+		).toEqual({ url: "http://b.test" });
+	});
+});
+
+describe("esplora fallback", () => {
+	const ESPLORA = "https://esplora.test/api";
+	const RAW_TX =
+		"01000000010000000000000000000000000000000000000000000000000000000000000000ffffffff0704ffff001d0102ffffffff0100f2052a01000000434104d46c4968bde02899d2aa0963367c7a6ce34eec332b32e42e5f3407e052d64ac625da6f0718e7b302140434bd725706957c092db53805b821a85b23a7ac61725bac00000000";
+	const TXID = bytesToHex(reverseBytes(bitcoinTxid(hexToBytes(RAW_TX))));
+
+	function noSuchTx() {
+		return new Response(
+			JSON.stringify({
+				result: null,
+				error: {
+					code: -5,
+					message: "No such mempool or blockchain transaction",
+				},
+			}),
+			{ status: 500 },
+		);
+	}
+
+	test("verbose=false falls back to Esplora on -5 and returns verified raw hex", async () => {
+		const requests: string[] = [];
+		const fn = (async (url: string, init: RequestInit) => {
+			requests.push(url);
+			if (init.method === "POST") return noSuchTx();
+			if (url === `${ESPLORA}/tx/${TXID}/hex`) return new Response(RAW_TX);
+			return new Response("unexpected", { status: 500 });
+		}) as unknown as typeof fetch;
+		const call = bitcoinRpcCall({
+			url: "http://bitcoind.test",
+			esploraUrl: ESPLORA,
+			fetch: fn,
+		});
+		expect(await call<string>("getrawtransaction", [TXID, false])).toBe(RAW_TX);
+		expect(requests).toEqual([
+			"http://bitcoind.test",
+			`${ESPLORA}/tx/${TXID}/hex`,
+		]);
+	});
+
+	test("verbose=true maps vin/vout with BTC float values and scriptPubKey.hex", async () => {
+		const parsed = parseBitcoinTx(hexToBytes(RAW_TX));
+		const esploraVin = [
+			{ txid: "11".repeat(32), vout: 0, witness: ["00", "01"] },
+		];
+		const fn = (async (url: string, init: RequestInit) => {
+			if (init.method === "POST") return noSuchTx();
+			if (url === `${ESPLORA}/tx/${TXID}/hex`) return new Response(RAW_TX);
+			if (url === `${ESPLORA}/tx/${TXID}`)
+				return Response.json({
+					txid: TXID,
+					status: {
+						confirmed: true,
+						block_hash: "aa".repeat(32),
+						block_height: 800000,
+					},
+					vin: esploraVin,
+					vout: [],
+				});
+			if (url === `${ESPLORA}/blocks/tip/height`) return new Response("800005");
+			return new Response("unexpected", { status: 500 });
+		}) as unknown as typeof fetch;
+		const call = bitcoinRpcCall({
+			url: "http://bitcoind.test",
+			esploraUrl: ESPLORA,
+			fetch: fn,
+		});
+		const out = (await call("getrawtransaction", [TXID, true])) as {
+			txid: string;
+			hex: string;
+			blockhash: string;
+			confirmations: number;
+			vin: { txid: string; vout: number; txinwitness?: string[] }[];
+			vout: { n: number; value: number; scriptPubKey: { hex: string } }[];
+		};
+		expect(out.txid).toBe(TXID);
+		expect(out.hex).toBe(RAW_TX);
+		expect(out.blockhash).toBe("aa".repeat(32));
+		expect(out.confirmations).toBe(6);
+		expect(out.vin).toEqual([
+			{
+				txid: "00".repeat(32),
+				vout: 0xffffffff,
+				txinwitness: ["00", "01"],
+			},
+		]);
+		const out0 = parsed.outputs[0];
+		expect(out.vout).toEqual([
+			{
+				n: 0,
+				value: Number(out0.value) / 1e8,
+				scriptPubKey: { hex: bytesToHex(out0.scriptPubKey) },
+			},
+		]);
+	});
+
+	test("tampered raw tx whose txid does not match rejects with bad-body", async () => {
+		const tampered = hexToBytes(RAW_TX);
+		tampered[0] ^= 0xff;
+		const fn = (async (_url: string, init: RequestInit) => {
+			if (init.method === "POST") return noSuchTx();
+			return new Response(bytesToHex(tampered));
+		}) as unknown as typeof fetch;
+		const call = bitcoinRpcCall({
+			url: "http://bitcoind.test",
+			esploraUrl: ESPLORA,
+			fetch: fn,
+		});
+		const err = await failureOf(call("getrawtransaction", [TXID, false]));
+		expect(err.failure).toBe("bad-body");
+	});
+
+	test("Esplora 404 rethrows the original -5 RPC error", async () => {
+		const fn = (async (_url: string, init: RequestInit) => {
+			if (init.method === "POST") return noSuchTx();
+			return new Response("not found", { status: 404 });
+		}) as unknown as typeof fetch;
+		const call = bitcoinRpcCall({
+			url: "http://bitcoind.test",
+			esploraUrl: ESPLORA,
+			fetch: fn,
+		});
+		try {
+			await call("getrawtransaction", [TXID, false]);
+			throw new Error("expected rejection");
+		} catch (error) {
+			expect(error).toBeInstanceOf(BitcoinRpcError);
+			expect((error as BitcoinRpcError).code).toBe(-5);
+		}
+	});
+
+	test("a non-getrawtransaction -5 does not call Esplora", async () => {
+		let esploraCalled = false;
+		const fn = (async (url: string, _init: RequestInit) => {
+			if (url.startsWith(ESPLORA)) esploraCalled = true;
+			return noSuchTx();
+		}) as unknown as typeof fetch;
+		const call = bitcoinRpcCall({
+			url: "http://bitcoind.test",
+			esploraUrl: ESPLORA,
+			fetch: fn,
+		});
+		try {
+			await call("getblock", ["x"]);
+			throw new Error("expected rejection");
+		} catch (error) {
+			expect(error).toBeInstanceOf(BitcoinRpcError);
+		}
+		expect(esploraCalled).toBe(false);
+	});
+
+	test("getrawtransaction -5 without esploraUrl does not call Esplora", async () => {
+		const fn = (async () => noSuchTx()) as unknown as typeof fetch;
+		const call = bitcoinRpcCall({ url: "http://bitcoind.test", fetch: fn });
+		try {
+			await call("getrawtransaction", [TXID, false]);
+			throw new Error("expected rejection");
+		} catch (error) {
+			expect(error).toBeInstanceOf(BitcoinRpcError);
+		}
+	});
+
+	test("an Esplora network failure never echoes the esploraUrl", async () => {
+		const fn = (async (_url: string, init: RequestInit) => {
+			if (init.method === "POST") return noSuchTx();
+			throw new Error(`connect ECONNREFUSED ${ESPLORA}`);
+		}) as unknown as typeof fetch;
+		const call = bitcoinRpcCall({
+			url: "http://bitcoind.test",
+			esploraUrl: ESPLORA,
+			fetch: fn,
+		});
+		const err = await failureOf(call("getrawtransaction", [TXID, false]));
+		expect(err.failure).toBe("network");
+		expect(err.message).not.toContain("esplora.test");
+		expect(err.message).not.toContain(ESPLORA);
 	});
 });

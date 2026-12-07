@@ -1,3 +1,6 @@
+import { bytesToHex, hexToBytes } from "../utils/encoding.ts";
+import { parseBitcoinTx, reverseBytes } from "./serialize.ts";
+
 /** Bitcoin Core JSON-RPC endpoint and credentials. */
 export interface BitcoinRpcConfig {
 	/** Bitcoin Core JSON-RPC endpoint URL. */
@@ -8,6 +11,7 @@ export interface BitcoinRpcConfig {
 	fetch?: typeof fetch;
 	/** Default per-call HTTP timeout (ms). Unset: no timeout. */
 	timeoutMs?: number;
+	esploraUrl?: string;
 }
 
 /** A real JSON-RPC answer carrying an error object (e.g. -5 unknown txid). */
@@ -135,11 +139,29 @@ export function bitcoinRpcCall(
 			json = null;
 		}
 		if (json?.error) {
-			throw new BitcoinRpcError(
+			const rpcError = new BitcoinRpcError(
 				method,
 				json.error.code ?? 0,
 				json.error.message ?? "",
 			);
+			if (
+				method === "getrawtransaction" &&
+				rpcError.code === RPC_NO_SUCH_TX &&
+				config.esploraUrl
+			) {
+				const rawTxid = params[0];
+				if (typeof rawTxid === "string" && /^[0-9a-f]{64}$/.test(rawTxid)) {
+					return (await esploraGetRawTransaction(
+						config.esploraUrl,
+						rawTxid,
+						Boolean(params[1]),
+						doFetch,
+						signal,
+						rpcError,
+					)) as T;
+				}
+			}
+			throw rpcError;
 		}
 		if (!res.ok) {
 			throw new BitcoinRpcTransportError(method, "http", res.status);
@@ -148,6 +170,84 @@ export function bitcoinRpcCall(
 			throw new BitcoinRpcTransportError(method, "bad-body", res.status);
 		}
 		return json.result as T;
+	};
+}
+
+async function esploraGetRawTransaction(
+	esploraUrl: string,
+	txid: string,
+	verbose: boolean,
+	doFetch: typeof fetch,
+	signal: AbortSignal | undefined,
+	original: BitcoinRpcError,
+): Promise<unknown> {
+	const method = "getrawtransaction";
+	const base = esploraUrl.replace(/\/+$/, "");
+
+	async function get(path: string, missing: () => Error): Promise<Response> {
+		let res: Response;
+		try {
+			res = await doFetch(`${base}${path}`, { signal });
+		} catch {
+			if (signal?.aborted) {
+				throw new BitcoinRpcTransportError(method, "aborted");
+			}
+			throw new BitcoinRpcTransportError(method, "network");
+		}
+		if (res.status === 404) throw missing();
+		if (!res.ok) throw new BitcoinRpcTransportError(method, "http", res.status);
+		return res;
+	}
+
+	const hex = (
+		await (await get(`/tx/${txid}/hex`, () => original)).text()
+	).trim();
+	const bytes = hexToBytes(hex);
+	const parsed = parseBitcoinTx(bytes);
+	if (bytesToHex(reverseBytes(parsed.txidInternal)) !== txid) {
+		throw new BitcoinRpcTransportError(method, "bad-body");
+	}
+
+	if (!verbose) return hex;
+
+	const info = (await (await get(`/tx/${txid}`, () => original)).json()) as {
+		status: { confirmed: boolean; block_hash?: string; block_height?: number };
+		vin: { witness?: string[] }[];
+	};
+
+	let confirmations: number | undefined;
+	if (info.status.confirmed && typeof info.status.block_height === "number") {
+		const tipText = (
+			await (
+				await get(
+					"/blocks/tip/height",
+					() => new BitcoinRpcTransportError(method, "http", 404),
+				)
+			).text()
+		).trim();
+		const tipHeight = Number(tipText);
+		if (!Number.isFinite(tipHeight)) {
+			throw new BitcoinRpcTransportError(method, "bad-body");
+		}
+		confirmations = Math.max(1, tipHeight - info.status.block_height + 1);
+	}
+
+	return {
+		txid,
+		hex,
+		...(info.status.confirmed && info.status.block_hash
+			? { blockhash: info.status.block_hash, confirmations }
+			: {}),
+		vin: parsed.inputs.map((inp, idx) => ({
+			txid: bytesToHex(reverseBytes(inp.prevTxid)),
+			vout: inp.vout,
+			...(info.vin[idx]?.witness ? { txinwitness: info.vin[idx].witness } : {}),
+		})),
+		vout: parsed.outputs.map((out, n) => ({
+			n,
+			value: Number(out.value) / 1e8,
+			scriptPubKey: { hex: bytesToHex(out.scriptPubKey) },
+		})),
 	};
 }
 
@@ -166,5 +266,9 @@ export function bitcoinRpcConfigFromEnv(
 	const auth =
 		env.BITCOIN_RPC_AUTH ||
 		(username && password ? { username, password } : undefined);
-	return auth ? { url, auth } : { url };
+	const esploraUrl = env.BITCOIN_ESPLORA_URL?.trim() || undefined;
+	return {
+		...(auth ? { url, auth } : { url }),
+		...(esploraUrl ? { esploraUrl } : {}),
+	};
 }
