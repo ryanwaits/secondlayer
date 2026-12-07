@@ -1,5 +1,16 @@
 # @secondlayer/sdk
 
+## 21.6.0
+
+### Minor Changes
+
+- bcfbe95: Add `decodeStateWrite(row)`: decodes a state write by key kind into a map entry, data var, token balance or supply, NFT owner, account nonce or STX balance, and returns `{ kind: "other" }` for chain bookkeeping and malformed rows.
+
+### Patch Changes
+
+- Updated dependencies [bcfbe95]
+  - @secondlayer/shared@23.5.1
+
 ## 21.5.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @secondlayer/shared
 
+## 23.5.1
+
+### Patch Changes
+
+- bcfbe95: Export `principalsInTokenOwner` from `@secondlayer/shared/state-write-principals`.
+
 ## 23.5.0
 
 ### Minor Changes
