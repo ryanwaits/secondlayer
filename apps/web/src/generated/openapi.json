@@ -2719,11 +2719,11 @@
 					},
 					"key": {
 						"type": "string",
-						"description": "The full MARF key, e.g. `vm::<contract>::0::map::<hex>` or `vm-account::<address>::19`."
+						"description": "The full MARF key. `vm::<contract>::<type>::<name>[::<subject>]` by Clarity store type: `0` map entry (subject = key CV hex), `1` data var, `2` FT balance (subject = owner JSON), `3` FT supply, `4` NFT owner (subject = asset id CV hex). `vm-account::<principal>::18` is the nonce, `::19` the STX balance. Other keys, such as `_stx-data::…`, are chain bookkeeping."
 					},
 					"value_hex": {
 						"type": "string",
-						"description": "The value written, hex as the node sent it."
+						"description": "Hex of the ASCII text the node stored; decode the hex first. Map entry, data var and NFT owner: the text is Clarity value hex, and `09` (`none`) means deleted or burned. FT balance, FT supply and nonce: a decimal integer. STX balance: hex of 40 bytes (unlocked u128, locked u128, unlock height u64) or 41 with a leading PoX version byte. The SDK's `decodeStateWrite` does this."
 					},
 					"tx_id": {
 						"type": [
@@ -2845,11 +2845,11 @@
 					},
 					"key": {
 						"type": "string",
-						"description": "The full MARF key, e.g. `vm::<contract>::0::map::<hex>` or `vm-account::<address>::19`."
+						"description": "The full MARF key. `vm::<contract>::<type>::<name>[::<subject>]` by Clarity store type: `0` map entry (subject = key CV hex), `1` data var, `2` FT balance (subject = owner JSON), `3` FT supply, `4` NFT owner (subject = asset id CV hex). `vm-account::<principal>::18` is the nonce, `::19` the STX balance. Other keys, such as `_stx-data::…`, are chain bookkeeping."
 					},
 					"value_hex": {
 						"type": "string",
-						"description": "The value written, hex as the node sent it."
+						"description": "Hex of the ASCII text the node stored; decode the hex first. Map entry, data var and NFT owner: the text is Clarity value hex, and `09` (`none`) means deleted or burned. FT balance, FT supply and nonce: a decimal integer. STX balance: hex of 40 bytes (unlocked u128, locked u128, unlock height u64) or 41 with a leading PoX version byte. The SDK's `decodeStateWrite` does this."
 					},
 					"tx_id": {
 						"type": [
@@ -12323,7 +12323,7 @@
 				],
 				"summary": "State writes",
 				"x-nav-title": "State writes",
-				"description": "The exact MARF writes each canonical block committed, in the node's write order: every changed leaf of the block's state trie, named. Oldest first; the cursor is `<block_height>:<ordinal>`. `block_height` reads one block. Present only from the height this instance's node subscribed to the `state_writes` observer key, with no earlier history. The window follows the ingest tip. `reorgs` overlaps by height.",
+				"description": "The exact MARF writes each canonical block committed, in the node's write order: every changed leaf of the block's state trie, named. Oldest first; the cursor is `<block_height>:<ordinal>`. `block_height` reads one block. Present only from the height this instance's node subscribed to the `state_writes` observer key, with no earlier history. The window follows the ingest tip. `reorgs` overlaps by height. Each row's `key` names its kind and `value_hex` decodes per kind; see the StateWrite fields.",
 				"security": [
 					{},
 					{

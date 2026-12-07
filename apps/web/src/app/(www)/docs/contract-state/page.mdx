@@ -123,6 +123,58 @@ const { state_writes, next_cursor } = await sl.index.stateWrites.list({
 - `GET /v1/index/state-writes`; `block_height` reads one block, not with a height range.
 - Self-hosted rows start where your node first sent the `state_writes` observer key.
 
+### Read a Key and Its Value
+
+The key names what was written. Contract keys read `vm::<contract>::<type>::<name>`, plus a subject for maps, balances and NFTs.
+
+| Key | Holds | Value text |
+| --- | --- | --- |
+| `vm::<contract>::0::<map>::<key CV hex>` | A map entry | Clarity hex of `(some value)`; `09` means deleted |
+| `vm::<contract>::1::<var>` | A data var | Clarity hex of the value |
+| `vm::<contract>::2::<token>::<owner JSON>` | One owner's token balance | Decimal integer |
+| `vm::<contract>::3::<token>` | A token's circulating supply | Decimal integer |
+| `vm::<contract>::4::<asset>::<id CV hex>` | Who owns one NFT | Clarity hex of `(some owner)`; `09` means burned |
+| `vm-account::<principal>::18` | An account's nonce | Decimal integer |
+| `vm-account::<principal>::19` | An account's STX balance | Hex of the balance bytes, below |
+| `_stx-data::…` and other keys | Chain bookkeeping | Not decoded |
+
+The token owner JSON is `{"Standard":[version,[hash bytes]]}` for an address, or `{"Contract":{"issuer":[…],"name":"…"}}` for a contract.
+
+The value is hex of ASCII text, so decode it twice. A map delete sends `3039`, which is the text `09`: Clarity none.
+
+An STX balance is 40 or 41 bytes, big-endian.
+
+| Bytes | Field |
+| --- | --- |
+| 1, 41-byte form only | Version that locked it: `0` PoX-2, `1` PoX-3, `2` PoX-4, `3` PoX-5. Absent means PoX-1 or nothing locked |
+| 16 | Unlocked uSTX |
+| 16 | Locked uSTX |
+| 8 | Burn height the lock ends |
+
+The SDK decodes a row for you. Malformed or unknown rows come back as `{ kind: "other", key }`.
+
+```ts
+import { decodeStateWrite } from "@secondlayer/sdk";
+
+for (const write of state_writes) {
+  const decoded = decodeStateWrite(write);
+  if (decoded.kind === "ft-balance") console.log(decoded.owner, decoded.amount);
+}
+```
+
+| `kind` | Fields |
+| --- | --- |
+| `map` | `contractId`, `name`, `key`, `value` (null when deleted), `deleted` |
+| `var` | `contractId`, `name`, `value` |
+| `ft-balance` | `contractId`, `token`, `owner`, `amount` |
+| `ft-supply` | `contractId`, `token`, `amount` |
+| `nft-owner` | `contractId`, `asset`, `id`, `owner` (null when burned) |
+| `nonce` | `principal`, `nonce` |
+| `stx-balance` | `principal`, `unlocked`, `locked`, `unlockHeight`, `poxVersion` |
+| `other` | `key` |
+
+Clarity values come back decoded; amounts are `bigint`.
+
 ## Find Out the Moment It Changes
 
 The same rows stream with `clock: "vm"` through the [checkpointed consumer](/docs/checkpoints).
@@ -189,6 +241,7 @@ export const agent = `
 - nested_contract_call includes handled failures: check raw_result. Calls between contracts are never provable.
 - Streams vm cursors carry a vm: prefix and only resume on clock vm. Webhook triggers: nestedContractCall, varSet, mapSet, mapInsert, mapDelete.
 - Storage keys per block: GET /v1/index/state-writes.
+- State write key kinds: vm::<contract>::0 map, 1 var, 2 FT balance, 3 FT supply, 4 NFT owner; vm-account::<principal>::18 nonce, 19 STX balance. value_hex is hex of ASCII text: CV hex (map, var, NFT; 09 = deleted/burned), decimal (FT, nonce), or STX balance bytes. decodeStateWrite from @secondlayer/sdk decodes a row.
 - Reading contract state and testing on it use the meters. A hosted webhook or subgraph on contract state needs the Contract state plan. The plan is $999 a month or $9,990 a year, $100 of usage included each month (/pricing#plans). Upgrade from the pricing page or the credits page.
 - When the plan ends, those webhooks pause (pauseReason plan) and those subgraphs stop. Resubscribe, then resume or redeploy.
 `;

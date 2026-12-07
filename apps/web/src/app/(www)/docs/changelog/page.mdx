@@ -4,6 +4,10 @@ Notable changes to Secondlayer and its SDKs. Entries dated before August 2026 de
 
 ## Index — December 2026
 
+### Decode a state write
+
+`decodeStateWrite(row)` in the SDK reads a state write's key and value: a map entry or delete, a data var, a token balance or supply, an NFT owner or burn, an account nonce or STX balance. The [key and value table](/docs/contract-state#read-a-key-and-its-value) lists every kind and how its value is encoded.
+
 ### See which contracts hold a wallet's state
 
 `GET /v1/index/principals/{principal}/contracts` lists every contract that stores state keyed by your address, with the first and last block that wrote it and the write count. It matches keys only: map keys and token balances. Read one contract's rows next with `/v1/index/state?contract_id=…&principal=…`. The SDK reads it with `index.principals.contracts`.
