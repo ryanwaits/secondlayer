@@ -144,6 +144,15 @@
 			}
 		},
 		{
+			"name": "decodeStateWrite",
+			"summary": "Decode one state write from its key kind.",
+			"signature": "decodeStateWrite(row: StateWriteInput): DecodedStateWrite",
+			"source": {
+				"file": "packages/sdk/src/index-api/state-write.ts",
+				"line": 63
+			}
+		},
+		{
 			"name": "fetchRewardSet",
 			"summary": "Resolve a reward set directly from a stacks-node (`/v3/stacker_set/{cycle}`), so a caller can verify the consensus layer against a node IT trusts rather than the reward set Secondlayer embedded in the proof.",
 			"signature": "fetchRewardSet(opts: { nodeUrl: string; cycle: number; fetchImpl?: typeof fetch }): Promise<RewardSet | null>",

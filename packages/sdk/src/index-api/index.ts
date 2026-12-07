@@ -1,5 +1,7 @@
 export { INDEX_MAX_PAGE_SIZE, Index } from "./client.ts";
 export { consumeIndexFeed } from "./consumer.ts";
+export { decodeStateWrite } from "./state-write.ts";
+export type { DecodedStateWrite, StateWriteInput } from "./state-write.ts";
 export type {
 	IndexConsumeOptions,
 	IndexFeedEnvelope,

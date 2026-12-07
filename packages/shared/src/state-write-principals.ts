@@ -84,7 +84,7 @@ type TokenOwner =
 	| { Standard: OwnerAddress }
 	| { Contract: { issuer: OwnerAddress; name: string } };
 
-function principalsInTokenOwner(json: string): string[] | null {
+export function principalsInTokenOwner(json: string): string[] | null {
 	let owner: TokenOwner;
 	try {
 		owner = JSON.parse(json) as TokenOwner;

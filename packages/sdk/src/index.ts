@@ -51,6 +51,7 @@ export {
 	INDEX_MAX_PAGE_SIZE,
 	Index,
 	consumeIndexFeed,
+	decodeStateWrite,
 } from "./index-api/index.ts";
 export type {
 	BlockEnvelope,
@@ -109,6 +110,8 @@ export type {
 	IndexPostCondition,
 	IndexReorg,
 	IndexStateWrite,
+	DecodedStateWrite,
+	StateWriteInput,
 	IndexTip,
 	IndexTransaction,
 	MempoolEnvelope,

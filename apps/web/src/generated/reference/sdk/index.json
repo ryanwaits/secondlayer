@@ -2494,7 +2494,7 @@
 		{
 			"name": "ColumnType",
 			"summary": "Supported column types for subgraph schemas",
-			"definition": "\"boolean\" | \"principal\" | \"text\" | \"uint\" | \"int\" | \"timestamp\" | \"jsonb\""
+			"definition": "\"boolean\" | \"principal\" | \"int\" | \"uint\" | \"text\" | \"timestamp\" | \"jsonb\""
 		},
 		{
 			"name": "ConsumerBatchContext",

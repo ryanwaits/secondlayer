@@ -1,0 +1,74 @@
+{
+	"map_set": {
+		"block_height": 9600174,
+		"ordinal": 6,
+		"key": "vm::SP4SZE494VC2YC5JYG7AYFQ44F5Q4PYV7DVMDPBG.native-pool-v2::0::delegating::0c0000000202736d0616099fb88926d82f30b2f40eaf3ee423cb725bdb3b1d6e61746976652d706f6f6c2d7369676e65722d6d616e616765722d7632067374616b657205166b4854ab854cae7f4abe1104f12521f607ee3fb6",
+		"value_hex": "30613033"
+	},
+	"map_delete": {
+		"block_height": 9600174,
+		"ordinal": 16,
+		"key": "vm::SP000000000000000000002Q6VF78.pox-5::0::staker-signer-cycle-memberships::0c00000002056379636c650100000000000000000000000000000095067374616b657205166b4854ab854cae7f4abe1104f12521f607ee3fb6",
+		"value_hex": "3039"
+	},
+	"var": {
+		"block_height": 9600174,
+		"ordinal": 7,
+		"key": "vm::SP000000000000000000002Q6VF78.pox-5::1::signer-manager-call-active",
+		"value_hex": "3033"
+	},
+	"ft_balance_standard": {
+		"block_height": 9660001,
+		"ordinal": 4,
+		"key": "vm::SP120SBRBQJ00MCWS7TM5R8WJNTTKD5K0HFRC2CNE.usdcx::2::usdcx-token::{\"Standard\":[22,[62,4,176,32,201,117,59,8,91,250,34,65,80,129,186,249,81,228,67,55]]}",
+		"value_hex": "3339373835343836323839"
+	},
+	"ft_balance_contract": {
+		"block_height": 9660001,
+		"ordinal": 5,
+		"key": "vm::SP120SBRBQJ00MCWS7TM5R8WJNTTKD5K0HFRC2CNE.usdcx::2::usdcx-token::{\"Contract\":{\"issuer\":[22,[171,52,216,70,15,234,63,192,84,11,114,100,89,146,102,26,255,237,244,183]],\"name\":\"clmm-pool-v1\"}}",
+		"value_hex": "3531353935353230363231"
+	},
+	"ft_supply": {
+		"block_height": 9660001,
+		"ordinal": 23,
+		"key": "vm::SP21EK0KSQG7HEHBGCVRJGPGFMV8SCA2B85X01DK2.blocksurvey-token::3::blocksurvey",
+		"value_hex": "333939353138313236"
+	},
+	"nft_owner": {
+		"block_height": 9660004,
+		"ordinal": 50,
+		"key": "vm::SM1FKXGNZJWSTWDWXQZJNF7B5TV5ZB235JTCXYXKD.dlmm-pool-sbtc-usdcx-v-1-bps-10::4::pool-token-id::0c00000002056f776e6572051638267fb1a628e81453f00ca00278af5859052e5908746f6b656e2d69640100000000000000000000000000000097",
+		"value_hex": "30613035313633383236376662316136323865383134353366303063613030323738616635383539303532653539"
+	},
+	"nft_burn": {
+		"block_height": 9660004,
+		"ordinal": 49,
+		"key": "vm::SM1FKXGNZJWSTWDWXQZJNF7B5TV5ZB235JTCXYXKD.dlmm-pool-sbtc-usdcx-v-1-bps-10::4::pool-token-id::0c00000002056f776e6572051638267fb1a628e81453f00ca00278af5859052e5908746f6b656e2d69640100000000000000000000000000000097",
+		"value_hex": "3039"
+	},
+	"nonce": {
+		"block_height": 9600174,
+		"ordinal": 4,
+		"key": "vm-account::SP3SBQ9PZEMBNBAWTR7FRPE3XK0EFW9JWVX4G80S2::18",
+		"value_hex": "33373436383930"
+	},
+	"stx_balance_legacy": {
+		"block_height": 9600174,
+		"ordinal": 1,
+		"key": "vm-account::SP3SBQ9PZEMBNBAWTR7FRPE3XK0EFW9JWVX4G80S2::19",
+		"value_hex": "3030303030303030303030303030303030303030303030303062666631343338303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030"
+	},
+	"stx_balance_versioned": {
+		"block_height": 9600174,
+		"ordinal": 5,
+		"key": "vm-account::SP1NMGN5BGN6AWZTAQR8G9W9547V0FVHZPTH2FJGJ::19",
+		"value_hex": "30333030303030303030303030303030303030303030303030303030396433363035303030303030303030303030303030303030303030303031616431313036386230303030303030303030313163316536"
+	},
+	"chain_bookkeeping": {
+		"block_height": 9600174,
+		"ordinal": 0,
+		"key": "_stx-data::clarity_storage::block_time",
+		"value_hex": "31373935383535373639"
+	}
+}
