@@ -1,0 +1,153 @@
+# Consolidated core host (OVH Eco US/CA) — Chain Postgres 17 + Backblaze B2
+# WAL-G sidecar + pruned bitcoind + stacks-node + event-proxy on one box.
+#
+# Chain Postgres binds to POSTGRES_BIND (loopback or the docker bridge gateway
+# IP, never 0.0.0.0); bitcoind/stacks-node RPC bind to loopback only.
+# Docker-published ports bypass ufw, so the bind address IS the access control.
+#
+# Startup:
+#   1. cp .env.example .env && fill it (chmod 600)
+#   2. copy bitcoin.conf into $BITCOIN_DATA_DIR and chown -R 1000:1000
+#   3. docker compose up -d bitcoind  (pruned IBD, ~12-24h)
+#   4. docker compose up -d postgres walg-backup
+#   5. docker compose up -d stacks-node event-proxy
+
+name: core-server
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
+    shm_size: 4gb
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-secondlayer}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-secondlayer}
+    command:
+      - "postgres"
+      - "-c"
+      - "wal_level=replica"
+      - "-c"
+      - "archive_mode=on"
+      - "-c"
+      - "archive_command=test -f /wal_archive/%f || cp %p /wal_archive/%f"
+      - "-c"
+      - "archive_timeout=300"
+      - "-c"
+      - "max_connections=200"
+      - "-c"
+      - "shared_buffers=${POSTGRES_SHARED_BUFFERS:-16GB}"
+      - "-c"
+      - "effective_cache_size=${POSTGRES_EFFECTIVE_CACHE_SIZE:-48GB}"
+      - "-c"
+      - "maintenance_work_mem=2GB"
+      - "-c"
+      - "work_mem=32MB"
+      - "-c"
+      - "max_wal_size=16GB"
+      - "-c"
+      - "min_wal_size=2GB"
+      - "-c"
+      - "wal_compression=zstd"
+      - "-c"
+      - "random_page_cost=1.1"
+      - "-c"
+      - "effective_io_concurrency=200"
+      - "-c"
+      - "max_worker_processes=${POSTGRES_MAX_WORKERS:-16}"
+      - "-c"
+      - "max_parallel_workers=${POSTGRES_PARALLEL_WORKERS:-8}"
+      - "-c"
+      - "max_parallel_workers_per_gather=4"
+      - "-c"
+      - "max_parallel_maintenance_workers=4"
+    volumes:
+      - ${CHAIN_PG_DATA_DIR:-/zdata/db}/postgres:/var/lib/postgresql/data
+      - ${CHAIN_PG_DATA_DIR:-/zdata/db}/wal_archive:/wal_archive
+    ports:
+      - "${POSTGRES_BIND:-127.0.0.1}:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-secondlayer}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  walg-backup:
+    build:
+      context: ../../walg
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      WALG_S3_PREFIX: ${WALG_S3_PREFIX:?set WALG_S3_PREFIX}
+      AWS_ACCESS_KEY_ID: ${WALG_B2_ACCESS_KEY_ID:?set WALG_B2_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${WALG_B2_SECRET_ACCESS_KEY:?set WALG_B2_SECRET_ACCESS_KEY}
+      AWS_ENDPOINT: ${WALG_B2_ENDPOINT:?set WALG_B2_ENDPOINT}
+      AWS_REGION: ${WALG_B2_REGION:-us-east-005}
+      AWS_S3_FORCE_PATH_STYLE: "true"
+      WALG_LIBSODIUM_KEY: ${WALG_LIBSODIUM_KEY:?set WALG_LIBSODIUM_KEY}
+      WALG_LIBSODIUM_KEY_TRANSFORM: base64
+      WALG_COMPRESSION_METHOD: zstd
+      RETAIN_FULL: ${WALG_RETAIN_FULL:-1}
+      BACKUP_INTERVAL_SECS: ${WALG_BACKUP_INTERVAL_SECS:-604800}
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:-secondlayer}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-secondlayer}
+      PGDATA: /var/lib/postgresql/data
+    volumes:
+      - ${CHAIN_PG_DATA_DIR:-/zdata/db}/postgres:/var/lib/postgresql/data:ro
+      - ${CHAIN_PG_DATA_DIR:-/zdata/db}/wal_archive:/wal_archive
+
+  bitcoind:
+    image: kylemanna/bitcoind:latest@sha256:ba0034272c85962dac24962312df34c46acafa2c33161b310993c1808ff84bca
+    volumes:
+      - ${BITCOIN_DATA_DIR:-/zdata/node/bitcoin}:/bitcoin/.bitcoin
+    ports:
+      - "8333:8333"
+      - "${BITCOIN_RPC_BIND:-127.0.0.1}:8332:8332"
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    deploy:
+      resources:
+        limits:
+          memory: 6G
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "bitcoin-cli -rpcuser=stacks -rpcpassword=${BITCOIN_RPC_PASSWORD} getblockchaininfo | grep -q '\"blocks\"' && [ $(bitcoin-cli -rpcuser=stacks -rpcpassword=${BITCOIN_RPC_PASSWORD} getblockcount) -gt 666050 ]"]
+      interval: 60s
+      timeout: 15s
+      start_period: 120s
+      retries: 3
+
+  stacks-node:
+    image: ghcr.io/ryanwaits/stacks-core:sl-4.1.0@sha256:99837f90e3de9e81cacb24f630caf952de672285c3173e3b3274991d0d66565f
+    volumes:
+      - ${STACKS_DATA_DIR:-/zdata/node/stacks}:/stacks-blockchain/data
+      - ./Config.toml:/stacks-blockchain/Config.toml:ro
+    ports:
+      - "${STACKS_RPC_BIND:-127.0.0.1}:20443:20443"
+      - "20444:20444"
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    depends_on:
+      bitcoind:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 32G
+    restart: unless-stopped
+    command: ["stacks-node", "start", "--config", "/stacks-blockchain/Config.toml"]
+
+  event-proxy:
+    image: nginx:alpine
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

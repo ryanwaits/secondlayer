@@ -35,6 +35,19 @@ NODE_IP="${INDEXER_ALLOW_IP:-}"
 if [ -z "$NODE_IP" ] && [ -n "${STACKS_NODE_RPC_URL:-}" ]; then
 	NODE_IP="$(printf '%s' "$STACKS_NODE_RPC_URL" | sed -E 's#^https?://([^:/]+).*#\1#')"
 fi
+# Loopback aliases must become a literal IP: iptables -s cannot take a hostname
+# (host DNS does not resolve container names like host.docker.internal).
+case "$NODE_IP" in
+	127.0.0.1 | localhost | host.docker.internal)
+		NODE_IP="127.0.0.1"
+		;;
+esac
+# Only trust a host extracted from STACKS_NODE_RPC_URL if it is a dotted-quad;
+# anything else clears back to the static fallback rather than feeding iptables
+# a hostname.
+if ! printf '%s' "$NODE_IP" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'; then
+	NODE_IP=""
+fi
 NODE_IP="${NODE_IP:-37.27.171.220}"
 
 iptables -D DOCKER-USER -p tcp --dport "$PORT" -s "$NODE_IP" -j RETURN 2>/dev/null || true

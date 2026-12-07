@@ -72,6 +72,17 @@ describe("firewall-indexer.sh", () => {
 		expect(r.log6).toContain("-C DOCKER-USER -p tcp --dport 3700 -j DROP");
 	});
 
+	it("maps host.docker.internal to 127.0.0.1 instead of passing a hostname to iptables", () => {
+		const r = run({ STACKS_NODE_RPC_URL: "http://host.docker.internal:20443" });
+		expect(r.code).toBe(0);
+		expect(r.log).toContain(
+			"-I DOCKER-USER 1 -p tcp --dport 3700 -s 127.0.0.1 -j RETURN",
+		);
+		expect(r.log.some((line) => line.includes("host.docker.internal"))).toBe(
+			false,
+		);
+	});
+
 	it("allows INDEXER_ALLOW_IPV6 before dropping IPv6 traffic", () => {
 		const r = run({ INDEXER_ALLOW_IPV6: "2001:db8::1" });
 		expect(r.code).toBe(0);
