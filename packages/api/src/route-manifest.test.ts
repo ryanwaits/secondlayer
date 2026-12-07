@@ -222,6 +222,27 @@ describe("route manifest", () => {
 		}
 	});
 
+	test("the root and /openapi.json point at the spec in both modes", async () => {
+		for (const mode of ["oss", "platform"] as const) {
+			process.env.INSTANCE_MODE = mode;
+			const app = createApiApp(mode);
+			const redirect = await app.request("/openapi.json", {
+				redirect: "manual",
+			});
+			expect(redirect.status, mode).toBe(308);
+			expect(redirect.headers.get("Location"), mode).toBe("/v1/openapi.json");
+			const root = await app.request("/");
+			expect(root.status, mode).toBe(200);
+			const body = (await root.json()) as Record<string, string>;
+			expect(body.openapi).toBe("/v1/openapi.json");
+			expect(body.docs).toBe("https://secondlayer.tools/docs");
+			for (const key of ["openapi", "health"]) {
+				const res = await app.request(body[key] as string);
+				expect(res.status, `${mode} ${body[key]}`).not.toBe(404);
+			}
+		}
+	});
+
 	test("retained fixtures are listed", () => {
 		expect(RETAINED_ROUTE_FIXTURES.length).toBeGreaterThan(0);
 		expect(

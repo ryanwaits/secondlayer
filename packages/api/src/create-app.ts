@@ -265,6 +265,14 @@ export function createApiApp(mode: InstanceMode): Hono {
 		app.route("/internal/sentinel", internalSentinelRouter);
 	}
 	app.route("/", statusRouter);
+	app.get("/", (c) =>
+		c.json({
+			openapi: "/v1/openapi.json",
+			docs: "https://secondlayer.tools/docs",
+			health: "/health",
+		}),
+	);
+	app.get("/openapi.json", (c) => c.redirect("/v1/openapi.json", 308));
 	app.route("/", publicDataRouter);
 	if (mode !== "platform") {
 		app.route("/v1/instance", createInstanceCatalogRouter());
