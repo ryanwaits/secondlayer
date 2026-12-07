@@ -13,6 +13,7 @@ import {
 } from "@secondlayer/shared/db/queries/chain-reorgs";
 import { backfillStateWritePrincipals } from "@secondlayer/shared/state-write-principals";
 import { Hono } from "hono";
+import type { RawBuilder } from "kysely";
 import { errorHandler } from "../middleware/error.ts";
 import { createIndexRouter } from "../routes/index.ts";
 import { INDEX_READ_SCOPE, type IndexTokenStore } from "./auth.ts";
@@ -479,6 +480,57 @@ describe.skipIf(!HAS_DB)("state_writes read", () => {
 	// `_` is a LIKE wildcard: a LIKE filter on VAULT would match this one too.
 	const LOOKALIKE = "SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.ammXvault";
 
+	const ROLLBACK = new Error("rollback explain fixture");
+	const SPREAD_FROM = 7_100_000;
+	const SPREAD_OWNER = "SP182A5TQC0E1BNPKKXQW5Y17ACJC0PNM007AKY4Q";
+
+	async function explain(query: RawBuilder<unknown>): Promise<string> {
+		if (!db) throw new Error("missing db");
+		let plan = "";
+		await db
+			.transaction()
+			.execute(async (trx) => {
+				await sql`
+					INSERT INTO blocks (height, hash, parent_hash, burn_block_height, timestamp, canonical)
+					SELECT h, '0xsw-spread-' || h, '0xparent', 1, 1700000000, true
+					FROM generate_series(${SPREAD_FROM}::bigint, ${SPREAD_FROM + 499}::bigint) h
+				`.execute(trx);
+				await sql`
+					INSERT INTO transactions (tx_id, block_height, tx_index, type, sender, status, contract_id, function_name, raw_tx)
+					SELECT '0xsw-spread-tx-' || i, ${SPREAD_FROM}::bigint + i / 40, i % 40, 'contract_call',
+						'SP000000000000000000002Q6VF78', 'success', ${VAULT}, 'swap', '0x00'
+					FROM generate_series(0, 19999) i
+				`.execute(trx);
+				await sql`
+					INSERT INTO state_writes (block_height, ordinal, tx_index, key, value)
+					SELECT ${SPREAD_FROM}::bigint + i / 40, i % 40, i % 40,
+						'vm::' || CASE WHEN i % 200 = 0 THEN ${VAULT} ELSE 'SPX' || (i % 200) || '.c' END || '::0::m::' || i,
+						'\x3031'::bytea
+					FROM generate_series(0, 19999) i
+				`.execute(trx);
+				await sql`
+					INSERT INTO state_write_principals (principal, contract_id, block_height, ordinal)
+					SELECT CASE WHEN i % 200 = 0 AND i % 400 = 0 THEN ${SPREAD_OWNER} ELSE 'SPP' || (i % 500) END,
+						CASE WHEN i % 200 = 0 THEN ${VAULT} ELSE 'SPX' || (i % 200) || '.c' END,
+						${SPREAD_FROM}::bigint + i / 40, i % 40
+					FROM generate_series(0, 19999) i
+				`.execute(trx);
+				await sql`ANALYZE blocks, transactions, state_writes, state_write_principals`.execute(
+					trx,
+				);
+				await sql`SET LOCAL enable_seqscan = off`.execute(trx);
+				const { rows } = await sql<{
+					"QUERY PLAN": string;
+				}>`EXPLAIN ${query}`.execute(trx);
+				plan = rows.map((r) => r["QUERY PLAN"]).join("\n");
+				throw ROLLBACK;
+			})
+			.catch((error) => {
+				if (error !== ROLLBACK) throw error;
+			});
+		return plan;
+	}
+
 	async function seedKeyed(rows: Array<[number, number | null, string]>) {
 		if (!db) throw new Error("missing db");
 		await db
@@ -537,19 +589,14 @@ describe.skipIf(!HAS_DB)("state_writes read", () => {
 		expect(compiled.sql).toContain("split_part(sw.key, '::', 2) =");
 		expect(compiled.parameters).toContain(VAULT);
 
-		const plan = await db.transaction().execute(async (trx) => {
-			await sql`SET LOCAL enable_seqscan = off`.execute(trx);
-			const query = stateWritesQuery({
+		const plan = await explain(
+			stateWritesQuery({
 				fromHeight: 0,
-				toHeight: H + 2,
+				toHeight: SPREAD_FROM + 499,
 				limit: 100,
 				contractId: VAULT,
-			});
-			const { rows } = await sql<{
-				"QUERY PLAN": string;
-			}>`EXPLAIN ${query}`.execute(trx);
-			return rows.map((r) => r["QUERY PLAN"]).join("\n");
-		});
+			}),
+		);
 		expect(plan).toMatch(
 			/Index (Only )?Scan using state_writes_contract_height_idx on state_writes|Bitmap Index Scan on state_writes_contract_height_idx/,
 		);
@@ -568,7 +615,7 @@ describe.skipIf(!HAS_DB)("state_writes read", () => {
 
 	test("principal keeps the contract's map keys naming it and its own token balance, through the principal index", async () => {
 		if (!db) throw new Error("missing db");
-		const owner = "SP182A5TQC0E1BNPKKXQW5Y17ACJC0PNM007AKY4Q";
+		const owner = SPREAD_OWNER;
 		const ownerBytes =
 			"[22,[80,37,23,87,96,28,21,214,211,159,111,194,248,39,83,36,192,90,180,0]]";
 		const otherBytes =
@@ -601,21 +648,16 @@ describe.skipIf(!HAS_DB)("state_writes read", () => {
 			).state_writes,
 		).toEqual([]);
 
-		const plan = await db.transaction().execute(async (trx) => {
-			await sql`SET LOCAL enable_seqscan = off`.execute(trx);
-			const query = stateWritesQuery({
+		const plan = await explain(
+			stateWritesQuery({
 				fromHeight: 0,
-				toHeight: H + 2,
+				toHeight: SPREAD_FROM + 499,
 				limit: 100,
 				contractId: VAULT,
 				principal: owner,
 				after: { block_height: 10, event_index: 0 },
-			});
-			const { rows } = await sql<{
-				"QUERY PLAN": string;
-			}>`EXPLAIN ${query}`.execute(trx);
-			return rows.map((r) => r["QUERY PLAN"]).join("\n");
-		});
+			}),
+		);
 		expect(plan).toMatch(
 			/Index (Only )?Scan using state_write_principals_pkey on state_write_principals p/,
 		);
@@ -676,22 +718,15 @@ describe.skipIf(!HAS_DB)("state_writes read", () => {
 
 	test("the tx_context join finds each tx through the block_height index", async () => {
 		if (!db) throw new Error("missing db");
-		const plan = await db.transaction().execute(async (trx) => {
-			// Tiny CI tables favour a seq scan; forbid it to see whether the
-			// index can serve the join at all.
-			await sql`SET LOCAL enable_seqscan = off`.execute(trx);
-			const query = stateWritesQuery({
-				fromHeight: H,
-				toHeight: H,
+		const plan = await explain(
+			stateWritesQuery({
+				fromHeight: SPREAD_FROM,
+				toHeight: SPREAD_FROM,
 				limit: 1000,
 				contractId: VAULT,
 				txContext: true,
-			});
-			const { rows } = await sql<{
-				"QUERY PLAN": string;
-			}>`EXPLAIN ${query}`.execute(trx);
-			return rows.map((r) => r["QUERY PLAN"]).join("\n");
-		});
+			}),
+		);
 		// A busier table can tip the planner to a bitmap scan on the same index.
 		// Where the `(block_height, tx_index)` unique index exists it serves the
 		// join directly.
