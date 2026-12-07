@@ -101,7 +101,7 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: ${POSTGRES_DB:-secondlayer}
       PGDATA: /var/lib/postgresql/data
-      RETAIN_FULL: ${WALG_RETAIN_FULL:-4}
+      RETAIN_FULL: ${WALG_RETAIN_FULL:-1}
       BACKUP_INTERVAL_SECS: ${WALG_BACKUP_INTERVAL_SECS:-604800}
     volumes:
       - ${DATA_DIR:-/data}/postgres:/var/lib/postgresql/data:ro

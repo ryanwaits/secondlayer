@@ -8,7 +8,6 @@ Install the backup + health units on the production host.
 |---|---|---|
 | `secondlayer.service` | boot: `compose up -d` the prod stack in `docker/prod`; deploy.sh installs it (file update only, never restarted) | at boot |
 | `secondlayer-firewall.service` | re-applies the indexer :3700 firewall; deploy.sh installs + restarts it | at boot, every deploy |
-| `secondlayer-backup-upload.{service,timer}` | rsync `$DATA_DIR/backups/` to Hetzner Storage Box | hourly at :45 (+ ≤5 min jitter) |
 | `secondlayer-health-alert.{service,timer}` | two independent tiers: WARN (curl `/public/status` + `docker compose ps`, one alert per incident, all-clear on recovery) and CRITICAL (canonical tip advancing — the product invariant; tip unchanged 15+ min pages, then re-pages every 30 min while the stall is outstanding, distinct all-clear on recovery; a tip that cannot be read at all is itself a CRITICAL page; if the stacks node is at the same tip it pages UPSTREAM instead — chain-wide stall — escalating to CRITICAL past 60m) | every 5 min |
 | `secondlayer-floor-audit.{service,timer}` | run `floor-audit.ts` in the decoder container → Slack if any decoder regressed below its genesis baseline or shipped unbaselined (one alert per incident, all-clear on recovery) | daily at 06:00 |
 | `secondlayer-staging-health.{service,timer}` | run `scripts/ci/staging-health.ts` on the host → Slack on stale/misshapen tip data: service states, decoder lag bands, streams lag, dumps freshness, observer-journal failures/stalls, zero-timestamp blocks (one alert per incident, all-clear on recovery) | every 30 min |
@@ -54,8 +53,7 @@ unassigned ~15 min and was cancelled with zero steps run, which paged red while
 saying nothing about prod, and only ~4 of 48 daily firings materialized. That
 workflow is gone.
 
-Each service sources `/opt/secondlayer/docker/prod/.env` for `DATA_DIR`,
-`STORAGEBOX_USER`, `STORAGEBOX_HOST`, `STORAGEBOX_PATH`, `STORAGEBOX_PORT`, and
+Each service sources `/opt/secondlayer/docker/prod/.env` for `DATA_DIR`, and
 `SLACK_WEBHOOK_URL` (health-alert + floor-audit + staging-health).
 Alert scripts post through `scripts/ops/slack-gate.ts`, which classifies with
 the shared classifier (`packages/shared/src/classify`); swap providers with
@@ -81,7 +79,6 @@ pending receipt older than `OBSERVER_JOURNAL_MAX_RECEIVED_SECONDS` (default
 sudo cp /opt/secondlayer/docker/systemd/*.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now \
-  secondlayer-backup-upload.timer \
   secondlayer-health-alert.timer \
   secondlayer-floor-audit.timer \
   secondlayer-staging-health.timer \
@@ -110,13 +107,11 @@ journalctl -u secondlayer-floor-audit.service -n 50 --no-pager
 journalctl -u secondlayer-integrity-alert.service -n 50 --no-pager
 tail -n 50 /var/log/secondlayer-staging-health.log
 tail -n 50 /var/log/secondlayer-integrity-alert.log
-ls -lh /opt/secondlayer/data/backups/
 ```
 
 ## Manual trigger (test)
 
 ```bash
-sudo systemctl start secondlayer-backup-upload.service
 sudo systemctl start secondlayer-health-alert.service
 sudo systemctl start secondlayer-floor-audit.service
 sudo systemctl start secondlayer-staging-health.service
