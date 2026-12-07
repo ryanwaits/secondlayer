@@ -1,5 +1,11 @@
 # @secondlayer/stacks
 
+## 7.3.0
+
+### Minor Changes
+
+- 255d677: Add optional `esploraUrl` (`BITCOIN_ESPLORA_URL`) fallback with txid hash verification to `bitcoinRpcCall` for pruned Bitcoin nodes.
+
 ## 7.2.3
 
 ### Patch Changes
