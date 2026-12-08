@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { stacksNetwork } from "@secondlayer/shared";
 import { getDb } from "@secondlayer/shared/db";
 import { pgSchemaName } from "@secondlayer/shared/db/queries/subgraphs";
 import type { SubgraphDefinition } from "@secondlayer/subgraphs";
@@ -725,7 +726,7 @@ describe.skipIf(!HAS_DB)("deploy verification level (route)", () => {
 		expect(JSON.parse(served.pinPreimage)).toMatchObject({
 			handlerHash: sha(deployedBody.handlerCode),
 			// The deployer pins the instance network (NETWORK, else mainnet).
-			network: process.env.NETWORK ?? "mainnet",
+			network: stacksNetwork(),
 			startBlock: 1,
 		});
 	});

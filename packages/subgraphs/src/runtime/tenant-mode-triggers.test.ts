@@ -38,7 +38,7 @@ const LOCAL_NETWORK = "devnet";
 const savedEnv = {
 	SUBGRAPH_SOURCE: process.env.SUBGRAPH_SOURCE,
 	SUBGRAPH_INDEX_API_URL: process.env.SUBGRAPH_INDEX_API_URL,
-	NETWORK: process.env.NETWORK,
+	STACKS_NETWORK: process.env.STACKS_NETWORK,
 };
 
 function sbtcEvent(
@@ -275,7 +275,7 @@ async function blockCursor(): Promise<number> {
 /** A stack with a local chain: its own progress row, sBTC events, the accept
  *  block and the sweep's settlement, mirroring what the fake serves. */
 async function seedLocalChain(confirmedAt: Date): Promise<void> {
-	process.env.NETWORK = LOCAL_NETWORK;
+	process.env.STACKS_NETWORK = LOCAL_NETWORK;
 	await db
 		.insertInto("index_progress")
 		.values({
@@ -364,7 +364,7 @@ describe("chain webhooks on a hosted tenant vs a stack with a local chain", () =
 		await cleanup();
 		process.env.SUBGRAPH_SOURCE = "streams-index";
 		process.env.SUBGRAPH_INDEX_API_URL = "http://index.invalid";
-		process.env.NETWORK = TENANT_NETWORK;
+		process.env.STACKS_NETWORK = TENANT_NETWORK;
 		confirmedAt = new Date(Date.now() + 60_000);
 		await setCursors(new Date(Date.now() - 60_000));
 	});
@@ -498,7 +498,7 @@ describe("chain webhooks on a hosted tenant vs a stack with a local chain", () =
 		});
 		await pauseWebhooks(local);
 
-		process.env.NETWORK = TENANT_NETWORK;
+		process.env.STACKS_NETWORK = TENANT_NETWORK;
 		await setCursors(scanFrom);
 		const tenant = await Promise.all(triggers.map(makeWebhook));
 		const http = fakeHostedIndex({ confirmedAt });

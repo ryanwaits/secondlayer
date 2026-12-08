@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { stacksNetwork } from "@secondlayer/shared";
 import { getDb, getTargetDb, sql } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db";
 import type { LeaderBackend } from "@secondlayer/shared/leader";
@@ -181,7 +182,7 @@ async function seedChain(): Promise<void> {
 }
 
 async function setTip(value: number): Promise<void> {
-	const network = process.env.NETWORK ?? "mainnet";
+	const network = stacksNetwork();
 	await db
 		.insertInto("index_progress")
 		.values({ network, highest_seen_block: value } as never)
@@ -195,7 +196,7 @@ async function readTip(): Promise<number | null> {
 	const row = await db
 		.selectFrom("index_progress")
 		.select("highest_seen_block")
-		.where("network", "=", process.env.NETWORK ?? "mainnet")
+		.where("network", "=", stacksNetwork())
 		.executeTakeFirst();
 	return row ? Number(row.highest_seen_block) : null;
 }

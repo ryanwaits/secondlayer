@@ -173,13 +173,13 @@ async function asHostedTenant<T>(
 	const keys = [
 		"STACKS_NODE_RPC_URL",
 		"SUBGRAPH_INDEX_API_URL",
-		"NETWORK",
+		"STACKS_NETWORK",
 		"INDEX_INTERNAL_API_KEY",
 	] as const;
 	const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
 	process.env.STACKS_NODE_RPC_URL = "";
 	process.env.SUBGRAPH_INDEX_API_URL = apiUrl;
-	process.env.NETWORK = "hosted-tenant-test";
+	process.env.STACKS_NETWORK = "hosted-tenant-test";
 	process.env.INDEX_INTERNAL_API_KEY = TENANT_KEY;
 	try {
 		return await fn();

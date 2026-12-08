@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { randomUUID } from "node:crypto";
+import { stacksNetwork } from "@secondlayer/shared";
 import { getDb } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db";
 import type { LeaderBackend } from "@secondlayer/shared/leader";
@@ -107,7 +108,7 @@ async function seedChain(): Promise<void> {
 			.onConflict((oc) => oc.column("height").doNothing())
 			.execute();
 	}
-	const network = process.env.NETWORK ?? "mainnet";
+	const network = stacksNetwork();
 	const prior = await db
 		.selectFrom("index_progress")
 		.select("highest_seen_block")
@@ -180,7 +181,7 @@ afterAll(async () => {
 	}
 	await db.deleteFrom("blocks").where("hash", "like", "0xf057h%").execute();
 	await db.deleteFrom("blocks").where("hash", "=", STRAY_HASH).execute();
-	const network = process.env.NETWORK ?? "mainnet";
+	const network = stacksNetwork();
 	if (previousSeen === null) {
 		await db
 			.deleteFrom("index_progress")
