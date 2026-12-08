@@ -101,12 +101,26 @@ export interface ContractDeployPayload {
 }
 
 /**
+ * ABIs by contract id, filled by the `secondlayer-abis.d.ts` file that
+ * `secondlayer subgraphs test` and `dev` write. A source on a registered
+ * contract with no `abi` of its own is typed from its entry.
+ */
+// biome-ignore lint/suspicious/noEmptyInterface: module augmentation target
+export interface ContractAbis {}
+
+type WithContractAbi<F> = F extends { abi: AbiContract }
+	? F
+	: F extends { contractId: infer C extends keyof ContractAbis }
+		? Omit<F, "abi"> & { abi: ContractAbis[C] }
+		: F;
+
+/**
  * Contract-call payload. When the source carries a `const` `abi` and a known
  * `functionName`, `event.input` is the named, typed, decoded arguments
  * (camelCased, via the contract ABI). The positional `event.args` is always
  * present for back-compat. Without an `abi`, the payload is {@link ContractCallEvent}.
  */
-export type ContractCallPayload<F> = F extends {
+export type ContractCallPayload<F> = WithContractAbi<F> extends {
 	abi: infer A extends AbiContract;
 	functionName: infer N extends string;
 }
@@ -165,7 +179,7 @@ export interface MapDeleteEvent {
  * definition and decoded with it (camelCased tuple keys, `AbiToTS` shapes).
  * Without an `abi`, or with a name the abi lacks, they stay `unknown`.
  */
-export type VarSetPayload<F = unknown> = F extends {
+export type VarSetPayload<F = unknown> = WithContractAbi<F> extends {
 	abi: infer A extends AbiContract;
 	varName: infer N extends string;
 }
@@ -174,7 +188,7 @@ export type VarSetPayload<F = unknown> = F extends {
 		: VarSetEvent
 	: VarSetEvent;
 
-export type MapWritePayload<F = unknown> = F extends {
+export type MapWritePayload<F = unknown> = WithContractAbi<F> extends {
 	abi: infer A extends AbiContract;
 	map: infer N extends string;
 }
@@ -186,7 +200,7 @@ export type MapWritePayload<F = unknown> = F extends {
 		: MapWriteEvent
 	: MapWriteEvent;
 
-export type MapDeletePayload<F = unknown> = F extends {
+export type MapDeletePayload<F = unknown> = WithContractAbi<F> extends {
 	abi: infer A extends AbiContract;
 	map: infer N extends string;
 }

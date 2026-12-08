@@ -63,6 +63,7 @@ export type {
 	VarSetPayload,
 	MapWritePayload,
 	MapDeletePayload,
+	ContractAbis,
 } from "./events.ts";
 export {
 	filterFieldsByType,

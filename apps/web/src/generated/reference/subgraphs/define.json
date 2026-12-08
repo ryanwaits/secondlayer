@@ -299,6 +299,18 @@
 			"definition": "ColumnType<string | null, string | null | undefined, string | null>"
 		},
 		{
+			"name": "ContractAbis",
+			"summary": "ABIs by contract id, filled by the `secondlayer-abis.d.ts` file that `secondlayer subgraphs test` and `dev` write.",
+			"fields": [
+				{
+					"name": "SP.registered",
+					"type": "{ functions: [{ name: \"deposit\"; access: \"public\"; args: [{ name: \"amount\"; type: \"uint128\" }]; outputs: { response: { ok: \"bool\"; error: \"uint128\" } } }]; maps: [{ name: \"balances\"; key: \"principal\"; value: \"uint128\" }, { name: \"positions\"; key: { tuple: [{ name: \"pool-id\"; type: \"uint128\"; }] }; value: { tuple: [{ name: \"last-updated\"; type: \"uint128\"; }] } }]; variables: [{ name: \"assets\"; type: \"uint128\"; access: \"variable\" }] }",
+					"required": true,
+					"description": ""
+				}
+			]
+		},
+		{
 			"name": "ContractCallEvent",
 			"summary": "Event shape passed to contract_call handlers.",
 			"fields": [
@@ -403,7 +415,7 @@
 		{
 			"name": "ContractCallPayload",
 			"summary": "Contract-call payload.",
-			"definition": "F extends { abi: infer A extends AbiContract; functionName: infer N extends string; } ? N extends ExtractFunctionNames<A> ? ContractCallEvent & { input: ExtractFunctionArgs<A, N> } : ContractCallEvent : ContractCallEvent"
+			"definition": "WithContractAbi<F> extends { abi: infer A extends AbiContract; functionName: infer N extends string; } ? N extends ExtractFunctionNames<A> ? ContractCallEvent & { input: ExtractFunctionArgs<A, N> } : ContractCallEvent : ContractCallEvent"
 		},
 		{
 			"name": "ContractDeployFilter",
@@ -832,7 +844,7 @@
 		{
 			"name": "MapDeletePayload",
 			"summary": "",
-			"definition": "F extends { abi: infer A extends AbiContract; map: infer N extends string; } ? N extends ExtractMapNames<A> ? Omit<MapDeleteEvent, \"key\"> & { key: ExtractMapKey<A, N> } : MapDeleteEvent : MapDeleteEvent"
+			"definition": "WithContractAbi<F> extends { abi: infer A extends AbiContract; map: infer N extends string; } ? N extends ExtractMapNames<A> ? Omit<MapDeleteEvent, \"key\"> & { key: ExtractMapKey<A, N> } : MapDeleteEvent : MapDeleteEvent"
 		},
 		{
 			"name": "MapWriteEvent",
@@ -927,7 +939,7 @@
 		{
 			"name": "MapWritePayload",
 			"summary": "",
-			"definition": "F extends { abi: infer A extends AbiContract; map: infer N extends string; } ? N extends ExtractMapNames<A> ? Omit<MapWriteEvent, \"key\" | \"value\"> & { key: ExtractMapKey<A, N>; value: ExtractMapValue<A, N>; } : MapWriteEvent : MapWriteEvent"
+			"definition": "WithContractAbi<F> extends { abi: infer A extends AbiContract; map: infer N extends string; } ? N extends ExtractMapNames<A> ? Omit<MapWriteEvent, \"key\" | \"value\"> & { key: ExtractMapKey<A, N>; value: ExtractMapValue<A, N>; } : MapWriteEvent : MapWriteEvent"
 		},
 		{
 			"name": "NestedContractCallFilter",
@@ -2078,7 +2090,7 @@
 		{
 			"name": "VarSetPayload",
 			"summary": "State-write payloads.",
-			"definition": "F extends { abi: infer A extends AbiContract; varName: infer N extends string; } ? N extends ExtractVariableNames<A> ? Omit<VarSetEvent, \"value\"> & { value: ExtractVariableType<A, N> } : VarSetEvent : VarSetEvent"
+			"definition": "WithContractAbi<F> extends { abi: infer A extends AbiContract; varName: infer N extends string; } ? N extends ExtractVariableNames<A> ? Omit<VarSetEvent, \"value\"> & { value: ExtractVariableType<A, N> } : VarSetEvent : VarSetEvent"
 		}
 	]
 }

@@ -74,6 +74,7 @@
 		"ComparisonFilter": "/docs/sdk#t-ComparisonFilter",
 		"computePin": "/docs/sdk#m-computePin",
 		"ConstraintDiff": "/docs/sdk#t-ConstraintDiff",
+		"ContractAbis": "/docs/sdk#t-ContractAbis",
 		"ContractCallEvent": "/docs/sdk#t-ContractCallEvent",
 		"ContractCallFilter": "/docs/sdk#t-ContractCallFilter",
 		"ContractCallPayload": "/docs/sdk#t-ContractCallPayload",
