@@ -12,6 +12,7 @@ import {
 } from "@secondlayer/shared/errors";
 import type { Context, MiddlewareHandler } from "hono";
 import { isDevMode } from "../lib/dev-mode.ts";
+import { touchApiKeyLastUsed } from "./key-last-used.ts";
 import { keyScopeDeniedMessage, requiredKeyScope } from "./key-scopes.ts";
 import { keyLiveness, liveKeyWhere } from "./key-state.ts";
 import { hashToken } from "./keys.ts";
@@ -172,16 +173,7 @@ export function requireAuth(opts?: {
 			c.set("apiKey", keyRecord);
 			c.set("accountId", keyRecord.account_id);
 
-			const now = Date.now();
-			const lastUpdated = lastUpdatedMap.get(tokenHash) ?? 0;
-			if (now - lastUpdated > 60_000) {
-				lastUpdatedMap.set(tokenHash, now);
-				db.updateTable("api_keys")
-					.set({ last_used_at: new Date() })
-					.where("id", "=", keyRecord.id)
-					.execute()
-					.catch(() => {});
-			}
+			touchApiKeyLastUsed(db, keyRecord.id);
 		} else if (raw.startsWith(OAUTH_ACCESS_PREFIX)) {
 			if (!opts?.oauth?.(c) || !isMcpRequest(c.req.raw)) {
 				throw new AuthenticationError("Invalid token");

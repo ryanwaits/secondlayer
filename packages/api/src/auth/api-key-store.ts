@@ -8,6 +8,7 @@ import {
 } from "@secondlayer/shared/db";
 import { isPlatformMode } from "@secondlayer/shared/mode";
 import { instanceTokenMatches } from "../instance-bind.ts";
+import { touchApiKeyLastUsed } from "./key-last-used.ts";
 import { isKeyLive } from "./key-state.ts";
 import { hashToken } from "./keys.ts";
 import { isMcpRequest } from "./oauth/audience.ts";
@@ -186,6 +187,7 @@ export function createApiKeyTokenStore<TTenant extends ProductTenant>(
 
 			const key = await lookupApiKey(hashToken(rawToken), opts.product, getDb);
 			if (!key || !isKeyLive(key)) return undefined;
+			touchApiKeyLastUsed(getDb(), key.id);
 
 			return {
 				tenant_id: `account:${key.account_id}`,
