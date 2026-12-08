@@ -35,6 +35,7 @@ let poolSeq = 0;
 
 const READ_POOL_PREFIX = "read:";
 const READ_STATEMENT_TIMEOUT_MS = 30_000;
+const IDLE_IN_TRANSACTION_TIMEOUT_MS = 600_000;
 
 function maxPools(): number {
 	return Number.parseInt(process.env.DATABASE_MAX_POOLS ?? "25", 10);
@@ -280,9 +281,12 @@ function getOrCreatePool(
 	const rawClient = postgres(url, {
 		max: poolMax,
 		idle_timeout: idleTimeout,
-		...(options.statementTimeoutMs
-			? { connection: { statement_timeout: options.statementTimeoutMs } }
-			: {}),
+		connection: {
+			idle_in_transaction_session_timeout: IDLE_IN_TRANSACTION_TIMEOUT_MS,
+			...(options.statementTimeoutMs
+				? { statement_timeout: options.statementTimeoutMs }
+				: {}),
+		},
 		...tlsOptions(url),
 	});
 	const db = new Kysely<Database>({

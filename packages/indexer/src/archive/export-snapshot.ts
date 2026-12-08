@@ -335,6 +335,7 @@ export async function exportCanonicalSnapshot(
 		await sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`.execute(
 			tx,
 		);
+		await sql`SET LOCAL idle_in_transaction_session_timeout = 0`.execute(tx);
 
 		const audit = await auditCanonicalCoverageInSnapshot(tx, {
 			network: options.network,
