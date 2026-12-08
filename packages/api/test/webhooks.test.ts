@@ -207,6 +207,76 @@ describe.skipIf(SKIP)("Webhooks API validation", () => {
 		});
 	});
 
+	async function withPrivateEgress<T>(
+		value: string | undefined,
+		run: () => Promise<T>,
+	): Promise<T> {
+		const original = process.env.SECONDLAYER_ALLOW_PRIVATE_EGRESS;
+		if (value === undefined)
+			Reflect.deleteProperty(process.env, "SECONDLAYER_ALLOW_PRIVATE_EGRESS");
+		else process.env.SECONDLAYER_ALLOW_PRIVATE_EGRESS = value;
+		try {
+			return await run();
+		} finally {
+			if (original === undefined)
+				Reflect.deleteProperty(process.env, "SECONDLAYER_ALLOW_PRIVATE_EGRESS");
+			else process.env.SECONDLAYER_ALLOW_PRIVATE_EGRESS = original;
+		}
+	}
+
+	for (const url of [
+		"http://0:3800/hook",
+		"http://127.0.0.1:3800/hook",
+		"http://169.254.169.254/latest",
+		"http://api:3800/hook",
+		"http://[64:ff9b::0.0.0.0]:3800/hook",
+	]) {
+		test(`create refuses private webhook url ${url}`, async () => {
+			await withPrivateEgress(undefined, async () => {
+				const res = await app.request("/webhooks", {
+					method: "POST",
+					body: JSON.stringify({
+						name: "private-egress",
+						triggers: [{ type: "stx_transfer" }],
+						url,
+					}),
+				});
+				expect(res.status).toBe(400);
+				expect(await res.json()).toMatchObject({
+					code: "PRIVATE_EGRESS_REFUSED",
+				});
+			});
+		});
+	}
+
+	test("update refuses a private webhook url", async () => {
+		const id = await createTestWebhook("update-private-url");
+		await withPrivateEgress(undefined, async () => {
+			const res = await app.request(`/webhooks/${id}`, {
+				method: "PATCH",
+				body: JSON.stringify({ url: "http://0:3800/hook" }),
+			});
+			expect(res.status).toBe(400);
+			expect(await res.json()).toMatchObject({
+				code: "PRIVATE_EGRESS_REFUSED",
+			});
+		});
+	});
+
+	test("create accepts a localhost url when private egress is allowed", async () => {
+		await withPrivateEgress("true", async () => {
+			const res = await app.request("/webhooks", {
+				method: "POST",
+				body: JSON.stringify({
+					name: "private-egress-allowed",
+					triggers: [{ type: "stx_transfer" }],
+					url: "http://localhost:9999/hook",
+				}),
+			});
+			expect(res.status).toBe(201);
+		});
+	});
+
 	test("a webhook's receiver credentials never come back in the response", async () => {
 		const created = await app.request("/webhooks", {
 			method: "POST",

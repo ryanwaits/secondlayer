@@ -150,58 +150,100 @@ const PRIVATE_V4_PATTERNS = [
 	/^(24[0-9]|25[0-5])\./,
 ];
 
+function isPrivateV4(address: string): boolean {
+	for (const p of PRIVATE_V4_PATTERNS) if (p.test(address)) return true;
+	return false;
+}
+
+function v4FromGroups(hi: number, lo: number): string {
+	return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+}
+
+function parseIpv6Groups(address: string): number[] | null {
+	let text = address;
+	const zone = text.indexOf("%");
+	if (zone !== -1) text = text.slice(0, zone);
+
+	const dotted = text.match(/^(.*:)(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+	if (dotted) {
+		const octets = [dotted[2], dotted[3], dotted[4], dotted[5]].map((o) =>
+			Number.parseInt(o as string, 10),
+		);
+		if (octets.some((o) => o > 255)) return null;
+		const [a, b, c, d] = octets as [number, number, number, number];
+		text = `${dotted[1]}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+	}
+
+	const halves = text.split("::");
+	if (halves.length > 2) return null;
+	const parse = (part: string): number[] | null => {
+		if (part === "") return [];
+		const groups: number[] = [];
+		for (const g of part.split(":")) {
+			if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
+			groups.push(Number.parseInt(g, 16));
+		}
+		return groups;
+	};
+
+	const head = parse(halves[0] as string);
+	if (!head) return null;
+	if (halves.length === 1) return head.length === 8 ? head : null;
+	const tail = parse(halves[1] as string);
+	if (!tail) return null;
+	const fill = 8 - head.length - tail.length;
+	if (fill < 1) return null;
+	return [...head, ...new Array<number>(fill).fill(0), ...tail];
+}
+
 function isPrivateIp(address: string): boolean {
 	const host = address.toLowerCase();
 
-	if (host === "0.0.0.0") return true;
-	if (host === "::" || host === "::1") return true;
-	if (/^f[cd][0-9a-f]{2}:/.test(host)) return true;
-	if (/^fe[89ab][0-9a-f]:/.test(host)) return true;
-	if (/^ff[0-9a-f]{2}:/.test(host)) return true;
+	if (!host.includes(":")) return host === "0.0.0.0" || isPrivateV4(host);
 
-	const mapped = host.match(/^::ffff:(.+)$/);
-	if (mapped) {
-		// biome-ignore lint/style/noNonNullAssertion: value is non-null after preceding check or by construction; TS narrowing limitation
-		const inner = mapped[1]!;
-		if (/^\d+\.\d+\.\d+\.\d+$/.test(inner)) {
-			for (const p of PRIVATE_V4_PATTERNS) if (p.test(inner)) return true;
-		}
-		const hex = inner.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-		if (hex) {
-			// biome-ignore lint/style/noNonNullAssertion: value is non-null after preceding check or by construction; TS narrowing limitation
-			const a = Number.parseInt(hex[1]!, 16);
-			// biome-ignore lint/style/noNonNullAssertion: value is non-null after preceding check or by construction; TS narrowing limitation
-			const b = Number.parseInt(hex[2]!, 16);
-			const dotted = `${(a >> 8) & 0xff}.${a & 0xff}.${(b >> 8) & 0xff}.${b & 0xff}`;
-			for (const p of PRIVATE_V4_PATTERNS) if (p.test(dotted)) return true;
-		}
-		return false;
-	}
+	const g = parseIpv6Groups(host);
+	if (!g) return true;
+	const [g0, g1, g2, g3, g4, g5, g6, g7] = g as [
+		number,
+		number,
+		number,
+		number,
+		number,
+		number,
+		number,
+		number,
+	];
 
-	// NAT64 (`64:ff9b::/96`) embeds an IPv4 address in the low 32 bits —
-	// classify it exactly like the IPv4-mapped case above (dotted or hex).
-	const nat64 = host.match(/^64:ff9b::(.+)$/);
-	if (nat64) {
-		// biome-ignore lint/style/noNonNullAssertion: value is non-null after preceding check or by construction; TS narrowing limitation
-		const inner = nat64[1]!;
-		if (/^\d+\.\d+\.\d+\.\d+$/.test(inner)) {
-			for (const p of PRIVATE_V4_PATTERNS) if (p.test(inner)) return true;
-		}
-		const hex = inner.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-		if (hex) {
-			// biome-ignore lint/style/noNonNullAssertion: value is non-null after preceding check or by construction; TS narrowing limitation
-			const a = Number.parseInt(hex[1]!, 16);
-			// biome-ignore lint/style/noNonNullAssertion: value is non-null after preceding check or by construction; TS narrowing limitation
-			const b = Number.parseInt(hex[2]!, 16);
-			const dotted = `${(a >> 8) & 0xff}.${a & 0xff}.${(b >> 8) & 0xff}.${b & 0xff}`;
-			for (const p of PRIVATE_V4_PATTERNS) if (p.test(dotted)) return true;
-		}
-		return false;
+	if ((g0 & 0xfe00) === 0xfc00) return true;
+	if ((g0 & 0xffc0) === 0xfe80) return true;
+	if ((g0 & 0xff00) === 0xff00) return true;
+	if (g0 === 0x0100 && g1 === 0 && g2 === 0 && g3 === 0) return true;
+	if (g0 === 0x0064 && g1 === 0xff9b && g2 === 0x0001) return true;
+	if (
+		g0 === 0x0064 &&
+		g1 === 0xff9b &&
+		g2 === 0 &&
+		g3 === 0 &&
+		g4 === 0 &&
+		g5 === 0
+	) {
+		return isPrivateV4(v4FromGroups(g6, g7));
 	}
-
-	for (const p of PRIVATE_V4_PATTERNS) {
-		if (p.test(host)) return true;
+	if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0) {
+		if (g5 === 0xffff) return isPrivateV4(v4FromGroups(g6, g7));
+		if (g5 === 0) return true;
 	}
+	if (
+		g0 === 0 &&
+		g1 === 0 &&
+		g2 === 0 &&
+		g3 === 0 &&
+		g4 === 0xffff &&
+		g5 === 0
+	) {
+		return isPrivateV4(v4FromGroups(g6, g7));
+	}
+	if (g0 === 0x2002) return isPrivateV4(v4FromGroups(g1, g2));
 	return false;
 }
 
@@ -211,7 +253,7 @@ function isPrivateIp(address: string): boolean {
  * private IP at egress time) is NOT caught here — see `checkEgressAllowed`,
  * which resolves DNS and validates every returned address.
  */
-function isPrivateEgress(url: string): boolean {
+export function isPrivateEgress(url: string): boolean {
 	let parsed: URL;
 	try {
 		parsed = new URL(url);
@@ -223,10 +265,16 @@ function isPrivateEgress(url: string): boolean {
 	}
 
 	const raw = parsed.hostname.toLowerCase();
-	const host =
-		raw.startsWith("[") && raw.endsWith("]") ? raw.slice(1, -1) : raw;
+	const bracketed = raw.startsWith("[") && raw.endsWith("]");
+	const host = (bracketed ? raw.slice(1, -1) : raw).replace(/\.+$/, "");
 
-	if (host === "localhost") return true;
+	if (
+		host.length === 0 ||
+		host === "localhost" ||
+		host.endsWith(".localhost")
+	) {
+		return true;
+	}
 	return isPrivateIp(host);
 }
 
@@ -260,6 +308,24 @@ export function __setDnsLookupForTest(fn: DnsLookupFn | null): void {
 }
 
 const ALLOW_HINT = "(set SECONDLAYER_ALLOW_PRIVATE_EGRESS=true to allow)";
+
+/**
+ * Synchronous, DNS-free write-time check for webhook URLs: refuses literal
+ * private addresses and single-label internal hostnames. Returns a refusal
+ * message or `null`. Delivery-time DNS and redirect checks stay in
+ * `checkEgressAllowed`.
+ */
+export function checkWebhookUrlSyntaxEgress(url: string): string | null {
+	if (allowPrivateEgress()) return null;
+	if (isPrivateEgress(url)) {
+		return `refused private egress: literal address ${ALLOW_HINT}`;
+	}
+	const hostname = new URL(url).hostname;
+	if (!hostname.startsWith("[") && !hostname.includes(".")) {
+		return `refused private egress: internal hostname ${ALLOW_HINT}`;
+	}
+	return null;
+}
 
 /**
  * Full egress check: literal fast-fail, then resolve DNS and reject if *any*

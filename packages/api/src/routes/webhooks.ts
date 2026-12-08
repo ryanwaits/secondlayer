@@ -48,7 +48,10 @@ import {
 } from "@secondlayer/shared/schemas/webhooks";
 import { RUNE_EVENT_TYPES } from "@secondlayer/shared/streams-rows";
 import { webhookHealth } from "@secondlayer/shared/webhooks/health";
-import { deliverTestEvent } from "@secondlayer/subgraphs/runtime/emitter";
+import {
+	checkWebhookUrlSyntaxEgress,
+	deliverTestEvent,
+} from "@secondlayer/subgraphs/runtime/emitter";
 import {
 	ReplayInProgressError,
 	WebhookOutboxCapError,
@@ -348,6 +351,14 @@ app.post("/", async (c) => {
 	}
 	const input = parsed.data;
 
+	const egressRefusal = checkWebhookUrlSyntaxEgress(input.url);
+	if (egressRefusal) {
+		return c.json(
+			{ error: egressRefusal, code: "PRIVATE_EGRESS_REFUSED" },
+			400,
+		);
+	}
+
 	const testnet = isTestnetWebhookStack();
 	if (testnet) {
 		const shapeError = testnetShapeError(input);
@@ -593,6 +604,16 @@ app.patch("/:id", async (c) => {
 		return c.json({ error: details.join("; "), details }, 400);
 	}
 	const patch = parsed.data;
+
+	if (patch.url !== undefined) {
+		const egressRefusal = checkWebhookUrlSyntaxEgress(patch.url);
+		if (egressRefusal) {
+			return c.json(
+				{ error: egressRefusal, code: "PRIVATE_EGRESS_REFUSED" },
+				400,
+			);
+		}
+	}
 
 	if (isTestnetWebhookStack()) {
 		const shapeError = testnetShapeError(patch);
