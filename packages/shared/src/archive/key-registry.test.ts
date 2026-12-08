@@ -262,3 +262,38 @@ describe("key lookup", () => {
 		expect(publicKeyFor(registry(), "nope")).toBeUndefined();
 	});
 });
+
+describe("signature algorithm agility", () => {
+	test("explicit ed25519 algorithm fields verify like omitted ones", () => {
+		const base = registry();
+		const explicit = registry({
+			signature_algorithm: "ed25519",
+			keys: base.keys.map((key) => ({ ...key, algorithm: "ed25519" })),
+		});
+		expect(verifyRegistry(signed(explicit), ROOT.publicPem).trusted).toBe(true);
+		expect(canonicalRegistryPayload(explicit)).toBe(
+			canonicalRegistryPayload({ ...explicit, signature_algorithm: undefined }),
+		);
+	});
+
+	test("an unsupported registry signature algorithm fails closed", () => {
+		const result = verifyRegistry(
+			signed(registry({ signature_algorithm: "ml-dsa-44" })),
+			ROOT.publicPem,
+		);
+		expect(result.trusted).toBe(false);
+		expect(result.reason).toBe("registry-malformed");
+	});
+
+	test("a key with an unsupported algorithm fails closed", () => {
+		const base = registry();
+		const reg = registry({
+			keys: base.keys.map((key, index) =>
+				index === 0 ? { ...key, algorithm: "ml-dsa-44" } : key,
+			),
+		});
+		const result = verifyRegistry(signed(reg), ROOT.publicPem);
+		expect(result.trusted).toBe(false);
+		expect(result.reason).toBe("registry-malformed");
+	});
+});

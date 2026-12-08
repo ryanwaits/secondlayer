@@ -37,6 +37,7 @@ export type ArchiveManifest = {
 	partitions?: ArchivePartition[];
 	signature?: string;
 	key_id?: string;
+	signature_algorithm?: string;
 	[key: string]: unknown;
 };
 
@@ -60,6 +61,7 @@ type LatestPointer = {
 	snapshot_digest?: string;
 	signature?: string;
 	key_id?: string;
+	signature_algorithm?: string;
 };
 
 /** Official archive host; same value as `OFFICIAL_ARCHIVE_HOST` in

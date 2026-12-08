@@ -30,6 +30,12 @@ import {
 
 export const KEY_REGISTRY_SCHEMA_VERSION = 1;
 
+/** Signature algorithms verifiers accept; anything else fails closed. */
+export const SUPPORTED_SIGNATURE_ALGORITHMS = ["ed25519"] as const;
+
+export type SignatureAlgorithm =
+	(typeof SUPPORTED_SIGNATURE_ALGORITHMS)[number];
+
 export type KeyStatus = "active" | "retired" | "compromised";
 
 export type RegisteredKey = {
@@ -44,6 +50,8 @@ export type RegisteredKey = {
 	 *  signed is suspect regardless of when, so this is provenance, not a
 	 *  validity bound. */
 	compromised_at?: string;
+	/** Omitted means `ed25519`. */
+	algorithm?: SignatureAlgorithm | string;
 };
 
 export type KeyRegistry = {
@@ -54,6 +62,8 @@ export type KeyRegistry = {
 	/** Root signature over the registry minus this envelope. */
 	signature?: string;
 	root_key_id?: string;
+	/** Omitted means `ed25519`. */
+	signature_algorithm?: SignatureAlgorithm | string;
 };
 
 export type KeyTrustResult = {
@@ -72,7 +82,12 @@ export type KeyTrustResult = {
 
 /** The exact bytes the root signature covers: the registry minus its envelope. */
 export function canonicalRegistryPayload(registry: KeyRegistry): string {
-	const { signature: _s, root_key_id: _r, ...rest } = registry;
+	const {
+		signature: _s,
+		root_key_id: _r,
+		signature_algorithm: _a,
+		...rest
+	} = registry;
 	return JSON.stringify(rest);
 }
 
@@ -90,6 +105,16 @@ export function verifyRegistry(
 			trusted: false,
 			reason: "registry-unsigned",
 			detail: "key registry carries no root signature",
+		};
+	}
+	if (
+		registry.signature_algorithm !== undefined &&
+		registry.signature_algorithm !== "ed25519"
+	) {
+		return {
+			trusted: false,
+			reason: "registry-malformed",
+			detail: `unsupported registry signature_algorithm ${registry.signature_algorithm}`,
 		};
 	}
 	let valid = false;
@@ -123,6 +148,13 @@ export function verifyRegistry(
 			};
 		}
 		seen.add(key.key_id);
+		if (key.algorithm !== undefined && key.algorithm !== "ed25519") {
+			return {
+				trusted: false,
+				reason: "registry-malformed",
+				detail: `unsupported key algorithm ${key.algorithm} for ${key.key_id}`,
+			};
+		}
 		let derivedId: string;
 		try {
 			derivedId = keyIdFor(key.public_key_pem);

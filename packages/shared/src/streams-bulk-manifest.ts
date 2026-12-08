@@ -21,14 +21,23 @@ import {
  * form: `signature`/`key_id` are appended last, so stripping them and
  * re-serializing reproduces the exact pre-sign bytes.
  */
-type SignatureEnvelope = { signature?: string; key_id?: string };
+type SignatureEnvelope = {
+	signature?: string;
+	key_id?: string;
+	signature_algorithm?: string;
+};
 
 /** The exact bytes a manifest signature covers: the manifest JSON minus the
  *  signature envelope fields. */
 export function canonicalStreamsBulkManifestPayload(
 	manifest: Record<string, unknown> & SignatureEnvelope,
 ): string {
-	const { signature: _signature, key_id: _keyId, ...rest } = manifest;
+	const {
+		signature: _signature,
+		key_id: _keyId,
+		signature_algorithm: _algorithm,
+		...rest
+	} = manifest;
 	return JSON.stringify(rest);
 }
 
@@ -51,7 +60,12 @@ export function signStreamsBulkManifest<
 	const pem = normalizePem(privateKeyPem);
 	const privateKey = loadEd25519PrivateKey(pem);
 	const keyId = ed25519KeyId(publicKeyPemFromPrivate(pem));
-	const { signature: _signature, key_id: _keyId, ...base } = manifest;
+	const {
+		signature: _signature,
+		key_id: _keyId,
+		signature_algorithm: _algorithm,
+		...base
+	} = manifest;
 	const payload = JSON.stringify(base);
 	return {
 		...(base as T),
@@ -66,6 +80,12 @@ export function verifyStreamsBulkManifestSignature(
 	publicKeyPem: string,
 ): boolean {
 	if (!manifest.signature) return false;
+	if (
+		manifest.signature_algorithm !== undefined &&
+		manifest.signature_algorithm !== "ed25519"
+	) {
+		return false;
+	}
 	const payload = canonicalStreamsBulkManifestPayload(manifest);
 	return verifyEd25519(
 		payload,
