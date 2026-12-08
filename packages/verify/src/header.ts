@@ -26,6 +26,7 @@ export interface NakamotoHeader {
 
 /** First header version whose sighash commits to `problematic_txs` (epoch 4.0). */
 const NAKAMOTO_BLOCK_VERSION_EPOCH_4 = 1;
+const MAX_SUPPORTED_NAKAMOTO_HEADER_VERSION = NAKAMOTO_BLOCK_VERSION_EPOCH_4;
 const MAX_SIGNERS = 4000;
 const MAX_PROBLEMATIC_TXS = 1 << 16;
 
@@ -36,6 +37,10 @@ const MAX_PROBLEMATIC_TXS = 1 << 16;
 export function parseNakamotoHeader(raw: Bytes): NakamotoHeader {
 	const r = new Reader(raw);
 	const version = r.u8();
+	const headerVersion = version & 0x7f;
+	if (headerVersion > MAX_SUPPORTED_NAKAMOTO_HEADER_VERSION) {
+		throw new Error(`unsupported Nakamoto header version ${headerVersion}`);
+	}
 	const chainLength = r.u64();
 	const burnSpent = r.u64();
 	const consensusHash = r.bytes(20);
@@ -54,7 +59,7 @@ export function parseNakamotoHeader(raw: Bytes): NakamotoHeader {
 	const bitBytes = Math.ceil(bits / 8);
 	if (r.u32() !== bitBytes) throw new Error("bad pox_treatment data length");
 	r.bytes(bitBytes);
-	if ((version & 0x7f) >= NAKAMOTO_BLOCK_VERSION_EPOCH_4) {
+	if (headerVersion >= NAKAMOTO_BLOCK_VERSION_EPOCH_4) {
 		// problematic_txs: Vec<(u32 index, u8 marker)>
 		r.vec(() => r.bytes(5), MAX_PROBLEMATIC_TXS);
 	}

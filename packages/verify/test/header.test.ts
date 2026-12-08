@@ -55,6 +55,28 @@ describe("parseNakamotoHeader", () => {
 	test("truncated header bytes are rejected", () => {
 		expect(() => parseNakamotoHeader(headerFile(H).subarray(0, 200))).toThrow();
 	});
+
+	test("rejects header version 2", () => {
+		const raw = headerFile(H).slice();
+		raw[0] = 2;
+		expect(() => parseNakamotoHeader(raw)).toThrow(
+			/unsupported Nakamoto header version 2/,
+		);
+	});
+
+	test("rejects shadow header version 2", () => {
+		const raw = headerFile(H).slice();
+		raw[0] = 0x82;
+		expect(() => parseNakamotoHeader(raw)).toThrow(
+			/unsupported Nakamoto header version 2/,
+		);
+	});
+
+	test("accepts shadow header version 1", () => {
+		const raw = headerFile(H).slice();
+		raw[0] = 0x81;
+		expect(parseNakamotoHeader(raw).version).toBe(0x81);
+	});
 });
 
 // Mainnet 2.x headers from node `/v2/headers/3?tip=<150,000>`: 150,000 and its

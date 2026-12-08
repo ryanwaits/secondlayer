@@ -33,6 +33,8 @@ const PROBLEMATIC_TX_MARKER_LEN = 5; // u32 tx_index ‖ u8 category
 export const NAKAMOTO_BLOCK_VERSION = 0;
 /** Epoch 4.0+ header. Serializes and hashes `problematic_txs`. */
 export const NAKAMOTO_BLOCK_VERSION_EPOCH_4 = 1;
+export const MAX_SUPPORTED_NAKAMOTO_HEADER_VERSION: number =
+	NAKAMOTO_BLOCK_VERSION_EPOCH_4;
 
 export type ProblematicTxMarker = {
 	txIndex: number;
@@ -91,6 +93,10 @@ export function parseNakamotoBlockHeader(raw: Uint8Array): NakamotoBlockHeader {
 		throw new Error("raw block too short for a Nakamoto header");
 	}
 	const version = raw[0];
+	const headerVersion = version & 0x7f;
+	if (headerVersion > MAX_SUPPORTED_NAKAMOTO_HEADER_VERSION) {
+		throw new Error(`unsupported Nakamoto header version ${headerVersion}`);
+	}
 	const signerCount = u32(raw, SIGNER_VEC_OFF);
 	const sigsStart = SIGNER_VEC_OFF + 4;
 	if (sigsStart + signerCount * SIG_LEN > raw.length) {

@@ -67,7 +67,7 @@
 			"description": "Computes a header's block id, also called the index block hash.\n\nThe id is sha512/256(block_hash || consensus_hash). A Nakamoto block hash is\nits signer signature hash; a 2.x one hashes the whole header.",
 			"source": {
 				"file": "packages/verify/src/header.ts",
-				"line": 162
+				"line": 167
 			},
 			"overloads": [
 				{
@@ -96,7 +96,7 @@
 			"description": "Narrows a Stacks header to an epoch 2.x header.",
 			"source": {
 				"file": "packages/verify/src/header.ts",
-				"line": 153
+				"line": 158
 			},
 			"overloads": [
 				{
@@ -125,7 +125,7 @@
 			"description": "Parses the epoch 2.x block header at the start of `raw`.\n\n`raw` is a header from `/v2/headers`, or block bytes from `/v2/blocks/<id>`.\n`consensusHash` is the 20-byte hash of the sortition that elected the block.",
 			"source": {
 				"file": "packages/verify/src/header.ts",
-				"line": 126
+				"line": 131
 			},
 			"overloads": [
 				{
@@ -160,7 +160,7 @@
 			"description": "Parse the NakamotoBlockHeader at the start of raw block bytes\n(`/v3/blocks/<id>`). Handles v0 and v1 (v1 appends `problematic_txs`).",
 			"source": {
 				"file": "packages/verify/src/header.ts",
-				"line": 36
+				"line": 37
 			},
 			"overloads": [
 				{
@@ -189,7 +189,7 @@
 			"description": "Hashes a Nakamoto header the way its signers sign it.\n\nIt is sha512/256 over every header field except the signer signatures, which\nis also the header's `block_hash`.",
 			"source": {
 				"file": "packages/verify/src/header.ts",
-				"line": 87
+				"line": 92
 			},
 			"overloads": [
 				{

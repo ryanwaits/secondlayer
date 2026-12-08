@@ -134,3 +134,29 @@ describe("Epoch 4.0 Nakamoto header (problematic_txs)", () => {
 		expect(wrong).not.toBe(e4.blockHash);
 	});
 });
+
+describe("Nakamoto header version bounds", () => {
+	const raw = Uint8Array.from(Buffer.from(epoch4.rawBlockHex, "hex"));
+	const withVersion = (version: number) => {
+		const mutated = raw.slice();
+		mutated[0] = version;
+		return mutated;
+	};
+
+	test("rejects header version 2", () => {
+		expect(() => parseNakamotoBlockHeader(withVersion(2))).toThrow(
+			/unsupported Nakamoto header version 2/,
+		);
+	});
+
+	test("rejects shadow header version 2", () => {
+		expect(() => parseNakamotoBlockHeader(withVersion(0x82))).toThrow(
+			/unsupported Nakamoto header version 2/,
+		);
+	});
+
+	test("accepts shadow header version 1", () => {
+		const header = parseNakamotoBlockHeader(withVersion(0x81));
+		expect(header.version).toBe(0x81);
+	});
+});
