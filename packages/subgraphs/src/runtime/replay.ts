@@ -17,6 +17,7 @@ import {
 } from "./block-source.ts";
 import { chainDataReader } from "./chain-data-reader.ts";
 import {
+	WebhookOutboxCapError,
 	blockTimeOf,
 	buildSourcesMap,
 	buildTraitContracts,
@@ -24,8 +25,12 @@ import {
 	emitSbtcOutbox,
 	evaluateBlock,
 	loadSbtcEventsForRange,
+	pendingOutboxCountCapped,
 	referencedEventTypes,
+	webhookMaxPendingOutbox,
 } from "./trigger-evaluator.ts";
+
+export { WebhookOutboxCapError };
 
 /**
  * Replay a historical block range as new outbox entries for a single
@@ -104,6 +109,12 @@ export async function replayWebhook(
 	const sub = await getWebhook(db, input.accountId, input.webhookId);
 	if (!sub) throw new Error("Webhook not found");
 
+	const outboxCap = webhookMaxPendingOutbox();
+	const pending = await pendingOutboxCountCapped(db, sub.id, outboxCap);
+	if (pending >= outboxCap) {
+		throw new WebhookOutboxCapError(sub.id, pending, outboxCap);
+	}
+
 	const replayId = deterministicReplayId(
 		sub.id,
 		input.fromBlock,
@@ -174,6 +185,9 @@ export async function replayChainWebhook(
 		opts?.source ??
 		new PublicApiBlockSource(buildHttpClient(), referencedEventTypes([sub]));
 	const reader = chainDataReader();
+	const outboxCap = webhookMaxPendingOutbox();
+	const pending = await pendingOutboxCountCapped(db, sub.id, outboxCap);
+	const budget = new Map([[sub.id, outboxCap - pending]]);
 
 	let scanned = 0;
 	let enqueued = 0;
@@ -205,6 +219,7 @@ export async function replayChainWebhook(
 					blockTime,
 					{
 						replayId,
+						budget,
 					},
 				);
 			}
@@ -216,7 +231,11 @@ export async function replayChainWebhook(
 			enqueued += await emitSbtcOutbox(db, [sub], h, bd.block.hash, blockTime, {
 				replayId,
 				rows: sbtcByHeight.get(h) ?? [],
+				budget,
 			});
+			if ((budget.get(sub.id) ?? 0) <= 0) {
+				throw new WebhookOutboxCapError(sub.id, outboxCap, outboxCap);
+			}
 		}
 	}
 

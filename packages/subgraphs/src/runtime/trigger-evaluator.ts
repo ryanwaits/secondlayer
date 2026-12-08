@@ -12,7 +12,7 @@ import type {
 	Webhook,
 } from "@secondlayer/shared/db";
 import type { ChainTrigger } from "@secondlayer/shared/schemas/webhooks";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import type { SubgraphFilter } from "../types.ts";
 import type { BlockData } from "./batch-loader.ts";
 import { indexEventTypesForFilterTypes } from "./block-source.ts";
@@ -412,6 +412,84 @@ export function chainApplyRows(
 	return rows;
 }
 
+export const WEBHOOK_MAX_PENDING_OUTBOX_DEFAULT = 50_000;
+
+export function webhookMaxPendingOutbox(): number {
+	const raw = process.env.WEBHOOK_MAX_PENDING_OUTBOX;
+	if (raw === undefined) return WEBHOOK_MAX_PENDING_OUTBOX_DEFAULT;
+	const parsed = Number.parseInt(raw, 10);
+	return Number.isFinite(parsed) && parsed > 0
+		? parsed
+		: WEBHOOK_MAX_PENDING_OUTBOX_DEFAULT;
+}
+
+/** Thrown when a replay would push a webhook's pending outbox past its cap. */
+export class WebhookOutboxCapError extends Error {
+	constructor(
+		readonly webhookId: string,
+		readonly pending: number,
+		readonly cap: number,
+	) {
+		super(`webhook pending outbox reached cap (${cap})`);
+		this.name = "WebhookOutboxCapError";
+	}
+}
+
+/** Webhooks whose pending outbox rows are at or above `cap`. The count per
+ *  webhook stops at `cap` rows, so it stays cheap on a deep backlog. */
+export async function findCappedWebhookIds(
+	db: Kysely<Database>,
+	webhookIds: string[],
+	cap = webhookMaxPendingOutbox(),
+): Promise<Set<string>> {
+	if (webhookIds.length === 0) return new Set();
+	const idList = sql.join(webhookIds.map((id) => sql`${id}::uuid`));
+	const { rows } = await sql<{ webhook_id: string }>`
+		SELECT w.id AS webhook_id
+		FROM webhooks w
+		WHERE w.id IN (${idList})
+			AND (
+				SELECT count(*) FROM (
+					SELECT 1 FROM webhook_outbox o
+					WHERE o.webhook_id = w.id AND o.status = 'pending'
+					LIMIT ${sql.lit(cap)}
+				) capped
+			) >= ${sql.lit(cap)}
+	`.execute(db);
+	return new Set(rows.map((r) => r.webhook_id));
+}
+
+/** Pending outbox rows for one webhook, counted up to `cap`. */
+export async function pendingOutboxCountCapped(
+	db: Kysely<Database>,
+	webhookId: string,
+	cap = webhookMaxPendingOutbox(),
+): Promise<number> {
+	const { rows } = await sql<{ n: string }>`
+		SELECT count(*) AS n FROM (
+			SELECT 1 FROM webhook_outbox
+			WHERE webhook_id = ${webhookId}::uuid AND status = 'pending'
+			LIMIT ${sql.lit(cap)}
+		) capped
+	`.execute(db);
+	return Number(rows[0]?.n ?? 0);
+}
+
+/** Keeps each webhook's rows within its remaining budget, decrementing the
+ *  budget in place. Webhooks absent from the map are unbounded. */
+export function capRowsPerWebhook(
+	rows: InsertWebhookOutbox[],
+	remainingByWebhook: Map<string, number>,
+): InsertWebhookOutbox[] {
+	return rows.filter((row) => {
+		const remaining = remainingByWebhook.get(row.webhook_id);
+		if (remaining === undefined) return true;
+		if (remaining <= 0) return false;
+		remainingByWebhook.set(row.webhook_id, remaining - 1);
+		return true;
+	});
+}
+
 export async function emitChainOutbox(
 	db: Kysely<Database>,
 	matches: MatchedTx[],
@@ -419,9 +497,9 @@ export async function emitChainOutbox(
 	blockHeight: number,
 	blockHash: string,
 	blockTime?: Date,
-	opts?: { replayId?: string },
+	opts?: { replayId?: string; budget?: Map<string, number> },
 ): Promise<number> {
-	const rows = chainApplyRows(
+	const built = chainApplyRows(
 		matches,
 		keyMeta,
 		blockHeight,
@@ -429,6 +507,7 @@ export async function emitChainOutbox(
 		blockTime,
 		opts,
 	);
+	const rows = opts?.budget ? capRowsPerWebhook(built, opts.budget) : built;
 	if (rows.length === 0) return 0;
 	// Net-inserted (not built) so callers count genuinely new deliveries — a
 	// re-processed block or a re-run replay returns 0.
@@ -611,6 +690,7 @@ export async function emitSbtcOutbox(
 		sourceDb?: Kysely<Database>;
 		reader?: ChainDataReader;
 		rows?: SbtcEventRow[];
+		budget?: Map<string, number>;
 	},
 ): Promise<number> {
 	const sbtcSubs = sbtcSubsOf(chainSubs);
@@ -624,7 +704,7 @@ export async function emitSbtcOutbox(
 		[];
 	if (sbtcRows.length === 0) return 0;
 
-	const outboxRows = sbtcApplyRows(
+	const built = sbtcApplyRows(
 		sbtcSubs,
 		blockHeight,
 		blockHash,
@@ -632,6 +712,9 @@ export async function emitSbtcOutbox(
 		blockTime,
 		opts,
 	);
+	const outboxRows = opts?.budget
+		? capRowsPerWebhook(built, opts.budget)
+		: built;
 	if (outboxRows.length === 0) return 0;
 	const result = await db
 		.insertInto("webhook_outbox")

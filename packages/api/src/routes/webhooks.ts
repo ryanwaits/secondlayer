@@ -51,6 +51,7 @@ import { webhookHealth } from "@secondlayer/shared/webhooks/health";
 import { deliverTestEvent } from "@secondlayer/subgraphs/runtime/emitter";
 import {
 	ReplayInProgressError,
+	WebhookOutboxCapError,
 	replayWebhook,
 } from "@secondlayer/subgraphs/runtime/replay";
 import { Hono } from "hono";
@@ -1374,6 +1375,12 @@ app.post("/:id/replay", async (c) => {
 	} catch (err) {
 		if (err instanceof ReplayInProgressError) {
 			return c.json({ error: err.message }, 409);
+		}
+		if (err instanceof WebhookOutboxCapError) {
+			return c.json(
+				{ error: err.message, code: "WEBHOOK_OUTBOX_CAP", limit: err.cap },
+				429,
+			);
 		}
 		const msg = getErrorMessage(err);
 		if (msg === "Webhook not found") {

@@ -8,6 +8,7 @@ import type {
 	Webhook,
 } from "@secondlayer/shared/db";
 import { createWebhook } from "@secondlayer/shared/db/queries/webhooks";
+import type { IndexHttpClient } from "@secondlayer/shared/index-http";
 import type { ChainTrigger } from "@secondlayer/shared/schemas/webhooks";
 import {
 	Cl,
@@ -19,15 +20,20 @@ import type { TraitContracts } from "./source-matcher.ts";
 import {
 	advanceCursor,
 	readReorgGeneration,
+	runEvaluatorOnce,
 } from "./trigger-evaluator-loop.ts";
 import {
 	buildSourcesMap,
+	capRowsPerWebhook,
 	chainSubsNeedTransactions,
 	chainTriggerToFilter,
 	emitChainOutbox,
 	evaluateBlock,
+	findCappedWebhookIds,
 	matchSbtcTrigger,
+	pendingOutboxCountCapped,
 	referencedEventTypes,
+	webhookMaxPendingOutbox,
 } from "./trigger-evaluator.ts";
 
 // DB-backed tests use the same local Postgres convention as the queries tests.
@@ -816,5 +822,239 @@ describe("evaluator restart: durable cursor + idempotent outbox", () => {
 		const { advanced } = await advanceCursor(db, 103, generation);
 		expect(advanced).toBe(true);
 		expect(Number((await cursorRow())?.last_processed_block)).toBe(103);
+	});
+});
+
+describe("per-webhook pending outbox cap (DB)", () => {
+	const db = getDb();
+	const NAME_PREFIX = `outbox-cap-${randomUUID()}-`;
+	const FROM = 2000;
+	const TIP = FROM + 2;
+	const EVENT_HEIGHT = FROM + 1;
+	const saved = {
+		cap: process.env.WEBHOOK_MAX_PENDING_OUTBOX,
+		source: process.env.SUBGRAPH_SOURCE,
+		indexUrl: process.env.SUBGRAPH_INDEX_API_URL,
+	};
+
+	async function cleanup(): Promise<void> {
+		await db
+			.deleteFrom("webhooks")
+			.where("name", "like", `${NAME_PREFIX}%`)
+			.execute();
+	}
+
+	async function makeSub(): Promise<Webhook> {
+		const { webhook } = await createWebhook(db, {
+			accountId: randomUUID(),
+			name: `${NAME_PREFIX}${randomUUID()}`,
+			triggers: [{ type: "stx_transfer" }],
+			url: "https://webhook.site/outbox-cap",
+		});
+		return webhook;
+	}
+
+	async function seedOutbox(
+		webhookId: string,
+		status: "pending" | "delivered",
+		count: number,
+	): Promise<void> {
+		if (count === 0) return;
+		await db
+			.insertInto("webhook_outbox")
+			.values(
+				Array.from({ length: count }, (_, i) => ({
+					webhook_id: webhookId,
+					kind: "chain" as const,
+					block_height: 1,
+					tx_id: `0xseed-${status}-${i}`,
+					row_pk: { tx_id: `0xseed-${status}-${i}`, event_index: 0 },
+					event_type: "chain.stx_transfer.apply",
+					payload: {},
+					dedup_key: `seed:${webhookId}:${status}:${i}`,
+					status,
+					...(status === "delivered" ? { delivered_at: new Date() } : {}),
+				})),
+			)
+			.execute();
+	}
+
+	async function outboxCount(webhookId: string): Promise<number> {
+		const rows = await db
+			.selectFrom("webhook_outbox")
+			.select("id")
+			.where("webhook_id", "=", webhookId)
+			.where("dedup_key", "not like", "seed:%")
+			.execute();
+		return rows.length;
+	}
+
+	function fakeHttp(): IndexHttpClient {
+		return {
+			getIndexTip: async () => TIP,
+			getIndexSourceTip: async () => TIP,
+			getDecodedHeights: () => ({ stx_transfer: TIP }),
+			waitIsSupported: () => true,
+			walkBlocks: async (from: number, to: number) => {
+				const rows = [];
+				for (let h = from; h <= to; h++) {
+					rows.push({
+						block_height: h,
+						block_hash: `0xh${h}`,
+						parent_hash: `0xh${h - 1}`,
+						burn_block_height: h,
+						burn_block_hash: null,
+						block_time: "2026-01-01T00:00:00.000Z",
+					});
+				}
+				return rows;
+			},
+			walkTransactions: async () => [],
+			walkEvents: async (_type: string, from: number, to: number) =>
+				EVENT_HEIGHT >= from && EVENT_HEIGHT <= to
+					? [
+							{
+								event_type: "stx_transfer",
+								block_height: EVENT_HEIGHT,
+								tx_id: "0xtx-cap",
+								tx_index: 0,
+								event_index: 0,
+								contract_id: null,
+								tx_sender: "SP1",
+								tx_type: "token_transfer",
+								tx_status: "success",
+								sender: "SP1",
+								recipient: "SP2",
+								amount: "1000",
+								memo: null,
+							},
+						]
+					: [],
+		} as unknown as IndexHttpClient;
+	}
+
+	async function readCursor(): Promise<number> {
+		const row = await db
+			.selectFrom("trigger_evaluator_state")
+			.select("last_processed_block")
+			.where("id", "=", true)
+			.executeTakeFirstOrThrow();
+		return Number(row.last_processed_block);
+	}
+
+	async function writeCursor(height: number): Promise<void> {
+		await db
+			.updateTable("trigger_evaluator_state")
+			.set({ last_processed_block: height })
+			.where("id", "=", true)
+			.execute();
+	}
+
+	beforeEach(cleanup);
+
+	afterAll(async () => {
+		await cleanup();
+		await writeCursor(0);
+		for (const [key, value] of [
+			["WEBHOOK_MAX_PENDING_OUTBOX", saved.cap],
+			["SUBGRAPH_SOURCE", saved.source],
+			["SUBGRAPH_INDEX_API_URL", saved.indexUrl],
+		] as const) {
+			if (value === undefined) delete process.env[key];
+			else process.env[key] = value;
+		}
+	});
+
+	it("reads the cap from the environment and ignores non-positive values", () => {
+		try {
+			process.env.WEBHOOK_MAX_PENDING_OUTBOX = "7";
+			expect(webhookMaxPendingOutbox()).toBe(7);
+			process.env.WEBHOOK_MAX_PENDING_OUTBOX = "0";
+			expect(webhookMaxPendingOutbox()).toBe(50_000);
+			process.env.WEBHOOK_MAX_PENDING_OUTBOX = "nope";
+			expect(webhookMaxPendingOutbox()).toBe(50_000);
+			delete process.env.WEBHOOK_MAX_PENDING_OUTBOX;
+			expect(webhookMaxPendingOutbox()).toBe(50_000);
+		} finally {
+			if (saved.cap === undefined)
+				delete process.env.WEBHOOK_MAX_PENDING_OUTBOX;
+			else process.env.WEBHOOK_MAX_PENDING_OUTBOX = saved.cap;
+		}
+	});
+
+	it("capRowsPerWebhook keeps rows within each webhook's remaining budget", () => {
+		const row = (webhook_id: string, i: number) =>
+			({ webhook_id, dedup_key: `${webhook_id}:${i}` }) as never;
+		const budget = new Map([["a", 2]]);
+		const kept = capRowsPerWebhook(
+			[row("a", 0), row("a", 1), row("a", 2), row("b", 0), row("b", 1)],
+			budget,
+		);
+		expect(kept).toHaveLength(4);
+		expect(budget.get("a")).toBe(0);
+	});
+
+	it("findCappedWebhookIds counts only pending rows toward the cap", async () => {
+		const a = await makeSub();
+		const b = await makeSub();
+		await seedOutbox(a.id, "pending", 5);
+		await seedOutbox(b.id, "pending", 2);
+		await seedOutbox(b.id, "delivered", 10);
+
+		const capped = await findCappedWebhookIds(db, [a.id, b.id], 5);
+		expect(capped.has(a.id)).toBe(true);
+		expect(capped.has(b.id)).toBe(false);
+		expect(await pendingOutboxCountCapped(db, a.id, 3)).toBe(3);
+		expect(await pendingOutboxCountCapped(db, b.id, 5)).toBe(2);
+		expect((await findCappedWebhookIds(db, [], 5)).size).toBe(0);
+	});
+
+	it("emitChainOutbox stops inserting once a webhook's budget is spent", async () => {
+		const sub = await makeSub();
+		const { sources, keyMeta } = buildSourcesMap([sub]);
+		const events = [0, 1, 2, 3].map((i) =>
+			ev({
+				tx_id: "0xbudget",
+				event_index: i,
+				type: "stx_transfer_event",
+				data: { sender: "A", recipient: "B", amount: "5" },
+			}),
+		);
+		const matches = evaluateBlock(
+			block([tx({ tx_id: "0xbudget", type: "token_transfer" })], events),
+			sources,
+			new Map(),
+		);
+		const budget = new Map([[sub.id, 2]]);
+		const n = await emitChainOutbox(
+			db,
+			matches,
+			keyMeta,
+			100,
+			"0xblock",
+			undefined,
+			{
+				budget,
+			},
+		);
+		expect(n).toBe(2);
+		expect(await outboxCount(sub.id)).toBe(2);
+	});
+
+	it("a tick skips a webhook at its cap, still emits for others, and advances the cursor", async () => {
+		process.env.WEBHOOK_MAX_PENDING_OUTBOX = "3";
+		process.env.SUBGRAPH_SOURCE = "streams-index";
+		process.env.SUBGRAPH_INDEX_API_URL = "http://index.invalid";
+		const full = await makeSub();
+		const open = await makeSub();
+		await seedOutbox(full.id, "pending", 3);
+		await writeCursor(FROM);
+
+		const result = await runEvaluatorOnce(db, { httpClient: fakeHttp() });
+
+		expect(result.advanced).toBe(true);
+		expect(await readCursor()).toBe(TIP);
+		expect(await outboxCount(open.id)).toBe(1);
+		expect(await outboxCount(full.id)).toBe(0);
 	});
 });

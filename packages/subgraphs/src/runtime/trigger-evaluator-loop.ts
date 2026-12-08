@@ -22,9 +22,11 @@ import {
 	emitSbtcOutbox,
 	emitSbtcSettlementOutbox,
 	evaluateBlock,
+	findCappedWebhookIds,
 	loadSbtcEventsForRange,
 	referencedDecoderNames,
 	referencedEventTypes,
+	webhookMaxPendingOutbox,
 } from "./trigger-evaluator.ts";
 
 const CHAIN_SUB_WARN_THRESHOLD = 5000; // observability only — not a cap.
@@ -216,11 +218,29 @@ export async function runEvaluatorOnce(
 		// cursor read below still trips the guard when the batch commits
 		// (conservative — one wasted tick, never a clobber).
 		const generation = await readReorgGeneration(db);
-		const chainSubs = await listActiveChainWebhooks(db);
-		if (chainSubs.length >= CHAIN_SUB_WARN_THRESHOLD) {
+		const activeSubs = await listActiveChainWebhooks(db);
+		const outboxCap = webhookMaxPendingOutbox();
+		const cappedIds = await findCappedWebhookIds(
+			db,
+			activeSubs.map((sub) => sub.id),
+			outboxCap,
+		);
+		if (cappedIds.size > 0) {
+			logger.warn("Webhook pending outbox at cap, skipping enqueue", {
+				event: "webhook_outbox_cap_reached",
+				webhookIds: [...cappedIds],
+				cap: outboxCap,
+			});
+		}
+		const chainSubs =
+			cappedIds.size > 0
+				? activeSubs.filter((sub) => !cappedIds.has(sub.id))
+				: activeSubs;
+		const outboxBudget = new Map(chainSubs.map((sub) => [sub.id, outboxCap]));
+		if (activeSubs.length >= CHAIN_SUB_WARN_THRESHOLD) {
 			logger.warn("Active chain webhook count is high", {
 				event: "chain_sub_load_high",
-				count: chainSubs.length,
+				count: activeSubs.length,
 				threshold: CHAIN_SUB_WARN_THRESHOLD,
 			});
 		}
@@ -421,6 +441,7 @@ export async function runEvaluatorOnce(
 								height,
 								bd.block.hash,
 								blockTime,
+								{ budget: outboxBudget },
 							);
 						}
 						count += await emitSbtcOutbox(
@@ -429,7 +450,7 @@ export async function runEvaluatorOnce(
 							height,
 							bd.block.hash,
 							blockTime,
-							{ rows: sbtcByHeight.get(height) ?? [] },
+							{ rows: sbtcByHeight.get(height) ?? [], budget: outboxBudget },
 						);
 					}
 					return count;

@@ -388,6 +388,50 @@ describe.skipIf(SKIP)("Webhooks API validation", () => {
 		}
 	});
 
+	test("replay returns 429 when the webhook's pending outbox is at the cap", async () => {
+		const webhookId = await createTestWebhook("replay-outbox-cap");
+		const db = getDb();
+		const previousCap = process.env.WEBHOOK_MAX_PENDING_OUTBOX;
+		process.env.WEBHOOK_MAX_PENDING_OUTBOX = "2";
+		await db
+			.insertInto("webhook_outbox")
+			.values(
+				[0, 1].map((i) => ({
+					webhook_id: webhookId,
+					kind: "chain" as const,
+					block_height: 1,
+					tx_id: `0xcap-${i}`,
+					row_pk: { tx_id: `0xcap-${i}`, event_index: 0 },
+					event_type: "chain.stx_transfer.apply",
+					payload: {},
+					dedup_key: `cap:${webhookId}:${i}`,
+				})),
+			)
+			.execute();
+		try {
+			const res = await app.request(`/webhooks/${webhookId}/replay`, {
+				method: "POST",
+				body: JSON.stringify({ fromBlock: 0, toBlock: 10 }),
+			});
+			expect(res.status).toBe(429);
+			expect(await res.json()).toEqual({
+				error: "webhook pending outbox reached cap (2)",
+				code: "WEBHOOK_OUTBOX_CAP",
+				limit: 2,
+			});
+		} finally {
+			if (previousCap === undefined) {
+				delete process.env.WEBHOOK_MAX_PENDING_OUTBOX;
+			} else {
+				process.env.WEBHOOK_MAX_PENDING_OUTBOX = previousCap;
+			}
+			await db
+				.deleteFrom("webhook_outbox")
+				.where("webhook_id", "=", webhookId)
+				.execute();
+		}
+	});
+
 	// Replay loads canonical blocks over HTTP from the Index API. When that
 	// fetch fails the raw network error must not leak to the client — it
 	// collapses to the same generic 500 shape as the global handler.

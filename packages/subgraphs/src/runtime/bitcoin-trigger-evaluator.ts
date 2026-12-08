@@ -24,6 +24,11 @@ import type {
 } from "@secondlayer/shared/streams-rows";
 import type { Kysely } from "kysely";
 import { readReorgGeneration } from "./trigger-evaluator-loop.ts";
+import {
+	capRowsPerWebhook,
+	findCappedWebhookIds,
+	webhookMaxPendingOutbox,
+} from "./trigger-evaluator.ts";
 
 const BITCOIN_TRIGGER_POLL_MS = 15_000;
 
@@ -137,6 +142,7 @@ export async function emitRuneOutbox(
 	db: Kysely<Database>,
 	events: RuneStreamsEvent[],
 	runeSubs: Webhook[],
+	budget?: Map<string, number>,
 ): Promise<number> {
 	if (events.length === 0 || runeSubs.length === 0) return 0;
 	const rows: InsertWebhookOutbox[] = [];
@@ -152,10 +158,11 @@ export async function emitRuneOutbox(
 			}
 		}
 	}
-	if (rows.length === 0) return 0;
+	const capped = budget ? capRowsPerWebhook(rows, budget) : rows;
+	if (capped.length === 0) return 0;
 	const result = await db
 		.insertInto("webhook_outbox")
-		.values(rows)
+		.values(capped)
 		.onConflict((oc) => oc.columns(["webhook_id", "dedup_key"]).doNothing())
 		.executeTakeFirst();
 	return Number(result.numInsertedOrUpdatedRows ?? 0);
@@ -318,6 +325,25 @@ export async function runBitcoinEvaluatorOnce(
 		return { emitted: 0, advanced: res.advanced };
 	}
 
+	const outboxCap = webhookMaxPendingOutbox();
+	const cappedIds = await findCappedWebhookIds(
+		db,
+		runeSubs.map((sub) => sub.id),
+		outboxCap,
+	);
+	if (cappedIds.size > 0) {
+		logger.warn("Webhook pending outbox at cap, skipping enqueue", {
+			event: "webhook_outbox_cap_reached",
+			webhookIds: [...cappedIds],
+			cap: outboxCap,
+		});
+	}
+	const emitSubs =
+		cappedIds.size > 0
+			? runeSubs.filter((sub) => !cappedIds.has(sub.id))
+			: runeSubs;
+	const budget = new Map(emitSubs.map((sub) => [sub.id, outboxCap]));
+
 	const types = referencedRuneEventTypes(runeSubs);
 	const page = await source.loadEvents(cursor, tip, types);
 	const advanceTo =
@@ -326,7 +352,7 @@ export async function runBitcoinEvaluatorOnce(
 		return { emitted: 0, advanced: false };
 	}
 	const res = await commitRunePage(db, advanceTo, generation, (trx) =>
-		emitRuneOutbox(trx, page.events, runeSubs),
+		emitRuneOutbox(trx, page.events, emitSubs, budget),
 	);
 	return { emitted: res.emitted, advanced: res.advanced };
 }
