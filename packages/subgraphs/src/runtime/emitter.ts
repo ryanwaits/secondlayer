@@ -32,6 +32,8 @@ const LIVE_SHARE = 0.9;
 const BACKOFF_SECONDS = [30, 120, 600, 3600, 21600, 86400, 259200];
 const CIRCUIT_THRESHOLD = 20;
 const HELD_RETRY_MS = 60_000;
+const DEFAULT_MAX_SUB_QUEUE_DEPTH = 200;
+const DEFAULT_MAX_BUFFERED_ROWS = 1_000;
 /**
  * When a batch is claimed the outbox row's `next_attempt_at` is pushed
  * `LOCK_WINDOW_MS` into the future. Any crash between claim + settle
@@ -84,6 +86,50 @@ interface RunningState {
 	 *  start and removed on settle. `stopEmitter` awaits this set (bounded)
 	 *  so it never reports "stopped" while a delivery is still mid-flight. */
 	inFlightRuns: Set<Promise<void>>;
+	emitterId: string;
+	/** Global cap on rows buffered in memory across every sub's queue. */
+	maxBufferedRows: number;
+	/** Explicit per-sub queue cap; derived from the sub's concurrency when unset. */
+	maxSubQueueDepth: number | undefined;
+	/** True while a cap held back claims, so a draining queue wakes a refill claim. */
+	backpressureActive: boolean;
+}
+
+function subQueueCap(sub: Webhook, state: RunningState): number {
+	return (
+		state.maxSubQueueDepth ??
+		Math.max((sub.concurrency || 4) * 8, DEFAULT_MAX_SUB_QUEUE_DEPTH)
+	);
+}
+
+function totalBuffered(state: RunningState): number {
+	let total = 0;
+	for (const sq of state.subQueues.values()) total += sq.queue.length;
+	return total;
+}
+
+function saturatedSubIds(state: RunningState): string[] {
+	const ids: string[] = [];
+	for (const [id, sq] of state.subQueues) {
+		if (sq.queue.length >= subQueueCap(sq.sub, state)) ids.push(id);
+	}
+	return ids;
+}
+
+function shouldRefill(state: RunningState, sq: SubQueue): boolean {
+	if (!state.backpressureActive) return false;
+	return (
+		sq.queue.length <= Math.floor(subQueueCap(sq.sub, state) / 2) ||
+		totalBuffered(state) <= Math.floor(state.maxBufferedRows / 2)
+	);
+}
+
+function triggerRefill(db: Kysely<Database>, state: RunningState): void {
+	void claimAndDrain(db, state, state.emitterId, "refill").catch((err) =>
+		logger.error("[emitter] refill claim failed", {
+			error: err instanceof Error ? err.message : String(err),
+		}),
+	);
 }
 
 function nextDelaySeconds(attempt: number): number {
@@ -754,7 +800,13 @@ async function settleFailed(
 	});
 }
 
-type ClaimTrigger = "notify" | "poll" | "startup" | "changed" | "drain-loop";
+type ClaimTrigger =
+	| "notify"
+	| "poll"
+	| "startup"
+	| "changed"
+	| "drain-loop"
+	| "refill";
 
 /**
  * The regression this closes: a NOTIFY that arrives while a claim cycle is
@@ -826,7 +878,15 @@ async function runClaimLoop(
 			// size, matters: live traffic alone is capped at `liveLimit` (90%
 			// of BATCH_SIZE) and would never reach the full BATCH_SIZE on its
 			// own, so that comparison never re-looped on a live-only backlog.
-			if (!state.claimPending && !result.mayHaveMore) break;
+			if (!state.claimPending && !result.mayHaveMore) {
+				if (
+					totalBuffered(state) < state.maxBufferedRows &&
+					saturatedSubIds(state).length === 0
+				) {
+					state.backpressureActive = false;
+				}
+				break;
+			}
 			currentTrigger = "drain-loop";
 		}
 	} finally {
@@ -913,8 +973,22 @@ async function claimAndDispatchOnce(
 ): Promise<ClaimResult> {
 	// FOR UPDATE SKIP LOCKED — multiple emitters split the batch.
 	// 90/10 live vs replay so a big replay doesn't starve live emits.
-	const liveLimit = Math.max(1, Math.round(BATCH_SIZE * LIVE_SHARE));
-	const replayLimit = BATCH_SIZE - liveLimit;
+	const remainingGlobal = state.maxBufferedRows - totalBuffered(state);
+	if (remainingGlobal <= 0) {
+		state.backpressureActive = true;
+		return { claimed: 0, dispatched: 0, released: 0, mayHaveMore: false };
+	}
+	const effectiveBatch = Math.min(BATCH_SIZE, remainingGlobal);
+	const liveLimit = Math.min(
+		effectiveBatch,
+		Math.max(1, Math.round(effectiveBatch * LIVE_SHARE)),
+	);
+	const replayLimit = effectiveBatch - liveLimit;
+	const saturated = saturatedSubIds(state);
+	const excludeClause =
+		saturated.length > 0
+			? sql`AND o.webhook_id NOT IN (${sql.join(saturated.map((id) => sql`${id}::uuid`))})`
+			: sql``;
 	// One token per claim pass, not per emitter: a row re-claimed after its lock
 	// lapsed must not look like the same claim to the stale worker still holding it.
 	const claimToken = `${emitterId}:${randomUUID()}`;
@@ -922,23 +996,32 @@ async function claimAndDispatchOnce(
 		.transaction()
 		.execute(async (tx) => {
 			const live = await sql<WebhookOutbox>`
-					SELECT * FROM webhook_outbox
-					WHERE status = 'pending'
-						AND next_attempt_at <= NOW()
-						AND is_replay = FALSE
-					ORDER BY next_attempt_at ASC
-					FOR UPDATE SKIP LOCKED
+					SELECT o.* FROM webhook_outbox o
+					INNER JOIN webhooks w ON w.id = o.webhook_id
+					WHERE o.status = 'pending'
+						AND o.next_attempt_at <= NOW()
+						AND o.is_replay = FALSE
+						AND w.status = 'active'
+						${excludeClause}
+					ORDER BY o.next_attempt_at ASC
+					FOR UPDATE OF o SKIP LOCKED
 					LIMIT ${sql.lit(liveLimit)}
 				`.execute(tx);
-			const replay = await sql<WebhookOutbox>`
-					SELECT * FROM webhook_outbox
-					WHERE status = 'pending'
-						AND next_attempt_at <= NOW()
-						AND is_replay = TRUE
-					ORDER BY next_attempt_at ASC
-					FOR UPDATE SKIP LOCKED
+			const replay =
+				replayLimit > 0
+					? await sql<WebhookOutbox>`
+					SELECT o.* FROM webhook_outbox o
+					INNER JOIN webhooks w ON w.id = o.webhook_id
+					WHERE o.status = 'pending'
+						AND o.next_attempt_at <= NOW()
+						AND o.is_replay = TRUE
+						AND w.status = 'active'
+						${excludeClause}
+					ORDER BY o.next_attempt_at ASC
+					FOR UPDATE OF o SKIP LOCKED
 					LIMIT ${sql.lit(replayLimit)}
-				`.execute(tx);
+				`.execute(tx)
+					: { rows: [] as WebhookOutbox[] };
 
 			const rows = [...live.rows, ...replay.rows];
 			if (rows.length === 0) {
@@ -1048,11 +1131,23 @@ async function claimAndDispatchOnce(
 		concurrency,
 	});
 
+	const bufferedAfter = totalBuffered(state);
+	if (
+		bufferedAfter >= state.maxBufferedRows ||
+		saturatedSubIds(state).length > 0
+	) {
+		state.backpressureActive = true;
+	}
+	const madeForwardProgress = releasedIds.length < combined.length;
 	return {
 		claimed: combined.length,
 		dispatched,
 		released,
-		mayHaveMore: liveCount >= liveLimit || replayCount >= replayLimit,
+		mayHaveMore:
+			madeForwardProgress &&
+			bufferedAfter < state.maxBufferedRows &&
+			(liveCount >= liveLimit ||
+				(replayLimit > 0 && replayCount >= replayLimit)),
 	};
 }
 
@@ -1109,7 +1204,7 @@ function pumpSub(
 		if (gate) {
 			const admission = gate.admit(sq.sub.account_id);
 			if (admission.kind === "held") {
-				releaseHeldQueue(db, sq);
+				releaseHeldQueue(db, state, sq);
 				break;
 			}
 			if (admission.kind === "full") break;
@@ -1142,7 +1237,11 @@ function heldRetryAt(): Date {
 
 /** Hands a held account's queued rows back to the outbox, due again after
  *  `HELD_RETRY_MS`, so they wait in Postgres rather than in memory. */
-function releaseHeldQueue(db: Kysely<Database>, sq: SubQueue): void {
+function releaseHeldQueue(
+	db: Kysely<Database>,
+	state: RunningState,
+	sq: SubQueue,
+): void {
 	const rows = sq.queue.splice(0);
 	const byClaim = new Map<string, string[]>();
 	for (const row of rows) {
@@ -1150,6 +1249,13 @@ function releaseHeldQueue(db: Kysely<Database>, sq: SubQueue): void {
 		byClaim.set(token, [...(byClaim.get(token) ?? []), row.id]);
 	}
 	const retryAt = heldRetryAt();
+	if (
+		state.backpressureActive &&
+		state.running &&
+		totalBuffered(state) <= Math.floor(state.maxBufferedRows / 2)
+	) {
+		triggerRefill(db, state);
+	}
 	for (const [token, ids] of byClaim) {
 		void releaseClaimedRows(db, ids, token, retryAt).catch((err) =>
 			logger.error("[emitter] held release failed", {
@@ -1228,6 +1334,13 @@ async function runOne(
 		} else {
 			pumpSub(db, state, sq.sub.id);
 		}
+		const needsRefill = shouldRefill(state, sq);
+		if (sq.queue.length === 0 && sq.inFlight === 0 && sq.repumpAt === null) {
+			if (state.subQueues.get(sq.sub.id) === sq) {
+				state.subQueues.delete(sq.sub.id);
+			}
+		}
+		if (needsRefill && state.running) triggerRefill(db, state);
 	}
 }
 
@@ -1244,6 +1357,12 @@ export interface StartEmitterOptions {
 	 *  fixed at module load from `WEBHOOK_TIMEOUT_MS_CEILING`, so this exists
 	 *  mainly for tests that need a short bound without a 5-minute wait. */
 	stopDrainDeadlineMs?: number;
+	/** Cap on rows buffered in memory across all webhooks. Defaults to
+	 *  `EMITTER_MAX_BUFFERED_ROWS`, then 1,000. */
+	maxBufferedRows?: number;
+	/** Cap on rows buffered in memory per webhook. Defaults to the larger of
+	 *  200 and eight times the webhook's concurrency. */
+	maxSubQueueDepth?: number;
 }
 
 async function runRetention(db: Kysely<Database>): Promise<void> {
@@ -1287,6 +1406,13 @@ export async function startEmitter(
 		claimPending: false,
 		currentClaim: null,
 		inFlightRuns: new Set(),
+		emitterId,
+		maxBufferedRows:
+			opts?.maxBufferedRows ??
+			(Number(process.env.EMITTER_MAX_BUFFERED_ROWS) ||
+				DEFAULT_MAX_BUFFERED_ROWS),
+		maxSubQueueDepth: opts?.maxSubQueueDepth,
+		backpressureActive: false,
 	};
 	const pollIntervalMs = opts?.pollIntervalMs ?? 120_000;
 	const retentionIntervalMs = opts?.retentionIntervalMs ?? 60 * 60_000;
