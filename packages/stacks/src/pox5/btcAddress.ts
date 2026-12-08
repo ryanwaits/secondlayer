@@ -48,10 +48,11 @@ export function canonicalizeBtcAddress(repr: BtcAddressRepr): BtcAddressRepr {
  * Supports P2PKH, P2SH, P2WPKH, P2WSH, P2TR (mainnet, testnet, regtest).
  */
 export function parseBtcAddress(address: string): BtcAddressRepr {
+	const lower = address.toLowerCase();
 	if (
-		address.startsWith("bc1") ||
-		address.startsWith("tb1") ||
-		address.startsWith("bcrt1")
+		lower.startsWith("bc1") ||
+		lower.startsWith("tb1") ||
+		lower.startsWith("bcrt1")
 	) {
 		return parseSegwitAddress(address);
 	}
@@ -60,10 +61,13 @@ export function parseBtcAddress(address: string): BtcAddressRepr {
 
 function parseSegwitAddress(address: string): BtcAddressRepr {
 	let decoded: { prefix: string; words: number[] };
+	let encoding: "bech32" | "bech32m";
 	try {
 		decoded = bech32.decode(address as `${string}1${string}`);
+		encoding = "bech32";
 	} catch {
 		decoded = bech32m.decode(address as `${string}1${string}`);
+		encoding = "bech32m";
 	}
 
 	const witnessVersion = decoded.words[0];
@@ -75,6 +79,9 @@ function parseSegwitAddress(address: string): BtcAddressRepr {
 
 	let version: number;
 	if (witnessVersion === 0) {
+		if (encoding !== "bech32") {
+			throw new Error("Invalid witness v0 address: must use bech32 encoding");
+		}
 		if (hashbytes.length === 20) {
 			version = POX_ADDRESS_VERSION.p2wpkh;
 		} else if (hashbytes.length === 32) {
@@ -83,6 +90,9 @@ function parseSegwitAddress(address: string): BtcAddressRepr {
 			throw new Error(`Invalid witness v0 program length: ${hashbytes.length}`);
 		}
 	} else if (witnessVersion === 1) {
+		if (encoding !== "bech32m") {
+			throw new Error("Invalid witness v1 address: must use bech32m encoding");
+		}
 		if (hashbytes.length !== 32) {
 			throw new Error(`Invalid witness v1 program length: ${hashbytes.length}`);
 		}

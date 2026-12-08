@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { base58 } from "@scure/base";
+import { base58, bech32, bech32m } from "@scure/base";
 import { serializeCVBytes } from "../../clarity/serialize.ts";
 import { Cl } from "../../clarity/values.ts";
 import { POX_ADDRESS_VERSION } from "../../pox/constants.ts";
@@ -203,6 +203,50 @@ describe("buildSignerCalldata / parseSignerCalldata", () => {
 		);
 		expect(() => parseSignerCalldata(bad)).toThrow(
 			/Unknown PoX address version/,
+		);
+	});
+});
+
+describe("parseBtcAddress BIP-350 strictness", () => {
+	test("parses uppercase P2WPKH to the same representation as lowercase", () => {
+		expect(parseBtcAddress(P2WPKH_MAINNET.toUpperCase())).toEqual(
+			parseBtcAddress(P2WPKH_MAINNET),
+		);
+	});
+
+	test("parses uppercase P2TR to the same representation as lowercase", () => {
+		expect(parseBtcAddress(P2TR_MAINNET.toUpperCase())).toEqual(
+			parseBtcAddress(P2TR_MAINNET),
+		);
+	});
+
+	test("rejects a mixed-case segwit address", () => {
+		expect(() => parseBtcAddress(`Bc1${P2WPKH_MAINNET.slice(3)}`)).toThrow();
+	});
+
+	test("rejects witness v0 encoded with bech32m", () => {
+		const address = bech32m.encode("bc", [
+			0,
+			...bech32.toWords(new Uint8Array(20).fill(1)),
+		]);
+		expect(() => parseBtcAddress(address)).toThrow(/must use bech32 encoding/);
+	});
+
+	test("rejects witness v1 encoded with bech32", () => {
+		const address = bech32.encode("bc", [
+			1,
+			...bech32.toWords(new Uint8Array(32).fill(1)),
+		]);
+		expect(() => parseBtcAddress(address)).toThrow(/must use bech32m encoding/);
+	});
+
+	test("rejects witness v2 program as unsupported", () => {
+		const address = bech32m.encode("bc", [
+			2,
+			...bech32m.toWords(new Uint8Array(32).fill(1)),
+		]);
+		expect(() => parseBtcAddress(address)).toThrow(
+			/Unsupported witness version: 2/,
 		);
 	});
 });
