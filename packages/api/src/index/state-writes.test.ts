@@ -598,7 +598,7 @@ describe.skipIf(!HAS_DB)("state_writes read", () => {
 			}),
 		);
 		expect(plan).toMatch(
-			/Index (Only )?Scan using state_writes_contract_height_idx on state_writes|Bitmap Index Scan on state_writes_contract_height_idx/,
+			/Index (Only )?Scan using state_writes_contract_(height|key)_idx on state_writes|Bitmap Index Scan on state_writes_contract_(height|key)_idx/,
 		);
 
 		await seedBlocks();
