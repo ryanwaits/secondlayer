@@ -37,7 +37,7 @@ export default defineSubgraph({
   // !ref(1:5) handlers
   handlers: {
     reserves: (event, ctx) => {
-      ctx.upsert("reserves", { token: event.key as string }, { balance: event.value as bigint });
+      ctx.upsert("reserves", { token: event.key }, { balance: event.value });
     },
   },
 });
@@ -69,8 +69,8 @@ export default defineSubgraph({
 
 | Typed from | When |
 | --- | --- |
-| The contract's ABI | A `contract_call` source with a function name types `event.input`; deploy fetches the ABI. Pass `abi` for wildcard, multi-contract and trait sources, and local deploys |
-| Your `abi` | Map and variable write sources type decoded keys and values once you name the map or variable; without one they stay unknown |
+| The contract's ABI | A source on one contract that names a function, map or variable types `event.input`, `event.key` and `event.value`. `test` and `dev` write the ABIs to `secondlayer-abis.d.ts` beside your file; commit it. A file you wrote yourself is typed after its first `test` |
+| Your `abi` | Pass one for wildcard, multi-contract and trait sources; it wins over the generated file |
 | `defineSchema()` | Hoists the schema so helpers stay typed (`TypedSubgraphContext`, `InferContext`) |
 
 ### Indexing a contract set
@@ -328,6 +328,7 @@ $ secondlayer verify subgraph pool-reserves --replay --from 1230000 --to 1231000
 
 export const agent = `
 - 'secondlayer subgraphs create|test|deploy'. Import '@secondlayer/subgraphs'; tests '/testing', replay '/verify'.
+- Single-contract sources need no abi and no casts: run 'secondlayer subgraphs test' once and it writes secondlayer-abis.d.ts beside the file. Commit it.
 - Hosted: set a startBlock (rows read bill); non-hostable sources fail SOURCE_NOT_HOSTABLE.
 - Self-host row reactions: AFTER INSERT OR UPDATE trigger calling pg_notify(channel, NEW._id::text), then LISTEN; recreate after a reindex.
 `;

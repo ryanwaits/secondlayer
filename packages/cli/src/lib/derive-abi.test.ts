@@ -53,6 +53,22 @@ describe("withDerivedAbis state sources", () => {
 		).rejects.toThrow("does not define");
 	});
 
+	test("two sources on one contract record that contract's abi once", async () => {
+		const source = `import { defineSubgraph } from "@secondlayer/subgraphs";
+export default defineSubgraph({
+	name: "state",
+	sources: {
+		balances: { type: "map_set", contractId: "${CONTRACT}", map: "balances" },
+		counter: { type: "var_set", contractId: "${CONTRACT}", varName: "counter" },
+	},
+	schema: { rows: { columns: { n: { type: "uint" } } } },
+	handlers: { balances: () => {}, counter: () => {} },
+});`;
+		const derived = await withDerivedAbis(source, client);
+		expect(Object.keys(derived.byContract)).toEqual([CONTRACT]);
+		expect(derived.byContract[CONTRACT]?.variables?.[0]?.name).toBe("counter");
+	});
+
 	test("an abi the author wrote is left alone", async () => {
 		const source = sourceFor("map_set", "map", "balances").replace(
 			'map: "balances"',

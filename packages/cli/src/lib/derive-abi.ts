@@ -93,21 +93,26 @@ export function sourcesNamingState(sources: unknown): StateSource[] {
 export async function withDerivedAbis(
 	source: string,
 	client: Pick<StacksApiClient, "getContractInfo"> = new StacksApiClient(),
-): Promise<{ source: string; abis: Record<string, AbiContract> }> {
+): Promise<{
+	source: string;
+	abis: Record<string, AbiContract>;
+	byContract: Record<string, AbiContract>;
+}> {
 	let sources: unknown;
 	try {
 		sources = extractSubgraphDefinition(source).sources;
 	} catch {
-		return { source, abis: {} };
+		return { source, abis: {}, byContract: {} };
 	}
 	const needed = sourcesNeedingAbi(sources);
 	const stateSources = sourcesNamingState(sources);
 	if (needed.length === 0 && stateSources.length === 0) {
-		return { source, abis: {} };
+		return { source, abis: {}, byContract: {} };
 	}
 
 	const byContract = new Map<string, Promise<AbiContract>>();
 	const abis: Record<string, AbiContract> = {};
+	const fetched: Record<string, AbiContract> = {};
 	const hasAbi = new Set(
 		Object.entries((sources ?? {}) as Record<string, { abi?: unknown }>)
 			.filter(([, src]) => src?.abi !== undefined)
@@ -116,7 +121,13 @@ export async function withDerivedAbis(
 	const interfaceOf = (contractId: string) => {
 		let pending = byContract.get(contractId);
 		if (!pending) {
-			pending = client.getContractInfo(contractId).then(normalizeAbi);
+			pending = client
+				.getContractInfo(contractId)
+				.then(normalizeAbi)
+				.then((abi) => {
+					fetched[contractId] = abi;
+					return abi;
+				});
 			byContract.set(contractId, pending);
 		}
 		return pending;
@@ -150,5 +161,9 @@ export async function withDerivedAbis(
 		}
 		if (!hasAbi.has(name)) abis[name] = contract;
 	}
-	return { source: injectSourceAbis(source, abis), abis };
+	return {
+		source: injectSourceAbis(source, abis),
+		abis,
+		byContract: fetched,
+	};
 }

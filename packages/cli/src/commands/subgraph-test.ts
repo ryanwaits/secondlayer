@@ -229,11 +229,13 @@ export async function runSubgraphTest(
 	const { readFile } = await import("node:fs/promises");
 	const { loadSubgraphDefinition } = await import("./subgraphs.ts");
 	const { withDerivedAbis } = await import("../lib/derive-abi.ts");
+	const { syncAbiTypes } = await import("../lib/abi-types.ts");
 
 	const raw = await readFile(absPath, "utf8");
-	const { source } = options.offline
-		? { source: raw }
+	const { source, byContract } = options.offline
+		? { source: raw, byContract: {} }
 		: await withDerivedAbis(raw);
+	await syncAbiTypes(absPath, byContract);
 	const { mod, bundled } = await loadSubgraphDefinition(
 		source,
 		relative(process.cwd(), absPath),

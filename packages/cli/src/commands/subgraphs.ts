@@ -310,6 +310,21 @@ export function ormFlagsConflictingWithPayloads(
 		.map(([, flag]) => flag);
 }
 
+async function syncDevAbiTypes(absPath: string): Promise<void> {
+	const { readFile } = await import("node:fs/promises");
+	const { syncAbiTypes } = await import("../lib/abi-types.ts");
+	try {
+		const { byContract } = await withDerivedAbis(
+			await readFile(absPath, "utf8"),
+		);
+		await syncAbiTypes(absPath, byContract);
+	} catch (err) {
+		warn(
+			`Contract types not updated: ${err instanceof Error ? err.message : String(err)}`,
+		);
+	}
+}
+
 /** `codegen --payloads`: bundle the def, fetch each pinned contract's print
  *  schema, and emit per-source payload .d.ts types. */
 export async function runPayloadsCodegen(
@@ -1154,6 +1169,7 @@ Examples:
 					const { getDb } = await import("@secondlayer/shared/db");
 
 					validateSubgraphDefinition(def);
+					await syncDevAbiTypes(absPath);
 					const db = getDb();
 					const result = await deploySchema(db, def, absPath, {
 						forceReindex: false,
