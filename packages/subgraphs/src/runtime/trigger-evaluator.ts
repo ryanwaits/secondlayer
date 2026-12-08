@@ -440,7 +440,7 @@ export class WebhookOutboxCapError extends Error {
 export async function findCappedWebhookIds(
 	db: Kysely<Database>,
 	webhookIds: string[],
-	cap = webhookMaxPendingOutbox(),
+	cap: number = webhookMaxPendingOutbox(),
 ): Promise<Set<string>> {
 	if (webhookIds.length === 0) return new Set();
 	const idList = sql.join(webhookIds.map((id) => sql`${id}::uuid`));
@@ -463,7 +463,7 @@ export async function findCappedWebhookIds(
 export async function pendingOutboxCountCapped(
 	db: Kysely<Database>,
 	webhookId: string,
-	cap = webhookMaxPendingOutbox(),
+	cap: number = webhookMaxPendingOutbox(),
 ): Promise<number> {
 	const { rows } = await sql<{ n: string }>`
 		SELECT count(*) AS n FROM (
