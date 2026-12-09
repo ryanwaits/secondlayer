@@ -14,7 +14,12 @@ import {
 import { creditCredits } from "@secondlayer/platform/db/queries/account-credits";
 import { upsertStackStates } from "@secondlayer/platform/db/queries/hosted-stack-state";
 import { getDb } from "@secondlayer/shared/db";
-import { checkAllBalances, checkOneBalance } from "./balance-alert.ts";
+import {
+	checkAllBalances,
+	checkOneBalance,
+	checkSpendSpike,
+	isSpendSpike,
+} from "./balance-alert.ts";
 
 const db = getDb();
 const ids: string[] = [];
@@ -279,5 +284,124 @@ describe("checkAllBalances", () => {
 		await expect(checkAllBalances(NOW)).resolves.toBeUndefined();
 		const after = await getBalanceAlerts(db, id);
 		expect(after?.sent_7d_at).not.toBeNull();
+	});
+});
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+async function seedEvents(
+	accountId: string,
+	quantity: number,
+	occurredAt: Date,
+): Promise<void> {
+	await meter(db, {
+		accountId,
+		unit: "webhook.event",
+		quantity,
+		source: "test",
+		idempotencyKey: `spike-${accountId}-${occurredAt.getTime()}-${quantity}`,
+		occurredAt,
+	});
+}
+
+async function seedBaseline(
+	accountId: string,
+	eventsPerRow: number,
+): Promise<void> {
+	for (const offset of [2 * HOUR, 3 * DAY, 6 * DAY]) {
+		await seedEvents(accountId, eventsPerRow, new Date(NOW.getTime() - offset));
+	}
+}
+
+function captureSends() {
+	const sent: { subject: string }[] = [];
+	return {
+		sent,
+		deps: {
+			sendEmail: async (m: { subject: string }) => {
+				sent.push(m);
+				return { id: "x" } as never;
+			},
+		},
+	};
+}
+
+describe("isSpendSpike", () => {
+	test("needs at least $1 and exactly 10x the usual hour", () => {
+		expect(isSpendSpike(999_999n, 0n)).toBe(false);
+		expect(isSpendSpike(1_000_000n, 0n)).toBe(true);
+		expect(isSpendSpike(1_000_000n, 100_000n)).toBe(true);
+		expect(isSpendSpike(1_000_000n, 100_001n)).toBe(false);
+		expect(isSpendSpike(5_000_000n, 500_001n)).toBe(false);
+	});
+});
+
+describe("checkSpendSpike", () => {
+	async function spikeAccount(label: string) {
+		const id = await makeAccount(
+			`spike-${label}-${crypto.randomUUID().slice(0, 8)}@test.invalid`,
+		);
+		return { id, email: `${label}-${id}@test.invalid` };
+	}
+
+	test("an hour at 10x the usual hour and over $1 sends one spike email", async () => {
+		const row = await spikeAccount("send");
+		await seedBaseline(row.id, 23_333);
+		await seedEvents(row.id, 200_000, new Date(NOW.getTime() - 10 * 60_000));
+		const { sent, deps } = captureSends();
+
+		await checkSpendSpike(row, NOW, deps);
+		expect(sent.map((m) => m.subject)).toEqual([
+			"Spending jumped in the last hour",
+		]);
+
+		await checkSpendSpike(row, NOW, deps);
+		expect(sent).toHaveLength(1);
+	});
+
+	test("a busy hour under $1 sends nothing", async () => {
+		const row = await spikeAccount("floor");
+		await seedEvents(row.id, 50_000, new Date(NOW.getTime() - 10 * 60_000));
+		const { sent, deps } = captureSends();
+
+		await checkSpendSpike(row, NOW, deps);
+		expect(sent).toHaveLength(0);
+	});
+
+	test("a steady account at its usual rate sends nothing", async () => {
+		const row = await spikeAccount("steady");
+		await seedBaseline(row.id, 8_400_000);
+		await seedEvents(row.id, 150_000, new Date(NOW.getTime() - 10 * 60_000));
+		const { sent, deps } = captureSends();
+
+		await checkSpendSpike(row, NOW, deps);
+		expect(sent).toHaveLength(0);
+	});
+
+	test("the alert re-arms 24 hours after it was sent once spend is normal", async () => {
+		const row = await spikeAccount("rearm");
+		await seedEvents(row.id, 200_000, new Date(NOW.getTime() - 10 * 60_000));
+		const { sent, deps } = captureSends();
+
+		await checkSpendSpike(row, NOW, deps);
+		expect(sent).toHaveLength(1);
+		expect((await getBalanceAlerts(db, row.id))?.sent_spike_at).not.toBeNull();
+
+		const later = new Date(NOW.getTime() + 25 * HOUR);
+		await checkSpendSpike(row, later, deps);
+		expect((await getBalanceAlerts(db, row.id))?.sent_spike_at).toBeNull();
+	});
+
+	test("two runners at the same tick send the spike email once", async () => {
+		const row = await spikeAccount("race");
+		await seedEvents(row.id, 200_000, new Date(NOW.getTime() - 10 * 60_000));
+		const { sent, deps } = captureSends();
+
+		await Promise.all([
+			checkSpendSpike(row, NOW, deps),
+			checkSpendSpike(row, NOW, deps),
+		]);
+		expect(sent).toHaveLength(1);
 	});
 });

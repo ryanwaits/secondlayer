@@ -1242,6 +1242,7 @@ export interface AccountBalanceAlertsTable {
 	sent_7d_at: Date | null;
 	sent_2d_at: Date | null;
 	sent_stopped_at: Date | null;
+	sent_spike_at: Date | null;
 }
 
 /** The workload host's report of one account's hosted stack. Written only by

@@ -30,6 +30,7 @@ export async function upsertBalanceAlerts(
 		sent_7d_at: patch.sent_7d_at ?? null,
 		sent_2d_at: patch.sent_2d_at ?? null,
 		sent_stopped_at: patch.sent_stopped_at ?? null,
+		sent_spike_at: patch.sent_spike_at ?? null,
 	};
 	return db
 		.insertInto("account_balance_alerts")
@@ -50,7 +51,11 @@ export async function clearSentBalanceAlerts(
 	});
 }
 
-export type BalanceAlertMark = "sent_7d_at" | "sent_2d_at" | "sent_stopped_at";
+export type BalanceAlertMark =
+	| "sent_7d_at"
+	| "sent_2d_at"
+	| "sent_stopped_at"
+	| "sent_spike_at";
 
 /**
  * Claim a balance alert before sending it: stamp `mark` only if it is unset

@@ -11,12 +11,14 @@ import {
 	clearSentBalanceAlerts,
 	getBalanceAlerts,
 	releaseBalanceAlert,
+	upsertBalanceAlerts,
 } from "@secondlayer/platform/db/queries/account-balance-alerts";
 import { getCredits } from "@secondlayer/platform/db/queries/account-credits";
 import {
 	accountsToCheckForBalanceAlerts,
 	burnRateUsdMicros,
 	hostedStackSnapshot,
+	spendByUnit,
 } from "@secondlayer/platform/db/queries/usage-ledger";
 import { getErrorMessage, logger } from "@secondlayer/shared";
 import { getDb } from "@secondlayer/shared/db";
@@ -32,6 +34,13 @@ import { scheduleCron } from "./cron-schedule.ts";
 const INTERVAL_MS = 60 * 60 * 1000;
 
 const DASHBOARD_LINK = "https://secondlayer.tools/account/credits";
+const SPIKE_CAP_LINK = `${DASHBOARD_LINK}#cap`;
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+const BASELINE_HOURS = 168n;
+const SPIKE_FLOOR_USD_MICROS = 1_000_000n;
+const SPIKE_MULTIPLE = 10n;
 
 export function startBalanceAlertCron(): () => void {
 	if (getInstanceMode() !== "platform") {
@@ -80,6 +89,14 @@ export async function checkAllBalances(
 			await checkOneBalance(row, now, deps);
 		} catch (err) {
 			logger.warn("Failed to check balance alert for account", {
+				accountId: row.id,
+				error: getErrorMessage(err),
+			});
+		}
+		try {
+			await checkSpendSpike(row, now, deps);
+		} catch (err) {
+			logger.warn("Failed to check spend spike for account", {
 				accountId: row.id,
 				error: getErrorMessage(err),
 			});
@@ -141,6 +158,134 @@ export async function checkOneBalance(
 	if (level === "low" && notify7d && !alerts?.sent_7d_at) {
 		await alert("sent_7d_at", "low");
 	}
+}
+
+export function isSpendSpike(
+	lastHourUsdMicros: bigint,
+	baselineHourlyUsdMicros: bigint,
+): boolean {
+	return (
+		lastHourUsdMicros >= SPIKE_FLOOR_USD_MICROS &&
+		lastHourUsdMicros >= SPIKE_MULTIPLE * baselineHourlyUsdMicros
+	);
+}
+
+function sumValues(map: Map<string, bigint>): bigint {
+	let total = 0n;
+	for (const value of map.values()) total += value;
+	return total;
+}
+
+export async function checkSpendSpike(
+	row: AccountRow,
+	now: Date = new Date(),
+	deps: BalanceAlertDeps = {},
+): Promise<void> {
+	const db = getDb();
+	const hourAgo = new Date(now.getTime() - HOUR_MS);
+	const baselineFrom = new Date(now.getTime() - 7 * DAY_MS - HOUR_MS);
+	const [lastHour, baseline, alerts] = await Promise.all([
+		spendByUnit(db, row.id, hourAgo, now),
+		spendByUnit(db, row.id, baselineFrom, hourAgo),
+		getBalanceAlerts(db, row.id),
+	]);
+	const lastHourUsdMicros = sumValues(lastHour);
+	const baselineHourlyUsdMicros = sumValues(baseline) / BASELINE_HOURS;
+
+	if (!isSpendSpike(lastHourUsdMicros, baselineHourlyUsdMicros)) {
+		const sentAt = alerts?.sent_spike_at;
+		if (sentAt && now.getTime() - sentAt.getTime() > DAY_MS) {
+			await upsertBalanceAlerts(db, row.id, { sent_spike_at: null });
+		}
+		return;
+	}
+
+	let topUnit = "";
+	let topUsdMicros = 0n;
+	for (const [unit, total] of lastHour) {
+		if (total > topUsdMicros) {
+			topUnit = unit;
+			topUsdMicros = total;
+		}
+	}
+
+	logger.warn("Account spend spiked", {
+		event: "usage_spike",
+		accountId: row.id,
+		lastHourUsdMicros: lastHourUsdMicros.toString(),
+		baselineHourlyUsdMicros: baselineHourlyUsdMicros.toString(),
+		topUnit,
+	});
+
+	if (alerts?.sent_spike_at) return;
+
+	await claimThenSend({
+		claim: () => claimBalanceAlert(db, row.id, "sent_spike_at", now),
+		send: () =>
+			sendSpikeAlert(
+				row,
+				{ lastHourUsdMicros, baselineHourlyUsdMicros, topUnit, topUsdMicros },
+				deps.sendEmail ?? sendEmail,
+			),
+		release: () => releaseBalanceAlert(db, row.id, "sent_spike_at", now),
+	});
+}
+
+const UNIT_LABELS: Record<string, string> = {
+	"webhook.event": "webhook events",
+	"rows.delivered": "rows read",
+	"subgraph.read": "subgraph reads",
+	"memory.gb_hour": "stack memory",
+	"storage.gb_day": "stack storage",
+};
+
+function unitLabel(unit: string): string {
+	return UNIT_LABELS[unit] ?? unit;
+}
+
+async function sendSpikeAlert(
+	account: AccountRow,
+	ctx: {
+		lastHourUsdMicros: bigint;
+		baselineHourlyUsdMicros: bigint;
+		topUnit: string;
+		topUsdMicros: bigint;
+	},
+	send: typeof sendEmail,
+): Promise<void> {
+	if (!account.email) return;
+
+	const subject = "Spending jumped in the last hour";
+	const last = formatUsd(ctx.lastHourUsdMicros);
+	const preheader =
+		ctx.baselineHourlyUsdMicros > 0n
+			? `${last} in the last hour, about ${Math.round(
+					Number(ctx.lastHourUsdMicros) / Number(ctx.baselineHourlyUsdMicros),
+				)}× your usual hour.`
+			: `${last} in the last hour.`;
+
+	const { html, text } = renderEmail({
+		heading: subject,
+		preheader,
+		paragraphs: [
+			`Most of it is ${unitLabel(ctx.topUnit)}. If you didn't expect this, check your webhook filters, or set a monthly spend cap so charges stop at a limit you choose.`,
+		],
+		facts: [
+			{ label: "Last hour", value: last },
+			{ label: "Usual hour", value: formatUsd(ctx.baselineHourlyUsdMicros) },
+			{
+				label: "Top meter",
+				value: `${unitLabel(ctx.topUnit)}, ${formatUsd(ctx.topUsdMicros)}`,
+			},
+		],
+		figure: "credits",
+		status: { tone: "alarm", text: "Spending spike" },
+		cta: { label: "Set a spend cap", url: SPIKE_CAP_LINK },
+		footnote:
+			"You get this when an hour's spend passes $1 and 10 times your usual hour.",
+	});
+
+	await send({ to: account.email, subject, html, text });
 }
 
 function formatUsdPerDay(usdMicros: bigint): string {

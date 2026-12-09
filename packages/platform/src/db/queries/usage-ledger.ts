@@ -624,3 +624,30 @@ export async function rowsPerCallHistogram(
 		};
 	});
 }
+
+const NON_SPEND_UNITS = [
+	"refund",
+	"topup",
+	"grant",
+	"sentinel.run",
+	"sentinel.deep_audit",
+];
+
+export async function spendByUnit(
+	db: Kysely<Database>,
+	accountId: string,
+	from: Date,
+	to: Date,
+): Promise<Map<string, bigint>> {
+	const rows = await db
+		.selectFrom("usage_ledger")
+		.select(["unit", (eb) => eb.fn.sum<string>("usd_micros").as("total")])
+		.where("account_id", "=", accountId)
+		.where("occurred_at", ">=", from)
+		.where("occurred_at", "<=", to)
+		.where("usd_micros", ">", "0")
+		.where("unit", "not in", NON_SPEND_UNITS)
+		.groupBy("unit")
+		.execute();
+	return new Map(rows.map((row) => [row.unit, BigInt(row.total)]));
+}
