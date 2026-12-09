@@ -53,6 +53,7 @@ const bond = await client.pox5.getProtocolBond(1);
 const membership = await client.pox5.getBondMembership("SP2J6...");
 const custodied = await client.pox5.getStakerCustodiedSbtc("SP2J6...");
 const total = await client.pox5.getTotalSbtcStakedForBond(1); // all sats in the bond: sBTC and L1 lockups
+const sbtc = await client.pox5.getTotalSbtcStaked(); // custodied sBTC across all bonds
 
 const cycle = await client.pox5.getCurrentRewardCycle();
 const first = await client.pox5.getFirstRewardCycle();
@@ -61,7 +62,7 @@ const earned = await client.pox5.getEarned({ signer: "SP2J6...", rewardCycle: cy
 
 Also: `getBondAllowance`, `hasAnnouncedL1EarlyExit`, `getBondL1UnlockHeight`, `getSignerInfo`, `verifySignerKeyGrant`, `getEarnedStakerRewards`, `getLastRewardComputeHeight`, `getTotalSharesStakedForCycle`. Optional records return `null`; nothing throws on a missing row.
 
-Bond indexes start at 1. Despite its name, `getTotalSbtcStakedForBond` returns every sat bonded to the bond, custodied sBTC and L1 lockups together.
+Bond indexes start at 1. Despite its name, `getTotalSbtcStakedForBond` returns every sat bonded to the bond, custodied sBTC and L1 lockups together. `getTotalSbtcStaked` counts custodied sBTC only, across all bonds.
 
 ## Eligibility
 

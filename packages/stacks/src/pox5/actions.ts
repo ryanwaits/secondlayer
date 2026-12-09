@@ -512,6 +512,11 @@ export async function getBondAllowance(
 	})) as BondAllowance;
 }
 
+/** `get-total-sbtc-staked`: custodied sBTC across all bonds; L1 lockups are not included. */
+export function getTotalSbtcStaked(client: Client): Promise<bigint> {
+	return getPox5Contract(client).read.getTotalSbtcStaked();
+}
+
 /** `get-total-sbtc-staked-for-bond`: every sat bonded to the bond, custodied sBTC and L1 lockups together. */
 export function getTotalSbtcStakedForBond(
 	client: Client,

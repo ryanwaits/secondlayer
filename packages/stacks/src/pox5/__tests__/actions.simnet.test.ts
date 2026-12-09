@@ -261,6 +261,7 @@ describe("pox5 reads match the boot contract interface", () => {
 		["get-bond-membership", 1],
 		["get-protocol-bond", 1],
 		["get-bond-allowance", 2],
+		["get-total-sbtc-staked", 0],
 		["get-total-sbtc-staked-for-bond", 1],
 		["get-staker-custodied-sbtc", 1],
 		["has-announced-l1-early-exit", 2],
@@ -315,7 +316,7 @@ describe("pox5 committed ABI matches the boot contract interface", () => {
 	}
 
 	test("every curated function exists with matching access and args", () => {
-		expect(POX5_ABI.functions.length).toBe(32);
+		expect(POX5_ABI.functions.length).toBe(33);
 		for (const fn of POX5_ABI.functions) {
 			// biome-ignore lint/suspicious/noExplicitAny: clarinet interface JSON
 			const onchain = iface.functions.find((f: any) => f.name === fn.name);

@@ -38,6 +38,7 @@ import {
 	getSignerInfo,
 	getStakerCustodiedSbtc,
 	getStakerInfo,
+	getTotalSbtcStaked,
 	getTotalSbtcStakedForBond,
 	getTotalSharesStakedForCycle,
 	grantSignerKey,
@@ -153,6 +154,7 @@ export type Pox5Actions = {
 			bondIndex: IntegerType,
 			staker: string,
 		) => Promise<BondAllowance>;
+		getTotalSbtcStaked: () => Promise<bigint>;
 		getTotalSbtcStakedForBond: (bondIndex: IntegerType) => Promise<bigint>;
 		getStakerCustodiedSbtc: (staker: string) => Promise<bigint>;
 		hasAnnouncedL1EarlyExit: (
@@ -267,6 +269,7 @@ export function pox5(): (client: Client) => Pox5Actions {
 			getProtocolBond: (bondIndex) => getProtocolBond(client, bondIndex),
 			getBondAllowance: (bondIndex, staker) =>
 				getBondAllowance(client, bondIndex, staker),
+			getTotalSbtcStaked: () => getTotalSbtcStaked(client),
 			getTotalSbtcStakedForBond: (bondIndex) =>
 				getTotalSbtcStakedForBond(client, bondIndex),
 			getStakerCustodiedSbtc: (staker) =>

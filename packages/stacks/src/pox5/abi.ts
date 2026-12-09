@@ -1,5 +1,5 @@
 /**
- * Curated pox-5 ABI — the 32 functions this module calls, subset of the full
+ * Curated pox-5 ABI — the 33 functions this module calls, subset of the full
  * boot-contract interface (88 functions).
  * Drift-guarded by __tests__/actions.simnet.test.ts.
  */
@@ -97,6 +97,12 @@ export const POX5_ABI = {
 					],
 				},
 			},
+		},
+		{
+			name: "get-total-sbtc-staked",
+			access: "read-only",
+			args: [],
+			outputs: "uint128",
 		},
 		{
 			name: "get-total-sbtc-staked-for-bond",
