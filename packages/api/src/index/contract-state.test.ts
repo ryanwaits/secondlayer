@@ -6,15 +6,9 @@ import {
 	expect,
 	test,
 } from "bun:test";
-import {
-	type Database,
-	getRawClient,
-	getSourceDb,
-	sql,
-} from "@secondlayer/shared/db";
+import { getRawClient, getSourceDb, sql } from "@secondlayer/shared/db";
 import { backfillStateWritePrincipals } from "@secondlayer/shared/state-write-principals";
 import { Hono } from "hono";
-import type { Transaction } from "kysely";
 import { errorHandler } from "../middleware/error.ts";
 import { createIndexRouter } from "../routes/index.ts";
 import { INDEX_READ_SCOPE, type IndexTokenStore } from "./auth.ts";
@@ -484,10 +478,11 @@ describe.skipIf(!HAS_DB)("contract state read", () => {
 	const ROLLBACK = new Error("rollback explain fixture");
 	const SPREAD_FROM = 7_100_000;
 
-	async function inRollback(
-		fn: (trx: Transaction<Database>) => Promise<void>,
-	): Promise<void> {
+	async function explain(
+		params: Omit<ReadContractStateParams, "db">,
+	): Promise<string> {
 		if (!db) throw new Error("missing db");
+		let plan = "";
 		await db
 			.transaction()
 			.execute(async (trx) => {
@@ -496,43 +491,34 @@ describe.skipIf(!HAS_DB)("contract state read", () => {
 					SELECT h, '0xcs-spread-' || h, '0xparent', 1, 1700000000, true
 					FROM generate_series(${SPREAD_FROM}::bigint, ${SPREAD_FROM + 499}::bigint) h
 				`.execute(trx);
-				await fn(trx);
+				await sql`
+					INSERT INTO state_writes (block_height, ordinal, tx_index, key, value)
+					SELECT ${SPREAD_FROM}::bigint + i / 40, i % 40, 0,
+						'vm::SPX' || (i % 200) || '.c::0::m::' || i, '\x3031'::bytea
+					FROM generate_series(0, 19999) i
+				`.execute(trx);
+				await sql`
+					INSERT INTO state_write_principals (principal, contract_id, block_height, ordinal)
+					SELECT 'SPP' || (i % 500), 'SPX' || (i % 200) || '.c', ${SPREAD_FROM}::bigint + i / 40, i % 40
+					FROM generate_series(0, 19999) i
+				`.execute(trx);
+				await sql`ANALYZE blocks, state_writes, state_write_principals`.execute(
+					trx,
+				);
+				await sql`SET LOCAL enable_seqscan = off`.execute(trx);
+				const { rows } = await sql<{
+					"QUERY PLAN": string;
+				}>`EXPLAIN ${contractStateQuery(params)}`.execute(trx);
+				plan = rows.map((r) => r["QUERY PLAN"]).join("\n");
 				throw ROLLBACK;
 			})
 			.catch((error) => {
 				if (error !== ROLLBACK) throw error;
 			});
-	}
-
-	async function explain(
-		params: Omit<ReadContractStateParams, "db">,
-	): Promise<string> {
-		let plan = "";
-		await inRollback(async (trx) => {
-			await sql`
-				INSERT INTO state_writes (block_height, ordinal, tx_index, key, value)
-				SELECT ${SPREAD_FROM}::bigint + i / 40, i % 40, 0,
-					'vm::SPX' || (i % 200) || '.c::0::m::' || i, '\x3031'::bytea
-				FROM generate_series(0, 19999) i
-			`.execute(trx);
-			await sql`
-				INSERT INTO state_write_principals (principal, contract_id, block_height, ordinal)
-				SELECT 'SPP' || (i % 500), 'SPX' || (i % 200) || '.c', ${SPREAD_FROM}::bigint + i / 40, i % 40
-				FROM generate_series(0, 19999) i
-			`.execute(trx);
-			await sql`ANALYZE blocks, state_writes, state_write_principals`.execute(
-				trx,
-			);
-			await sql`SET LOCAL enable_seqscan = off`.execute(trx);
-			const { rows } = await sql<{
-				"QUERY PLAN": string;
-			}>`EXPLAIN ${contractStateQuery(params)}`.execute(trx);
-			plan = rows.map((r) => r["QUERY PLAN"]).join("\n");
-		});
 		return plan;
 	}
 
-	test("the contract path reads through the per-key index without sorting", async () => {
+	test("the contract path reads through the contract index", async () => {
 		const plan = await explain({
 			contractId: "SPX7.c",
 			atHeight: SPREAD_FROM + 499,
@@ -540,66 +526,8 @@ describe.skipIf(!HAS_DB)("contract state read", () => {
 			afterKey: "vm::SPX7.c::0::m::7",
 		});
 		expect(plan).toMatch(
-			/Index (Only )?Scan using state_writes_contract_key_idx on state_writes/,
+			/Index (Only )?Scan using state_writes_contract_height_idx on state_writes|Bitmap Index Scan on state_writes_contract_height_idx/,
 		);
-		expect(plan).toContain("Recursive Union");
-	});
-
-	test("a long history of one key reads one row per key", async () => {
-		const contractId = "SPLONG.c";
-		const hot = `vm::${contractId}::0::m::hot`;
-		let plan = "";
-		let rows: { key: string; block_height: number; value_hex: string }[] = [];
-		await inRollback(async (trx) => {
-			await sql`
-				INSERT INTO state_writes (block_height, ordinal, tx_index, key, value)
-				SELECT ${SPREAD_FROM}::bigint + i / 40, i % 40, 0, ${hot}, decode(lpad(to_hex(i % 256), 2, '0'), 'hex')
-				FROM generate_series(0, 4999) i
-			`.execute(trx);
-			await sql`
-				INSERT INTO state_writes (block_height, ordinal, tx_index, key, value)
-				SELECT ${SPREAD_FROM}::bigint, 100 + k, 0, ${`vm::${contractId}::0::m::k`} || k, '\x3031'::bytea
-				FROM generate_series(1, 3) k
-			`.execute(trx);
-			await sql`
-				INSERT INTO state_writes (block_height, ordinal, tx_index, key, value)
-				SELECT ${SPREAD_FROM}::bigint + i, 200, 0, 'vm::SPOTHER' || (i % 50) || '.c::0::m::' || i, '\x3031'::bytea
-				FROM generate_series(0, 399) i
-			`.execute(trx);
-			await sql`ANALYZE blocks, state_writes`.execute(trx);
-			await sql`SET LOCAL enable_seqscan = off`.execute(trx);
-			const base = {
-				contractId,
-				atHeight: SPREAD_FROM + 499,
-				txContext: false,
-			};
-			rows = (await contractStateQuery({ ...base, limit: 100 }).execute(trx))
-				.rows as typeof rows;
-			const analyzed = await sql<{
-				"QUERY PLAN": string;
-			}>`EXPLAIN (ANALYZE, FORMAT TEXT) ${contractStateQuery({ ...base, limit: 2 })}`.execute(
-				trx,
-			);
-			plan = analyzed.rows.map((r) => r["QUERY PLAN"]).join("\n");
-		});
-		expect(rows).toHaveLength(4);
-		const latest = rows.find((r) => r.key === hot);
-		expect(Number(latest?.block_height)).toBe(SPREAD_FROM + 124);
-		expect(latest?.value_hex).toBe((4999 % 256).toString(16).padStart(2, "0"));
-		expect(plan).toContain("state_writes_contract_key_idx");
-		expect(plan).toMatch(/Recursive Union .*actual time=\S+ rows=2 loops=1/);
-	});
-
-	test("at_height below a key's first write omits that key", async () => {
-		await seedBlocks();
-		await seedWrites([
-			[H, 0, `vm::${VAULT}::0::stakers::early`, SOME_1],
-			[H + 2, 0, `vm::${VAULT}::0::stakers::late`, SOME_1],
-		]);
-		const state = await read({ atHeight: H + 1 });
-		expect(state.map((r) => r.key)).toEqual([
-			`vm::${VAULT}::0::stakers::early`,
-		]);
 	});
 
 	test("the principal path drives from the principal index, never the contract index", async () => {

@@ -76,7 +76,7 @@ export function decodeContractStateCursor(raw: string): string {
 }
 
 function latestWritesQuery(
-	params: Omit<ReadContractStateParams, "db" | "txContext">,
+	params: Omit<ReadContractStateParams, "db" | "limit" | "txContext">,
 ): RawBuilder<unknown> {
 	const afterKey =
 		params.afterKey === undefined
@@ -99,45 +99,16 @@ function latestWritesQuery(
 				${afterKey}
 			ORDER BY sw.key, sw.block_height DESC, sw.ordinal DESC`;
 	}
-	const prefix = contractKeyPrefix(params.contractId);
-	const firstAfter =
-		params.afterKey === undefined ? sql`` : sql`AND s.key > ${params.afterKey}`;
-	const latest = sql`
-		SELECT s.block_height, s.ordinal, s.tx_index, s.value
-		FROM state_writes s
-		INNER JOIN blocks b ON b.height = s.block_height AND b.canonical = true
-		WHERE starts_with(s.key, 'vm::')
-			AND split_part(s.key, '::', 2) = ${params.contractId}
-			AND s.key = k.key
-			AND s.block_height <= ${params.atHeight}
-		ORDER BY split_part(s.key, '::', 2), s.key, s.block_height DESC, s.ordinal DESC
-		LIMIT 1`;
-	const live = sql`(l.block_height IS NOT NULL AND NOT (split_part(k.key, '::', 3) = ${MAP_STORE_TYPE} AND l.value = decode(${MAP_DELETE_VALUE_HEX}, 'hex')))::int`;
 	return sql`
-		WITH RECURSIVE walk AS (
-			SELECT k.key, l.block_height, l.ordinal, l.tx_index, l.value, ${live} AS found
-			FROM (SELECT s.key FROM state_writes s
-				WHERE starts_with(s.key, 'vm::')
-					AND split_part(s.key, '::', 2) = ${params.contractId}
-					AND starts_with(s.key, ${prefix})
-					${firstAfter}
-				ORDER BY split_part(s.key, '::', 2), s.key
-				LIMIT 1) k
-			LEFT JOIN LATERAL (${latest}) l ON true
-			UNION ALL
-			SELECT k.key, l.block_height, l.ordinal, l.tx_index, l.value, w.found + ${live}
-			FROM walk w
-			CROSS JOIN LATERAL (SELECT s.key FROM state_writes s
-				WHERE starts_with(s.key, 'vm::')
-					AND split_part(s.key, '::', 2) = ${params.contractId}
-					AND starts_with(s.key, ${prefix})
-					AND s.key > w.key
-				ORDER BY split_part(s.key, '::', 2), s.key
-				LIMIT 1) k
-			LEFT JOIN LATERAL (${latest}) l ON true
-			WHERE w.found < ${params.limit}
-		)
-		SELECT key, block_height, ordinal, tx_index, value FROM walk WHERE block_height IS NOT NULL`;
+		SELECT DISTINCT ON (sw.key) sw.key, sw.block_height, sw.ordinal, sw.tx_index, sw.value
+		FROM state_writes sw
+		INNER JOIN blocks b ON b.height = sw.block_height AND b.canonical = true
+		WHERE starts_with(sw.key, 'vm::')
+			AND split_part(sw.key, '::', 2) = ${params.contractId}
+			AND starts_with(sw.key, ${contractKeyPrefix(params.contractId)})
+			AND sw.block_height <= ${params.atHeight}
+			${afterKey}
+		ORDER BY sw.key, sw.block_height DESC, sw.ordinal DESC`;
 }
 
 export function contractStateQuery(
