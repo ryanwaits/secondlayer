@@ -1,6 +1,6 @@
 {
 	"name": "@secondlayer/platform",
-	"version": "0.10.55",
+	"version": "0.10.56",
 	"private": true,
 	"type": "module",
 	"exports": {

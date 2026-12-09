@@ -2,6 +2,18 @@
 
 Notable changes to Secondlayer and its SDKs. Entries dated before August 2026 describe the hosted service as it worked then (per-row read metering, API keys, `402` past the free window); it was withdrawn in August 2026 and has since returned, with hosted Index, Streams, subgraphs and webhooks at `api.secondlayer.tools` on an account key and prepaid [credits](/docs/authentication), while on a self-hosted instance reads stay yours and unmetered and archive bootstrap, backfill and repair are [free](/docs/archive).
 
+## Subgraphs — December 2026
+
+### Typed contract sources without an ABI or casts
+
+Call, map and variable sources on one contract are typed in your editor with no `abi` in the file and no `as bigint`. `secondlayer subgraphs test` and `subgraphs dev` write the contract ABIs they fetch to `secondlayer-abis.d.ts` beside your subgraph, and `@secondlayer/subgraphs` reads it through the `ContractAbis` interface. Commit the file so teammates and CI get the same types.
+
+## SDK — December 2026
+
+### Read custodied sBTC across PoX-5 bonds
+
+`client.pox5.getTotalSbtcStaked()` returns the sBTC the pox-5 contract holds across all bonds. `getTotalSbtcStakedForBond` counts every sat bonded to one bond, sBTC and L1 lockups together, so the difference between the two is BTC locked on Bitcoin.
+
 ## Index — December 2026
 
 ### Decode a state write

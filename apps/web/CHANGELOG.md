@@ -1,5 +1,15 @@
 # @secondlayer/web
 
+## 0.14.56
+
+### Patch Changes
+
+- Updated dependencies [dec125e]
+- Updated dependencies [d7a36b8]
+- Updated dependencies [a029999]
+  - @secondlayer/stacks@7.4.0
+  - @secondlayer/verify@0.6.9
+
 ## 0.14.55
 
 ### Patch Changes

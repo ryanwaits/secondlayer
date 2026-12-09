@@ -1,5 +1,16 @@
 # @secondlayer/stacks
 
+## 7.4.0
+
+### Minor Changes
+
+- d7a36b8: `client.pox5.getTotalSbtcStaked()` reads pox-5 `get-total-sbtc-staked`: custodied sBTC across all bonds, without L1 lockups.
+
+### Patch Changes
+
+- dec125e: `getTotalSbtcStakedForBond` documents that it returns every sat bonded to the bond, custodied sBTC and L1 lockups together.
+- a029999: Nakamoto header parsers reject versions above 1 instead of misparsing them. Archive key registries and signed manifests accept an optional `signature_algorithm` and fail closed on anything other than `ed25519`; emitted manifest bytes are unchanged. PoX-5 Bitcoin address parsing enforces bech32 for witness v0 and bech32m for v1, and accepts valid all-uppercase SegWit addresses.
+
 ## 7.3.0
 
 ### Minor Changes

@@ -1,5 +1,27 @@
 # @secondlayer/cli
 
+## 24.8.0
+
+### Minor Changes
+
+- 21cc0ca: Single-contract call, map and variable sources are typed in the editor without an `abi` or casts. `subgraphs test` and `subgraphs dev` write the fetched ABIs to `secondlayer-abis.d.ts` beside the subgraph file, and `@secondlayer/subgraphs` reads them through the new `ContractAbis` interface.
+
+### Patch Changes
+
+- Updated dependencies [21cc0ca]
+- Updated dependencies [6bb07e1]
+- Updated dependencies [7e085b6]
+- Updated dependencies [c716b64]
+- Updated dependencies [dec125e]
+- Updated dependencies [d7a36b8]
+- Updated dependencies [a029999]
+- Updated dependencies [d1105cd]
+- Updated dependencies [43be90d]
+  - @secondlayer/subgraphs@8.7.0
+  - @secondlayer/shared@23.5.2
+  - @secondlayer/stacks@7.4.0
+  - @secondlayer/verify@0.6.9
+
 ## 24.7.1
 
 ### Patch Changes

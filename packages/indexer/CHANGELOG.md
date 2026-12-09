@@ -1,5 +1,19 @@
 # @secondlayer/indexer
 
+## 1.17.21
+
+### Patch Changes
+
+- c716b64: Pooled connections end transactions left idle for 10 minutes, so a leaked transaction can no longer stall vacuum. The archive export opts out.
+- Updated dependencies [6bb07e1]
+- Updated dependencies [c716b64]
+- Updated dependencies [dec125e]
+- Updated dependencies [d7a36b8]
+- Updated dependencies [a029999]
+- Updated dependencies [43be90d]
+  - @secondlayer/shared@23.5.2
+  - @secondlayer/stacks@7.4.0
+
 ## 1.17.20
 
 ### Patch Changes

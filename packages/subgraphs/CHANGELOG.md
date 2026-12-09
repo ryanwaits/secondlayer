@@ -1,5 +1,26 @@
 # @secondlayer/subgraphs
 
+## 8.7.0
+
+### Minor Changes
+
+- 21cc0ca: Single-contract call, map and variable sources are typed in the editor without an `abi` or casts. `subgraphs test` and `subgraphs dev` write the fetched ABIs to `secondlayer-abis.d.ts` beside the subgraph file, and `@secondlayer/subgraphs` reads them through the new `ContractAbis` interface.
+
+### Patch Changes
+
+- 7e085b6: Bound webhook emitter in-memory queue depth with backpressure refill and filter active webhooks in the outbox claim query.
+- d1105cd: Close IPv6 special-use SSRF ranges (`64:ff9b::`, `64:ff9b:1::/48`, `::/96`, `100::/64`, private `2002::/16`) and expose synchronous write-time webhook URL egress validation.
+- 43be90d: Cap each webhook's pending outbox rows (`WEBHOOK_MAX_PENDING_OUTBOX`, default 50000) across live evaluators and replays, backed by a partial index on pending rows per webhook.
+- Updated dependencies [6bb07e1]
+- Updated dependencies [c716b64]
+- Updated dependencies [dec125e]
+- Updated dependencies [d7a36b8]
+- Updated dependencies [a029999]
+- Updated dependencies [43be90d]
+  - @secondlayer/shared@23.5.2
+  - @secondlayer/stacks@7.4.0
+  - @secondlayer/verify@0.6.9
+
 ## 8.6.0
 
 ### Minor Changes

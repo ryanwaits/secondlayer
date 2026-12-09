@@ -1,5 +1,18 @@
 # @secondlayer/shared
 
+## 23.5.2
+
+### Patch Changes
+
+- 6bb07e1: Add a per-key index on `state_writes` so contract state snapshots read one row per key.
+- c716b64: Pooled connections end transactions left idle for 10 minutes, so a leaked transaction can no longer stall vacuum. The archive export opts out.
+- a029999: Nakamoto header parsers reject versions above 1 instead of misparsing them. Archive key registries and signed manifests accept an optional `signature_algorithm` and fail closed on anything other than `ed25519`; emitted manifest bytes are unchanged. PoX-5 Bitcoin address parsing enforces bech32 for witness v0 and bech32m for v1, and accepts valid all-uppercase SegWit addresses.
+- 43be90d: Cap each webhook's pending outbox rows (`WEBHOOK_MAX_PENDING_OUTBOX`, default 50000) across live evaluators and replays, backed by a partial index on pending rows per webhook.
+- Updated dependencies [dec125e]
+- Updated dependencies [d7a36b8]
+- Updated dependencies [a029999]
+  - @secondlayer/stacks@7.4.0
+
 ## 23.5.1
 
 ### Patch Changes
