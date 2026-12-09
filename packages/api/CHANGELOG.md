@@ -1,5 +1,14 @@
 # @secondlayer/api
 
+## 1.64.53
+
+### Patch Changes
+
+- 80e1813: Accounts get one email when an hour's spend passes $1 and 10 times their usual hour, naming the meter that jumped.
+- Updated dependencies [80e1813]
+  - @secondlayer/platform@0.10.59
+  - @secondlayer/shared@23.5.5
+
 ## 1.64.52
 
 ### Patch Changes

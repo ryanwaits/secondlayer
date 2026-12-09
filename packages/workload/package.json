@@ -1,6 +1,6 @@
 {
 	"name": "@secondlayer/workload",
-	"version": "0.2.76",
+	"version": "0.2.77",
 	"private": true,
 	"type": "module",
 	"main": "./src/index.ts",
@@ -12,7 +12,7 @@
 	},
 	"dependencies": {
 		"@secondlayer/platform": "workspace:*",
-		"@secondlayer/shared": "^23.5.4",
+		"@secondlayer/shared": "^23.5.5",
 		"postgres": "^3.4.6"
 	},
 	"devDependencies": {

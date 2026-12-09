@@ -1,5 +1,11 @@
 # @secondlayer/shared
 
+## 23.5.5
+
+### Patch Changes
+
+- 80e1813: Accounts get one email when an hour's spend passes $1 and 10 times their usual hour, naming the meter that jumped.
+
 ## 23.5.4
 
 ### Patch Changes
