@@ -1,5 +1,12 @@
 # @secondlayer/platform
 
+## 0.10.57
+
+### Patch Changes
+
+- Updated dependencies [dba740e]
+  - @secondlayer/shared@23.5.3
+
 ## 0.10.56
 
 ### Patch Changes

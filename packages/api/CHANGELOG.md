@@ -1,5 +1,13 @@
 # @secondlayer/api
 
+## 1.64.51
+
+### Patch Changes
+
+- Updated dependencies [dba740e]
+  - @secondlayer/shared@23.5.3
+  - @secondlayer/platform@0.10.57
+
 ## 1.64.50
 
 ### Patch Changes

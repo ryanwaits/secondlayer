@@ -1,6 +1,6 @@
 {
 	"name": "@secondlayer/shared",
-	"version": "23.5.2",
+	"version": "23.5.3",
 	"description": "Internal building blocks shared across Secondlayer packages.",
 	"license": "MIT",
 	"repository": {
