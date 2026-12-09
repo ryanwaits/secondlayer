@@ -9184,6 +9184,18 @@
 			"route": "/docs/sdk",
 			"anchor": "m-computePin"
 		},
+		"ContractAbis": {
+			"kind": "type",
+			"summary": "ABIs by contract id, filled by the secondlayer-abis.d.ts file that secondlayer subgraphs test and dev write.",
+			"fields": [
+				{
+					"name": "SP.registered",
+					"type": "…"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-ContractAbis"
+		},
 		"ContractCallEvent": {
 			"kind": "type",
 			"summary": "Event shape passed to contract_call handlers.",
