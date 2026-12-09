@@ -51,8 +51,8 @@ const PHASES: {
 	},
 	{
 		key: "Phase 1",
-		title: "2-of-3 federation",
-		body: "A signer who isn't the builder, and a timeout so a lost key can't freeze escrow. sBTC and STX join here.",
+		title: "Proven mints, 2-of-3 releases",
+		body: "Robinhood Chain checks a proof of each Stacks lock before it mints, so no key mints. Releases need 2 of 3 signers, and a vetoable timeout keeps a lost key from freezing escrow. Built: the Stacks contracts are on mainnet and the mint gate runs on Robinhood Chain testnet. The builder holds both co-signer seats until outside signers rotate in.",
 		status: "next",
 	},
 	{
@@ -65,12 +65,6 @@ const PHASES: {
 		key: "Phase 3",
 		title: "Trustless release",
 		body: "Stacks checks each release against an Ethereum root. No key signs it.",
-		status: "planned",
-	},
-	{
-		key: "Phase 4",
-		title: "Trustless mint",
-		body: "A lock is proven to Robinhood Chain from a Bitcoin-anchored Stacks block. No key mints.",
 		status: "planned",
 	},
 ];
