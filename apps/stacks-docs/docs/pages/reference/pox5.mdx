@@ -49,10 +49,10 @@ const state = await client.pox5.getStakerState("SP2J6...");
 // { stakerInfo, bondMembership, custodiedSbtc, currentCycle }
 
 const info = await client.pox5.getStakerInfo("SP2J6...");           // null when not staking
-const bond = await client.pox5.getProtocolBond(0);
+const bond = await client.pox5.getProtocolBond(1);
 const membership = await client.pox5.getBondMembership("SP2J6...");
 const custodied = await client.pox5.getStakerCustodiedSbtc("SP2J6...");
-const total = await client.pox5.getTotalSbtcStakedForBond(0);
+const total = await client.pox5.getTotalSbtcStakedForBond(1); // all sats in the bond: sBTC and L1 lockups
 
 const cycle = await client.pox5.getCurrentRewardCycle();
 const first = await client.pox5.getFirstRewardCycle();
@@ -60,6 +60,8 @@ const earned = await client.pox5.getEarned({ signer: "SP2J6...", rewardCycle: cy
 ```
 
 Also: `getBondAllowance`, `hasAnnouncedL1EarlyExit`, `getBondL1UnlockHeight`, `getSignerInfo`, `verifySignerKeyGrant`, `getEarnedStakerRewards`, `getLastRewardComputeHeight`, `getTotalSharesStakedForCycle`. Optional records return `null`; nothing throws on a missing row.
+
+Bond indexes start at 1. Despite its name, `getTotalSbtcStakedForBond` returns every sat bonded to the bond, custodied sBTC and L1 lockups together.
 
 ## Eligibility
 
@@ -123,7 +125,7 @@ await waitForTransactionReceipt(wallet, { txid, confirmations: 1 });
 ```typescript
 // custodied sBTC
 await wallet.pox5.registerForBond({
-  bondIndex: 0,
+  bondIndex: 1,
   signerManager: "SP2J6....signer-mgr",
   amountUstx: 500_000_000_000n,
   btcLockup: { sbtcSats: 100_000_000n },
@@ -131,7 +133,7 @@ await wallet.pox5.registerForBond({
 
 // proven L1 lockup, proof built by buildLockProof (below)
 await wallet.pox5.registerForBond({
-  bondIndex: 0,
+  bondIndex: 1,
   signerManager: "SP2J6....signer-mgr",
   amountUstx: 500_000_000_000n,
   btcLockup: { l1Outputs: [output], stakerUnlockBytes },
