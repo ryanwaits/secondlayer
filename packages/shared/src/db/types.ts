@@ -1549,6 +1549,10 @@ export interface WebhooksTable {
 	/** Receiver TLS leaf certificate expiry, from the emitter's periodic probe. */
 	receiver_cert_expires_at: Date | null;
 	receiver_cert_checked_at: Date | null;
+	/** Inclusive block range whose matches may be missing from the outbox
+	 *  because the webhook was at its pending cap. Null when there is no gap. */
+	outbox_gap_from: number | null;
+	outbox_gap_to: number | null;
 	created_at: Generated<Date>;
 	updated_at: Generated<Date>;
 }

@@ -889,7 +889,7 @@ describe("per-webhook pending outbox cap (DB)", () => {
 		return rows.length;
 	}
 
-	function fakeHttp(): IndexHttpClient {
+	function fakeHttp(eventsPerBlock = 1): IndexHttpClient {
 		return {
 			getIndexTip: async () => TIP,
 			getIndexSourceTip: async () => TIP,
@@ -912,23 +912,21 @@ describe("per-webhook pending outbox cap (DB)", () => {
 			walkTransactions: async () => [],
 			walkEvents: async (_type: string, from: number, to: number) =>
 				EVENT_HEIGHT >= from && EVENT_HEIGHT <= to
-					? [
-							{
-								event_type: "stx_transfer",
-								block_height: EVENT_HEIGHT,
-								tx_id: "0xtx-cap",
-								tx_index: 0,
-								event_index: 0,
-								contract_id: null,
-								tx_sender: "SP1",
-								tx_type: "token_transfer",
-								tx_status: "success",
-								sender: "SP1",
-								recipient: "SP2",
-								amount: "1000",
-								memo: null,
-							},
-						]
+					? Array.from({ length: eventsPerBlock }, (_, i) => ({
+							event_type: "stx_transfer",
+							block_height: EVENT_HEIGHT,
+							tx_id: "0xtx-cap",
+							tx_index: 0,
+							event_index: i,
+							contract_id: null,
+							tx_sender: "SP1",
+							tx_type: "token_transfer",
+							tx_status: "success",
+							sender: "SP1",
+							recipient: "SP2",
+							amount: "1000",
+							memo: null,
+						}))
 					: [],
 		} as unknown as IndexHttpClient;
 	}
@@ -1056,5 +1054,111 @@ describe("per-webhook pending outbox cap (DB)", () => {
 		expect(await readCursor()).toBe(TIP);
 		expect(await outboxCount(open.id)).toBe(1);
 		expect(await outboxCount(full.id)).toBe(0);
+	});
+
+	async function readGap(
+		webhookId: string,
+	): Promise<{ from: number | null; to: number | null }> {
+		const row = await db
+			.selectFrom("webhooks")
+			.select(["outbox_gap_from", "outbox_gap_to"])
+			.where("id", "=", webhookId)
+			.executeTakeFirstOrThrow();
+		return {
+			from: row.outbox_gap_from === null ? null : Number(row.outbox_gap_from),
+			to: row.outbox_gap_to === null ? null : Number(row.outbox_gap_to),
+		};
+	}
+
+	async function drainSeeded(webhookId: string): Promise<void> {
+		await db
+			.updateTable("webhook_outbox")
+			.set({ status: "delivered", delivered_at: new Date() })
+			.where("webhook_id", "=", webhookId)
+			.where("dedup_key", "like", "seed:%")
+			.execute();
+	}
+
+	it("a tick that skips a capped webhook records the skipped blocks as its gap", async () => {
+		process.env.WEBHOOK_MAX_PENDING_OUTBOX = "3";
+		process.env.SUBGRAPH_SOURCE = "streams-index";
+		process.env.SUBGRAPH_INDEX_API_URL = "http://index.invalid";
+		const full = await makeSub();
+		const open = await makeSub();
+		await seedOutbox(full.id, "pending", 3);
+		await writeCursor(FROM);
+
+		await runEvaluatorOnce(db, { httpClient: fakeHttp() });
+
+		expect(await readGap(full.id)).toEqual({ from: FROM + 1, to: TIP });
+		expect(await readGap(open.id)).toEqual({ from: null, to: null });
+	});
+
+	it("the gap is backfilled once the queue drains, with no duplicates", async () => {
+		process.env.WEBHOOK_MAX_PENDING_OUTBOX = "3";
+		process.env.SUBGRAPH_SOURCE = "streams-index";
+		process.env.SUBGRAPH_INDEX_API_URL = "http://index.invalid";
+		const sub = await makeSub();
+		await seedOutbox(sub.id, "pending", 3);
+		await writeCursor(FROM);
+		const http = fakeHttp();
+
+		await runEvaluatorOnce(db, { httpClient: http });
+		expect(await outboxCount(sub.id)).toBe(0);
+
+		await drainSeeded(sub.id);
+		await runEvaluatorOnce(db, { httpClient: http });
+		expect(await outboxCount(sub.id)).toBe(1);
+		expect(await readGap(sub.id)).toEqual({ from: null, to: null });
+
+		await runEvaluatorOnce(db, { httpClient: http });
+		expect(await outboxCount(sub.id)).toBe(1);
+	});
+
+	it("a budget that runs out mid-batch records a gap", async () => {
+		process.env.WEBHOOK_MAX_PENDING_OUTBOX = "2";
+		process.env.SUBGRAPH_SOURCE = "streams-index";
+		process.env.SUBGRAPH_INDEX_API_URL = "http://index.invalid";
+		const sub = await makeSub();
+		await writeCursor(FROM);
+		const http = fakeHttp(4);
+
+		await runEvaluatorOnce(db, { httpClient: http });
+		expect(await outboxCount(sub.id)).toBe(2);
+		expect(await readGap(sub.id)).toEqual({ from: FROM + 1, to: TIP });
+
+		await db
+			.updateTable("webhook_outbox")
+			.set({ status: "delivered", delivered_at: new Date() })
+			.where("webhook_id", "=", sub.id)
+			.execute();
+		await runEvaluatorOnce(db, { httpClient: http });
+		expect(await outboxCount(sub.id)).toBe(4);
+
+		await db
+			.updateTable("webhook_outbox")
+			.set({ status: "delivered", delivered_at: new Date() })
+			.where("webhook_id", "=", sub.id)
+			.execute();
+		await runEvaluatorOnce(db, { httpClient: http });
+		expect(await outboxCount(sub.id)).toBe(4);
+		expect(await readGap(sub.id)).toEqual({ from: null, to: null });
+
+		await runEvaluatorOnce(db, { httpClient: http });
+		expect(await outboxCount(sub.id)).toBe(4);
+	});
+
+	it("uncapped webhooks get cap minus pending as their budget", async () => {
+		process.env.WEBHOOK_MAX_PENDING_OUTBOX = "5";
+		process.env.SUBGRAPH_SOURCE = "streams-index";
+		process.env.SUBGRAPH_INDEX_API_URL = "http://index.invalid";
+		const sub = await makeSub();
+		await seedOutbox(sub.id, "pending", 3);
+		await writeCursor(FROM);
+
+		await runEvaluatorOnce(db, { httpClient: fakeHttp(4) });
+
+		expect(await outboxCount(sub.id)).toBe(2);
+		expect((await readGap(sub.id)).to).toBe(TIP);
 	});
 });

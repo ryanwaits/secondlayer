@@ -475,6 +475,73 @@ export async function pendingOutboxCountCapped(
 	return Number(rows[0]?.n ?? 0);
 }
 
+/** Pending outbox rows per webhook, each counted up to `cap`. */
+export async function pendingOutboxCounts(
+	db: Kysely<Database>,
+	webhookIds: string[],
+	cap: number = webhookMaxPendingOutbox(),
+): Promise<Map<string, number>> {
+	const counts = new Map<string, number>();
+	if (webhookIds.length === 0) return counts;
+	const idList = sql.join(webhookIds.map((id) => sql`${id}::uuid`));
+	const { rows } = await sql<{ webhook_id: string; n: string }>`
+		SELECT w.id AS webhook_id, (
+			SELECT count(*) FROM (
+				SELECT 1 FROM webhook_outbox o
+				WHERE o.webhook_id = w.id AND o.status = 'pending'
+				LIMIT ${sql.lit(cap)}
+			) capped
+		) AS n
+		FROM webhooks w
+		WHERE w.id IN (${idList})
+	`.execute(db);
+	for (const row of rows) counts.set(row.webhook_id, Number(row.n));
+	return counts;
+}
+
+/** Widens each webhook's recorded outbox gap to cover `first`..`last`. */
+export async function widenOutboxGap(
+	db: Kysely<Database>,
+	webhookIds: string[],
+	first: number,
+	last: number,
+): Promise<void> {
+	if (webhookIds.length === 0) return;
+	const idList = sql.join(webhookIds.map((id) => sql`${id}::uuid`));
+	await sql`
+		UPDATE webhooks
+		SET outbox_gap_from = LEAST(COALESCE(outbox_gap_from, ${first}::bigint), ${first}::bigint),
+			outbox_gap_to = GREATEST(COALESCE(outbox_gap_to, ${last}::bigint), ${last}::bigint)
+		WHERE id IN (${idList})
+	`.execute(db);
+}
+
+export interface OutboxGap {
+	id: string;
+	from: number;
+	to: number;
+}
+
+/** Recorded outbox gaps among the given webhooks. */
+export async function listOutboxGaps(
+	db: Kysely<Database>,
+	webhookIds: string[],
+): Promise<OutboxGap[]> {
+	if (webhookIds.length === 0) return [];
+	const rows = await db
+		.selectFrom("webhooks")
+		.select(["id", "outbox_gap_from", "outbox_gap_to"])
+		.where("id", "in", webhookIds)
+		.where("outbox_gap_from", "is not", null)
+		.where("outbox_gap_to", "is not", null)
+		.execute();
+	return rows.map((row) => ({
+		id: row.id,
+		from: Number(row.outbox_gap_from),
+		to: Number(row.outbox_gap_to),
+	}));
+}
+
 /** Keeps each webhook's rows within its remaining budget, decrementing the
  *  budget in place. Webhooks absent from the map are unbounded. */
 export function capRowsPerWebhook(

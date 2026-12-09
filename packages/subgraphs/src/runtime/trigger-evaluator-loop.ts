@@ -13,6 +13,7 @@ import {
 } from "./block-source.ts";
 import { chainDataReader } from "./chain-data-reader.ts";
 import { boundSourceTip } from "./decoder-bound.ts";
+import { backfillOutboxGaps } from "./outbox-gap-backfill.ts";
 import {
 	blockTimeOf,
 	buildSourcesMap,
@@ -22,11 +23,12 @@ import {
 	emitSbtcOutbox,
 	emitSbtcSettlementOutbox,
 	evaluateBlock,
-	findCappedWebhookIds,
 	loadSbtcEventsForRange,
+	pendingOutboxCounts,
 	referencedDecoderNames,
 	referencedEventTypes,
 	webhookMaxPendingOutbox,
+	widenOutboxGap,
 } from "./trigger-evaluator.ts";
 
 const CHAIN_SUB_WARN_THRESHOLD = 5000; // observability only — not a cap.
@@ -220,10 +222,13 @@ export async function runEvaluatorOnce(
 		const generation = await readReorgGeneration(db);
 		const activeSubs = await listActiveChainWebhooks(db);
 		const outboxCap = webhookMaxPendingOutbox();
-		const cappedIds = await findCappedWebhookIds(
+		const pendingCounts = await pendingOutboxCounts(
 			db,
 			activeSubs.map((sub) => sub.id),
 			outboxCap,
+		);
+		const cappedIds = new Set(
+			[...pendingCounts].filter(([, n]) => n >= outboxCap).map(([id]) => id),
 		);
 		if (cappedIds.size > 0) {
 			logger.warn("Webhook pending outbox at cap, skipping enqueue", {
@@ -236,7 +241,12 @@ export async function runEvaluatorOnce(
 			cappedIds.size > 0
 				? activeSubs.filter((sub) => !cappedIds.has(sub.id))
 				: activeSubs;
-		const outboxBudget = new Map(chainSubs.map((sub) => [sub.id, outboxCap]));
+		const outboxBudget = new Map(
+			chainSubs.map((sub) => [
+				sub.id,
+				outboxCap - (pendingCounts.get(sub.id) ?? 0),
+			]),
+		);
 		if (activeSubs.length >= CHAIN_SUB_WARN_THRESHOLD) {
 			logger.warn("Active chain webhook count is high", {
 				event: "chain_sub_load_high",
@@ -344,6 +354,9 @@ export async function runEvaluatorOnce(
 			return { emitted, advanced: true, rawTip, idleAtTip: false };
 		}
 		if (cursor === 0 || chainSubs.length === 0) {
+			if (cursor > 0 && cappedIds.size > 0 && tip > cursor) {
+				await widenOutboxGap(db, [...cappedIds], cursor + 1, tip);
+			}
 			const res = await advanceCursor(db, tip, generation);
 			if (res.advanced) {
 				cursorAfter = tip;
@@ -353,6 +366,9 @@ export async function runEvaluatorOnce(
 		}
 		if (cursor >= tip) {
 			idleAtTip = true;
+			await backfillOutboxGaps(db, activeSubs, {
+				httpClient: opts?.httpClient,
+			});
 			return { emitted, advanced, rawTip, idleAtTip };
 		}
 
@@ -453,6 +469,15 @@ export async function runEvaluatorOnce(
 							{ rows: sbtcByHeight.get(height) ?? [], budget: outboxBudget },
 						);
 					}
+					const first = resolved[0]?.height;
+					const last = resolved[resolved.length - 1]?.height;
+					if (first !== undefined && last !== undefined) {
+						const gapIds = new Set(cappedIds);
+						for (const [id, left] of outboxBudget) {
+							if (left <= 0) gapIds.add(id);
+						}
+						await widenOutboxGap(trx, [...gapIds], first, last);
+					}
 					return count;
 				});
 				emitted += res.emitted;
@@ -464,6 +489,7 @@ export async function runEvaluatorOnce(
 			}
 			if (stopped) break;
 		}
+		await backfillOutboxGaps(db, activeSubs, { httpClient: opts?.httpClient });
 		return { emitted, advanced, rawTip, idleAtTip };
 	} finally {
 		logger.info("Chain evaluator tick", {
