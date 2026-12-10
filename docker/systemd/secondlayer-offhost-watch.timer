@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the Secondlayer off-host uptime watcher every 5 minutes
+
+[Timer]
+OnCalendar=*:0/5
+AccuracySec=30s
+Persistent=true
+Unit=secondlayer-offhost-watch.service
+
+[Install]
+WantedBy=timers.target

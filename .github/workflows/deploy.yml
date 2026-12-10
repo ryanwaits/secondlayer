@@ -119,7 +119,7 @@ jobs:
       - name: Raw status writes (no new sites outside casTransition)
         run: bun scripts/ci/status-writes.ts
       - name: Scripts tests
-        run: bun test docker/scripts/witness-check-alert.test.ts docker/workload-host/workload-self-upgrade.test.ts scripts/ci/check-repo-rules.test.ts scripts/ci/indexnow.test.ts scripts/ci/remote-deploy-systemd.test.ts scripts/ci/remote-rollback-systemd.test.ts scripts/ci/test-packages.test.ts scripts/ops
+        run: bun test docker/scripts/witness-check-alert.test.ts docker/scripts/offhost-watch.test.ts docker/workload-host/workload-self-upgrade.test.ts scripts/ci/check-repo-rules.test.ts scripts/ci/indexnow.test.ts scripts/ci/remote-deploy-systemd.test.ts scripts/ci/remote-rollback-systemd.test.ts scripts/ci/test-packages.test.ts scripts/ops
 
   build-images:
     needs: [typecheck, test]

@@ -9,6 +9,7 @@ Install the backup + health units on the production host.
 | `secondlayer.service` | boot: `compose up -d` the prod stack in `docker/prod`; deploy.sh installs it (file update only, never restarted) | at boot |
 | `secondlayer-firewall.service` | re-applies the indexer :3700 firewall; deploy.sh installs + restarts it | at boot, every deploy |
 | `secondlayer-health-alert.{service,timer}` | two independent tiers: WARN (curl `/public/status` + `docker compose ps`, one alert per incident, all-clear on recovery) and CRITICAL (canonical tip advancing — the product invariant; tip unchanged 15+ min pages, then re-pages every 30 min while the stall is outstanding, distinct all-clear on recovery; a tip that cannot be read at all is itself a CRITICAL page; if the stacks node is at the same tip it pages UPSTREAM instead — chain-wide stall — escalating to CRITICAL past 60m) | every 5 min |
+| `secondlayer-offhost-watch.{service,timer}` | runs on a host other than the API host (workload-host after the OVH cutover): curls `/public/status`, pages after 2 failed runs, re-pages every 30 min, all-clear on recovery | every 5 min |
 | `secondlayer-floor-audit.{service,timer}` | run `floor-audit.ts` in the decoder container → Slack if any decoder regressed below its genesis baseline or shipped unbaselined (one alert per incident, all-clear on recovery) | daily at 06:00 |
 | `secondlayer-staging-health.{service,timer}` | run `scripts/ci/staging-health.ts` on the host → Slack on stale/misshapen tip data: service states, decoder lag bands, streams lag, dumps freshness, observer-journal failures/stalls, zero-timestamp blocks (one alert per incident, all-clear on recovery) | every 30 min |
 | `secondlayer-canonical-audit.{service,timer}` | run `archive/canonical-audit.ts` in the indexer container bounded genesis→finalized (`STACKS_EXPECTED_TO_BLOCK=auto`) → Slack unless the canonical chain is complete, gap-free, link-consistent, duplicate-free; report JSON preserved under `$DATA_DIR/archive/audits/` (one alert per incident, all-clear on recovery) | daily at 06:30 |
@@ -87,6 +88,25 @@ sudo systemctl enable --now \
   secondlayer-archive-publish.timer \
   secondlayer-archive-status.timer
 ```
+
+### Off-host
+
+`offhost-watch` installs on workload-host, never on the API host (core-server): every other timer dies with the API host. The host needs `curl`, `python3` and a repo checkout at `/opt/secondlayer`.
+
+```bash
+cd /opt/secondlayer && git status --short   # must be clean
+git fetch && git pull --ff-only
+sudo mkdir -p /etc/secondlayer
+sudo install -m 600 /dev/null /etc/secondlayer/offhost-watch.env
+# add SLACK_WEBHOOK_URL=<same value as the API host prod .env>; never print it
+sudo cp docker/systemd/secondlayer-offhost-watch.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now secondlayer-offhost-watch.timer
+```
+
+Fire drill: run `OFFHOST_STATUS_URL=https://api.secondlayer.tools/public/nope OFFHOST_STATE_FILE=/tmp/ow.state bash docker/scripts/offhost-watch.sh` twice (one Slack page), then once without the override and the same state file (recovery).
+
+Optional heartbeat: set `HEALTH_HEARTBEAT_URL` in the API host `docker/prod/.env`. `health-alert` pings it every run; an external dead-man service (5-min check, about 10-min grace) alerts when pings stop. With both hosts on OVH it is the only provider-independent layer.
 
 ### Timer changes
 

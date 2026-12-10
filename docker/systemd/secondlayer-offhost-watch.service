@@ -1,0 +1,9 @@
+[Unit]
+Description=Secondlayer off-host uptime watcher with Slack alerting
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/secondlayer/offhost-watch.env
+ExecStart=/opt/secondlayer/docker/scripts/offhost-watch.sh
+StandardOutput=append:/var/log/secondlayer-offhost-watch.log
+StandardError=append:/var/log/secondlayer-offhost-watch.log
