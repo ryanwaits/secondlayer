@@ -22,6 +22,8 @@
 # systemd unit's EnvironmentFile). Two state files, one per tier, so a
 # standing WARN and a standing CRITICAL are tracked and cleared independently.
 # WARN pages go through slack-gate (Jev). CRITICAL stall pages --force.
+# Optional HEALTH_HEARTBEAT_URL is pinged every run so an external dead-man
+# service notices when this host stops running the check.
 set -uo pipefail
 
 # shellcheck source=lib/post-slack.sh
@@ -320,6 +322,10 @@ else
   fi
   rm -f "$CRITICAL_STATE_FILE" 2>/dev/null || true
   state_write "$CRITICAL_STATE_FILE" "$tip_value" "$now_epoch" 0
+fi
+
+if [ -n "${HEALTH_HEARTBEAT_URL:-}" ]; then
+  curl -fsS --max-time 10 "$HEALTH_HEARTBEAT_URL" >/dev/null 2>&1 || true
 fi
 
 final_exit=0
