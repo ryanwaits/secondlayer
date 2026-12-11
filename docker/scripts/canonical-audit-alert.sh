@@ -21,7 +21,7 @@ INDEXER_CONTAINER="${INDEXER_CONTAINER:-secondlayer-indexer-1}"
 AUDIT_CMD="${CANONICAL_AUDIT_CMD:-bun run packages/indexer/src/archive/canonical-audit.ts}"
 # Hard cap so a hung audit can never wedge the systemd oneshot — on timeout the
 # wrapper exits non-zero (124) and pages, rather than blocking forever.
-AUDIT_TIMEOUT="${CANONICAL_AUDIT_TIMEOUT:-900}"
+AUDIT_TIMEOUT="${CANONICAL_AUDIT_TIMEOUT:-3600}"
 STATE_FILE="${CANONICAL_AUDIT_STATE_FILE:-/var/run/secondlayer-canonical-audit.state}"
 # Inside the archive volume on purpose: that path is mounted into the indexer
 # container, so `publish-status.ts` can read these reports and surface a failed
@@ -32,14 +32,14 @@ REPORT_DIR="${CANONICAL_AUDIT_REPORT_DIR:-/opt/secondlayer/data/archive/audits}"
 # Run inside the live indexer container (it has the source-DB env). Fall back
 # to a throwaway container if the live one isn't up.
 if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$INDEXER_CONTAINER"; then
-  output=$(timeout "$AUDIT_TIMEOUT" docker exec \
+  output=$(docker exec \
     -e STACKS_EXPECTED_FROM_BLOCK=0 -e STACKS_EXPECTED_TO_BLOCK=auto \
-    "$INDEXER_CONTAINER" $AUDIT_CMD 2>&1)
+    "$INDEXER_CONTAINER" timeout "$AUDIT_TIMEOUT" $AUDIT_CMD 2>&1)
   status=$?
 elif [ -d "$COMPOSE_DIR" ]; then
-  output=$(cd "$COMPOSE_DIR" && timeout "$AUDIT_TIMEOUT" docker compose run --rm \
+  output=$(cd "$COMPOSE_DIR" && docker compose run --rm \
     -e STACKS_EXPECTED_FROM_BLOCK=0 -e STACKS_EXPECTED_TO_BLOCK=auto \
-    indexer $AUDIT_CMD 2>&1)
+    indexer timeout "$AUDIT_TIMEOUT" $AUDIT_CMD 2>&1)
   status=$?
 else
   output="canonical-audit: indexer container '$INDEXER_CONTAINER' not running and no compose dir at $COMPOSE_DIR"
