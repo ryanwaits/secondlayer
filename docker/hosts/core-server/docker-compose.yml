@@ -1,4 +1,4 @@
-# Consolidated core host (OVH Eco US/CA) — Chain Postgres 17 + Backblaze B2
+# Consolidated core host (OVH Eco US/CA) — Chain Postgres 17 + R2
 # WAL-G sidecar + pruned bitcoind + stacks-node + event-proxy on one box.
 #
 # Chain Postgres binds to POSTGRES_BIND (loopback or the docker bridge gateway

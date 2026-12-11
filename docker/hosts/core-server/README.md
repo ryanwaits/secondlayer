@@ -1,6 +1,6 @@
 # core-server
 
-Consolidated core host: Chain Postgres 17 + Backblaze B2 WAL-G + pruned
+Consolidated core host: Chain Postgres 17 + WAL-G to Cloudflare R2 + pruned
 bitcoind + stacks-node + event-proxy on one OVH Eco US/CA box. Replaces the
 separate db-server and node-server hosts.
 
@@ -25,7 +25,7 @@ Cap ZFS ARC to 8 GB so it does not starve Postgres/Stacks:
 2. Copy `bitcoin.conf` into `$BITCOIN_DATA_DIR`, then
    `chown -R 1000:1000 $BITCOIN_DATA_DIR`.
 3. `docker compose up -d bitcoind` and wait for pruned IBD (~12-24h).
-4. `docker compose up -d postgres walg-backup`.
+4. `docker compose up -d postgres walg-backup`. WAL-G writes to R2 bucket `secondlayer-db-backups`, prefix `pg-core-v2-enc`; the `WALG_B2_*` variable names predate the move to R2 and carry any S3-compatible endpoint.
 5. `docker compose up -d stacks-node event-proxy`.
 
 The event-proxy buffers stacks-node events and forwards them to the indexer's
