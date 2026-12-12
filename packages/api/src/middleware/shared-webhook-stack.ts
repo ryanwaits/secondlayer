@@ -1,5 +1,8 @@
 import { ForbiddenError } from "@secondlayer/shared/errors";
-import { isSharedWebhookStack } from "@secondlayer/shared/mode";
+import {
+	isSharedSubgraphStack,
+	isSharedWebhookStack,
+} from "@secondlayer/shared/mode";
 import type { MiddlewareHandler } from "hono";
 
 /** Header the workload gateway sets, from the introspected key, on requests to
@@ -17,6 +20,16 @@ function isSharedStackPath(path: string): boolean {
 	);
 }
 
+function isSharedSubgraphPath(path: string): boolean {
+	return (
+		path === "/health" ||
+		path === "/api/subgraphs" ||
+		path.startsWith("/api/subgraphs/") ||
+		path === "/v1/subgraphs" ||
+		path.startsWith("/v1/subgraphs/")
+	);
+}
+
 /**
  * Keeps the per-account webhook scope from failing open.
  *
@@ -30,15 +43,34 @@ function isSharedStackPath(path: string): boolean {
  */
 export function sharedWebhookStackGuard(): MiddlewareHandler {
 	return async (c, next) => {
-		if (isSharedWebhookStack()) {
+		const webhookShared = isSharedWebhookStack();
+		const subgraphShared = isSharedSubgraphStack();
+		if (webhookShared && subgraphShared) {
+			throw new ForbiddenError(
+				"SHARED_WEBHOOK_STACK and SHARED_SUBGRAPH_STACK cannot both be enabled",
+			);
+		}
+		if (webhookShared) {
 			if (!isSharedStackPath(c.req.path)) {
 				throw new ForbiddenError(
 					"The shared webhook stack serves webhooks only",
 				);
 			}
+		} else if (subgraphShared) {
+			if (!isSharedSubgraphPath(c.req.path)) {
+				throw new ForbiddenError(
+					"The shared subgraph stack serves subgraphs only",
+				);
+			}
+			if (
+				c.req.path !== "/health" &&
+				!c.req.header(ACCOUNT_SCOPE_HEADER)?.trim()
+			) {
+				throw new ForbiddenError("Missing account scope header");
+			}
 		} else if (c.req.header(ACCOUNT_SCOPE_HEADER) !== undefined) {
 			throw new ForbiddenError(
-				"Account-scoped requests are only served by a shared webhook stack",
+				"Account-scoped requests are only served by a shared stack",
 			);
 		}
 		await next();

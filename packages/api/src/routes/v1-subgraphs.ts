@@ -1,8 +1,14 @@
 import { getDb } from "@secondlayer/shared/db";
 import type { Subgraph } from "@secondlayer/shared/db";
-import { ValidationError } from "@secondlayer/shared/errors";
+import {
+	getSubgraph,
+	listSubgraphs,
+} from "@secondlayer/shared/db/queries/subgraphs";
+import { ForbiddenError, ValidationError } from "@secondlayer/shared/errors";
+import { isSharedSubgraphStack } from "@secondlayer/shared/mode";
 import { TYPE_MAP } from "@secondlayer/subgraphs/schema";
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { sql } from "kysely";
 import {
 	allowsAnonymousRead,
@@ -12,6 +18,7 @@ import {
 } from "../auth/read-plane.ts";
 import { instanceTokenMatches } from "../instance-bind.ts";
 import { getChainTip } from "../lib/chain-tip.ts";
+import { getTenantScopedAccountId } from "../lib/request-scope.ts";
 import {
 	SubgraphNotFoundError,
 	handleRowById,
@@ -150,7 +157,17 @@ app.use("*", async (c, next) => {
 	await next();
 });
 
-function requireReadableSubgraph(name: string): Subgraph {
+async function requireReadableSubgraph(
+	c: Context,
+	name: string,
+): Promise<Subgraph> {
+	if (isSharedSubgraphStack()) {
+		const accountId = getTenantScopedAccountId(c);
+		if (!accountId) throw new ForbiddenError("Missing account scope header");
+		const subgraph = await getSubgraph(getDb(), name, accountId);
+		if (!subgraph) throw new SubgraphNotFoundError(name);
+		return subgraph;
+	}
 	const subgraph = cache.get(name);
 	if (!subgraph) throw new SubgraphNotFoundError(name);
 	return subgraph;
@@ -225,6 +242,26 @@ export function resetAnonDirectoryCache(): void {
 }
 
 app.get("/", async (c) => {
+	if (isSharedSubgraphStack()) {
+		const accountId = getTenantScopedAccountId(c);
+		if (!accountId) throw new ForbiddenError("Missing account scope header");
+		const [subgraphs, chainTip, rowCounts] = await Promise.all([
+			listSubgraphs(getDb(), accountId),
+			getChainTip(),
+			getRowCounts(),
+		]);
+		c.header("Cache-Control", "private, no-store");
+		return c.json({
+			subgraphs: subgraphs.map((v) => summarize(v, chainTip, rowCounts)),
+			tip: { block_height: chainTip },
+			envelope: {
+				rows: "GET /v1/subgraphs/:name/:table → { rows, next_cursor, tip }",
+				cursor:
+					"_id keyset by default, or ?_sort=<column>&_order=asc|desc for a composite keyset; pass ?cursor=<next_cursor> to resume",
+			},
+		});
+	}
+
 	// The directory does not vary on the bearer, so it is cacheable (the
 	// directory is the hot path). Short TTL memoization skips the row-count
 	// aggregate + tip lookup + summarize pass (and the ETag hash) on repeat
@@ -270,7 +307,7 @@ app.get("/", async (c) => {
 
 app.get("/:subgraphName", async (c) => {
 	const { subgraphName } = c.req.param();
-	const subgraph = requireReadableSubgraph(subgraphName);
+	const subgraph = await requireReadableSubgraph(c, subgraphName);
 	const schema = getSubgraphSchema(subgraph);
 	const chainTip = await getChainTip();
 	const lastProcessed = Number(subgraph.last_processed_block) || 0;
@@ -323,7 +360,7 @@ app.get("/:subgraphName", async (c) => {
 
 app.get("/:subgraphName/openapi.json", async (c) => {
 	const { subgraphName } = c.req.param();
-	const subgraph = requireReadableSubgraph(subgraphName);
+	const subgraph = await requireReadableSubgraph(c, subgraphName);
 	const detail = await buildSubgraphDetailFromRow(subgraph);
 	const { generateSubgraphOpenApi } = await import(
 		"@secondlayer/shared/subgraphs/spec"
@@ -333,7 +370,7 @@ app.get("/:subgraphName/openapi.json", async (c) => {
 
 app.get("/:subgraphName/schema.json", async (c) => {
 	const { subgraphName } = c.req.param();
-	const subgraph = requireReadableSubgraph(subgraphName);
+	const subgraph = await requireReadableSubgraph(c, subgraphName);
 	const detail = await buildSubgraphDetailFromRow(subgraph);
 	const { generateSubgraphAgentSchema } = await import(
 		"@secondlayer/shared/subgraphs/spec"
@@ -343,7 +380,7 @@ app.get("/:subgraphName/schema.json", async (c) => {
 
 app.get("/:subgraphName/docs.md", async (c) => {
 	const { subgraphName } = c.req.param();
-	const subgraph = requireReadableSubgraph(subgraphName);
+	const subgraph = await requireReadableSubgraph(c, subgraphName);
 	const detail = await buildSubgraphDetailFromRow(subgraph);
 	const { generateSubgraphMarkdown } = await import(
 		"@secondlayer/shared/subgraphs/spec"
@@ -355,26 +392,26 @@ app.get("/:subgraphName/docs.md", async (c) => {
 
 app.get("/:subgraphName/:tableName/count", async (c) => {
 	const { subgraphName, tableName } = c.req.param();
-	const subgraph = requireReadableSubgraph(subgraphName);
+	const subgraph = await requireReadableSubgraph(c, subgraphName);
 	return handleTableCount(c, subgraph, tableName);
 });
 
 app.get("/:subgraphName/:tableName/aggregate", async (c) => {
 	const { subgraphName, tableName } = c.req.param();
-	const subgraph = requireReadableSubgraph(subgraphName);
+	const subgraph = await requireReadableSubgraph(c, subgraphName);
 	return handleTableAggregate(c, subgraph, tableName);
 });
 
 app.get("/:subgraphName/:tableName/stream", async (c) => {
 	const { subgraphName, tableName } = c.req.param();
-	const subgraph = requireReadableSubgraph(subgraphName);
+	const subgraph = await requireReadableSubgraph(c, subgraphName);
 	return await handleTableStream(c, subgraph, tableName);
 });
 
 app.get("/:subgraphName/:tableName/:id", async (c) => {
 	const { subgraphName, tableName, id } = c.req.param();
 	if (id === "count" || id === "stream" || id === "aggregate") return;
-	const subgraph = requireReadableSubgraph(subgraphName);
+	const subgraph = await requireReadableSubgraph(c, subgraphName);
 	return handleRowById(c, subgraph, tableName, id);
 });
 
@@ -385,7 +422,7 @@ app.get("/:subgraphName/:tableName/:id", async (c) => {
 // work as on /api.
 app.get("/:subgraphName/:tableName", async (c) => {
 	const { subgraphName, tableName } = c.req.param();
-	const subgraph = requireReadableSubgraph(subgraphName);
+	const subgraph = await requireReadableSubgraph(c, subgraphName);
 
 	const tableDef = getSubgraphSchema(subgraph)[tableName];
 	if (!tableDef) {

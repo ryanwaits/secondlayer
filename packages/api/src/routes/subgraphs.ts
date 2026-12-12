@@ -24,12 +24,17 @@ import {
 import {
 	getSubgraph,
 	listSubgraphs,
+	pgRoleNameForAccount,
 	pgSchemaName,
+	pgSchemaNameForAccount,
 	transitionSubgraph,
 } from "@secondlayer/shared/db/queries/subgraphs";
+import { ForbiddenError } from "@secondlayer/shared/errors";
+import { isSharedSubgraphStack } from "@secondlayer/shared/mode";
 import {
 	type DeploySubgraphRequest,
 	DeploySubgraphRequestSchema,
+	SHARED_SUBGRAPH_LIMITS,
 	type SubgraphDetail,
 	syncState,
 } from "@secondlayer/shared/schemas/subgraphs";
@@ -50,6 +55,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { sql } from "kysely";
 import {
+	contractStatePlanRequiredBody,
 	refuseCustomerRequest,
 	refuseWithoutContractStatePlan,
 } from "../billing/contract-state-plan.ts";
@@ -59,6 +65,7 @@ import {
 } from "../index/print-schema.ts";
 import { getChainTip } from "../lib/chain-tip.ts";
 import { getApiKeyId } from "../lib/ownership.ts";
+import { getTenantScopedAccountId } from "../lib/request-scope.ts";
 import { InvalidJSONError } from "../middleware/error.ts";
 import { clampLimit, clampOffset } from "../parse-query.ts";
 import { parseBackfillRange } from "../subgraphs/backfill-range.ts";
@@ -98,6 +105,7 @@ export const cache = new SubgraphRegistryCache(async () => {
 });
 
 export async function startSubgraphCache(): Promise<void> {
+	if (isSharedSubgraphStack()) return;
 	await cache.start();
 }
 
@@ -260,6 +268,72 @@ function requireSubgraph(subgraphName: string): Subgraph {
 	return subgraph;
 }
 
+function requireSharedAccountId(c: Context): string {
+	const accountId = getTenantScopedAccountId(c);
+	if (!accountId) {
+		throw new ForbiddenError("Missing account scope header");
+	}
+	return accountId;
+}
+
+async function resolveSubgraph(
+	c: Context,
+	subgraphName: string,
+): Promise<Subgraph> {
+	if (isSharedSubgraphStack()) {
+		const accountId = requireSharedAccountId(c);
+		const subgraph = await getSubgraph(getDb(), subgraphName, accountId);
+		if (!subgraph) throw new SubgraphNotFoundError(subgraphName);
+		return subgraph;
+	}
+	return requireSubgraph(subgraphName);
+}
+
+async function resolveAllSubgraphs(c: Context): Promise<Subgraph[]> {
+	if (isSharedSubgraphStack()) {
+		const accountId = requireSharedAccountId(c);
+		return listSubgraphs(getDb(), accountId);
+	}
+	return cache.getAll();
+}
+
+async function ensureAccountReadRole(
+	db: ReturnType<typeof getDb>,
+	accountId: string,
+	schemaName: string,
+): Promise<void> {
+	const role = pgRoleNameForAccount(accountId);
+	const roleIdent = ident(role);
+	const schemaIdent = ident(schemaName);
+	await db.transaction().execute(async (trx) => {
+		await sql`SELECT pg_advisory_xact_lock(hashtext(${`shared_role:${role}`}))`.execute(
+			trx,
+		);
+		const exists = await sql<{ exists: boolean }>`
+			SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ${role}) AS "exists"
+		`
+			.execute(trx)
+			.then((r) => r.rows[0]?.exists ?? false);
+		if (!exists) {
+			await sql.raw(`CREATE ROLE ${roleIdent} NOLOGIN`).execute(trx);
+		}
+		await sql.raw(`REVOKE ALL ON SCHEMA public FROM ${roleIdent}`).execute(trx);
+		await sql
+			.raw(`GRANT USAGE ON SCHEMA ${schemaIdent} TO ${roleIdent}`)
+			.execute(trx);
+		await sql
+			.raw(
+				`GRANT SELECT ON ALL TABLES IN SCHEMA ${schemaIdent} TO ${roleIdent}`,
+			)
+			.execute(trx);
+		await sql
+			.raw(
+				`ALTER DEFAULT PRIVILEGES IN SCHEMA ${schemaIdent} GRANT SELECT ON TABLES TO ${roleIdent}`,
+			)
+			.execute(trx);
+	});
+}
+
 const DATA_DIR = process.env.DATA_DIR ?? "./data";
 
 // Tip-first deploys anchor live-follow + history-fill behind this margin so
@@ -342,6 +416,13 @@ async function executeSubgraphDeploy(
 	data: DeploySubgraphRequest,
 ): Promise<Response> {
 	const { name, handlerCode } = data;
+	const sharedStack = isSharedSubgraphStack();
+	const sharedAccountId = sharedStack ? requireSharedAccountId(c) : null;
+	const accountId = sharedAccountId ?? getTenantScopedAccountId(c) ?? undefined;
+	const planSchemaName =
+		sharedAccountId !== null
+			? pgSchemaNameForAccount(sharedAccountId, name)
+			: pgSchemaName(name);
 	const chainTip = await getChainTip();
 	if (
 		data.startBlock !== undefined &&
@@ -396,7 +477,20 @@ async function executeSubgraphDeploy(
 		);
 	}
 
+	if (sharedStack && def.startBlock === undefined) {
+		def = { ...def, startBlock: Math.max(1, chainTip - 100) };
+	}
+
 	if (hasStateSource(def)) {
+		if (sharedStack) {
+			return c.json(
+				contractStatePlanRequiredBody(
+					"Contract state subgraphs require a dedicated stack and",
+					"Deploy with --dedicated on the Contract state plan",
+				),
+				402,
+			);
+		}
 		const refusal = refuseWithoutContractStatePlan(c);
 		if (refusal) return refusal;
 	}
@@ -404,10 +498,19 @@ async function executeSubgraphDeploy(
 	// Derived, never configured. Provable (state-level) sources put the handler under
 	// the determinism contract, so a scan finding refuses the deploy; every
 	// other subgraph carries the same findings as advice.
-	const verification = deriveVerification(
-		def,
-		scanHandlerDeterminism(handlerCode),
-	);
+	const determinismFindings = scanHandlerDeterminism(handlerCode);
+	const verification = deriveVerification(def, determinismFindings);
+	if (sharedStack && determinismFindings.length > 0) {
+		return c.json(
+			{
+				error: `Shared subgraphs require deterministic pure handlers: ${determinismFindings.map((f) => `${f.name} (${f.reason})`).join("; ")}`,
+				code: "SHARED_PURE_HANDLER_REQUIRED",
+				hint: "Shared subgraphs run pure deterministic handlers without ctx.client or host globals. Deploy on a dedicated stack (--dedicated) for unrestricted handlers.",
+				findings: determinismFindings,
+			},
+			422,
+		);
+	}
 	if (isDeterminismViolation(verification)) {
 		return c.json(
 			{
@@ -469,50 +572,51 @@ async function executeSubgraphDeploy(
 	// that write 0 rows are EMPTY_MAPPING — same fail-closed shape as
 	// subgraphs_test. Runs before dryRun/DDL so a dead mapping never looks
 	// like a successful plan. Skips when there are no pinned print sources.
-	if (!existsSync(subgraphsDir)) {
-		mkdirSync(subgraphsDir, { recursive: true });
-	}
-	const probePath = join(subgraphsDir, `.probe-${crypto.randomUUID()}.js`);
-	let emptyProbe: Awaited<ReturnType<typeof probeEmptyMapping>>;
-	try {
-		await Bun.write(probePath, handlerCode);
-		emptyProbe = await probeEmptyMapping({
-			def,
-			handlerPath: probePath,
-			schemaLookup: printSchemaLookup,
-		});
-	} finally {
+	if (!sharedStack) {
+		if (!existsSync(subgraphsDir)) {
+			mkdirSync(subgraphsDir, { recursive: true });
+		}
+		const probePath = join(subgraphsDir, `.probe-${crypto.randomUUID()}.js`);
+		let emptyProbe: Awaited<ReturnType<typeof probeEmptyMapping>>;
 		try {
-			unlinkSync(probePath);
-		} catch {}
-	}
-	if (!emptyProbe.ok && emptyProbe.code === "EMPTY_MAPPING") {
-		return c.json(
-			{
-				error: "Handlers ran against observed print fields and wrote 0 rows",
-				code: "EMPTY_MAPPING",
-				...(emptyProbe.firstEventKeys
-					? { firstEventKeys: emptyProbe.firstEventKeys }
-					: {}),
-				hint: "Field names on event.data must match the print schema. Run subgraphs_test.",
-			},
-			422,
-		);
-	}
-	if (!emptyProbe.ok && emptyProbe.code === "HANDLER_IMPORT_FAILED") {
-		// Same import path the processor uses — a bundle that cannot load
-		// here will not process either.
-		return c.json(
-			{
-				error: `Failed to load handler for empty-mapping probe: ${emptyProbe.error}`,
-				code: "HANDLER_IMPORT_FAILED",
-			},
-			400,
-		);
+			await Bun.write(probePath, handlerCode);
+			emptyProbe = await probeEmptyMapping({
+				def,
+				handlerPath: probePath,
+				schemaLookup: printSchemaLookup,
+			});
+		} finally {
+			try {
+				unlinkSync(probePath);
+			} catch {}
+		}
+		if (!emptyProbe.ok && emptyProbe.code === "EMPTY_MAPPING") {
+			return c.json(
+				{
+					error: "Handlers ran against observed print fields and wrote 0 rows",
+					code: "EMPTY_MAPPING",
+					...(emptyProbe.firstEventKeys
+						? { firstEventKeys: emptyProbe.firstEventKeys }
+						: {}),
+					hint: "Field names on event.data must match the print schema. Run subgraphs_test.",
+				},
+				422,
+			);
+		}
+		if (!emptyProbe.ok && emptyProbe.code === "HANDLER_IMPORT_FAILED") {
+			// Same import path the processor uses — a bundle that cannot load
+			// here will not process either.
+			return c.json(
+				{
+					error: `Failed to load handler for empty-mapping probe: ${emptyProbe.error}`,
+					code: "HANDLER_IMPORT_FAILED",
+				},
+				400,
+			);
+		}
 	}
 
 	const apiKeyId = getApiKeyId(c);
-	const planSchemaName = pgSchemaName(name);
 
 	const { deploySchema, renderDeployPlan } = await import(
 		"@secondlayer/subgraphs"
@@ -532,8 +636,8 @@ async function executeSubgraphDeploy(
 		});
 	}
 
-	const existing = await getSubgraph(db, name);
-	const schemaName = existing?.schema_name ?? pgSchemaName(name);
+	const existing = await getSubgraph(db, name, accountId);
+	const schemaName = existing?.schema_name ?? planSchemaName;
 
 	const deployStartBlock = resolveDeployStartBlock(def);
 	if (chainTip > 0 && deployStartBlock > chainTip) {
@@ -545,6 +649,23 @@ async function executeSubgraphDeploy(
 				chainTip,
 			},
 			400,
+		);
+	}
+	if (
+		sharedStack &&
+		chainTip > 0 &&
+		chainTip - deployStartBlock > SHARED_SUBGRAPH_LIMITS.maxBackfillBlocks
+	) {
+		return c.json(
+			{
+				error: `Shared subgraphs can backfill at most ${SHARED_SUBGRAPH_LIMITS.maxBackfillBlocks} blocks from chain tip (requested ${chainTip - deployStartBlock} blocks from tip ${chainTip})`,
+				code: "SHARED_BACKFILL_LIMIT",
+				maxBackfillBlocks: SHARED_SUBGRAPH_LIMITS.maxBackfillBlocks,
+				startBlock: deployStartBlock,
+				chainTip,
+				hint: `Set startBlock within ${SHARED_SUBGRAPH_LIMITS.maxBackfillBlocks} blocks of tip (${Math.max(1, chainTip - SHARED_SUBGRAPH_LIMITS.maxBackfillBlocks)}+), or deploy on a dedicated stack (--dedicated) for full-history backfills.`,
+			},
+			422,
 		);
 	}
 	const existingStartBlock = toBlockNumber(existing?.start_block);
@@ -621,23 +742,82 @@ async function executeSubgraphDeploy(
 			);
 		}
 	}
-	if (!existsSync(subgraphsDir)) {
-		mkdirSync(subgraphsDir, { recursive: true });
+	let handlerPath: string;
+	if (sharedStack) {
+		handlerPath = `shared://${schemaName}`;
+	} else {
+		if (!existsSync(subgraphsDir)) {
+			mkdirSync(subgraphsDir, { recursive: true });
+		}
+		pruneSubgraphHandlerFiles(subgraphsDir, name);
+		handlerPath = subgraphHandlerPath(subgraphsDir, name);
+		await Bun.write(handlerPath, handlerCode);
 	}
-	pruneSubgraphHandlerFiles(subgraphsDir, name);
-	const handlerPath = subgraphHandlerPath(subgraphsDir, name);
-	await Bun.write(handlerPath, handlerCode);
 
-	const result = await deploySchema(db, def, handlerPath, {
-		apiKeyId,
-		schemaName,
-		handlerCode: data.handlerCode,
-		sourceCode: data.sourceCode,
-		forceReindex,
-		verification,
-	});
-
-	await cache.refresh();
+	let result: Awaited<ReturnType<typeof deploySchema>>;
+	if (sharedStack) {
+		const locked = await db.transaction().execute(async (trx) => {
+			await sql`SELECT pg_advisory_xact_lock(hashtext(${`shared_subgraph:${accountId}`}))`.execute(
+				trx,
+			);
+			const current = await getSubgraph(trx, name, accountId);
+			if (current) return { existing: current } as const;
+			const countRow = await trx
+				.selectFrom("subgraphs")
+				.select(trx.fn.countAll<string>().as("count"))
+				.where("account_id", "=", accountId as string)
+				.executeTakeFirst();
+			const count = Number(countRow?.count ?? 0);
+			if (count >= SHARED_SUBGRAPH_LIMITS.maxSubgraphs) {
+				return { limitExceeded: true as const, count };
+			}
+			const created = await deploySchema(trx, def, handlerPath, {
+				apiKeyId,
+				accountId,
+				schemaName,
+				handlerCode: data.handlerCode,
+				sourceCode: data.sourceCode,
+				forceReindex,
+				verification,
+			});
+			return { result: created } as const;
+		});
+		if ("limitExceeded" in locked) {
+			return c.json(
+				{
+					error: `Shared tier allows at most ${SHARED_SUBGRAPH_LIMITS.maxSubgraphs} subgraphs per account`,
+					code: "SHARED_SUBGRAPH_LIMIT",
+					limit: SHARED_SUBGRAPH_LIMITS.maxSubgraphs,
+					hint: "Delete an existing subgraph or deploy on a dedicated stack (--dedicated) for unlimited subgraphs.",
+				},
+				409,
+			);
+		}
+		result =
+			"result" in locked
+				? locked.result
+				: await deploySchema(db, def, handlerPath, {
+						apiKeyId,
+						accountId,
+						schemaName,
+						handlerCode: data.handlerCode,
+						sourceCode: data.sourceCode,
+						forceReindex,
+						verification,
+					});
+		await ensureAccountReadRole(db, accountId as string, schemaName);
+	} else {
+		result = await deploySchema(db, def, handlerPath, {
+			apiKeyId,
+			accountId,
+			schemaName,
+			handlerCode: data.handlerCode,
+			sourceCode: data.sourceCode,
+			forceReindex,
+			verification,
+		});
+		await cache.refresh();
+	}
 
 	let operationId: string | undefined;
 	let reindexEstimatedEvents: number | undefined;
@@ -883,7 +1063,12 @@ app.post("/plan-lapse", async (c) => {
 	const refusal = refuseCustomerRequest(c);
 	if (refusal) return refusal;
 	const db = getDb();
-	const stateSubgraphs = (await listSubgraphs(db)).filter(readsState);
+	const accountId = isSharedSubgraphStack()
+		? requireSharedAccountId(c)
+		: undefined;
+	const stateSubgraphs = (await listSubgraphs(db, accountId)).filter(
+		readsState,
+	);
 	for (const subgraph of stateSubgraphs) {
 		const halted = await transitionSubgraph(
 			db,
@@ -894,7 +1079,7 @@ app.post("/plan-lapse", async (c) => {
 		);
 		if (halted) await requestSubgraphOperationsCancelForDelete(db, subgraph.id);
 	}
-	const stopped = (await listSubgraphs(db))
+	const stopped = (await listSubgraphs(db, accountId))
 		.filter(
 			(s) =>
 				readsState(s) &&
@@ -926,11 +1111,29 @@ app.post("/:subgraphName/reindex", async (c) => {
 		);
 	}
 
-	const subgraph = requireSubgraph(subgraphName);
+	const subgraph = await resolveSubgraph(c, subgraphName);
 	const refusal = refuseStateSubgraphWithoutPlan(c, subgraph);
 	if (refusal) return refusal;
 	const db = getDb();
 	const chainTip = await getChainTip();
+	const reindexFromBlock = toBlockNumber(subgraph.start_block) ?? 1;
+	if (
+		isSharedSubgraphStack() &&
+		chainTip > 0 &&
+		chainTip - reindexFromBlock > SHARED_SUBGRAPH_LIMITS.maxBackfillBlocks
+	) {
+		return c.json(
+			{
+				error: `Shared subgraphs can reindex at most ${SHARED_SUBGRAPH_LIMITS.maxBackfillBlocks} blocks (requested ${chainTip - reindexFromBlock} blocks from ${reindexFromBlock} to ${chainTip})`,
+				code: "SHARED_BACKFILL_LIMIT",
+				maxBackfillBlocks: SHARED_SUBGRAPH_LIMITS.maxBackfillBlocks,
+				fromBlock: reindexFromBlock,
+				toBlock: chainTip,
+				hint: "Redeploy with a newer startBlock or upgrade to a dedicated stack (--dedicated) for full-history reindexes.",
+			},
+			422,
+		);
+	}
 
 	try {
 		const reindexWeight = await classifyOperationWeight(
@@ -955,7 +1158,7 @@ app.post("/:subgraphName/reindex", async (c) => {
 
 		return c.json({
 			message: `Reindex queued for subgraph "${subgraphName}"`,
-			fromBlock: toBlockNumber(subgraph.start_block) ?? 1,
+			fromBlock: reindexFromBlock,
 			toBlock: "chain tip",
 			operationId: operation.id,
 			status: "queued",
@@ -976,7 +1179,7 @@ app.post("/:subgraphName/reindex", async (c) => {
 
 app.post("/:subgraphName/stop", async (c) => {
 	const { subgraphName } = c.req.param();
-	const subgraph = requireSubgraph(subgraphName);
+	const subgraph = await resolveSubgraph(c, subgraphName);
 
 	const db = getDb();
 	const operation = await requestSubgraphOperationCancel(db, subgraph.id);
@@ -1016,7 +1219,10 @@ app.post("/:subgraphName/halt", async (c) => {
 	}
 
 	const db = getDb();
-	const subgraph = await getSubgraph(db, subgraphName);
+	const accountId = isSharedSubgraphStack()
+		? requireSharedAccountId(c)
+		: undefined;
+	const subgraph = await getSubgraph(db, subgraphName, accountId);
 	if (!subgraph) throw new SubgraphNotFoundError(subgraphName);
 
 	await transitionSubgraph(
@@ -1033,12 +1239,28 @@ app.post("/:subgraphName/halt", async (c) => {
 
 app.post("/:subgraphName/backfill", async (c) => {
 	const { subgraphName } = c.req.param();
-	const subgraph = requireSubgraph(subgraphName);
+	const subgraph = await resolveSubgraph(c, subgraphName);
 	const refusal = refuseStateSubgraphWithoutPlan(c, subgraph);
 	if (refusal) return refusal;
 
 	const body = await c.req.json().catch(() => ({}));
 	const { fromBlock, toBlock } = parseBackfillRange(body, await getChainTip());
+	if (
+		isSharedSubgraphStack() &&
+		toBlock - fromBlock > SHARED_SUBGRAPH_LIMITS.maxBackfillBlocks
+	) {
+		return c.json(
+			{
+				error: `Shared subgraphs can backfill at most ${SHARED_SUBGRAPH_LIMITS.maxBackfillBlocks} blocks per operation (requested ${toBlock - fromBlock} blocks from ${fromBlock} to ${toBlock})`,
+				code: "SHARED_BACKFILL_LIMIT",
+				maxBackfillBlocks: SHARED_SUBGRAPH_LIMITS.maxBackfillBlocks,
+				fromBlock,
+				toBlock,
+				hint: `Narrow the range to at most ${SHARED_SUBGRAPH_LIMITS.maxBackfillBlocks} blocks or upgrade to a dedicated stack (--dedicated).`,
+			},
+			422,
+		);
+	}
 	const db = getDb();
 
 	// Backfill re-runs blocks the live walk already processed; delta handlers
@@ -1095,7 +1317,9 @@ export const DELETE_OPERATION_WAIT_MS = 5_000;
 
 app.delete("/:subgraphName", async (c) => {
 	const { subgraphName } = c.req.param();
-	const subgraph = requireSubgraph(subgraphName);
+	const sharedStack = isSharedSubgraphStack();
+	const accountId = sharedStack ? requireSharedAccountId(c) : undefined;
+	const subgraph = await resolveSubgraph(c, subgraphName);
 	const force = c.req.query("force") === "true";
 
 	const db = getDb();
@@ -1140,15 +1364,16 @@ app.delete("/:subgraphName", async (c) => {
 	const { deleteSubgraph } = await import(
 		"@secondlayer/shared/db/queries/subgraphs"
 	);
-	await deleteSubgraph(db, subgraphName);
+	await deleteSubgraph(db, subgraphName, accountId);
 
-	if (subgraph.handler_path) {
-		try {
-			unlinkSync(subgraph.handler_path);
-		} catch {}
+	if (!sharedStack) {
+		if (subgraph.handler_path) {
+			try {
+				unlinkSync(subgraph.handler_path);
+			} catch {}
+		}
+		await cache.refresh();
 	}
-
-	await cache.refresh();
 
 	return c.json({ message: `Subgraph "${subgraphName}" deleted` });
 });
@@ -1201,7 +1426,9 @@ function summarizeHealth(
 }
 
 app.get("/", async (c) => {
-	const allSubgraphs = cache.getAll();
+	const sharedStack = isSharedSubgraphStack();
+	const accountId = sharedStack ? requireSharedAccountId(c) : undefined;
+	const allSubgraphs = await resolveAllSubgraphs(c);
 
 	const healthParam = c.req.query("health");
 	let healthHours: number | null = null;
@@ -1213,39 +1440,57 @@ app.get("/", async (c) => {
 	const now = Date.now();
 
 	const db = getDb();
-	const [liveResult, chainTip, gapSummaries, healthSnapshots] =
+	let liveQuery = db
+		.selectFrom("subgraphs")
+		.select([
+			"id",
+			"start_block",
+			"last_processed_block",
+			"total_processed",
+			"total_errors",
+			"status",
+			"reindex_from_block",
+			"reindex_to_block",
+			"last_error",
+			"last_error_at",
+			"billing_paused_code",
+			"updated_at",
+		]);
+	if (sharedStack && accountId !== undefined) {
+		liveQuery = liveQuery.where("account_id", "=", accountId);
+	}
+	const subgraphIds = allSubgraphs.map((v) => v.id);
+	const [liveResult, chainTip, gapSummaries, sharedGapRows, healthSnapshots] =
 		await Promise.all([
-			db
-				.selectFrom("subgraphs")
-				.select([
-					"id",
-					"start_block",
-					"last_processed_block",
-					"total_processed",
-					"total_errors",
-					"status",
-					"reindex_from_block",
-					"reindex_to_block",
-					"last_error",
-					"last_error_at",
-					"billing_paused_code",
-					"updated_at",
-				])
+			liveQuery
 				.execute()
 				// biome-ignore lint/suspicious/noExplicitAny: fallback empty array
 				.catch(() => [] as any[]),
 			getChainTip(),
-			getGapSummaryBySubgraph(db).catch(() => []),
+			sharedStack
+				? Promise.resolve([])
+				: getGapSummaryBySubgraph(db).catch(() => []),
+			sharedStack && subgraphIds.length > 0
+				? sql<{
+						subgraph_id: string;
+						gap_count: string;
+						total_missing: string;
+					}>`
+					SELECT subgraph_id, COUNT(*) AS gap_count, COALESCE(SUM(gap_end - gap_start + 1), 0) AS total_missing
+					FROM subgraph_gaps
+					WHERE resolved_at IS NULL AND subgraph_id IN (${sql.join(subgraphIds)})
+					GROUP BY subgraph_id
+				`
+						.execute(db)
+						.then((r) => r.rows)
+						.catch(() => [])
+				: Promise.resolve([]),
 			healthHours === null || allSubgraphs.length === 0
 				? Promise.resolve([])
 				: db
 						.selectFrom("subgraph_health_snapshots")
 						.select(["subgraph_id", ...HEALTH_SNAPSHOT_COLUMNS])
-						.where(
-							"subgraph_id",
-							"in",
-							allSubgraphs.map((v) => v.id),
-						)
+						.where("subgraph_id", "in", subgraphIds)
 						.where("captured_at", ">=", healthSince(healthHours, now))
 						.orderBy("subgraph_id")
 						.orderBy("captured_at", "asc")
@@ -1266,7 +1511,16 @@ app.get("/", async (c) => {
 		string,
 		{ gapCount: number; totalMissingBlocks: number }
 	>();
-	for (const g of gapSummaries) gapMap.set(g.subgraphName, g);
+	if (sharedStack) {
+		for (const g of sharedGapRows) {
+			gapMap.set(g.subgraph_id, {
+				gapCount: Number(g.gap_count),
+				totalMissingBlocks: Number(g.total_missing),
+			});
+		}
+	} else {
+		for (const g of gapSummaries) gapMap.set(g.subgraphName, g);
+	}
 
 	const rowCountMap = new Map<string, number>();
 	try {
@@ -1283,7 +1537,7 @@ app.get("/", async (c) => {
 	return c.json({
 		data: allSubgraphs.map((v) => {
 			const live = liveStats.get(v.id);
-			const gaps = gapMap.get(v.name);
+			const gaps = gapMap.get(sharedStack ? v.id : v.name);
 			const sync = buildSyncInfo(
 				live ?? v,
 				chainTip,
@@ -1388,9 +1642,10 @@ export async function resolveActiveOpInfo(
 }
 
 async function buildSubgraphDetailPayload(
+	c: Context,
 	subgraphName: string,
 ): Promise<SubgraphDetail> {
-	return buildSubgraphDetailFromRow(requireSubgraph(subgraphName));
+	return buildSubgraphDetailFromRow(await resolveSubgraph(c, subgraphName));
 }
 
 /**
@@ -1595,7 +1850,7 @@ export function readSpecOptions(c: {
 
 app.get("/:subgraphName/openapi.json", async (c) => {
 	const { subgraphName } = c.req.param();
-	const detail = await buildSubgraphDetailPayload(subgraphName);
+	const detail = await buildSubgraphDetailPayload(c, subgraphName);
 	const { generateSubgraphOpenApi } = await import(
 		"@secondlayer/shared/subgraphs/spec"
 	);
@@ -1604,7 +1859,7 @@ app.get("/:subgraphName/openapi.json", async (c) => {
 
 app.get("/:subgraphName/schema.json", async (c) => {
 	const { subgraphName } = c.req.param();
-	const detail = await buildSubgraphDetailPayload(subgraphName);
+	const detail = await buildSubgraphDetailPayload(c, subgraphName);
 	const { generateSubgraphAgentSchema } = await import(
 		"@secondlayer/shared/subgraphs/spec"
 	);
@@ -1613,7 +1868,7 @@ app.get("/:subgraphName/schema.json", async (c) => {
 
 app.get("/:subgraphName/docs.md", async (c) => {
 	const { subgraphName } = c.req.param();
-	const detail = await buildSubgraphDetailPayload(subgraphName);
+	const detail = await buildSubgraphDetailPayload(c, subgraphName);
 	const { generateSubgraphMarkdown } = await import(
 		"@secondlayer/shared/subgraphs/spec"
 	);
@@ -1625,7 +1880,7 @@ app.get("/:subgraphName/docs.md", async (c) => {
 
 app.get("/:subgraphName", async (c) => {
 	const { subgraphName } = c.req.param();
-	const subgraph = requireSubgraph(subgraphName);
+	const subgraph = await resolveSubgraph(c, subgraphName);
 
 	const subgraphSchema = getSubgraphSchema(subgraph);
 	// biome-ignore lint/suspicious/noExplicitAny: dynamic schema shape
@@ -1786,7 +2041,7 @@ app.get("/:subgraphName", async (c) => {
 
 app.get("/:subgraphName/source", async (c) => {
 	const { subgraphName } = c.req.param();
-	const subgraph = requireSubgraph(subgraphName);
+	const subgraph = await resolveSubgraph(c, subgraphName);
 
 	const db = getDb();
 	const row = await db
@@ -1830,7 +2085,7 @@ app.get("/:subgraphName/source", async (c) => {
 
 app.get("/:subgraphName/gaps", async (c) => {
 	const { subgraphName } = c.req.param();
-	const subgraph = requireSubgraph(subgraphName);
+	const subgraph = await resolveSubgraph(c, subgraphName);
 
 	const db = getDb();
 	const params = c.req.query();
@@ -1872,7 +2127,7 @@ app.get("/:subgraphName/gaps", async (c) => {
 
 app.get("/:subgraphName/health", async (c) => {
 	const { subgraphName } = c.req.param();
-	const subgraph = requireSubgraph(subgraphName);
+	const subgraph = await resolveSubgraph(c, subgraphName);
 
 	const parsed = parseHealthHours(c.req.query("hours"), "hours");
 	if (!parsed.ok) return c.json(parsed.body, 400);
@@ -1893,7 +2148,7 @@ app.get("/:subgraphName/health", async (c) => {
 
 app.get("/:subgraphName/errors", async (c) => {
 	const { subgraphName } = c.req.param();
-	const subgraph = requireSubgraph(subgraphName);
+	const subgraph = await resolveSubgraph(c, subgraphName);
 
 	const limit = clampLimit(c.req.query("limit"), 20, 50);
 
@@ -1928,7 +2183,7 @@ const RECENT_ROWS = 20;
 
 app.get("/:subgraphName/recent", async (c) => {
 	const { subgraphName } = c.req.param();
-	const subgraph = requireSubgraph(subgraphName);
+	const subgraph = await resolveSubgraph(c, subgraphName);
 
 	const tables = Object.keys(getSubgraphSchema(subgraph));
 	if (tables.length === 0) return c.json({ data: [] });
@@ -1978,7 +2233,7 @@ app.get("/:subgraphName/recent", async (c) => {
 
 app.get("/:subgraphName/violations", async (c) => {
 	const { subgraphName } = c.req.param();
-	const subgraph = requireSubgraph(subgraphName);
+	const subgraph = await resolveSubgraph(c, subgraphName);
 
 	const db = getDb();
 	const limit = clampLimit(c.req.query("limit"), 50, 100);
@@ -2102,7 +2357,7 @@ function toOperationResponse(
 
 app.get("/:subgraphName/operations", async (c) => {
 	const { subgraphName } = c.req.param();
-	const subgraph = requireSubgraph(subgraphName);
+	const subgraph = await resolveSubgraph(c, subgraphName);
 	const db = getDb();
 	const [ops, chainTip] = await Promise.all([
 		listSubgraphOperations(db, subgraph.id),
@@ -2123,7 +2378,7 @@ app.get("/:subgraphName/operations", async (c) => {
 
 app.get("/:subgraphName/operations/:operationId", async (c) => {
 	const { subgraphName, operationId } = c.req.param();
-	const subgraph = requireSubgraph(subgraphName);
+	const subgraph = await resolveSubgraph(c, subgraphName);
 	const db = getDb();
 	const op = await getSubgraphOperation(db, operationId);
 	// Scope to the named subgraph so one account can't read another's op by id.

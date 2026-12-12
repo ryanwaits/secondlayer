@@ -5,7 +5,10 @@ import {
 import { logger } from "@secondlayer/shared";
 import type { Subgraph } from "@secondlayer/shared/db";
 import { getRawClient } from "@secondlayer/shared/db";
+import { pgRoleNameForAccount } from "@secondlayer/shared/db/queries/subgraphs";
 import { RateLimitError } from "@secondlayer/shared/errors";
+import { isSharedSubgraphStack } from "@secondlayer/shared/mode";
+import { SHARED_SUBGRAPH_LIMITS } from "@secondlayer/shared/schemas/subgraphs";
 import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import { getSlotCounter } from "../lib/slot-counter.ts";
@@ -32,13 +35,28 @@ export class SubgraphNotFoundError extends Error {
 }
 
 export async function querySubgraph(
-	_subgraph: Subgraph,
+	subgraph: Subgraph,
 	text: string,
 	params: unknown[] = [],
 ) {
 	const client = getRawClient("target");
-	// biome-ignore lint/suspicious/noExplicitAny: postgres client requires any[]
-	return client.unsafe(text, params as any[]);
+	if (isSharedSubgraphStack()) {
+		const role = pgRoleNameForAccount(subgraph.account_id);
+		const schema = subgraphSchemaName(subgraph);
+		return client.begin(async (tx) => {
+			await tx.unsafe(`SET LOCAL ROLE ${ident(role)}`);
+			await tx.unsafe(
+				`SET LOCAL statement_timeout = '${SHARED_SUBGRAPH_LIMITS.queryStatementTimeoutMs}'`,
+			);
+			await tx.unsafe(
+				`SET LOCAL lock_timeout = '${SHARED_SUBGRAPH_LIMITS.queryLockTimeoutMs}'`,
+			);
+			await tx.unsafe(`SET LOCAL search_path = ${ident(schema)}`);
+			// biome-ignore lint/suspicious/noExplicitAny: postgres client requires any[]
+			return tx.unsafe(text, params as any[]);
+		});
+	}
+	return client.unsafe(text, params as never[]);
 }
 
 // `_count` controls how the count is computed: "exact" (default, unchanged)
