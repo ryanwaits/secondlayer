@@ -35,33 +35,41 @@ import type { CanonicalLatestPointer } from "./promote-snapshot.ts";
 import { mirrorToPublicArchive } from "./public-mirror.ts";
 import { CANONICAL_ARCHIVE_PREFIX } from "./upload-snapshot.ts";
 
-async function readLatestAudit(): Promise<{
+export async function readLatestAudit(): Promise<{
 	complete: boolean;
 	checkedAt: string;
 } | null> {
 	// Default matches where `canonical-audit-alert.sh` writes: inside the
 	// archive volume, which is the only host path mounted into this container.
 	const dir = process.env.CANONICAL_AUDIT_REPORT_DIR ?? "/data/archive/audits";
+	const { readdir, readFile } = await import("node:fs/promises");
+	const files = await readdir(dir).catch(() => [] as string[]);
+	const newest = files
+		.filter((f) => f.startsWith("canonical-audit-") && f.endsWith(".json"))
+		.sort()
+		.at(-1);
+	// No audit report readable — reported as `audit: null` rather than
+	// assumed passing.
+	if (!newest) return null;
 	try {
-		const { readdir, readFile } = await import("node:fs/promises");
-		const files = (await readdir(dir))
-			.filter((f) => f.startsWith("canonical-audit-") && f.endsWith(".json"))
-			.sort();
-		const newest = files[files.length - 1];
-		if (!newest) return null;
 		const report = JSON.parse(await readFile(`${dir}/${newest}`, "utf8")) as {
 			continuity?: { complete?: boolean };
 			generated_at?: string;
 		};
 		return {
 			complete: report.continuity?.complete === true,
-			checkedAt: report.generated_at ?? new Date().toISOString(),
+			checkedAt: report.generated_at ?? reportTime(newest),
 		};
 	} catch {
-		// No audit report readable — reported as `audit: null` rather than
-		// assumed passing.
-		return null;
+		return { complete: false, checkedAt: reportTime(newest) };
 	}
+}
+
+function reportTime(file: string): string {
+	const m = file.match(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/);
+	return m
+		? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`
+		: new Date().toISOString();
 }
 
 export async function buildStatus(): Promise<ArchiveStatus> {
