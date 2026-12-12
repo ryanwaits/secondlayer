@@ -13,7 +13,7 @@ export const JOURNAL_RETENTION_BLOCKS = 300;
  *  Populated only after a successful flush (a rolled-back CREATE must retry). */
 const journalEnsured = new Set<string>();
 
-interface WriteOp {
+export interface WriteOp {
 	kind: "insert" | "update" | "delete" | "increment";
 	table: string;
 	data: Record<string, unknown>;
@@ -276,6 +276,151 @@ export class SubgraphContext {
 	rollbackTo(checkpoint: number): void {
 		if (checkpoint < 0 || checkpoint > this.ops.length) return;
 		this.ops.length = checkpoint;
+	}
+
+	enqueueOps(ops: readonly WriteOp[]): void {
+		for (const op of ops) {
+			this.validateTable(op.table);
+			if (
+				op.kind !== "insert" &&
+				op.kind !== "update" &&
+				op.kind !== "delete" &&
+				op.kind !== "increment"
+			) {
+				throw new Error(`Invalid WriteOp kind: ${String(op.kind)}`);
+			}
+			if (!op.data || typeof op.data !== "object" || Array.isArray(op.data)) {
+				throw new Error(`Invalid WriteOp data for table "${op.table}"`);
+			}
+			for (const col of Object.keys(op.data)) {
+				validateColumnName(col);
+			}
+			if (op.kind === "insert") {
+				const rawUpsertKeys = op.data._upsert_keys;
+				if (rawUpsertKeys !== undefined) {
+					if (
+						!Array.isArray(rawUpsertKeys) ||
+						!rawUpsertKeys.every((k): k is string => typeof k === "string")
+					) {
+						throw new Error(`Invalid _upsert_keys for table "${op.table}"`);
+					}
+					for (const k of rawUpsertKeys) validateColumnName(k);
+					const tableDef = this.subgraphSchema[op.table];
+					const hasUnique = tableDef?.uniqueKeys?.some(
+						(uk) =>
+							uk.length === rawUpsertKeys.length &&
+							uk.every((c) => rawUpsertKeys.includes(c)),
+					);
+					if (!hasUnique) {
+						throw new Error(
+							`upsert("${op.table}") requires a uniqueKeys constraint on [${rawUpsertKeys.join(", ")}]`,
+						);
+					}
+				}
+				this.ops.push({
+					kind: "insert",
+					table: op.table,
+					data: {
+						...op.data,
+						_block_height: op.data._block_height ?? this.block.height,
+						_tx_id: op.data._tx_id ?? this._tx.txId,
+					},
+				});
+			} else if (op.kind === "increment") {
+				const rawUpsertKeys = op.data._upsert_keys;
+				if (
+					!Array.isArray(rawUpsertKeys) ||
+					rawUpsertKeys.length === 0 ||
+					!rawUpsertKeys.every((k): k is string => typeof k === "string")
+				) {
+					throw new Error(
+						`increment("${op.table}") requires _upsert_keys on WriteOp`,
+					);
+				}
+				for (const k of rawUpsertKeys) validateColumnName(k);
+				const tableDef = this.subgraphSchema[op.table];
+				const hasUnique = tableDef?.uniqueKeys?.some(
+					(uk) =>
+						uk.length === rawUpsertKeys.length &&
+						uk.every((c) => rawUpsertKeys.includes(c)),
+				);
+				if (!hasUnique) {
+					throw new Error(
+						`increment("${op.table}") requires a uniqueKeys constraint on [${rawUpsertKeys.join(", ")}]`,
+					);
+				}
+				if (!op.set || typeof op.set !== "object" || Array.isArray(op.set)) {
+					throw new Error(`increment("${op.table}") requires delta set`);
+				}
+				for (const [col, v] of Object.entries(op.set)) {
+					validateColumnName(col);
+					if (rawUpsertKeys.includes(col)) {
+						throw new Error(
+							`increment("${op.table}"): "${col}" is a key column`,
+						);
+					}
+					if (typeof v !== "bigint" && typeof v !== "number") {
+						throw new Error(
+							`increment("${op.table}"): delta for "${col}" must be bigint or number`,
+						);
+					}
+				}
+				this.ops.push({
+					kind: "increment",
+					table: op.table,
+					data: {
+						...op.data,
+						_block_height: op.data._block_height ?? this.block.height,
+						_tx_id: op.data._tx_id ?? this._tx.txId,
+						_upsert_keys: [...rawUpsertKeys],
+					},
+					set: { ...op.set },
+				});
+			} else if (op.kind === "update") {
+				if (
+					!op.set ||
+					typeof op.set !== "object" ||
+					Array.isArray(op.set) ||
+					Object.keys(op.set).length === 0
+				) {
+					throw new Error(`update("${op.table}") requires non-empty set`);
+				}
+				for (const col of Object.keys(op.set)) validateColumnName(col);
+				this.ops.push({
+					kind: "update",
+					table: op.table,
+					data: { ...op.data },
+					set: { ...op.set },
+				});
+			} else {
+				this.ops.push({
+					kind: "delete",
+					table: op.table,
+					data: { ...op.data },
+				});
+			}
+		}
+	}
+
+	static async flushWriteOps(
+		db: Kysely<Database> | Transaction<Database>,
+		pgSchemaName: string,
+		subgraphSchema: SubgraphSchema,
+		block: BlockMeta,
+		tx: TxMeta,
+		ops: readonly WriteOp[],
+		journal = true,
+	): Promise<FlushManifest> {
+		const ctx = new SubgraphContext(
+			db,
+			pgSchemaName,
+			subgraphSchema,
+			block,
+			tx,
+			journal,
+		);
+		ctx.enqueueOps(ops);
+		return ctx.flush();
 	}
 
 	/**
