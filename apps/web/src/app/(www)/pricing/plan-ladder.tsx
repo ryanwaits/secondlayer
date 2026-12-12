@@ -14,6 +14,8 @@ import {
 	PRODUCTION_PLAN_USD_PER_MONTH,
 	PRODUCTION_PLAN_USD_PER_YEAR,
 	PRODUCTION_TIER_LIMITS,
+	SHARED_SUBGRAPH_LIMITS,
+	SHARED_SUBGRAPH_STORAGE_MB,
 } from "@/lib/prices";
 import { signInThen } from "@/lib/safe-next";
 import { useState } from "react";
@@ -164,14 +166,14 @@ export function PlanLadder() {
 						<tr>
 							<th scope="row">
 								<h3>Build</h3>
-								<p className="who">Prototypes, tests and side projects.</p>
+								<p className="who">Prototypes, agents and side projects.</p>
 							</th>
 							<Price amount="$0" />
 							<SpecCells
 								spec={{
 									freeRows: `${FREE_ROWS_SHORT} / month`,
 									reads: BUILD_TIER_LIMITS.readsPerMinute,
-									stack: megabytes(BUILD_TIER_LIMITS.stackPostgresMb),
+									stack: `Shared (${SHARED_SUBGRAPH_LIMITS.maxSubgraphs} up to ${megabytes(SHARED_SUBGRAPH_STORAGE_MB)}), or ${megabytes(BUILD_TIER_LIMITS.stackPostgresMb)} dedicated`,
 								}}
 							/>
 							<td className="act">

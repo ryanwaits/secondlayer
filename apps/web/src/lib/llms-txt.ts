@@ -3,8 +3,16 @@ import { dataPath, liveDataTopics, liveDataUrl } from "./data-topics";
 import { SITE, markdownPath } from "./docs-agent";
 import {
 	CONTRACT_STATE_PLAN_USD_PER_MONTH,
+	HOURS_PER_MONTH,
 	PRODUCTION_PLAN_USD_PER_MONTH,
+	SHARED_SUBGRAPH_LIMITS,
+	SHARED_SUBGRAPH_STORAGE_MB,
+	STACK_FLOOR_USD_PER_MONTH,
 } from "./prices";
+
+const STACK_FLOOR_HOURLY = (
+	STACK_FLOOR_USD_PER_MONTH / HOURS_PER_MONTH
+).toFixed(3);
 
 const INTRO = `# Secondlayer: Stacks, fully indexed
 
@@ -75,16 +83,19 @@ Not a fit: sending or signing transactions, EVM or other chains, or price data.
   are free.
 - Webhooks need no stack: they bill delivered events only, $10 per 1M, with no
   minimum. A new account's first webhook answers right away.
-- A hosted stack runs your subgraphs and bills memory (~$20/GB-mo, $10/mo floor
-  prorated per minute at ~$0.014/hr while subgraphs run; $0 balance returns
-  402 insufficient_credits before provisioning) plus storage (~$0.25/GB-mo,
-  billed daily even while stopped).
-- With no subgraphs the stack stops itself within minutes (never in its first
+- Build accounts include shared hosted subgraphs at a $0 floor (up to ${SHARED_SUBGRAPH_LIMITS.maxSubgraphs} subgraphs,
+  ${SHARED_SUBGRAPH_STORAGE_MB} MB / ${SHARED_SUBGRAPH_LIMITS.maxRows.toLocaleString("en-US")} rows each, ${SHARED_SUBGRAPH_LIMITS.maxBackfillBlocks.toLocaleString("en-US")}-block backfill, pure handlers; metered only by
+  rows.delivered 1M free and subgraph.read 100k free).
+- A dedicated per-account stack (--dedicated, ?placement=dedicated) bills memory
+  (~$20/GB-mo, $${STACK_FLOOR_USD_PER_MONTH}/mo floor prorated per minute at ~$${STACK_FLOOR_HOURLY}/hr while subgraphs run; $0
+  balance returns 402 insufficient_credits before provisioning) plus storage
+  (~$0.25/GB-mo, billed daily even while stopped).
+- With no subgraphs a dedicated stack stops itself within minutes (never in its first
   15 minutes) and bills storage only. A write starts it again, and so does a
-  read with ?wake=1. On a stopped stack, subgraph table reads return
+  read with ?wake=1. On a stopped dedicated stack, subgraph table reads return
   503 STACK_ASLEEP and list returns 200 [] with X-Stack-State: stopped.
-- Plan limits: Build ($0) allows 600 reads/min, 3 live streams, 192 MB Postgres,
-  512 MB sandbox, 100 webhooks. Production ($299/mo) allows 3,000 reads/min,
+- Plan limits: Build ($0) allows 600 reads/min, 3 live streams, ${SHARED_SUBGRAPH_LIMITS.maxSubgraphs} shared subgraphs
+  ($0 floor) or 192 MB dedicated Postgres, 512 MB sandbox, 100 webhooks. Production ($299/mo) allows 3,000 reads/min,
   25 live streams, 1 GB Postgres, 1 GB sandbox, 1,000 webhooks. Contract state
   ($999/mo) allows 3,000 reads/min, 25 live streams, 1-4 GB Postgres, 1-2 GB
   sandbox, 1,000 webhooks.
@@ -98,6 +109,10 @@ Not a fit: sending or signing transactions, EVM or other chains, or price data.
 - Reading contract state and testing on it use the meters. A hosted webhook or subgraph on contract state needs the Contract state plan.
 
 ## Hosted subgraphs
+- Shared Build tier ($0 floor): up to ${SHARED_SUBGRAPH_LIMITS.maxSubgraphs} subgraphs, ${SHARED_SUBGRAPH_STORAGE_MB} MB / ${SHARED_SUBGRAPH_LIMITS.maxRows.toLocaleString("en-US")} rows each,
+  ${SHARED_SUBGRAPH_LIMITS.maxBackfillBlocks.toLocaleString("en-US")}-block backfill, pure handlers (no ctx.client, no cross-block findOne/findMany).
+- Dedicated stack (--dedicated / ?placement=dedicated, $${STACK_FLOOR_USD_PER_MONTH}/mo prorated): >${SHARED_SUBGRAPH_LIMITS.maxSubgraphs} subgraphs,
+  >${SHARED_SUBGRAPH_STORAGE_MB} MB, deeper backfills, ctx.client, or contract state sources.
 - Hostable sources: event filters (including the five contract state types) and
   contract_call / contract_deploy. Anything
   else returns 422 SOURCE_NOT_HOSTABLE.

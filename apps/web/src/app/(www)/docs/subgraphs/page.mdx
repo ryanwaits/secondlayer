@@ -175,7 +175,7 @@ sources: {
 
 ### Deploy
 
-Hosted by default, one private stack per account, CLI 19.1 or later.
+Hosted by default on the shared Build tier ($0 floor), or pass `--dedicated` for a per-account stack ($10/mo prorated).
 
 ```text ~/sbtc-transfers
 $ secondlayer subgraphs deploy subgraphs/sbtc-transfers.ts
@@ -188,6 +188,7 @@ $ secondlayer subgraphs deploy subgraphs/sbtc-transfers.ts
 | Line | Means |
 | --- | --- |
 | `startBlock` | Set one. Without it the deploy reindexes from genesis, and every row it reads bills ([what it costs](/docs/authentication#what-it-costs)) |
+| `--dedicated` | Deploys onto a dedicated per-account stack ($10/mo prorated, ~$0.014/hr while running) instead of the shared Build tier |
 | `verification`, `pin` | The level your sources earn, and a hash of what you deployed: [Rows anyone can recompute](#rows-anyone-can-recompute) |
 
 ### Test before you deploy
@@ -229,8 +230,9 @@ Table Rows         balances: 4874
 
 | | Hosted |
 | --- | --- |
+| Shared Build tier | $0 floor: up to 3 subgraphs, 50 MB or 100,000 rows each, 10,000-block backfill, pure write/upsert/increment/delete handlers (no `ctx.client`, no cross-block `findOne`/`findMany`). Runs in a gVisor sandbox with no internet or Postgres access |
+| Dedicated stack | Pass `--dedicated` ($10/mo prorated, ~$0.014/hr while running) for >3 subgraphs, >50 MB, deeper backfills, `ctx.client`, or contract state sources. Isolated gVisor stack with 192 MB to 4 GB Postgres |
 | Sources | Event filters, `contract_call`, `contract_deploy`. Anything else is `422 SOURCE_NOT_HOSTABLE`, naming the source. Reading contract state and testing on it use the meters. A hosted webhook or subgraph on contract state needs the Contract state plan. |
-| Isolation | A gVisor sandbox with 512 MB, reaching only Secondlayer's API and the public internet |
 | Visibility | Private. No public catalog, fork or marketplace |
 | Failure | A stalled or out-of-memory processor restarts; after 3 deaths at one height the subgraph is `error`: fix and redeploy |
 | Your own box | [Runs any source](/docs/self-host#what-differs-on-your-box) |
@@ -338,7 +340,7 @@ $ secondlayer verify subgraph pool-reserves --replay --from 1230000 --to 1231000
 
 ### Tear down
 
-Delete a subgraph with <Cmd>secondlayer subgraphs delete sbtc-transfers -y</Cmd>. Deleting your last subgraph stops `subgraph-processor` and lets the hosted stack auto-stop, so memory billing stops while tables stay on storage.
+Delete a subgraph with <Cmd>secondlayer subgraphs delete sbtc-transfers -y</Cmd>. On a dedicated stack, deleting your last subgraph stops the processor and lets the stack auto-stop.
 
 | Surface | Delete call |
 | --- | --- |
@@ -350,6 +352,7 @@ Delete a subgraph with <Cmd>secondlayer subgraphs delete sbtc-transfers -y</Cmd>
 export const agent = `
 - 'secondlayer subgraphs create|test|deploy|delete'. Import '@secondlayer/subgraphs'; tests '/testing', replay '/verify'.
 - Single-contract sources need no abi and no casts: run 'secondlayer subgraphs test' once and it writes secondlayer-abis.d.ts beside the file. Commit it.
+- Hosted: Build accounts deploy up to 3 shared subgraphs at $0 balance (50 MB / 100k rows, 10k-block backfill, pure handlers; metered by rows.delivered 1M free and subgraph.read 100k free). Pass --dedicated ($10/mo prorated) for larger workloads, deeper backfills, ctx.client, or contract state sources.
 - Hosted: set a startBlock (rows read bill); non-hostable sources fail SOURCE_NOT_HOSTABLE.
 - Self-host row reactions: AFTER INSERT OR UPDATE trigger calling pg_notify(channel, NEW._id::text), then LISTEN; recreate after a reindex.
 `;

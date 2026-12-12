@@ -59,6 +59,27 @@ export const LARGEST_STACK_POSTGRES_MB = 4_096;
 
 export const REFILL_STACK_GRACE_HOURS = 24;
 
+export interface SharedSubgraphLimits {
+	readonly maxSubgraphs: number;
+	readonly maxBackfillBlocks: number;
+	readonly maxStorageBytes: number;
+	readonly maxRows: number;
+	readonly queryStatementTimeoutMs: number;
+	readonly queryLockTimeoutMs: number;
+}
+
+export const SHARED_SUBGRAPH_LIMITS: Readonly<SharedSubgraphLimits> = {
+	maxSubgraphs: 3,
+	maxBackfillBlocks: 10_000,
+	maxStorageBytes: 50 * 1024 * 1024,
+	maxRows: 100_000,
+	queryStatementTimeoutMs: 5_000,
+	queryLockTimeoutMs: 2_000,
+};
+
+export const SHARED_SUBGRAPH_STORAGE_MB =
+	SHARED_SUBGRAPH_LIMITS.maxStorageBytes / (1024 * 1024);
+
 export const FREE_ROWS_SHORT = `${FREE_ROWS_PER_MONTH / 1_000_000}M`;
 
 export const ROWS_RATE_LINE = `${usd(ROW_USD_PER_M)} per 1M, then ${usd(ROW_USD_PER_M_VOLUME)} per 1M past ${usd(ROWS_VOLUME_BREAK_USD)} of rows in a month`;

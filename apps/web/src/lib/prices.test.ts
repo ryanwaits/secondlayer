@@ -13,6 +13,7 @@ import {
 	STACK_FLOOR_USD_MICROS_PER_MONTH,
 } from "../../../../packages/platform/src/billing/prices";
 import { REFILL_STACK_GRACE_MS } from "../../../../packages/platform/src/db/queries/account-credits";
+import { SHARED_SUBGRAPH_LIMITS as SHARED_SCHEMA_SUBGRAPH_LIMITS } from "../../../../packages/shared/src/schemas/subgraphs";
 import {
 	BUILD_TIER_LIMITS,
 	CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH,
@@ -24,6 +25,8 @@ import {
 	PRODUCTION_TIER_LIMITS,
 	REFILL_STACK_GRACE_HOURS,
 	ROWS_VOLUME_BREAK_USD,
+	SHARED_SUBGRAPH_LIMITS,
+	SHARED_SUBGRAPH_STORAGE_MB,
 	STACK_FLOOR_USD_PER_MONTH,
 } from "./prices";
 
@@ -115,6 +118,15 @@ describe("the row volume break", () => {
 	test("matches the platform break", () => {
 		expect(ROWS_VOLUME_BREAK_USD * 1_000_000).toBe(
 			Number(ROWS_VOLUME_BREAK_USD_MICROS),
+		);
+	});
+});
+
+describe("shared subgraph limits", () => {
+	test("match @secondlayer/shared", () => {
+		expect(SHARED_SUBGRAPH_LIMITS).toEqual(SHARED_SCHEMA_SUBGRAPH_LIMITS);
+		expect(SHARED_SUBGRAPH_STORAGE_MB * 1024 * 1024).toBe(
+			SHARED_SCHEMA_SUBGRAPH_LIMITS.maxStorageBytes,
 		);
 	});
 });

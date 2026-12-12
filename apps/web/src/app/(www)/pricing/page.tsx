@@ -14,6 +14,8 @@ import {
 	ROWS_VOLUME_BREAK_USD,
 	ROW_USD_PER_M,
 	ROW_USD_PER_M_VOLUME,
+	SHARED_SUBGRAPH_LIMITS,
+	SHARED_SUBGRAPH_STORAGE_MB,
 	STACK_FLOOR_USD_PER_MONTH,
 	STORAGE_USD_PER_GB_MONTH,
 	SUBGRAPH_READ_USD_PER_M,
@@ -65,6 +67,15 @@ const MEMORY_USD_PER_GB_MONTH = Math.round(
 	MEMORY_USD_PER_GB_HOUR * HOURS_PER_MONTH,
 );
 const STACK_FLOOR = usd(STACK_FLOOR_USD_PER_MONTH);
+const STACK_FLOOR_HOURLY = (
+	STACK_FLOOR_USD_PER_MONTH / HOURS_PER_MONTH
+).toFixed(3);
+const SHARED_MAX_SUBGRAPHS = SHARED_SUBGRAPH_LIMITS.maxSubgraphs;
+const SHARED_STORAGE_MB = SHARED_SUBGRAPH_STORAGE_MB;
+const SHARED_MAX_ROWS = count.format(SHARED_SUBGRAPH_LIMITS.maxRows);
+const SHARED_MAX_BACKFILL = count.format(
+	SHARED_SUBGRAPH_LIMITS.maxBackfillBlocks,
+);
 const FREE_ROWS_LABEL = `${FREE_ROWS_SHORT} rows`;
 const MONEY_LINE = dollars(CONTRACT_STATE_PLAN_MONEY_LINE_USD);
 const PLAN_CREDIT = dollars(CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH);
@@ -94,16 +105,16 @@ const METERS: readonly {
 		note: "Retries free. No stack needed.",
 	},
 	{
-		meter: "Stack memory",
+		meter: "Dedicated stack memory",
 		price: `~${usd(MEMORY_USD_PER_GB_MONTH)}`,
 		unit: "per GB-month",
-		note: `${STACK_FLOOR} a month minimum while subgraphs run.`,
+		note: `Shared Build subgraphs have a $0 floor (${SHARED_MAX_SUBGRAPHS} up to ${SHARED_STORAGE_MB} MB / ${SHARED_MAX_ROWS} rows, ${SHARED_MAX_BACKFILL}-block backfill). Dedicated stacks (--dedicated) carry a ${STACK_FLOOR} a month floor (~$${STACK_FLOOR_HOURLY}/hr while running).`,
 	},
 	{
-		meter: "Stack storage",
+		meter: "Dedicated stack storage",
 		price: `~${usd(STORAGE_USD_PER_GB_MONTH)}`,
 		unit: "per GB-month",
-		note: "Billed daily, also while stopped.",
+		note: "Dedicated stacks only. Billed daily, also while stopped.",
 	},
 ];
 
@@ -117,6 +128,21 @@ const ALWAYS_FREE = [
 ] as const;
 
 const FAQ_ITEMS = [
+	{
+		q: "Can I deploy a subgraph at $0 balance?",
+		a: (
+			<>
+				Yes. Build accounts include up to {SHARED_MAX_SUBGRAPHS} shared
+				subgraphs at a $0 floor, up to {SHARED_STORAGE_MB} MB or{" "}
+				{SHARED_MAX_ROWS} rows each, with {SHARED_MAX_BACKFILL}-block backfills
+				and pure handlers. Indexing and reads use your monthly free allowances
+				first. Pass <code>--dedicated</code> for a per-account stack (
+				{STACK_FLOOR}/mo prorated at ~${STACK_FLOOR_HOURLY}/hr while running)
+				when you need more subgraphs, larger tables, deeper backfills,{" "}
+				<code>ctx.client</code>, or contract state sources.
+			</>
+		),
+	},
 	{
 		q: "Do I need the Contract state plan to build on it?",
 		a: `Reading contract state and testing on it use the meters. A hosted webhook or subgraph on contract state needs the Contract state plan. A protocol holding more than ${MONEY_LINE} should run on it.`,

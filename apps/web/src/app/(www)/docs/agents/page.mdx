@@ -19,8 +19,8 @@ Start reading with no account, then hand the agent a scoped, capped key when it 
 | Tier | How to get it | Allowance and limits | What it covers |
 | --- | --- | --- | --- |
 | Anonymous trial key | `POST https://api.secondlayer.tools/api/public/trial-key` | 24 hours, 100,000 rows, no account | Read-only Index and Streams, `subgraphs test`, and `subgraphs deploy --dry-run` |
-| Build account | Sign in at [/signin](/signin) | $0/mo, 1M rows/mo, 100,000 subgraph reads/mo, 600 reads/min, 3 live streams | Index and Streams reads, webhooks (billed per event, no stack), local testing |
-| Hosted subgraph stack | Top up $5+ and run `secondlayer keys create --scope builder --cap 5` | $0 balance returns `402 insufficient_credits`; running stack bills ~$0.014/hr prorated against the $10/mo floor while subgraphs run | Hosted Postgres tables and REST API for subgraphs; deleting the last subgraph lets the stack auto-stop |
+| Build account | Sign in at [/signin](/signin) and create a scoped key (`secondlayer keys create --scope builder --cap 5`) | $0/mo, 1M rows/mo, 100,000 subgraph reads/mo, 600 reads/min, 3 live streams | Index and Streams reads, webhooks (no stack), and up to 3 shared hosted subgraphs at $0 balance (50 MB / 100,000 rows each, 10,000-block backfill, pure handlers) |
+| Dedicated subgraph stack | Top up $5+ and pass `--dedicated` on `secondlayer subgraphs deploy` | $10/mo floor prorated at ~$0.014/hr while subgraphs run; $0 balance returns `402 insufficient_credits` | Dedicated per-account Postgres and sandbox for >3 subgraphs, >50 MB, deeper backfills, `ctx.client`, or contract state sources |
 
 ## Docs as Markdown
 
@@ -39,7 +39,7 @@ Page twins end with a Notes for agents section: the rules an agent must follow o
 export const agent = `
 - Fetch 'https://www.secondlayer.tools/llms.txt' to orient, then '/docs/<page>.md' for one page. '/docs' itself is '/docs/introduction.md'; '/docs/index.md' is the Index product page.
 - '/docs/api-reference/<anchor>.md' is one endpoint; '/llms-api.txt' lists them all. '/llms-full.txt' holds every guide.
-- Read-only exploration needs no account: POST https://api.secondlayer.tools/api/public/trial-key (24h, 100k rows; Index, Streams, subgraphs test, deploy --dry-run). Hosted subgraph deploy needs a funded Build account and a builder key ('secondlayer keys create --scope builder --cap 5').
+- Read-only exploration needs no account: POST https://api.secondlayer.tools/api/public/trial-key (24h, 100k rows; Index, Streams, subgraphs test, deploy --dry-run). Build accounts deploy up to 3 shared hosted subgraphs at $0 balance (50 MB / 100k rows, 10k-block backfill, pure handlers) with a builder key ('secondlayer keys create --scope builder --cap 5'). Pass --dedicated ($10/mo prorated, requires positive balance) for larger workloads, deeper backfills, ctx.client, or contract state sources.
 - Skill for rules, MCP for live state, Markdown for reading: /docs/skills, /docs/mcp.
 `;
 
