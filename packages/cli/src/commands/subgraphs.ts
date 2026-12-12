@@ -1253,10 +1253,14 @@ Examples:
 			"--allow-uncommitted",
 			"Don't warn when the source file isn't committed in git",
 		)
+		.option(
+			"--dedicated",
+			"Deploy to a dedicated per-account stack ($10/mo prorated) instead of the shared tier",
+		)
 		.option("--json", "Output the deploy result (or dry-run preview) as JSON")
 		.addHelpText(
 			"after",
-			"\nIf the source file isn't committed in git, deploy warns that the deployed\ndefinition's only copy is the row in the database. It never blocks; pass\n--allow-uncommitted to silence the warning.\n\nHosted: set SECONDLAYER_API_KEY (targets api.secondlayer.tools automatically).\nHostable sources are event filters and contract_call/contract_deploy; anything else\nreturns 422 SOURCE_NOT_HOSTABLE. Set startBlock (or --start-block) so the first\ndeploy does not backfill from genesis.",
+			"\nIf the source file isn't committed in git, deploy warns that the deployed\ndefinition's only copy is the row in the database. It never blocks; pass\n--allow-uncommitted to silence the warning.\n\nHosted: set SECONDLAYER_API_KEY (targets api.secondlayer.tools automatically).\nBuild accounts deploy to the shared tier ($0 floor: up to 3 subgraphs, 50 MB / 100k rows,\n10k-block backfill, pure handlers). Pass --dedicated for a per-account stack ($10/mo prorated).\nHostable sources are event filters and contract_call/contract_deploy; anything else\nreturns 422 SOURCE_NOT_HOSTABLE. Set startBlock (or --start-block) so the first\ndeploy does not backfill from genesis.",
 		)
 		.action(
 			async (
@@ -1268,6 +1272,7 @@ Examples:
 					yes?: boolean;
 					strict?: boolean;
 					allowUncommitted?: boolean;
+					dedicated?: boolean;
 					json?: boolean;
 				},
 			) => {
@@ -1458,20 +1463,25 @@ Examples:
 								}
 							}
 						}
-						const result = await deploySubgraphApi({
-							name: effectiveDef.name,
-							description: effectiveDef.description,
-							sources: effectiveDef.sources as unknown as Record<
-								string,
-								Record<string, unknown>
-							>,
-							schema: effectiveDef.schema,
-							handlerCode,
-							sourceCode: source,
-							...(deployStartBlock !== undefined
-								? { startBlock: deployStartBlock }
-								: {}),
-						});
+						const result = await deploySubgraphApi(
+							{
+								name: effectiveDef.name,
+								description: effectiveDef.description,
+								sources: effectiveDef.sources as unknown as Record<
+									string,
+									Record<string, unknown>
+								>,
+								schema: effectiveDef.schema,
+								handlerCode,
+								sourceCode: source,
+								...(deployStartBlock !== undefined
+									? { startBlock: deployStartBlock }
+									: {}),
+							},
+							{
+								placement: options.dedicated ? "dedicated" : undefined,
+							},
+						);
 
 						for (const w of result.warnings ?? []) warn(w);
 
@@ -1657,7 +1667,7 @@ Examples:
 						await closeDb();
 					}
 				} catch (err) {
-					handleApiError(err, "deploy subgraph", { json: options.json });
+					handleApiError(err, "deploy subgraph", { json: options.json, file });
 				}
 			},
 		);

@@ -334,8 +334,18 @@ export class Subgraphs extends BaseClient {
 	/** Create or update a subgraph. A deploy that needs a rebuild queues one;
 	 *  if a reindex or backfill is already running the API answers 409 with
 	 *  code `OPERATION_IN_PROGRESS` (an `ApiError`, not a dedicated class). */
-	async deploy(data: DeploySubgraphRequest): Promise<DeploySubgraphResponse> {
-		return this.request<DeploySubgraphResponse>("POST", "/api/subgraphs", data);
+	async deploy(
+		data: DeploySubgraphRequest,
+		options?: { placement?: "shared" | "dedicated" },
+	): Promise<DeploySubgraphResponse> {
+		const qs = buildQuery({
+			placement: options?.placement === "dedicated" ? "dedicated" : undefined,
+		});
+		return this.request<DeploySubgraphResponse>(
+			"POST",
+			`/api/subgraphs${qs}`,
+			data,
+		);
 	}
 
 	/**

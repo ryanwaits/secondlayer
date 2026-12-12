@@ -49,14 +49,25 @@ const CREDITS_URL = "https://www.secondlayer.tools/account/credits";
 const SIGNIN_URL = "https://www.secondlayer.tools/signin";
 const KEYS_URL = "https://www.secondlayer.tools/account/keys";
 
+const SHARED_TIER_UPGRADE_CODES = new Set([
+	"SHARED_SUBGRAPH_LIMIT",
+	"SHARED_BACKFILL_LIMIT",
+	"SHARED_PURE_HANDLER_REQUIRED",
+]);
+
 /** Map an HTTP status to an actionable next-step hint, when one is obvious.
  *  `detail` is the API's error text; a 402 says which billing limit hit. */
 export function nextStepHint(
 	status: number | undefined,
 	detail?: string,
 	code?: string,
+	file?: string,
 ): string | undefined {
 	if (status === undefined) return undefined;
+	if (code && SHARED_TIER_UPGRADE_CODES.has(code)) {
+		const target = file ? `${file} ` : "<file> ";
+		return `Deploy on a dedicated stack ($10/mo prorated, ~$0.014/hr while running): secondlayer subgraphs deploy ${target}--dedicated`;
+	}
 	if (code === "STACK_ASLEEP")
 		return "Any write starts it, such as creating or updating a webhook.";
 	if (status === 402) {
@@ -109,7 +120,7 @@ export function authFailureMessage(
 export function handleApiError(
 	err: unknown,
 	action: string,
-	options: { json?: boolean } = {},
+	options: { json?: boolean; file?: string } = {},
 ): never {
 	if (err instanceof ContractStatePlanRequiredError) {
 		if (options.json) {
@@ -153,7 +164,7 @@ export function handleApiError(
 
 	const detail = err instanceof Error ? err.message : String(err);
 	printError(`Failed to ${action}: ${detail}`, {
-		hint: nextStepHint(status, detail, code),
+		hint: nextStepHint(status, detail, code, options.file),
 	});
 	process.exit(1);
 }
@@ -256,8 +267,9 @@ export async function deleteSubgraphApi(
 
 export async function deploySubgraphApi(
 	data: DeploySubgraphRequest,
+	options?: { placement?: "shared" | "dedicated" },
 ): Promise<DeploySubgraphResponse> {
-	return (await getPlatformClient()).subgraphs.deploy(data);
+	return (await getPlatformClient()).subgraphs.deploy(data, options);
 }
 
 /** Open `/v1` read: cursor-paginated rows. `params.offset` is not accepted —

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { ContractStatePlanRequiredError } from "@secondlayer/sdk";
-import { handleApiError } from "./api-client.ts";
+import { ApiError, ContractStatePlanRequiredError } from "@secondlayer/sdk";
+import { handleApiError, nextStepHint } from "./api-client.ts";
 
 const UPGRADE_URL = "https://www.secondlayer.tools/pricing#plans";
 
@@ -58,4 +58,51 @@ describe("handleApiError on a Contract state plan refusal", () => {
 		});
 		expect(exitCode).toBe(1);
 	});
+});
+
+describe("handleApiError on shared-tier subgraph limits", () => {
+	let stderr: string[];
+	let exitCode: number | undefined;
+
+	beforeEach(() => {
+		stderr = [];
+		exitCode = undefined;
+		spyOn(console, "error").mockImplementation((...args) => {
+			stderr.push(args.join(" "));
+		});
+		spyOn(process, "exit").mockImplementation(((code?: number) => {
+			exitCode = code;
+			throw new Error("exit");
+		}) as never);
+	});
+
+	afterEach(() => {
+		spyOn(process, "exit").mockRestore();
+		spyOn(console, "error").mockRestore();
+	});
+
+	for (const [status, code] of [
+		[409, "SHARED_SUBGRAPH_LIMIT"],
+		[422, "SHARED_BACKFILL_LIMIT"],
+		[422, "SHARED_PURE_HANDLER_REQUIRED"],
+	] as const) {
+		test(`maps ${status} ${code} to --dedicated hint with file path`, () => {
+			const err = new ApiError(status, `hit ${code}`, { code }, code);
+			expect(() =>
+				handleApiError(err, "deploy subgraph", { file: "subgraphs/swaps.ts" }),
+			).toThrow("exit");
+			const output = stderr.join("\n");
+			expect(output).toContain(
+				"secondlayer subgraphs deploy subgraphs/swaps.ts --dedicated",
+			);
+			expect(output).toContain("$10/mo prorated");
+			expect(exitCode).toBe(1);
+		});
+
+		test(`nextStepHint maps ${status} ${code} with placeholder when file omitted`, () => {
+			const hint = nextStepHint(status, `hit ${code}`, code);
+			expect(hint).toContain("secondlayer subgraphs deploy <file> --dedicated");
+			expect(hint).toContain("$10/mo prorated");
+		});
+	}
 });
