@@ -1,0 +1,147 @@
+networks:
+  shared_db:
+    internal: true
+  sandbox_ipc:
+    internal: true
+  default: {}
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
+    environment:
+      POSTGRES_USER: secondlayer
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?shared stack secret required}
+      POSTGRES_DB: secondlayer
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=60"]
+    mem_limit: ${SHARED_PG_MEM:-512m}
+    volumes:
+      - shared_subgraphs_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U secondlayer"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - shared_db
+    restart: unless-stopped
+
+  migrate:
+    image: ghcr.io/${WORKLOAD_IMAGE_OWNER:-ryanwaits}/secondlayer-api:${WORKLOAD_IMAGE_TAG:?set WORKLOAD_IMAGE_TAG to a deployed main sha}
+    platform: linux/amd64
+    command: ["bun", "run", "packages/shared/src/db/migrate.ts"]
+    environment:
+      DATABASE_URL: postgres://secondlayer:${POSTGRES_PASSWORD:?shared stack secret required}@postgres:5432/secondlayer
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - shared_db
+    restart: "no"
+
+  api:
+    image: ghcr.io/${WORKLOAD_IMAGE_OWNER:-ryanwaits}/secondlayer-api:${WORKLOAD_IMAGE_TAG:?set WORKLOAD_IMAGE_TAG to a deployed main sha}
+    platform: linux/amd64
+    mem_limit: 256m
+    environment:
+      INSTANCE_MODE: oss
+      SHARED_SUBGRAPH_STACK: "true"
+      STACKS_NETWORK: ${STACKS_NETWORK:-mainnet}
+      DATABASE_URL: postgres://secondlayer:${POSTGRES_PASSWORD:?shared stack secret required}@postgres:5432/secondlayer
+      DATABASE_POOL_MAX: "20"
+      PORT: "3800"
+      LISTEN_HOST: "0.0.0.0"
+      API_PUBLISH_ADDR: "127.0.0.1:${SHARED_SUBGRAPH_PORT:?shared stack port required}"
+      INSTANCE_TOKEN: ${INSTANCE_TOKEN:?shared stack secret required}
+      SECONDLAYER_SECRETS_KEY: ${SECONDLAYER_SECRETS_KEY:?shared stack secret required}
+      SUBGRAPH_SOURCE: streams-index
+      SUBGRAPH_INDEX_API_URL: ${HOSTED_API_URL:?shared stack secret required}
+      STREAMS_API_URL: ${HOSTED_API_URL:?shared stack secret required}
+      INDEX_INTERNAL_API_KEY: ${TENANT_HOSTED_READ_KEY:?shared stack secret required}
+      STREAMS_INTERNAL_API_KEY: ${TENANT_HOSTED_READ_KEY:?shared stack secret required}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:${SHARED_SUBGRAPH_PORT:?shared stack port required}:3800"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3800/health"]
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+    networks:
+      - shared_db
+      - default
+    restart: unless-stopped
+
+  shared-runner:
+    image: ghcr.io/${WORKLOAD_IMAGE_OWNER:-ryanwaits}/secondlayer-api:${WORKLOAD_IMAGE_TAG:?set WORKLOAD_IMAGE_TAG to a deployed main sha}
+    platform: linux/amd64
+    command: ["bun", "--smol", "run", "packages/subgraphs/src/shared-runner.ts"]
+    mem_limit: 256m
+    environment:
+      INSTANCE_MODE: oss
+      SHARED_SUBGRAPH_STACK: "true"
+      STACKS_NETWORK: ${STACKS_NETWORK:-mainnet}
+      DATABASE_URL: postgres://secondlayer:${POSTGRES_PASSWORD:?shared stack secret required}@postgres:5432/secondlayer
+      DATABASE_POOL_MAX: "10"
+      SANDBOX_WORKER_URL: http://sandbox-worker:3890
+      SUBGRAPH_METER_SOCKET: /var/run/secondlayer/meter.sock
+      SUBGRAPH_SOURCE: streams-index
+      SUBGRAPH_INDEX_API_URL: ${HOSTED_API_URL:?shared stack secret required}
+      STREAMS_API_URL: ${HOSTED_API_URL:?shared stack secret required}
+      INDEX_INTERNAL_API_KEY: ${TENANT_HOSTED_READ_KEY:?shared stack secret required}
+      STREAMS_INTERNAL_API_KEY: ${TENANT_HOSTED_READ_KEY:?shared stack secret required}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      NODE_ENV: production
+    volumes:
+      - ${TENANT_SOCKET_DIR:?shared stack secret required}:/var/run/secondlayer
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      sandbox-worker:
+        condition: service_healthy
+    networks:
+      - shared_db
+      - sandbox_ipc
+      - default
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
+  sandbox-worker:
+    image: ghcr.io/${WORKLOAD_IMAGE_OWNER:-ryanwaits}/secondlayer-api:${WORKLOAD_IMAGE_TAG:?set WORKLOAD_IMAGE_TAG to a deployed main sha}
+    platform: linux/amd64
+    runtime: runsc
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 32
+    command: ["bun", "--smol", "run", "packages/subgraphs/src/sandbox-worker.ts"]
+    environment:
+      NODE_ENV: production
+      SANDBOX_WORKER_PORT: "3890"
+      SANDBOX_WORKER_HOST: "0.0.0.0"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3890/health"]
+      interval: 15s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+    networks:
+      - sandbox_ipc
+    restart: unless-stopped
+
+volumes:
+  shared_subgraphs_pg:
