@@ -95,9 +95,12 @@ function makeBlock(
 			hash: `0xblock_${height}`,
 			parent_hash: `0xblock_${height - 1}`,
 			burn_block_height: 800_000 + height,
+			burn_block_hash: `0xburn_${height}`,
 			timestamp: 1_700_000_000 + height * 600,
 			canonical: true,
 			index_block_hash: `0xidx_${height}`,
+			tx_count: events.length,
+			event_count: events.length,
 			created_at: new Date(),
 		},
 		txs: events.map((e, i) => ({
