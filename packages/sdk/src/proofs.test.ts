@@ -76,6 +76,33 @@ describe("verifyTransactionProof (anchored)", () => {
 		}
 	});
 
+	test("a stringified block_height fails while a numeric block_height passes at consensus level", () => {
+		const consensus = {
+			reward_cycle: fx.expect.rewardCycle,
+			reward_set: fx.rewardSet,
+		};
+		const stringified: TransactionProof = {
+			...proofFor(0),
+			block_height: String(fx.expect.chainLength) as unknown as number,
+			consensus,
+		};
+		const bad = verifyTransactionProof(stringified);
+		expect(bad.ok).toBe(false);
+		expect(bad.headerSelfConsistent).toBe(false);
+		expect(bad.errors).toContain(
+			"header chainLength does not match proof.block_height",
+		);
+
+		const numeric: TransactionProof = {
+			...proofFor(0),
+			block_height: fx.expect.chainLength,
+			consensus,
+		};
+		const good = verifyTransactionProof(numeric);
+		expect(good.ok).toBe(true);
+		expect(good.level).toBe("consensus");
+	});
+
 	test("hex fields are compared case-insensitively", () => {
 		const p = proofFor(0);
 		p.txid = p.txid.toUpperCase();

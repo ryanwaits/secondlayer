@@ -76,14 +76,36 @@ export type TransactionProofReader = (
 	txId: string,
 ) => Promise<TransactionProofResponse | null>;
 
-export type ProofTxReader = (txId: string) => Promise<{
+export interface ProofTxRow {
 	block_height: number;
 	tx_index: number;
 	raw_tx: string;
 	status: string;
 	burn_block_height: number;
 	index_block_hash?: string | null;
-} | null>;
+}
+
+export interface RawProofTxRow {
+	block_height: string | number;
+	tx_index: string | number;
+	raw_tx: string;
+	status: string;
+	burn_block_height: string | number;
+	index_block_hash: string | null;
+}
+
+export function mapProofTxRow(row: RawProofTxRow): ProofTxRow {
+	return {
+		block_height: Number(row.block_height),
+		tx_index: Number(row.tx_index),
+		raw_tx: row.raw_tx,
+		status: row.status,
+		burn_block_height: Number(row.burn_block_height),
+		index_block_hash: row.index_block_hash,
+	};
+}
+
+export type ProofTxReader = (txId: string) => Promise<ProofTxRow | null>;
 
 export type BlockTxidsReader = (blockHeight: number) => Promise<string[]>;
 
@@ -124,6 +146,9 @@ export async function getTransactionProof(opts: {
 }): Promise<TransactionProofResponse | null> {
 	const tx = await opts.readTx(opts.txId);
 	if (!tx) return null;
+	const blockHeight = Number(tx.block_height);
+	const burnBlockHeight = Number(tx.burn_block_height);
+	const txIndex = Number(tx.tx_index);
 	// The node fetches (signed-header source) throw on connectivity failure;
 	// translate that into a typed error the route maps to 503 (not a raw 500).
 	const onNode = async <T>(p: Promise<T>): Promise<T> => {
@@ -137,18 +162,18 @@ export async function getTransactionProof(opts: {
 	// for rows ingested before it was stored.
 	const indexBlockHash =
 		tx.index_block_hash ??
-		(await onNode(opts.node.getBlock(tx.block_height)))?.index_block_hash ??
+		(await onNode(opts.node.getBlock(blockHeight)))?.index_block_hash ??
 		null;
 	if (!indexBlockHash) return null;
 	const nb = await onNode(opts.node.getNakamotoBlock(indexBlockHash));
 	if (!nb) return null;
-	const orderedTxids = await opts.readBlockTxids(tx.block_height);
+	const orderedTxids = await opts.readBlockTxids(blockHeight);
 	// Completeness guard: only emit a proof if OUR ordered tx set reproduces the
 	// block's own tx_merkle_root. This guarantees the path verifies client-side
 	// and turns a missing/extra tx (e.g. coinbase) into an explicit error instead
 	// of a silently-unverifiable proof.
 	if (txMerkleRoot(orderedTxids.map(strip)) !== nb.header.txMerkleRoot) {
-		throw new IncompleteBlockTxSetError(tx.block_height);
+		throw new IncompleteBlockTxSetError(blockHeight);
 	}
 	const rawHeaderHex = Buffer.from(
 		nb.raw.subarray(0, nb.header.headerByteLength),
@@ -156,17 +181,17 @@ export async function getTransactionProof(opts: {
 	const proof = buildTransactionProof({
 		txId: opts.txId,
 		rawTxHex: tx.raw_tx,
-		txIndex: tx.tx_index,
+		txIndex,
 		txStatus: tx.status,
 		orderedBlockTxids: orderedTxids,
 		rawHeaderHex,
 		indexBlockHash,
-		blockHeight: tx.block_height,
+		blockHeight,
 	});
 	// Best-effort consensus layer: attach the cycle's reward set so a client can
 	// also verify the signer signatures. Omitted (anchored-only proof) if the set
 	// can't be resolved.
-	const cycle = rewardCycle(tx.burn_block_height);
+	const cycle = rewardCycle(burnBlockHeight);
 	const rewardSet = await opts.node.getRewardSet(cycle).catch(() => null);
 	if (rewardSet) {
 		proof.consensus = { reward_cycle: cycle, reward_set: rewardSet };
@@ -174,22 +199,16 @@ export async function getTransactionProof(opts: {
 	return proof;
 }
 
-const defaultProofTxReader: ProofTxReader = async (txId) => {
-	const { rows } = await sql<{
-		block_height: number;
-		tx_index: number;
-		raw_tx: string;
-		status: string;
-		burn_block_height: number;
-		index_block_hash: string | null;
-	}>`
+export const defaultProofTxReader: ProofTxReader = async (txId) => {
+	const { rows } = await sql<RawProofTxRow>`
 		SELECT t.block_height, t.tx_index, t.raw_tx, t.status, b.burn_block_height, b.index_block_hash
 		FROM transactions t
 		JOIN blocks b ON b.height = t.block_height AND b.canonical = true
 		WHERE t.tx_id = ${txId}
 		LIMIT 1
 	`.execute(getSourceReadDb());
-	return rows.at(0) ?? null;
+	const row = rows.at(0);
+	return row ? mapProofTxRow(row) : null;
 };
 
 const defaultBlockTxidsReader: BlockTxidsReader = async (height) => {
