@@ -761,7 +761,7 @@ async function executeSubgraphDeploy(
 				trx,
 			);
 			const current = await getSubgraph(trx, name, accountId);
-			if (current) return { existing: current } as const;
+			if (current) return { kind: "existing" as const, existing: current };
 			const countRow = await trx
 				.selectFrom("subgraphs")
 				.select(trx.fn.countAll<string>().as("count"))
@@ -769,7 +769,7 @@ async function executeSubgraphDeploy(
 				.executeTakeFirst();
 			const count = Number(countRow?.count ?? 0);
 			if (count >= SHARED_SUBGRAPH_LIMITS.maxSubgraphs) {
-				return { limitExceeded: true as const, count };
+				return { kind: "limit" as const, count };
 			}
 			const created = await deploySchema(trx, def, handlerPath, {
 				apiKeyId,
@@ -780,9 +780,9 @@ async function executeSubgraphDeploy(
 				forceReindex,
 				verification,
 			});
-			return { result: created } as const;
+			return { kind: "created" as const, result: created };
 		});
-		if ("limitExceeded" in locked) {
+		if (locked.kind === "limit") {
 			return c.json(
 				{
 					error: `Shared tier allows at most ${SHARED_SUBGRAPH_LIMITS.maxSubgraphs} subgraphs per account`,
@@ -794,7 +794,7 @@ async function executeSubgraphDeploy(
 			);
 		}
 		result =
-			"result" in locked
+			locked.kind === "created"
 				? locked.result
 				: await deploySchema(db, def, handlerPath, {
 						apiKeyId,
