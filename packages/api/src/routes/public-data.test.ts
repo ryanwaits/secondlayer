@@ -11,8 +11,7 @@ import { createPublicDataRouter } from "./public-data.ts";
 
 const TIP: IndexTip = {
 	block_height: 900_000,
-	block_hash: "0xabc",
-	indexed_at: "2026-12-12T00:00:00.000Z",
+	finalized_height: 899_990,
 	lag_seconds: 2,
 };
 
