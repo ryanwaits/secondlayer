@@ -22,7 +22,7 @@ if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$INDEXER_CONTAINER"
   exit 1
 fi
 
-out=$(timeout "$STATUS_TIMEOUT" docker exec "$INDEXER_CONTAINER" \
+out=$(docker exec "$INDEXER_CONTAINER" timeout "$STATUS_TIMEOUT" \
   bun run packages/indexer/src/archive/publish-status.ts --apply 2>&1)
 status=$?
 STATE=$(printf '%s' "$out" | grep -o '"state": *"[^"]*"' | sed 's/.*: *"//;s/"//')

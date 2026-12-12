@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
 	checkBlogPost,
 	checkDecoderNamesInSource,
+	checkDockerTimeoutPlacement,
 	checkL2NamingInCode,
 	checkMigrationPlaneWrapping,
 	checkStaleBoilerplate,
@@ -143,6 +144,27 @@ describe("check-repo-rules", () => {
 			checkX402InCode(
 				"packages/api/src/route-manifest.ts",
 				'path: "/v1/x402/deposit"',
+			),
+		).toEqual([]);
+	});
+
+	test("docker-timeout-in-container flags host-side timeouts around docker exec and compose run", () => {
+		expect(
+			checkDockerTimeoutPlacement(
+				"docker/scripts/a.sh",
+				'out=$(timeout "$T" docker exec c bun run x.ts)',
+			),
+		).toHaveLength(1);
+		expect(
+			checkDockerTimeoutPlacement(
+				"docker/scripts/a.sh",
+				"out=$(cd d && timeout 60 docker compose run --rm svc bun x.ts)",
+			),
+		).toHaveLength(1);
+		expect(
+			checkDockerTimeoutPlacement(
+				"docker/scripts/a.sh",
+				'out=$(docker exec c timeout "$T" bun run x.ts)',
 			),
 		).toEqual([]);
 	});

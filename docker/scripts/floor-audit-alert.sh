@@ -27,10 +27,10 @@ STATE_FILE="${FLOOR_AUDIT_STATE_FILE:-/var/run/secondlayer-floor-audit.state}"
 # and it already has the source-DB env). Fall back to a throwaway container if
 # the live one isn't up.
 if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$DECODER_CONTAINER"; then
-  output=$(timeout "$AUDIT_TIMEOUT" docker exec "$DECODER_CONTAINER" $AUDIT_CMD 2>&1)
+  output=$(docker exec "$DECODER_CONTAINER" timeout "$AUDIT_TIMEOUT" $AUDIT_CMD 2>&1)
   status=$?
 elif [ -d "$COMPOSE_DIR" ]; then
-  output=$(cd "$COMPOSE_DIR" && timeout "$AUDIT_TIMEOUT" docker compose run --rm decoder $AUDIT_CMD 2>&1)
+  output=$(cd "$COMPOSE_DIR" && docker compose run --rm decoder timeout "$AUDIT_TIMEOUT" $AUDIT_CMD 2>&1)
   status=$?
 else
   output="floor-audit: decoder container '$DECODER_CONTAINER' not running and no compose dir at $COMPOSE_DIR"

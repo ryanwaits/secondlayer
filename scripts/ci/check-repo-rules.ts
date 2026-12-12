@@ -256,6 +256,25 @@ export function checkX402InCode(file: string, source: string): Violation[] {
 	];
 }
 
+const HOST_SIDE_DOCKER_TIMEOUT =
+	/\btimeout\s+[^|\n]*\bdocker\s+(?:exec|compose\s+run)\b/;
+
+export function checkDockerTimeoutPlacement(
+	file: string,
+	source: string,
+): Violation[] {
+	if (!file.endsWith(".sh") || !HOST_SIDE_DOCKER_TIMEOUT.test(source))
+		return [];
+	return [
+		{
+			rule: "docker-timeout-in-container",
+			file,
+			message:
+				"`timeout … docker exec` kills only the client and orphans the process; put `timeout` inside the container",
+		},
+	];
+}
+
 export function checkStaleBoilerplate(
 	file: string,
 	source: string,
@@ -309,6 +328,7 @@ export async function runAllChecks(root = ROOT): Promise<Violation[]> {
 	})) {
 		const source = readFileSync(join(root, path), "utf8");
 		violations.push(...checkL2NamingInCode(path, source));
+		violations.push(...checkDockerTimeoutPlacement(path, source));
 	}
 
 	const migrationsDir = join(root, "packages/shared/migrations");
