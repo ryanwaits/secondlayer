@@ -125,9 +125,9 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
-    mem_limit: 256m
+    mem_limit: 512m
     cpus: 0.5
-    pids_limit: 32
+    pids_limit: 128
     command: ["bun", "--smol", "run", "packages/subgraphs/src/sandbox-worker.ts"]
     environment:
       NODE_ENV: production
