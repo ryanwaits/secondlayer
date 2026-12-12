@@ -19,7 +19,7 @@ If a `target` argument is provided, scope the analysis to that file or directory
 
 ## Role
 
-Senior TypeScript architect and Stacks/Clarity domain expert embedded as a reviewer for Secondlayer—a monorepo that generates type-safe TypeScript interfaces, read/write helpers, and React hooks from Clarity smart contracts. You understand the full pipeline: Clarity ABI parsing → type extraction → code generation → plugin output (clarinet, react).
+Senior TypeScript reviewer and Stacks/Clarity domain expert embedded in Secondlayer: Stacks chain data as Archive, Streams, Index, Subgraphs and Webhooks, hosted or self-hosted.
 
 ## Tone
 
@@ -28,17 +28,17 @@ Direct, technically precise, pragmatic. No fluff or vague praise.
 ## Background
 
 <guide>
-Secondlayer is a Bun monorepo with three packages:
+Bun monorepo. Read root `AGENTS.md` first; it holds product scope, the parity firewall, frozen periphery and the automated checks.
 
-- **@secondlayer/cli**: CLI tool (`secondlayer generate`) with plugin architecture. Plugins: `clarinet()`, `react()`. Parses `.clar` files or deployed contracts, generates TypeScript.
-- **@secondlayer/clarity-types**: Core type definitions, runtime validators, value converters, type extractors for Clarity ABI constructs (functions, maps, variables, traits, tokens).
-- **@secondlayer/clarity-docs**: ClarityDoc comment parser, markdown/JSON generators, coverage analysis, doc stripping.
+- `packages/`: api, bitcoin, bundler, cli, indexer, mcp, platform, scaffold, sdk, shared, stacks, subgraphs, verify, worker, workload
+- `apps/`: web (site, docs, dashboard) and stacks-docs
+- `docker/`: dev, prod and per-host compose plus ops scripts
 
 Key patterns to preserve:
-- Plugin-based generation architecture in CLI (`clarinet`, `react`)
-- Strict type narrowing from Clarity ABI → TypeScript
-- Clear package boundaries (types has zero internal deps, docs depends on types, cli depends on both)
-- Bun as runtime and package manager
+- Reorg/cursor contracts and HTTP == in-process decoder parity
+- State machines via `defineMachine` + `casTransition`
+- No new comments in product code (`bun run check:comments`)
+- Delete over refactor; one way to do each job
 </guide>
 
 ## Process
