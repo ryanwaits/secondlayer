@@ -68,6 +68,8 @@ export interface GatewayDeps {
 	 *  `/api/webhooks*` request goes to it, scoped to the caller's account.
 	 *  Unset: webhooks stay on each account's own stack. */
 	mainnetWebhookAccountId?: string;
+	sharedSubgraphAccountId?: string;
+	hasDedicatedSubgraphs?: (accountId: string) => Promise<boolean>;
 	/** Count `n` billable hosted subgraph reads for an account key
 	 *  (`read-meter.ts`). Fire-and-forget; never throws. */
 	countRead?: (accountId: string, apiKeyId: string | null, n: number) => void;
@@ -76,6 +78,15 @@ export interface GatewayDeps {
 
 function isWebhookPath(pathname: string): boolean {
 	return pathname === "/api/webhooks" || pathname.startsWith("/api/webhooks/");
+}
+
+function isSubgraphPath(pathname: string): boolean {
+	return (
+		pathname === "/api/subgraphs" ||
+		pathname.startsWith("/api/subgraphs/") ||
+		pathname === "/v1/subgraphs" ||
+		pathname.startsWith("/v1/subgraphs/")
+	);
 }
 
 function isTestnetWebhookPath(pathname: string): boolean {
@@ -97,6 +108,14 @@ function sharedStackFor(
 const ACCOUNT_SCOPE_HEADER = "x-secondlayer-account-id";
 const ACCOUNT_TIER_HEADER = "x-secondlayer-account-tier";
 export const ACCOUNT_PLAN_HEADER = "x-secondlayer-account-plan";
+export const PLACEMENT_HEADER = "x-secondlayer-placement";
+
+function wantsDedicatedPlacement(req: Request, url: URL): boolean {
+	return (
+		url.searchParams.get("placement")?.trim().toLowerCase() === "dedicated" ||
+		req.headers.get(PLACEMENT_HEADER)?.trim().toLowerCase() === "dedicated"
+	);
+}
 
 export interface RateLimitDecision {
 	allowed: boolean;
@@ -310,7 +329,21 @@ async function route(
 	) {
 		return Response.json({ error: "not_found" }, { status: 404 });
 	}
-	const sharedStackAccountId = sharedStackFor(deps, url.pathname);
+	let sharedStackAccountId = sharedStackFor(deps, url.pathname);
+	let isSharedSubgraph = false;
+	if (
+		!sharedStackAccountId &&
+		deps.sharedSubgraphAccountId &&
+		isSubgraphPath(url.pathname) &&
+		!wantsDedicatedPlacement(req, url)
+	) {
+		const dedicated =
+			(await deps.hasDedicatedSubgraphs?.(introspected.accountId)) ?? false;
+		if (!dedicated) {
+			sharedStackAccountId = deps.sharedSubgraphAccountId;
+			isSharedSubgraph = true;
+		}
+	}
 	const stackAccountId = sharedStackAccountId ?? introspected.accountId;
 
 	const state = await deps.resolveTenant(stackAccountId);
@@ -327,7 +360,15 @@ async function route(
 	if (state === "destroyed") {
 		return Response.json({ error: "invalid_api_key" }, { status: 401 });
 	}
-	if (!testnetPath && !introspected.creditsOk) {
+	const allowZeroCreditsOnSharedSubgraph =
+		isSharedSubgraph &&
+		introspected.creditsStopReason !== "cap" &&
+		introspected.creditsStopReason !== "key_cap";
+	if (
+		!testnetPath &&
+		!introspected.creditsOk &&
+		!allowZeroCreditsOnSharedSubgraph
+	) {
 		return Response.json(
 			introspected.creditsStopReason === "key_cap"
 				? {
@@ -441,6 +482,7 @@ async function route(
 	forwardHeaders.delete(ACCOUNT_SCOPE_HEADER);
 	forwardHeaders.delete(ACCOUNT_TIER_HEADER);
 	forwardHeaders.delete(ACCOUNT_PLAN_HEADER);
+	forwardHeaders.delete(PLACEMENT_HEADER);
 	if (sharedStackAccountId) {
 		forwardHeaders.set(ACCOUNT_SCOPE_HEADER, introspected.accountId);
 		forwardHeaders.set(ACCOUNT_TIER_HEADER, introspected.accountTier);
@@ -480,6 +522,7 @@ async function route(
 		}
 		if (
 			upstreamRes.ok &&
+			!isSharedSubgraph &&
 			req.method === "POST" &&
 			url.pathname.replace(/\/+$/, "") === "/api/subgraphs"
 		) {

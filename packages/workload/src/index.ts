@@ -61,6 +61,7 @@ import {
 	up as provisionUp,
 	recoverInterruptedProvisions,
 	resolveCheckCreditsOk,
+	sharedSubgraphStackFromEnv,
 	testnetStackFromEnv,
 } from "./provisioner.ts";
 import { createRateLimiter } from "./rate-limiter.ts";
@@ -188,6 +189,7 @@ async function main(): Promise<void> {
 		getTargetSequence: () => targetShaCache.sequence ?? null,
 		testnetStack: testnetStackFromEnv(process.env),
 		mainnetWebhookStackAccountId: mainnetWebhookStackFromEnv(process.env),
+		sharedSubgraphStackAccountId: sharedSubgraphStackFromEnv(process.env),
 		onTenantChanged: (accountId) => {
 			tenantCache.invalidate(accountId);
 			stackState.schedule(accountId);
@@ -310,6 +312,13 @@ async function main(): Promise<void> {
 						readCounter.add(accountId, apiKeyId, n),
 					testnetAccountId: provisionerCfg.testnetStack?.accountId,
 					mainnetWebhookAccountId: provisionerCfg.mainnetWebhookStackAccountId,
+					sharedSubgraphAccountId: provisionerCfg.sharedSubgraphStackAccountId,
+					hasDedicatedSubgraphs: async (accountId) => {
+						const row = await tenantCache.row(accountId);
+						return Boolean(
+							row && row.state !== "destroyed" && row.has_subgraphs,
+						);
+					},
 					sha: workloadSha,
 					isBusy: upgradeRunner.isBusy,
 				},

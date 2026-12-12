@@ -3,13 +3,23 @@ import {
 	DEFAULT_CODE_BY_STATUS,
 	type FailedRequestRecord,
 } from "@secondlayer/shared/error-envelope";
+import { resolveAccountSubgraphPlacement } from "./control-db.ts";
 import {
 	ACCOUNT_PLAN_HEADER,
 	type GatewayDeps,
+	PLACEMENT_HEADER,
 	classifyRequest,
 	handleGatewayRequest,
 } from "./gateway.ts";
 import { IntrospectClient } from "./introspect-client.ts";
+import {
+	assertSharedFlag,
+	isSharedStackAccount,
+	isSharedSubgraphStackAccount,
+	runsWebhookService,
+	sharedStackEnvOverride,
+	sharedSubgraphStackFromEnv,
+} from "./provisioner.ts";
 import { createRateLimiter } from "./rate-limiter.ts";
 
 function baseDeps(overrides: Partial<GatewayDeps> = {}): GatewayDeps {
@@ -2154,5 +2164,278 @@ describe("hosted MCP reads with an OAuth token", () => {
 		expect(((await res.json()) as { error: string }).error).toBe(
 			"spend_cap_reached",
 		);
+	});
+});
+
+describe("shared subgraph stack routing", () => {
+	const SHARED_SG = "shared-subgraph-stack";
+	const KEY_ID = "key_shared_1";
+
+	const introspectAs = (body: Record<string, unknown> = {}) =>
+		new IntrospectClient({
+			appServerUrl: "https://api.secondlayer.tools",
+			workloadHostKey: "wh-key",
+			fetchImpl: async () =>
+				Response.json({
+					account_id: "acct_1",
+					credits_ok: true,
+					api_key_id: KEY_ID,
+					meter_reads: true,
+					credits_stop_reason: null,
+					scopes: ["read", "write"],
+					account_tier: "standard",
+					plan: "build",
+					...body,
+				}),
+		});
+
+	function setup(overrides: Partial<GatewayDeps> = {}) {
+		const forwarded: { url: string; method: string; headers: Headers }[] = [];
+		const upstreamFor: string[] = [];
+		const provisioned: string[] = [];
+		const deployed: string[] = [];
+		const counted: { accountId: string; apiKeyId: string | null; n: number }[] =
+			[];
+		const deps = baseDeps({
+			sharedSubgraphAccountId: SHARED_SG,
+			hasDedicatedSubgraphs: async () => false,
+			introspect: introspectAs(),
+			resolveTenant: async (id) => (id === SHARED_SG ? "running" : undefined),
+			startProvisioning: (id) => provisioned.push(id),
+			onSubgraphDeployed: (id) => deployed.push(id),
+			countRead: (accountId, apiKeyId, n) =>
+				counted.push({ accountId, apiKeyId, n }),
+			tenantUpstream: async (id) => {
+				upstreamFor.push(id);
+				return {
+					baseUrl:
+						id === SHARED_SG
+							? "http://127.0.0.1:29997"
+							: "http://127.0.0.1:20001",
+					instanceToken: id === SHARED_SG ? "shared-sg-token" : "tenant-token",
+				};
+			},
+			fetchImpl: async (input, init) => {
+				forwarded.push({
+					url: String(input),
+					method: init?.method ?? "GET",
+					headers: new Headers(init?.headers),
+				});
+				return Response.json({ rows: [] });
+			},
+			...overrides,
+		});
+		return { deps, forwarded, upstreamFor, provisioned, deployed, counted };
+	}
+
+	const call = (
+		deps: GatewayDeps,
+		path: string,
+		extra: { method?: string; headers?: Record<string, string> } = {},
+	) =>
+		handleGatewayRequest(
+			deps,
+			new Request(`https://gateway.internal${path}`, {
+				method: extra.method ?? "GET",
+				headers: { authorization: "Bearer sk-sl_x", ...extra.headers },
+			}),
+		);
+
+	test("zero-balance account deploys and reads on shared subgraph stack without 402 or dedicated provisioning", async () => {
+		const { deps, forwarded, upstreamFor, provisioned, deployed, counted } =
+			setup({
+				introspect: introspectAs({
+					credits_ok: false,
+					credits_stop_reason: "credits",
+				}),
+			});
+
+		const postRes = await call(deps, "/api/subgraphs", { method: "POST" });
+		expect(postRes.status).toBe(200);
+		const readRes = await call(deps, "/v1/subgraphs/transfers/rows");
+		expect(readRes.status).toBe(200);
+
+		expect(upstreamFor).toEqual([SHARED_SG, SHARED_SG]);
+		expect(provisioned).toEqual([]);
+		expect(deployed).toEqual([]);
+		expect(forwarded[0]?.headers.get("authorization")).toBe(
+			"Bearer shared-sg-token",
+		);
+		expect(forwarded[0]?.headers.get("x-secondlayer-account-id")).toBe(
+			"acct_1",
+		);
+		expect(counted).toEqual([{ accountId: "acct_1", apiKeyId: KEY_ID, n: 1 }]);
+	});
+
+	test.each([
+		["cap", "spend_cap_reached"],
+		["key_cap", "key_spend_cap_reached"],
+	] as const)(
+		"spend-capped account (%s) still gets 402 on shared subgraph stack",
+		async (reason, expectedError) => {
+			const { deps, forwarded } = setup({
+				introspect: introspectAs({
+					credits_ok: false,
+					credits_stop_reason: reason,
+				}),
+			});
+			const res = await call(deps, "/api/subgraphs", { method: "POST" });
+			expect(res.status).toBe(402);
+			expect(((await res.json()) as { error: string }).error).toBe(
+				expectedError,
+			);
+			expect(forwarded).toHaveLength(0);
+		},
+	);
+
+	test("key scopes and rate limits remain enforced on shared subgraph stack", async () => {
+		const { deps, forwarded } = setup({
+			introspect: introspectAs({
+				credits_ok: false,
+				credits_stop_reason: "credits",
+				scopes: ["read"],
+			}),
+		});
+		const writeRes = await call(deps, "/api/subgraphs", { method: "POST" });
+		expect(writeRes.status).toBe(403);
+		expect(forwarded).toHaveLength(0);
+
+		const rl = setup({
+			rateLimit: () => ({ allowed: false, retryAfterSeconds: 2 }),
+		});
+		const limited = await call(rl.deps, "/v1/subgraphs/transfers/rows");
+		expect(limited.status).toBe(429);
+		expect(rl.forwarded).toHaveLength(0);
+	});
+
+	test("account with existing dedicated has_subgraphs stays routed to dedicated stack", async () => {
+		const { deps, forwarded, upstreamFor, deployed } = setup({
+			hasDedicatedSubgraphs: async () => true,
+			resolveTenant: async () => "running",
+		});
+		const res = await call(deps, "/api/subgraphs", { method: "POST" });
+		expect(res.status).toBe(200);
+		expect(upstreamFor).toEqual(["acct_1"]);
+		expect(deployed).toEqual(["acct_1"]);
+		expect(forwarded[0]?.headers.has("x-secondlayer-account-id")).toBe(false);
+
+		const zeroCredits = setup({
+			hasDedicatedSubgraphs: async () => true,
+			resolveTenant: async () => "running",
+			introspect: introspectAs({
+				credits_ok: false,
+				credits_stop_reason: "credits",
+			}),
+		});
+		const refused = await call(zeroCredits.deps, "/api/subgraphs", {
+			method: "POST",
+		});
+		expect(refused.status).toBe(402);
+		expect(zeroCredits.forwarded).toHaveLength(0);
+	});
+
+	test("placement=dedicated query param or header routes to dedicated stack", async () => {
+		const byQuery = setup({ resolveTenant: async () => "running" });
+		await call(byQuery.deps, "/api/subgraphs?placement=dedicated", {
+			method: "POST",
+		});
+		expect(byQuery.upstreamFor).toEqual(["acct_1"]);
+		expect(byQuery.forwarded[0]?.headers.has("x-secondlayer-account-id")).toBe(
+			false,
+		);
+
+		const byHeader = setup({ resolveTenant: async () => "running" });
+		await call(byHeader.deps, "/api/subgraphs", {
+			method: "POST",
+			headers: { [PLACEMENT_HEADER]: "dedicated" },
+		});
+		expect(byHeader.upstreamFor).toEqual(["acct_1"]);
+		expect(byHeader.forwarded[0]?.headers.has(PLACEMENT_HEADER)).toBe(false);
+	});
+
+	test("caller-spoofed scope, tier, plan, and placement headers are stripped", async () => {
+		const { deps, forwarded } = setup({
+			introspect: introspectAs({ account_tier: "production", plan: "build" }),
+		});
+		await call(deps, "/v1/subgraphs", {
+			headers: {
+				"x-secondlayer-account-id": "spoofed-acct",
+				"x-secondlayer-account-tier": "production_xl",
+				[ACCOUNT_PLAN_HEADER]: "contract_state",
+				[PLACEMENT_HEADER]: "shared",
+			},
+		});
+		expect(forwarded[0]?.headers.get("x-secondlayer-account-id")).toBe(
+			"acct_1",
+		);
+		expect(forwarded[0]?.headers.get("x-secondlayer-account-tier")).toBe(
+			"production",
+		);
+		expect(forwarded[0]?.headers.get(ACCOUNT_PLAN_HEADER)).toBe("build");
+		expect(forwarded[0]?.headers.has(PLACEMENT_HEADER)).toBe(false);
+	});
+
+	test("SHARED_SUBGRAPH_STACK_ACCOUNT_ID unset preserves exact legacy dedicated behavior", async () => {
+		const { deps, provisioned } = setup({
+			sharedSubgraphAccountId: undefined,
+			resolveTenant: async () => undefined,
+			introspect: introspectAs({
+				credits_ok: false,
+				credits_stop_reason: "credits",
+			}),
+		});
+		const read = await call(deps, "/api/subgraphs");
+		expect(read.status).toBe(200);
+		expect(await read.json()).toEqual({ data: [] });
+
+		const write = await call(deps, "/api/subgraphs", { method: "POST" });
+		expect(write.status).toBe(402);
+		expect(provisioned).toEqual([]);
+	});
+
+	test("provisioner and control-db shared subgraph helpers enforce isolation invariants", () => {
+		expect(
+			sharedSubgraphStackFromEnv({
+				SHARED_SUBGRAPH_STACK_ACCOUNT_ID: `  ${SHARED_SG}  `,
+			}),
+		).toBe(SHARED_SG);
+		expect(sharedSubgraphStackFromEnv({})).toBeUndefined();
+
+		const cfg = { sharedSubgraphStackAccountId: SHARED_SG };
+		expect(isSharedSubgraphStackAccount(cfg, SHARED_SG)).toBe(true);
+		expect(isSharedStackAccount(cfg, SHARED_SG)).toBe(true);
+		expect(runsWebhookService(cfg, SHARED_SG)).toBe(false);
+		expect(sharedStackEnvOverride(cfg, SHARED_SG)).toEqual({
+			SHARED_SUBGRAPH_STACK: "true",
+		});
+		expect(() => assertSharedFlag(cfg, SHARED_SG, {})).toThrow(
+			/SHARED_SUBGRAPH_STACK=true/,
+		);
+		expect(() =>
+			assertSharedFlag(cfg, SHARED_SG, { SHARED_SUBGRAPH_STACK: "true" }),
+		).not.toThrow();
+
+		expect(
+			resolveAccountSubgraphPlacement(undefined, {
+				sharedSubgraphAccountId: SHARED_SG,
+			}),
+		).toBe("shared");
+		expect(
+			resolveAccountSubgraphPlacement(
+				{ state: "running", has_subgraphs: true },
+				{ sharedSubgraphAccountId: SHARED_SG },
+			),
+		).toBe("dedicated");
+		expect(
+			resolveAccountSubgraphPlacement(
+				{ state: "running", has_subgraphs: false },
+				{ sharedSubgraphAccountId: SHARED_SG, requestPlacement: "dedicated" },
+			),
+		).toBe("dedicated");
+		expect(
+			resolveAccountSubgraphPlacement(undefined, {
+				sharedSubgraphAccountId: undefined,
+			}),
+		).toBe("dedicated");
 	});
 });

@@ -308,6 +308,33 @@ export async function getTenant(
 	return rows[0];
 }
 
+export type SubgraphPlacement = "shared" | "dedicated";
+
+export function resolveAccountSubgraphPlacement(
+	tenant: Pick<TenantRow, "state" | "has_subgraphs"> | undefined,
+	opts: {
+		sharedSubgraphAccountId?: string;
+		requestPlacement?: string | null;
+	},
+): SubgraphPlacement {
+	if (!opts.sharedSubgraphAccountId) return "dedicated";
+	if (opts.requestPlacement?.trim().toLowerCase() === "dedicated") {
+		return "dedicated";
+	}
+	if (tenant && tenant.state !== "destroyed" && tenant.has_subgraphs) {
+		return "dedicated";
+	}
+	return "shared";
+}
+
+export async function hasDedicatedSubgraphs(
+	db: postgres.Sql,
+	accountId: string,
+): Promise<boolean> {
+	const row = await getTenant(db, accountId);
+	return Boolean(row && row.state !== "destroyed" && row.has_subgraphs);
+}
+
 /** First-request bootstrap: insert `provisioning` if this account has no row
  *  yet, allocating its `api_port` and `subnet_idx` from their sequences in the same statement
  *  (race-free — see `ensureControlSchema`). Idempotent — a concurrent

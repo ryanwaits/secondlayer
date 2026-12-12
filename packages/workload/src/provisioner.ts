@@ -353,6 +353,7 @@ export interface ProvisionerConfig {
 	 *  on it and no other tenant runs `webhook-service`. Unset, webhooks stay on
 	 *  each account's own stack. */
 	mainnetWebhookStackAccountId?: string;
+	sharedSubgraphStackAccountId?: string;
 }
 
 export interface TestnetStackConfig {
@@ -394,9 +395,17 @@ export function mainnetWebhookStackFromEnv(
 	return env.MAINNET_WEBHOOK_STACK_ACCOUNT_ID?.trim() || undefined;
 }
 
+export function sharedSubgraphStackFromEnv(
+	env: Record<string, string | undefined>,
+): string | undefined {
+	return env.SHARED_SUBGRAPH_STACK_ACCOUNT_ID?.trim() || undefined;
+}
+
 export type SharedStackConfig = Pick<
 	ProvisionerConfig,
-	"testnetStack" | "mainnetWebhookStackAccountId"
+	| "testnetStack"
+	| "mainnetWebhookStackAccountId"
+	| "sharedSubgraphStackAccountId"
 >;
 
 export function isMainnetWebhookStackAccount(
@@ -404,6 +413,13 @@ export function isMainnetWebhookStackAccount(
 	accountId: string,
 ): boolean {
 	return cfg.mainnetWebhookStackAccountId === accountId;
+}
+
+export function isSharedSubgraphStackAccount(
+	cfg: SharedStackConfig,
+	accountId: string,
+): boolean {
+	return cfg.sharedSubgraphStackAccountId === accountId;
 }
 
 /** A stack many accounts' webhooks share: never idle-stopped, never runs
@@ -414,7 +430,8 @@ export function isSharedStackAccount(
 ): boolean {
 	return (
 		isTestnetStackAccount(cfg, accountId) ||
-		isMainnetWebhookStackAccount(cfg, accountId)
+		isMainnetWebhookStackAccount(cfg, accountId) ||
+		isSharedSubgraphStackAccount(cfg, accountId)
 	);
 }
 
@@ -424,8 +441,11 @@ export function runsWebhookService(
 	cfg: SharedStackConfig,
 	accountId: string,
 ): boolean {
+	if (isSharedSubgraphStackAccount(cfg, accountId)) return false;
 	return (
-		!cfg.mainnetWebhookStackAccountId || isSharedStackAccount(cfg, accountId)
+		!cfg.mainnetWebhookStackAccountId ||
+		isTestnetStackAccount(cfg, accountId) ||
+		isMainnetWebhookStackAccount(cfg, accountId)
 	);
 }
 
@@ -437,6 +457,9 @@ export function sharedStackEnvOverride(
 	cfg: SharedStackConfig,
 	accountId: string,
 ): Record<string, string> {
+	if (isSharedSubgraphStackAccount(cfg, accountId)) {
+		return { SHARED_SUBGRAPH_STACK: "true" };
+	}
 	if (isMainnetWebhookStackAccount(cfg, accountId)) {
 		return { SHARED_WEBHOOK_STACK: "true" };
 	}
@@ -458,6 +481,14 @@ export function assertSharedFlag(
 	accountId: string,
 	env: Record<string, string>,
 ): void {
+	if (isSharedSubgraphStackAccount(cfg, accountId)) {
+		if (env.SHARED_SUBGRAPH_STACK !== "true") {
+			throw new Error(
+				`shared subgraph stack ${accountId} would boot without SHARED_SUBGRAPH_STACK=true`,
+			);
+		}
+		return;
+	}
 	if (
 		isSharedStackAccount(cfg, accountId) &&
 		env.SHARED_WEBHOOK_STACK !== "true"
