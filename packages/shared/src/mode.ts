@@ -57,3 +57,11 @@ export function isTestnetWebhookStack(): boolean {
 export function isWebhookAccountScoped(): boolean {
 	return isPlatformMode() || isSharedWebhookStack();
 }
+
+export function isSharedSubgraphStack(): boolean {
+	return process.env.SHARED_SUBGRAPH_STACK === "true";
+}
+
+export function isSubgraphAccountScoped(): boolean {
+	return isPlatformMode() || isSharedSubgraphStack();
+}

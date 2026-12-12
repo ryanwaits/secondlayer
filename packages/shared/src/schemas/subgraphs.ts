@@ -300,6 +300,31 @@ export interface SubgraphAggregateParams {
  * are lossless strings (NUMERIC `::text`). `sum` of an empty set is `"0"`;
  * `min`/`max` are `null` when the filtered set is empty or all-null.
  */
+export const SHARED_MAX_SUBGRAPHS_PER_ACCOUNT: number = 3;
+export const SHARED_MAX_BACKFILL_BLOCKS: number = 10_000;
+export const SHARED_MAX_STORAGE_BYTES: number = 50 * 1024 * 1024;
+export const SHARED_MAX_ROWS_PER_SUBGRAPH: number = 100_000;
+export const SHARED_QUERY_STATEMENT_TIMEOUT_MS: number = 5_000;
+export const SHARED_QUERY_LOCK_TIMEOUT_MS: number = 2_000;
+
+export interface SharedSubgraphLimits {
+	readonly maxSubgraphs: number;
+	readonly maxBackfillBlocks: number;
+	readonly maxStorageBytes: number;
+	readonly maxRows: number;
+	readonly queryStatementTimeoutMs: number;
+	readonly queryLockTimeoutMs: number;
+}
+
+export const SHARED_SUBGRAPH_LIMITS: Readonly<SharedSubgraphLimits> = {
+	maxSubgraphs: SHARED_MAX_SUBGRAPHS_PER_ACCOUNT,
+	maxBackfillBlocks: SHARED_MAX_BACKFILL_BLOCKS,
+	maxStorageBytes: SHARED_MAX_STORAGE_BYTES,
+	maxRows: SHARED_MAX_ROWS_PER_SUBGRAPH,
+	queryStatementTimeoutMs: SHARED_QUERY_STATEMENT_TIMEOUT_MS,
+	queryLockTimeoutMs: SHARED_QUERY_LOCK_TIMEOUT_MS,
+};
+
 export interface SubgraphAggregateResponse {
 	count?: number;
 	countDistinct?: Record<string, number>;

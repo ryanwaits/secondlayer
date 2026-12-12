@@ -1,5 +1,6 @@
 import { type Kysely, sql } from "kysely";
-import { isPlatformMode } from "../../mode.ts";
+import { ValidationError } from "../../errors.ts";
+import { isSubgraphAccountScoped } from "../../mode.ts";
 import {
 	SUBGRAPH_STATES,
 	type SubgraphStatus,
@@ -59,6 +60,50 @@ export function pgSchemaName(subgraphName: string): string {
 	return `subgraph_${safeName}`;
 }
 
+const PG_SCHEMA_MAX_BYTES = 63;
+const PG_ROLE_RE = /^sl_acct_[a-z0-9]{8}$/;
+const PG_SCHEMA_RE = /^subgraph_[a-z0-9_]+$/;
+
+function accountIdPrefix8(accountId: string): string {
+	const acct8 = accountId
+		.replace(/[^a-zA-Z0-9]/g, "")
+		.slice(0, 8)
+		.toLowerCase();
+	if (acct8.length !== 8 || !/^[a-z0-9]{8}$/.test(acct8)) {
+		throw new ValidationError(
+			"Account ID must contain at least 8 alphanumeric characters",
+		);
+	}
+	return acct8;
+}
+
+export function pgSchemaNameForAccount(
+	accountId: string,
+	subgraphName: string,
+): string {
+	const acct8 = accountIdPrefix8(accountId);
+	const safe = subgraphName.replace(/-/g, "_").toLowerCase();
+	const schema = `subgraph_${acct8}_${safe}`;
+	if (!safe || !PG_SCHEMA_RE.test(schema)) {
+		throw new ValidationError(`Invalid subgraph schema name: ${schema}`);
+	}
+	if (Buffer.byteLength(schema) > PG_SCHEMA_MAX_BYTES) {
+		throw new ValidationError(
+			`Subgraph name "${subgraphName}" exceeds 45-character limit on shared stack`,
+		);
+	}
+	return schema;
+}
+
+export function pgRoleNameForAccount(accountId: string): string {
+	const acct8 = accountIdPrefix8(accountId);
+	const role = `sl_acct_${acct8}`;
+	if (!PG_ROLE_RE.test(role)) {
+		throw new ValidationError(`Invalid PostgreSQL role name: ${role}`);
+	}
+	return role;
+}
+
 const LOCAL_REGISTER_ATTEMPTS = 3;
 
 function isUniqueViolation(err: unknown): boolean {
@@ -69,7 +114,7 @@ function isUniqueViolation(err: unknown): boolean {
 
 /** OSS writes empty account_id — name is the local unique key. */
 export function localSubgraphAccountId(accountId?: string): string {
-	if (!isPlatformMode()) return "";
+	if (!isSubgraphAccountScoped()) return "";
 	return accountId ?? "";
 }
 
@@ -125,7 +170,7 @@ export async function registerSubgraph(
 		updated_at: new Date(),
 	};
 
-	if (!isPlatformMode()) {
+	if (!isSubgraphAccountScoped()) {
 		for (let attempt = 1; ; attempt++) {
 			const adopted = await db
 				.updateTable("subgraphs")
@@ -165,7 +210,7 @@ export async function getSubgraph(
 ): Promise<Subgraph | null> {
 	let query = db.selectFrom("subgraphs").selectAll().where("name", "=", name);
 
-	if (isPlatformMode() && accountId !== undefined) {
+	if (isSubgraphAccountScoped() && accountId !== undefined) {
 		query = query.where("account_id", "=", accountId);
 	}
 
@@ -177,7 +222,7 @@ export async function listSubgraphs(
 	accountId?: string,
 ): Promise<Subgraph[]> {
 	let query = db.selectFrom("subgraphs").selectAll();
-	if (isPlatformMode() && accountId !== undefined) {
+	if (isSubgraphAccountScoped() && accountId !== undefined) {
 		query = query.where("account_id", "=", accountId);
 	}
 	return query.execute();

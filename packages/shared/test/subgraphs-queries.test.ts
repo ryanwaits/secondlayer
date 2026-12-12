@@ -6,7 +6,10 @@ import {
 	deleteSubgraph,
 	getSubgraph,
 	listSubgraphs,
+	localSubgraphAccountId,
 	markSubgraphBillingPaused,
+	pgRoleNameForAccount,
+	pgSchemaNameForAccount,
 	recordLiveError,
 	recordLiveProgress,
 	recordSubgraphProcessed,
@@ -447,3 +450,110 @@ describe.skipIf(SKIP)(
 		});
 	},
 );
+
+describe("shared subgraph schema & role naming", () => {
+	test("pgSchemaNameForAccount builds valid subgraph_<acct8>_<safe> identifier", () => {
+		const schema = pgSchemaNameForAccount(
+			"1234abcd-5678-90ef-1234-567890abcdef",
+			"stx-transfers",
+		);
+		expect(schema).toBe("subgraph_1234abcd_stx_transfers");
+		expect(schema).toMatch(/^subgraph_[a-z0-9_]+$/);
+		expect(schema.length).toBeLessThanOrEqual(63);
+	});
+
+	test("pgSchemaNameForAccount accepts 45-char name and rejects 46-char name", () => {
+		const acct = "abcd1234-0000-0000-0000-000000000000";
+		const ok = "a".repeat(45);
+		expect(pgSchemaNameForAccount(acct, ok)).toHaveLength(63);
+		expect(() => pgSchemaNameForAccount(acct, "a".repeat(46))).toThrow(
+			/45-character limit/,
+		);
+	});
+
+	test("pgSchemaNameForAccount rejects short or non-alnum account ids and invalid names", () => {
+		expect(() => pgSchemaNameForAccount("short", "transfers")).toThrow();
+		expect(() => pgSchemaNameForAccount("----", "transfers")).toThrow();
+		expect(() => pgSchemaNameForAccount("abcd1234-0000", "bad$name")).toThrow();
+	});
+
+	test("pgRoleNameForAccount formats sl_acct_<acct8> strictly", () => {
+		const role = pgRoleNameForAccount("ABCDEF12-3456-7890-abcd-ef1234567890");
+		expect(role).toBe("sl_acct_abcdef12");
+		expect(role).toMatch(/^sl_acct_[a-z0-9]{8}$/);
+		expect(() => pgRoleNameForAccount("abc")).toThrow();
+	});
+});
+
+describe.skipIf(SKIP)("shared subgraph stack account scoping", () => {
+	const priorShared = process.env.SHARED_SUBGRAPH_STACK;
+	const priorMode = process.env.INSTANCE_MODE;
+
+	afterEach(async () => {
+		if (priorShared === undefined) delete process.env.SHARED_SUBGRAPH_STACK;
+		else process.env.SHARED_SUBGRAPH_STACK = priorShared;
+		if (priorMode === undefined) delete process.env.INSTANCE_MODE;
+		else process.env.INSTANCE_MODE = priorMode;
+		const db = getDb();
+		await db.deleteFrom("subgraphs").execute();
+		await sql
+			.raw("DROP SCHEMA IF EXISTS subgraph_aaaa1111_transfers CASCADE")
+			.execute(db);
+		await sql
+			.raw("DROP SCHEMA IF EXISTS subgraph_bbbb2222_transfers CASCADE")
+			.execute(db);
+	});
+
+	test("two accounts register, list, get, and delete the same subgraph name independently", async () => {
+		process.env.INSTANCE_MODE = "oss";
+		process.env.SHARED_SUBGRAPH_STACK = "true";
+		const db = getDb();
+		const acctA = "aaaa1111-0000-0000-0000-000000000001";
+		const acctB = "bbbb2222-0000-0000-0000-000000000002";
+
+		expect(localSubgraphAccountId(acctA)).toBe(acctA);
+
+		const schemaA = pgSchemaNameForAccount(acctA, "transfers");
+		const schemaB = pgSchemaNameForAccount(acctB, "transfers");
+
+		const sgA = await registerSubgraph(db, {
+			name: "transfers",
+			version: "1.0.0",
+			definition: { name: "transfers", sources: {}, schema: {} },
+			schemaHash: "hash-a",
+			handlerPath: "/tmp/a.js",
+			accountId: acctA,
+			schemaName: schemaA,
+		});
+		const sgB = await registerSubgraph(db, {
+			name: "transfers",
+			version: "1.0.0",
+			definition: { name: "transfers", sources: {}, schema: {} },
+			schemaHash: "hash-b",
+			handlerPath: "/tmp/b.js",
+			accountId: acctB,
+			schemaName: schemaB,
+		});
+
+		expect(sgA.id).not.toBe(sgB.id);
+		expect(sgA.account_id).toBe(acctA);
+		expect(sgB.account_id).toBe(acctB);
+		expect(sgA.schema_name).toBe(schemaA);
+		expect(sgB.schema_name).toBe(schemaB);
+
+		expect((await getSubgraph(db, "transfers", acctA))?.id).toBe(sgA.id);
+		expect((await getSubgraph(db, "transfers", acctB))?.id).toBe(sgB.id);
+		expect(await getSubgraph(db, "transfers", "cccc3333-0000")).toBeNull();
+
+		expect((await listSubgraphs(db, acctA)).map((s) => s.id)).toEqual([sgA.id]);
+		expect((await listSubgraphs(db, acctB)).map((s) => s.id)).toEqual([sgB.id]);
+
+		await sql.raw(`CREATE SCHEMA IF NOT EXISTS ${schemaA}`).execute(db);
+		await sql.raw(`CREATE SCHEMA IF NOT EXISTS ${schemaB}`).execute(db);
+
+		const deletedA = await deleteSubgraph(db, "transfers", acctA);
+		expect(deletedA?.id).toBe(sgA.id);
+		expect(await getSubgraph(db, "transfers", acctA)).toBeNull();
+		expect((await getSubgraph(db, "transfers", acctB))?.id).toBe(sgB.id);
+	});
+});
