@@ -38,7 +38,7 @@ const ALSO_COVERED: readonly HeadlineNote[] = [
 	{
 		chain: "bitcoin",
 		title: "Bitcoin",
-		body: "Every Stacks row proves back to Bitcoin.",
+		body: "Blocks, transaction inclusion, and contract state prove back to Bitcoin.",
 	},
 ];
 const START_FREE = "/signin";
@@ -613,8 +613,9 @@ function VerifySection() {
 			<div className="shell">
 				<h2>An index you can check, not one you have to trust.</h2>
 				<p className="lede">
-					One command walks every link, from Bitcoin to your row. A lying source
-					can make a link fail. It can never make one pass.
+					One command walks every link, from Bitcoin to blocks, transaction
+					inclusion, and committed contract state. A lying source can make a
+					link fail. It can never make one pass.
 				</p>
 				<div className="proof-chain">
 					{PROOF_LINKS.map(([n, title, line]) => (
@@ -631,9 +632,9 @@ function VerifySection() {
 						label="Verify with your agent"
 					/>
 					<p>
-						Checking is free and needs no key. Stored values check against the
-						chain. Calls between contracts are not committed on chain, so they
-						do not.
+						Checking is free and needs no key. Blocks, transaction inclusion,
+						and committed contract state check back to Bitcoin. Print events, tx
+						results, and inner calls are not committed on chain, so they do not.
 					</p>
 				</div>
 			</div>

@@ -12,32 +12,39 @@ You don't pick the API shape: that's the tradeoff. For your own, use [Index](/do
 
 [Name the sources](focus:sources), [declare a table](focus:schema), and [write one handler per source](focus:handlers). It [backfills from startBlock](hover:start), then follows the tip. One contract end to end: [the guide](/docs/guides/index-contract-into-postgres).
 
-```ts subgraphs/pool-reserves.ts figure
+```ts subgraphs/sbtc-transfers.ts figure
 import { defineSubgraph } from "@secondlayer/subgraphs";
 
 export default defineSubgraph({
-  name: "pool-reserves",
+  name: "sbtc-transfers",
   // !ref[/startBlock/] start
-  startBlock: 1230000,
+  startBlock: 9340000,
   // !ref(1:7) sources
   sources: {
-    reserves: {
-      type: "map_set",
-      contractId: "SP102V8P0F7JX67ARQ77WEA3D3CFB5XW39REDT0AM.amm-vault-v2-01",
-      map: "reserve",
+    transfer: {
+      type: "ft_transfer",
+      assetIdentifier:
+        "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token::sbtc-token",
     },
   },
-  // !ref(1:6) schema
+  // !ref(1:9) schema
   schema: {
-    reserves: {
-      columns: { token: { type: "principal" }, balance: { type: "uint" } },
-      uniqueKeys: [["token"]],
+    transfers: {
+      columns: {
+        sender: { type: "principal" },
+        recipient: { type: "principal" },
+        amount: { type: "uint" },
+      },
     },
   },
-  // !ref(1:5) handlers
+  // !ref(1:9) handlers
   handlers: {
-    reserves: (event, ctx) => {
-      ctx.upsert("reserves", { token: event.key }, { balance: event.value });
+    transfer: (event, ctx) => {
+      ctx.insert("transfers", {
+        sender: event.sender,
+        recipient: event.recipient,
+        amount: event.amount,
+      });
     },
   },
 });
@@ -169,12 +176,12 @@ sources: {
 
 Hosted by default, one private stack per account, CLI 19.1 or later.
 
-```text ~/pool-reserves
-$ secondlayer subgraphs deploy subgraphs/pool-reserves.ts
-✓ Subgraph "pool-reserves" created → v1.0.0
+```text ~/sbtc-transfers
+$ secondlayer subgraphs deploy subgraphs/sbtc-transfers.ts
+✓ Subgraph "sbtc-transfers" created → v1.0.0
 # !mark
-  verification  state · pin 7f3c…a91e
-  unproven      tx attribution of writes: event.tx, _tx_id (needs event proofs)
+  verification  events · pin 7f3c…a91e
+  unproven      ft_transfer source "transfer" (needs event proofs)
 ```
 
 | Line | Means |
@@ -308,6 +315,8 @@ State-write sources rebuild from headers alone, so handlers must be deterministi
 
 ### Check rows
 
+Row replay covers deterministic contract-state subgraphs (`pool-reserves` uses `map_set`), on the Contract state plan hosted or self-hosted. Event-based subgraphs prove block and transaction inclusion with <Cmd>secondlayer verify block latest</Cmd>, because Stacks block headers do not commit to print or asset events.
+
 ```text ~/pool-reserves exit=0
 $ secondlayer verify subgraph pool-reserves --replay --from 1230000 --to 1231000
 ✓ pin       7f3c…a91e  handler, schema and startBlock match the deploy
@@ -321,6 +330,7 @@ $ secondlayer verify subgraph pool-reserves --replay --from 1230000 --to 1231000
 
 | Rule | Detail |
 | --- | --- |
+| Sources | Row replay covers `var_set`, `map_set`, and `map_delete` sources |
 | Not compared | `_tx_id`: which transaction made a write is unproven, as are writes overwritten within one block |
 | Exit `2` | Starting after the start block once a handler reads or merges earlier rows; a node that doesn't deliver `state_writes` |
 | Cost | Reads are free; witnesses run at 2 per second, so 1,000 blocks take 8 minutes or more |
