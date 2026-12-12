@@ -315,12 +315,20 @@ describe.skipIf(!HAS_DB)("POST /internal/keys/introspect", () => {
 		expect(body.credits_stop_reason).toBe("credits");
 	});
 
-	test("a key is never read-only by proof and ignores one", async () => {
+	test("a key with a valid MCP proof resolves read-only, while an invalid or absent proof does not", async () => {
 		const { raw } = await seedKey({});
-		const { status, body } = await introspect(raw, proofFor(raw));
-		expect(status).toBe(200);
-		expect(body.read_only).toBe(false);
-		expect(body.scopes).toEqual(["read", "write", "keys"]);
+		const proven = await introspect(raw, proofFor(raw));
+		expect(proven.status).toBe(200);
+		expect(proven.body.read_only).toBe(true);
+		expect(proven.body.scopes).toEqual(["read", "write", "keys"]);
+
+		const forged = await introspect(raw, `${nowSeconds()}.${"a".repeat(64)}`);
+		expect(forged.status).toBe(200);
+		expect(forged.body.read_only).toBe(false);
+
+		const plain = await introspect(raw);
+		expect(plain.status).toBe(200);
+		expect(plain.body.read_only).toBe(false);
 	});
 
 	test("an OAuth token with a fresh MCP proof resolves read-only and metered", async () => {

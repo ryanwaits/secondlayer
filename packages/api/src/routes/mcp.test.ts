@@ -14,11 +14,21 @@ import {
 	createApiRequest,
 	createServer,
 } from "@secondlayer/mcp";
+import { creditCredits } from "@secondlayer/platform/db/queries/account-credits";
 import { SecondLayer } from "@secondlayer/sdk";
-import { MCP_PROOF_HEADER, verifyMcpProof } from "../auth/mcp-proof.ts";
+import { getDb } from "@secondlayer/shared/db";
+import { Hono } from "hono";
+import { generateApiKey } from "../auth/keys.ts";
+import {
+	MCP_PROOF_HEADER,
+	signMcpProof,
+	verifyMcpProof,
+} from "../auth/mcp-proof.ts";
 import { isMcpRequest } from "../auth/oauth/audience.ts";
 import { _resetRateLimitStoreForTests } from "../auth/rate-limit-store.ts";
 import { OAUTH_READABLE_PATHS, createApiApp } from "../create-app.ts";
+import { errorHandler } from "../middleware/error.ts";
+import introspectRouter from "./internal-introspect.ts";
 import { createMcpFetch, innerRoute } from "./mcp.ts";
 
 const allowedInnerPath = (path: string, method: string) =>
@@ -310,7 +320,7 @@ describe("hosted /mcp workload reads", () => {
 		await client.close();
 	});
 
-	test("an account key read carries no proof", async () => {
+	test("an account key read carries a valid MCP proof so the gateway treats it as read-only", async () => {
 		const { mcpFetch, network } = harness(KEY);
 		const client = await hostedClient(KEY, mcpFetch);
 		await client.callTool({
@@ -323,7 +333,7 @@ describe("hosted /mcp workload reads", () => {
 			`${ORIGIN}/api/webhooks/11111111-1111-4111-8111-111111111111/deliveries`,
 		);
 		expect(sent.headers.get("authorization")).toBe(`Bearer ${KEY}`);
-		expect(sent.headers.get(MCP_PROOF_HEADER)).toBeNull();
+		expect(verifyMcpProof(KEY, sent.headers.get(MCP_PROOF_HEADER))).toBe(true);
 		await client.close();
 	});
 
@@ -382,4 +392,63 @@ describe("hosted /mcp workload reads", () => {
 		expect(inner.headers.get("x-forwarded-for")).toBe("203.0.113.9");
 		expect(inner.headers.get(MCP_PROOF_HEADER)).toBeNull();
 	});
+
+	test.if(!!process.env.DATABASE_URL)(
+		"introspect marks sk-sl_* read_only: true when a valid MCP proof is attached",
+		async () => {
+			const db = getDb();
+			const account = await db
+				.insertInto("accounts")
+				.values({ email: `mcp-sk-proof-${crypto.randomUUID()}@test.local` })
+				.returning("id")
+				.executeTakeFirstOrThrow();
+			try {
+				await creditCredits(db, account.id, 1_000_000n);
+				const generated = generateApiKey();
+				await db
+					.insertInto("api_keys")
+					.values({
+						account_id: account.id,
+						key_hash: generated.hash,
+						key_prefix: generated.prefix,
+						name: "mcp-proof-test",
+						ip_address: "127.0.0.1",
+						product: "account",
+						tier: "free",
+						scopes: ["read", "write"],
+					})
+					.execute();
+
+				const root = new Hono();
+				root.onError(errorHandler);
+				root.route("/internal/keys/introspect", introspectRouter);
+
+				const post = (body: Record<string, unknown>) =>
+					root.request("/internal/keys/introspect", {
+						method: "POST",
+						headers: {
+							authorization: `Bearer ${process.env.WORKLOAD_HOST_KEY}`,
+							"content-type": "application/json",
+						},
+						body: JSON.stringify(body),
+					});
+
+				const plainRes = await post({ key: generated.raw });
+				expect(plainRes.status).toBe(200);
+				expect(
+					((await plainRes.json()) as { read_only: boolean }).read_only,
+				).toBe(false);
+
+				const proof = signMcpProof(generated.raw);
+				expect(proof).toBeTruthy();
+				const provenRes = await post({ key: generated.raw, mcp_proof: proof });
+				expect(provenRes.status).toBe(200);
+				expect(
+					((await provenRes.json()) as { read_only: boolean }).read_only,
+				).toBe(true);
+			} finally {
+				await db.deleteFrom("accounts").where("id", "=", account.id).execute();
+			}
+		},
+	);
 });

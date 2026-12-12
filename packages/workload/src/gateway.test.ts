@@ -553,26 +553,85 @@ describe("handleGatewayRequest", () => {
 				deps,
 				req({ auth: "Bearer sk-sl_good" }),
 			);
+			expect(res.headers.get("X-Stack-State")).toBe("stopped");
 			const body = (await res.json()) as {
 				error: string;
 				code: string;
+				stack_state: string;
 				message: string;
 			};
 			expect(body.error).toBe("asleep");
 			expect(body.code).toBe("STACK_ASLEEP");
+			expect(body.stack_state).toBe("stopped");
 			expect(body.message).toContain("wake=1");
 			expect(body.message).toContain("any write");
 		});
 
-		test("a subgraphs list read answers empty, since idle means no subgraphs", async () => {
-			const { deps, calls } = idleDeps();
-			const res = await handleGatewayRequest(
+		test("a subgraphs list read answers empty with X-Stack-State: stopped, since idle means no subgraphs", async () => {
+			for (const path of ["/api/subgraphs", "/v1/subgraphs"]) {
+				const { deps, calls } = idleDeps();
+				const res = await handleGatewayRequest(
+					deps,
+					req({ auth: "Bearer sk-sl_good", path }),
+				);
+				expect(res.status, path).toBe(200);
+				expect(res.headers.get("X-Stack-State"), path).toBe("stopped");
+				expect(await res.json(), path).toEqual({ data: [] });
+				expect(calls.start, path).toBe(0);
+			}
+		});
+
+		test("a subgraph detail or table read on an idle-stopped stack returns 503 STACK_ASLEEP and X-Stack-State: stopped", async () => {
+			for (const path of [
+				"/v1/subgraphs/foo/transfers",
+				"/api/subgraphs/foo",
+			]) {
+				const recorded: unknown[] = [];
+				const { deps, calls } = idleDeps(recorded);
+				const res = await handleGatewayRequest(
+					deps,
+					req({ auth: "Bearer sk-sl_good", path }),
+				);
+				expect(res.status, path).toBe(503);
+				expect(res.headers.get("X-Stack-State"), path).toBe("stopped");
+				const body = (await res.json()) as {
+					error: string;
+					code: string;
+					stack_state: string;
+					message: string;
+				};
+				expect(body.error, path).toBe("asleep");
+				expect(body.code, path).toBe("STACK_ASLEEP");
+				expect(body.stack_state, path).toBe("stopped");
+				expect(calls.start, path).toBe(0);
+				expect(recorded, path).toHaveLength(0);
+			}
+		});
+
+		test("never-provisioned account reads return emptyRead (200 [] / 404), never STACK_ASLEEP", async () => {
+			const deps = baseDeps({ resolveTenant: async () => undefined });
+			const listRes = await handleGatewayRequest(
 				deps,
-				req({ auth: "Bearer sk-sl_good", path: "/api/subgraphs" }),
+				req({ auth: "Bearer sk-sl_good", path: "/v1/subgraphs" }),
 			);
-			expect(res.status).toBe(200);
-			expect(await res.json()).toEqual({ data: [] });
-			expect(calls.start).toBe(0);
+			expect(listRes.status).toBe(200);
+			expect(listRes.headers.get("X-Stack-State")).toBeNull();
+			expect(await listRes.json()).toEqual({ data: [] });
+
+			for (const path of [
+				"/v1/subgraphs/foo/transfers",
+				"/api/subgraphs/foo",
+			]) {
+				const res = await handleGatewayRequest(
+					deps,
+					req({ auth: "Bearer sk-sl_good", path }),
+				);
+				expect(res.status, path).toBe(404);
+				expect(res.headers.get("X-Stack-State"), path).toBeNull();
+				const body = (await res.json()) as { error: string; code?: string };
+				expect(body.error, path).toBe("Subgraph not found");
+				expect(body.code, path).not.toBe("STACK_ASLEEP");
+			}
 		});
 
 		test("a read with ?wake starts it", async () => {
@@ -2009,7 +2068,58 @@ describe("hosted MCP reads with an OAuth token", () => {
 			mcpRequest({ path: "/api/subgraphs" }),
 		);
 		expect(res.status).toBe(503);
-		expect(((await res.json()) as { code: string }).code).toBe("STACK_ASLEEP");
+		expect(res.headers.get("X-Stack-State")).toBe("stopped");
+		const body = (await res.json()) as { code: string; stack_state: string };
+		expect(body.code).toBe("STACK_ASLEEP");
+		expect(body.stack_state).toBe("stopped");
+		expect(starts).toBe(0);
+	});
+
+	test("hosted MCP with an sk-sl_* key and MCP proof on a credits-stopped stack returns 503 STACK_ASLEEP and does not startTenant", async () => {
+		let starts = 0;
+		const skKey = "sk-sl_mcp_account_key";
+		const skProof = `1800000000.${"c".repeat(64)}`;
+		const introspect = new IntrospectClient({
+			appServerUrl: "https://api.secondlayer.tools",
+			workloadHostKey: "wh-key",
+			fetchImpl: async (_url, init) => {
+				const parsed = JSON.parse(String(init?.body)) as {
+					key: string;
+					mcp_proof?: string;
+				};
+				return Response.json({
+					account_id: "acct_mcp_sk",
+					credits_ok: true,
+					api_key_id: "key_1",
+					meter_reads: true,
+					credits_stop_reason: null,
+					scopes: ["read", "write"],
+					read_only: parsed.mcp_proof === skProof,
+				});
+			},
+		});
+		const res = await handleGatewayRequest(
+			baseDeps({
+				introspect,
+				resolveTenant: async () => "stopped",
+				stopReason: async () => "credits",
+				startTenant: () => {
+					starts++;
+				},
+			}),
+			new Request("http://gw/v1/subgraphs/foo/transfers", {
+				method: "GET",
+				headers: {
+					authorization: `Bearer ${skKey}`,
+					[PROOF_HEADER]: skProof,
+				},
+			}),
+		);
+		expect(res.status).toBe(503);
+		expect(res.headers.get("X-Stack-State")).toBe("stopped");
+		const body = (await res.json()) as { code: string; stack_state: string };
+		expect(body.code).toBe("STACK_ASLEEP");
+		expect(body.stack_state).toBe("stopped");
 		expect(starts).toBe(0);
 	});
 

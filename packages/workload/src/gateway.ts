@@ -586,22 +586,32 @@ function emptyRead(pathname: string): Response {
  *  answer 503 `asleep` with no Retry-After. A write, or a read with `?wake`,
  *  starts it. */
 function asleepRead(pathname: string, message: string): Response {
+	const normalized = pathname.replace(/\/+$/, "");
 	if (
-		pathname.startsWith("/api/subgraphs") ||
-		pathname.startsWith("/v1/subgraphs")
+		(normalized === "/api/subgraphs" || normalized === "/v1/subgraphs") &&
+		LIST_PATHS.has(normalized)
 	) {
-		return emptyRead(pathname);
+		return Response.json(
+			{ data: [] },
+			{ status: 200, headers: { [STACK_STATE_HEADER]: "stopped" } },
+		);
 	}
 	return asleepResponse(message);
 }
 
 function asleepResponse(message: string): Response {
 	return Response.json(
-		{ error: "asleep", code: ASLEEP_CODE, message },
-		{ status: 503 },
+		{
+			error: "asleep",
+			code: ASLEEP_CODE,
+			stack_state: "stopped",
+			message,
+		},
+		{ status: 503, headers: { [STACK_STATE_HEADER]: "stopped" } },
 	);
 }
 
+const STACK_STATE_HEADER = "X-Stack-State";
 const ASLEEP_CODE = "STACK_ASLEEP";
 
 const ASLEEP_MESSAGE =

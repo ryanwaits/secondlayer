@@ -104,9 +104,7 @@ export function createMcpFetch(options: McpFetchOptions): typeof fetch {
 		if (route === "workload") {
 			url.searchParams.delete("wake");
 			headers.set("authorization", `Bearer ${options.token}`);
-			const proof = options.token.startsWith(OAUTH_ACCESS_PREFIX)
-				? signMcpProof(options.token)
-				: null;
+			const proof = signMcpProof(options.token);
 			if (proof) headers.set(MCP_PROOF_HEADER, proof);
 			const res = await network(url.toString(), {
 				method: "GET",

@@ -120,6 +120,9 @@ app.post("/", async (c) => {
 		meterReads = true;
 		scopes = keyRecord.scopes;
 		keyCapCents = keyRecord.monthly_cap_cents;
+		if (verifyMcpProof(presented, fields.mcp_proof)) {
+			readOnly = true;
+		}
 	}
 
 	// No anonymous path: an unclaimed ghost account never gets a tenant
