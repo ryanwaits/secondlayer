@@ -25,6 +25,7 @@ import {
 	composeStack,
 	ensureTenantEnv,
 	inLane,
+	isSharedSubgraphStackAccount,
 	isTestnetStackAccount,
 	projectName,
 	recordTenantRelease,
@@ -153,6 +154,7 @@ export async function upgradeTenants(
 	// failure, and a failing free stack must not block paying tenants.
 	const targetSequence = cfg.getTargetSequence?.() ?? null;
 	const stale = tenants
+		.filter((t: TenantRow) => !isSharedSubgraphStackAccount(cfg, t.account_id))
 		.filter(
 			(t: TenantRow) =>
 				t.image_sha !== targetSha ||

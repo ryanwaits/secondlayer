@@ -294,12 +294,6 @@ export interface SubgraphAggregateParams {
 	max?: string[];
 }
 
-/**
- * Aggregate response. Keys are present only for requested aggregates.
- * `count`/`countDistinct` are JSON numbers (counts << 2^53); `sum`/`min`/`max`
- * are lossless strings (NUMERIC `::text`). `sum` of an empty set is `"0"`;
- * `min`/`max` are `null` when the filtered set is empty or all-null.
- */
 export const SHARED_MAX_SUBGRAPHS_PER_ACCOUNT: number = 3;
 export const SHARED_MAX_BACKFILL_BLOCKS: number = 10_000;
 export const SHARED_MAX_STORAGE_BYTES: number = 50 * 1024 * 1024;
@@ -325,6 +319,12 @@ export const SHARED_SUBGRAPH_LIMITS: Readonly<SharedSubgraphLimits> = {
 	queryLockTimeoutMs: SHARED_QUERY_LOCK_TIMEOUT_MS,
 };
 
+/**
+ * Aggregate response. Keys are present only for requested aggregates.
+ * `count`/`countDistinct` are JSON numbers (counts << 2^53); `sum`/`min`/`max`
+ * are lossless strings (NUMERIC `::text`). `sum` of an empty set is `"0"`;
+ * `min`/`max` are `null` when the filtered set is empty or all-null.
+ */
 export interface SubgraphAggregateResponse {
 	count?: number;
 	countDistinct?: Record<string, number>;

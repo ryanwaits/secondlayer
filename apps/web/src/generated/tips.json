@@ -7541,6 +7541,34 @@
 			"route": "/docs/sdk",
 			"anchor": "t-subgraphs-SubgraphAggregateParams"
 		},
+		"SubgraphAggregateResponse": {
+			"kind": "type",
+			"summary": "Aggregate response.",
+			"fields": [
+				{
+					"name": "count",
+					"type": "number"
+				},
+				{
+					"name": "countDistinct",
+					"type": "Record<string, number>"
+				},
+				{
+					"name": "sum",
+					"type": "Record<string, string>"
+				},
+				{
+					"name": "min",
+					"type": "Record<string, string | null>"
+				},
+				{
+					"name": "max",
+					"type": "Record<string, string | null>"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-subgraphs-SubgraphAggregateResponse"
+		},
 		"SubgraphDetail": {
 			"kind": "type",
 			"summary": "A subgraph's version, pin, status, tables, and sources.",
