@@ -4,6 +4,14 @@ Notable changes to Secondlayer and its SDKs. Entries dated before August 2026 de
 
 ## Subgraphs — December 2026
 
+### Shared Build subgraphs at a $0 floor
+
+Build accounts can deploy up to 3 hosted subgraphs at a $0 balance, up to 50 MB or 100,000 rows each, with 10,000-block backfills and pure deterministic handlers. Indexing and queries use your monthly free allowances first (1M rows and 100,000 reads). Pass `--dedicated` on `secondlayer subgraphs deploy` (or `placement: "dedicated"` in the SDK) when you need larger tables, deeper backfills, `ctx.client`, or contract state sources.
+
+### Anonymous contract scaffolding and cleaner CLI errors
+
+`secondlayer subgraphs create <name> --from-contract <id>` now works with no environment variables set, reading contract print schemas from `GET /public/contracts/{contract_id}/print-schema`. Uncaught CLI auth errors print a clean single-line message instead of a raw stack trace, and `subgraphs delete --json` emits structured JSON on missing subgraphs.
+
 ### Typed contract sources without an ABI or casts
 
 Call, map and variable sources on one contract are typed in your editor with no `abi` in the file and no `as bigint`. `secondlayer subgraphs test` and `subgraphs dev` write the contract ABIs they fetch to `secondlayer-abis.d.ts` beside your subgraph, and `@secondlayer/subgraphs` reads it through the `ContractAbis` interface. Commit the file so teammates and CI get the same types.

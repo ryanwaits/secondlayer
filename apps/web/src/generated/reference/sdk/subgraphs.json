@@ -465,6 +465,12 @@
 							"type": "DeploySubgraphRequest",
 							"required": true,
 							"description": ""
+						},
+						{
+							"name": "options",
+							"type": "{ placement?: \"shared\" | \"dedicated\" }",
+							"required": false,
+							"description": ""
 						}
 					],
 					"returns": {
@@ -482,7 +488,7 @@
 			"description": "Get a deployed subgraph's source.\n\nReturns `sourceCode`, the bundled `handlerCode` the runtime executes, and the `pin` hash of what you deployed. `handlerCode` and `pin` are `null` for local deploys. A subgraph deployed before source was captured returns `sourceCode: null` and `readOnly: true` with a `reason`; redeploy it to capture the source.",
 			"source": {
 				"file": "packages/sdk/src/subgraphs/client.ts",
-				"line": 346
+				"line": 356
 			},
 			"rest": "GET /api/subgraphs/{name}/source",
 			"overloads": [
@@ -512,7 +518,7 @@
 			"description": "Bundle a TypeScript subgraph source on the server. Used by the web chat\nauthoring loop so Vercel's serverless runtime doesn't have to run esbuild.",
 			"source": {
 				"file": "packages/sdk/src/subgraphs/client.ts",
-				"line": 357
+				"line": 367
 			},
 			"rest": "POST /api/subgraphs/bundle",
 			"overloads": [
@@ -542,7 +548,7 @@
 			"description": "Count the rows in a table that match a filter.\n\nThe count is exact. Same auth posture as `rows`.",
 			"source": {
 				"file": "packages/sdk/src/subgraphs/client.ts",
-				"line": 368
+				"line": 378
 			},
 			"rest": "GET /v1/subgraphs/{name}/{table}/count{params}",
 			"overloads": [
@@ -584,7 +590,7 @@
 			"description": "Compute scalar aggregates over a table's matching rows.\n\nSame auth posture as `rows`.",
 			"source": {
 				"file": "packages/sdk/src/subgraphs/client.ts",
-				"line": 382
+				"line": 392
 			},
 			"rest": "GET /v1/subgraphs/{name}/{table}/aggregate{params}",
 			"overloads": [
@@ -626,7 +632,7 @@
 			"description": "Returns a typed client for a subgraph defined with `defineSubgraph()`.\nRow types are inferred from the subgraph's schema literal types.",
 			"source": {
 				"file": "packages/sdk/src/subgraphs/client.ts",
-				"line": 407
+				"line": 417
 			},
 			"overloads": [
 				{
@@ -987,7 +993,7 @@
 		},
 		{
 			"name": "SubgraphAggregateResponse",
-			"summary": "Aggregate response.",
+			"summary": "",
 			"fields": [
 				{
 					"name": "count",

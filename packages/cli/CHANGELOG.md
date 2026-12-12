@@ -1,5 +1,21 @@
 # @secondlayer/cli
 
+## 24.9.0
+
+### Minor Changes
+
+- 121939d: Catch uncaught CLI errors cleanly without raw stack traces, accept stored login sessions on hosted subgraphs and webhooks commands, allow zero-env `subgraphs create --from-contract` via the public print-schema route, and emit JSON on `subgraphs delete --json` 404s.
+- 9f23f4f: Add `--dedicated` flag to `secondlayer subgraphs deploy` and `placement` option on `subgraphs.deploy(...)` to request dedicated per-account stack placement (`?placement=dedicated`), and format shared-tier limit errors (`SHARED_SUBGRAPH_LIMIT`, `SHARED_BACKFILL_LIMIT`, `SHARED_PURE_HANDLER_REQUIRED`) with a `--dedicated` next-step hint.
+
+### Patch Changes
+
+- Updated dependencies [9f23f4f]
+- Updated dependencies [4442649]
+- Updated dependencies [12d3cd6]
+  - @secondlayer/sdk@21.7.0
+  - @secondlayer/subgraphs@8.8.0
+  - @secondlayer/shared@23.6.0
+
 ## 24.8.0
 
 ### Minor Changes

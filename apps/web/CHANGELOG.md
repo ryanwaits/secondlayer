@@ -1,5 +1,12 @@
 # @secondlayer/web
 
+## 0.14.57
+
+### Patch Changes
+
+- Updated dependencies [9f23f4f]
+  - @secondlayer/sdk@21.7.0
+
 ## 0.14.56
 
 ### Patch Changes

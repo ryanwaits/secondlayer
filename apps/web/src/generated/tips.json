@@ -6109,7 +6109,7 @@
 		"sl.subgraphs.deploy": {
 			"kind": "method",
 			"summary": "Create or update a subgraph.",
-			"sig": "sl.subgraphs.deploy(data: DeploySubgraphRequest): Promise<DeploySubgraphResponse>",
+			"sig": "sl.subgraphs.deploy(data: DeploySubgraphRequest, options?: { placement?: \"shared\" | \"dedicated\" }): Promise<DeploySubgraphResponse>",
 			"route": "/docs/sdk",
 			"anchor": "m-subgraphs-deploy"
 		},
@@ -7541,34 +7541,6 @@
 			"route": "/docs/sdk",
 			"anchor": "t-subgraphs-SubgraphAggregateParams"
 		},
-		"SubgraphAggregateResponse": {
-			"kind": "type",
-			"summary": "Aggregate response.",
-			"fields": [
-				{
-					"name": "count",
-					"type": "number"
-				},
-				{
-					"name": "countDistinct",
-					"type": "Record<string, number>"
-				},
-				{
-					"name": "sum",
-					"type": "Record<string, string>"
-				},
-				{
-					"name": "min",
-					"type": "Record<string, string | null>"
-				},
-				{
-					"name": "max",
-					"type": "Record<string, string | null>"
-				}
-			],
-			"route": "/docs/sdk",
-			"anchor": "t-subgraphs-SubgraphAggregateResponse"
-		},
 		"SubgraphDetail": {
 			"kind": "type",
 			"summary": "A subgraph's version, pin, status, tables, and sources.",
@@ -7725,7 +7697,7 @@
 		"Subgraphs.deploy": {
 			"kind": "method",
 			"summary": "Create or update a subgraph.",
-			"sig": "sl.subgraphs.deploy(data: DeploySubgraphRequest): Promise<DeploySubgraphResponse>",
+			"sig": "sl.subgraphs.deploy(data: DeploySubgraphRequest, options?: { placement?: \"shared\" | \"dedicated\" }): Promise<DeploySubgraphResponse>",
 			"route": "/docs/sdk",
 			"anchor": "m-subgraphs-deploy"
 		},
