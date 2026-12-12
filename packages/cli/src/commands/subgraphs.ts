@@ -89,7 +89,7 @@ import {
 import {
 	assertInstanceOrAccountKey,
 	resolveApiUrl,
-	resolveAuth,
+	resolveHostedAuth,
 } from "../lib/resolve-auth.ts";
 import { parseApiResponse } from "../parsers/clarity.ts";
 import { generateSubgraphStarter } from "../templates/subgraph.ts";
@@ -920,7 +920,10 @@ export function registerSubgraphsCommand(program: Command): void {
 			"Manage materialized subgraphs (self-hosted, or hosted on api.secondlayer.tools with SECONDLAYER_API_KEY)",
 		);
 
-	subgraphs.hook("preAction", () => assertInstanceOrAccountKey());
+	subgraphs.hook("preAction", (_thisCommand, actionCommand) => {
+		if (actionCommand.name() === "create") return;
+		return assertInstanceOrAccountKey();
+	});
 
 	subgraphs
 		.command("create <name>")
@@ -1485,7 +1488,7 @@ Examples:
 
 						const printDeployFooter = async () => {
 							try {
-								const { apiUrl } = await resolveAuth();
+								const { apiUrl } = await resolveHostedAuth();
 								const firstTable = Object.keys(effectiveDef.schema ?? {})[0];
 								if (firstTable) {
 									// /v1 is the documented read shape ({ rows, next_cursor, tip })
@@ -2417,7 +2420,12 @@ Examples:
 							delErr instanceof Error ? delErr.message : String(delErr);
 						const status = (delErr as { status?: number } | undefined)?.status;
 						if (status === 404 || /not found/i.test(msg)) {
-							info(`Subgraph "${name}" not found (already deleted?)`);
+							output({
+								json: options.json,
+								data: { deleted: false, notFound: true, name },
+								human: () =>
+									info(`Subgraph "${name}" not found (already deleted?)`),
+							});
 							return;
 						}
 						throw delErr;

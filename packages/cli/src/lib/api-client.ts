@@ -2,6 +2,7 @@ import {
 	ApiError,
 	ContractStatePlanRequiredError,
 	SecondLayer,
+	resolveAccountKey,
 } from "@secondlayer/sdk";
 import type {
 	PrintSchemaResponse,
@@ -25,7 +26,15 @@ import type {
 } from "@secondlayer/shared/subgraphs/spec";
 import { CliHttpError } from "./http.ts";
 import { printError, writeData } from "./output.ts";
-import { isOssMode, resolveApiUrl, resolveHostedAuth } from "./resolve-auth.ts";
+import {
+	isMerchantUrl,
+	isOssMode,
+	resolveApiUrl,
+	resolveArchiveOpsUrl,
+	resolveEnvKey,
+	resolveHostedAuth,
+} from "./resolve-auth.ts";
+import { readSession, sessionKey } from "./session.ts";
 
 export { ApiError };
 export type { SubgraphQueryParams } from "@secondlayer/shared/schemas";
@@ -316,15 +325,73 @@ export async function getSubgraphRowsApi(
 	);
 }
 
+async function fetchPublicPrintSchema(
+	baseUrl: string,
+	contractId: string,
+): Promise<PrintSchemaResponse | null> {
+	const url = `${baseUrl.replace(/\/+$/, "")}/public/contracts/${encodeURIComponent(contractId)}/print-schema`;
+	const res = await fetch(url);
+	if (res.status === 404) return null;
+	if (!res.ok) {
+		const body = (await res.json().catch(() => ({}))) as {
+			error?: string;
+			code?: string;
+		};
+		throw new ApiError(
+			res.status,
+			body.error ?? `HTTP ${res.status}`,
+			body,
+			body.code,
+		);
+	}
+	return (await res.json()) as PrintSchemaResponse;
+}
+
 /** Empirical per-topic print schema for a contract (anon-ok read; 404 → null). */
 export async function getContractPrintSchema(
 	contractId: string,
 ): Promise<PrintSchemaResponse | null> {
-	let client: SecondLayer;
-	try {
-		client = await getPlatformClient();
-	} catch {
-		client = new SecondLayer({ baseUrl: resolveApiUrl() });
+	const explicitUrl = process.env.SECONDLAYER_API_URL?.trim() || undefined;
+	const instanceToken = resolveEnvKey();
+
+	if (explicitUrl && !isMerchantUrl(explicitUrl)) {
+		let client: SecondLayer;
+		try {
+			client = await getPlatformClient();
+		} catch {
+			client = new SecondLayer({ baseUrl: explicitUrl });
+		}
+		return client.index.printSchema(contractId);
 	}
-	return client.index.printSchema(contractId);
+
+	if (!explicitUrl && instanceToken) {
+		let client: SecondLayer;
+		try {
+			client = await getPlatformClient();
+		} catch {
+			client = new SecondLayer({ baseUrl: resolveApiUrl() });
+		}
+		return client.index.printSchema(contractId);
+	}
+
+	const hostedUrl = explicitUrl ?? resolveArchiveOpsUrl();
+	const accountKey = resolveAccountKey();
+	if (accountKey) {
+		const client = new SecondLayer({ baseUrl: hostedUrl, apiKey: accountKey });
+		return client.index.printSchema(contractId);
+	}
+
+	const session =
+		sessionKey(hostedUrl) === sessionKey(resolveArchiveOpsUrl())
+			? await readSession()
+			: null;
+	if (session) {
+		const client = new SecondLayer({
+			baseUrl: hostedUrl,
+			apiKey: session.token,
+		});
+		return client.index.printSchema(contractId);
+	}
+
+	return fetchPublicPrintSchema(hostedUrl, contractId);
 }

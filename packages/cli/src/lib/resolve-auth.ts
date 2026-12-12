@@ -120,9 +120,16 @@ export async function resolveHostedAuth(): Promise<ResolvedAuth> {
  * every other instance-only command, minus the "merchant + account key"
  * exception `webhooks` and `subgraphs` get.
  */
-export function assertInstanceOrAccountKey(
+export async function assertInstanceOrAccountKey(
 	url: string = resolveApiUrl(),
-): void {
+): Promise<void> {
 	if (resolveAccountKey()) return;
+	if (
+		isMerchantUrl(url) &&
+		sessionKey(url) === sessionKey(resolveArchiveOpsUrl()) &&
+		(await readSession())
+	) {
+		return;
+	}
 	assertInstanceUrl(url);
 }

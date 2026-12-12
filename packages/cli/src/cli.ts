@@ -26,6 +26,7 @@ import {
 	registerWebhooksCommand,
 	registerWhoamiCommand,
 } from "./commands/index.ts";
+import { error, writeData } from "./lib/output.ts";
 import { applyApiKeyFlag } from "./lib/resolve-auth.ts";
 
 const { version } = pkg;
@@ -105,4 +106,15 @@ program.commandsGroup("Archive:");
 registerCreditsCommand(program);
 registerArchiveCommand(program);
 
-program.parse();
+program.parseAsync().catch((err) => {
+	const message = err instanceof Error ? err.message : String(err);
+	if (process.argv.includes("--json")) {
+		writeData(JSON.stringify({ error: message }));
+	} else {
+		error(message);
+	}
+	if (process.env.DEBUG && err instanceof Error && err.stack) {
+		console.error(err.stack);
+	}
+	process.exit(1);
+});

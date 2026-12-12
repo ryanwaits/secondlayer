@@ -89,7 +89,49 @@ beforeAll(() => {
 					reorgs: [],
 				});
 			}
-			return new Response("not found", { status: 404 });
+			if (
+				url.pathname.startsWith("/public/contracts/") &&
+				url.pathname.endsWith("/print-schema")
+			) {
+				return Response.json({
+					contract_id:
+						"SP2BM6AQSMQ04CX8KDE62QBFVZTDZ2ZX80GZJSBZ4.zc-claim-helper-v2",
+					topics: [
+						{
+							topic: "claim",
+							discriminant: "topic",
+							count: 5,
+							first_height: 150,
+							last_height: 200,
+							non_tuple: false,
+							fields: [
+								{
+									name: "amount",
+									camel_name: "amount",
+									clarity_type: "uint",
+									ts_type: "bigint",
+									column_type: "uint",
+									always_present: true,
+								},
+							],
+						},
+					],
+					sample: {
+						sampled: 5,
+						total_events: 5,
+						total_events_capped: false,
+						newest_height: 200,
+						oldest_height: 150,
+					},
+					tip: {
+						block_height: 200,
+						block_hash: "0xabc",
+						indexed_at: "2026-12-12T00:00:00.000Z",
+						lag_seconds: 0,
+					},
+				});
+			}
+			return Response.json({ error: "Subgraph not found" }, { status: 404 });
 		},
 	});
 	baseUrl = `http://127.0.0.1:${server.port}`;
@@ -101,20 +143,28 @@ afterAll(() => {
 	rmSync(workDir, { recursive: true, force: true });
 });
 
-async function runCli(args: string[]) {
+async function runCli(
+	args: string[],
+	envOverrides: Record<string, string | undefined> = {},
+) {
+	const env: Record<string, string | undefined> = {
+		...process.env,
+		NO_COLOR: "1",
+		HOME: workDir,
+		SECONDLAYER_API_URL: baseUrl,
+		INSTANCE_TOKEN: "deadbeef",
+		SECONDLAYER_API_KEY: "",
+		SIGNING_SECRET: "",
+		...envOverrides,
+	};
+	for (const [k, v] of Object.entries(env)) {
+		if (v === undefined) delete env[k];
+	}
 	const proc = Bun.spawn([process.execPath, CLI_ENTRY, ...args], {
 		cwd: workDir,
 		stdout: "pipe",
 		stderr: "pipe",
-		env: {
-			...process.env,
-			NO_COLOR: "1",
-			HOME: workDir,
-			SECONDLAYER_API_URL: baseUrl,
-			INSTANCE_TOKEN: "deadbeef",
-			SECONDLAYER_API_KEY: "",
-			SIGNING_SECRET: "",
-		},
+		env,
 	});
 	const [stdout, stderr, exitCode] = await Promise.all([
 		new Response(proc.stdout).text(),
@@ -252,6 +302,79 @@ describe("subgraphs create --json", () => {
 		expect(out.name).toBe("scratch");
 		expect(out.mode).toBe("blank");
 		expect(out.file).toEndWith("subgraphs/scratch.ts");
+	});
+
+	test("succeeds with --blank when SECONDLAYER_API_URL is hosted and no key is set", async () => {
+		const proc = await runCli(
+			["subgraphs", "create", "scratch-hosted", "--blank", "--json"],
+			{
+				SECONDLAYER_API_URL: "https://api.secondlayer.tools",
+				SECONDLAYER_API_KEY: "",
+				INSTANCE_TOKEN: "",
+			},
+		);
+		expect(proc.exitCode).toBe(0);
+		const out = JSON.parse(proc.stdout);
+		expect(out.name).toBe("scratch-hosted");
+		expect(out.mode).toBe("blank");
+	});
+
+	test("fetches /public/contracts/:id/print-schema with zero env vars", async () => {
+		const contractId =
+			"SP2BM6AQSMQ04CX8KDE62QBFVZTDZ2ZX80GZJSBZ4.zc-claim-helper-v2";
+		const proc = await runCli(
+			[
+				"subgraphs",
+				"create",
+				"anon-claim",
+				"--from-contract",
+				contractId,
+				"--json",
+			],
+			{
+				SECONDLAYER_API_URL: undefined,
+				SECONDLAYER_API_KEY: undefined,
+				INSTANCE_TOKEN: undefined,
+				SL_CREDITS_API_URL: baseUrl,
+			},
+		);
+		expect(proc.exitCode).toBe(0);
+		const out = JSON.parse(proc.stdout);
+		expect(out.name).toBe("anon-claim");
+		expect(out.mode).toBe("from-contract");
+		expect(recorded).toContain(
+			`GET /public/contracts/${encodeURIComponent(contractId)}/print-schema`,
+		);
+	});
+});
+
+describe("CLI top-level error boundary and subgraphs delete --json", () => {
+	test("exits 1 with clean message and no stack trace on hosted preAction failure", async () => {
+		const proc = await runCli(["subgraphs", "list"], {
+			SECONDLAYER_API_URL: "https://api.secondlayer.tools",
+			SECONDLAYER_API_KEY: "",
+			INSTANCE_TOKEN: "",
+		});
+		expect(proc.exitCode).toBe(1);
+		expect(proc.stderr).toContain("api.secondlayer.tools");
+		expect(proc.stderr).not.toContain("at assertInstanceUrl");
+		expect(proc.stderr).not.toContain("resolve-auth.ts");
+	});
+
+	test("subgraphs delete --json emits valid JSON on 404", async () => {
+		const proc = await runCli([
+			"subgraphs",
+			"delete",
+			"missing",
+			"--json",
+			"-y",
+		]);
+		expect(proc.exitCode).toBe(0);
+		expect(JSON.parse(proc.stdout)).toEqual({
+			deleted: false,
+			notFound: true,
+			name: "missing",
+		});
 	});
 });
 
