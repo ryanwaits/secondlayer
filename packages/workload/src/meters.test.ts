@@ -28,6 +28,8 @@ import {
 	parseMemUsageToBytes,
 	parsePgDatabaseSizeOutput,
 	readsMeterItem,
+	rowsDeliveredMeterItem,
+	rowsDeliveredWindowKey,
 	sampleAllTenantMemoryBytes,
 	sampleMemoryGbHour,
 	sampleStorageGbDay,
@@ -39,8 +41,10 @@ import {
 import type { CreditsStatus } from "./provisioner.ts";
 import { ReadCounter } from "./read-meter.ts";
 import {
+	type SharedAccountStatus,
 	SharedWebhookAccounts,
 	deliveryLimitFor,
+	subgraphLimitFor,
 } from "./shared-webhook-accounts.ts";
 
 describe("idempotency key shapes", () => {
@@ -1512,6 +1516,130 @@ describe("shared webhook stack meter sockets", () => {
 		expect(
 			deliveryLimitFor({ ok: false, reason: "credits" }, false, Date.now()),
 		).toMatchObject({ held: false });
+	});
+});
+
+describe("shared subgraph stack meter sockets", () => {
+	const SHARED_SG = "shared-subgraph-stack";
+	const MAINNET_WH = "mainnet-webhook-stack";
+
+	function setup(statuses: Record<string, SharedAccountStatus> = {}) {
+		const root = mkdtempSync(join(tmpdir(), "meter-shared-sg-"));
+		const socketPathFor = (accountId: string) =>
+			join(root, accountId, "sockets", "meter.sock");
+		for (const id of [SHARED_SG, MAINNET_WH, "tenant"]) {
+			mkdirSync(join(root, id, "sockets"), { recursive: true });
+		}
+		const shared = new SharedWebhookAccounts(
+			{
+				mainnetWebhookStackAccountId: MAINNET_WH,
+				sharedSubgraphStackAccountId: SHARED_SG,
+			},
+			async () => statuses,
+		);
+		const registry = createMeterSocketRegistry({
+			socketPathFor,
+			sharedStacks: shared,
+		});
+		registry.sync([SHARED_SG, MAINNET_WH, "tenant"]);
+		const push = (stack: string, body: unknown) =>
+			fetch("http://localhost/", {
+				method: "POST",
+				body: JSON.stringify(body),
+				unix: socketPathFor(stack),
+			});
+		return { registry, shared, push };
+	}
+
+	test("SHARED_SUBGRAPH_STACK_ACCOUNT_ID attributes rows.delivered per account and rejects non-shared tenants with 403", async () => {
+		const { registry, shared, push } = setup({
+			freeUnder: {
+				ok: false,
+				reason: "credits",
+				readOk: true,
+				readStopReason: null,
+			},
+			freePast: {
+				ok: false,
+				reason: "credits",
+				readOk: false,
+				readStopReason: "credits",
+			},
+			capped: {
+				ok: false,
+				reason: "cap",
+				readOk: false,
+				readStopReason: "cap",
+			},
+		});
+		try {
+			const res = await push(SHARED_SG, {
+				delivered_rows_by_account: { freeUnder: 120, freePast: 5 },
+				account_ids: ["freeUnder", "freePast", "capped"],
+			});
+			expect(res.status).toBe(200);
+			await shared.refresh();
+
+			const second = await push(SHARED_SG, {
+				delivered_rows_by_account: { freeUnder: 30 },
+				account_ids: ["freeUnder", "freePast", "capped"],
+			});
+			expect(second.status).toBe(200);
+			const body = (await second.json()) as {
+				accepted: string;
+				accounts: Record<
+					string,
+					{ paused: boolean; pause_code: string | null }
+				>;
+			};
+			expect(body.accepted).toBe("rows_by_account");
+			expect(body.accounts).toEqual({
+				freeUnder: { paused: false, pause_code: null },
+				freePast: { paused: true, pause_code: "insufficient_credits" },
+				capped: { paused: true, pause_code: "spend_cap_reached" },
+			});
+			expect(registry.rowsCounters.get("freeUnder")?.drain()).toBe(150);
+			expect(registry.rowsCounters.get("freePast")?.drain()).toBe(5);
+
+			const tenantAttempt = await push("tenant", {
+				delivered_rows_by_account: { victim: 999 },
+				account_ids: ["victim"],
+			});
+			expect(tenantAttempt.status).toBe(403);
+			expect(registry.rowsCounters.get("victim")).toBeUndefined();
+
+			const webhookStackAttempt = await push(MAINNET_WH, {
+				delivered_rows_by_account: { victim: 999 },
+				account_ids: ["victim"],
+			});
+			expect(webhookStackAttempt.status).toBe(403);
+			expect(registry.rowsCounters.get("victim")).toBeUndefined();
+		} finally {
+			registry.stopAll();
+		}
+	});
+
+	test("rowsDeliveredMeterItem and subgraphLimitFor produce expected shapes", () => {
+		const window = {
+			start: new Date("2026-12-12T10:00:00.000Z"),
+			end: new Date("2026-12-12T10:01:00.000Z"),
+		};
+		expect(rowsDeliveredMeterItem("acct_1", 0, window)).toBeUndefined();
+		expect(rowsDeliveredMeterItem("acct_1", 50, window)).toEqual({
+			accountId: "acct_1",
+			unit: "rows.delivered",
+			quantity: 50,
+			idempotencyKey: rowsDeliveredWindowKey("acct_1", window),
+			occurredAt: "2026-12-12T10:01:00.000Z",
+		});
+		expect(
+			subgraphLimitFor({
+				ok: false,
+				reason: "credits",
+				readOk: true,
+				readStopReason: null,
+			}),
+		).toEqual({ paused: false, pause_code: null });
 	});
 });
 

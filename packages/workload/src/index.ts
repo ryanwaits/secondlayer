@@ -43,6 +43,7 @@ import {
 	flushOnShutdown,
 	logDroppedMeters,
 	mergePending,
+	rowsDeliveredMeterItem,
 	sampleAllTenantMemoryBytes,
 	sampleTenantDatabaseBytes,
 	sampleTenantMemoryBytes,
@@ -60,13 +61,15 @@ import {
 	start as provisionStart,
 	up as provisionUp,
 	recoverInterruptedProvisions,
-	resolveCheckCreditsOk,
 	sharedSubgraphStackFromEnv,
 	testnetStackFromEnv,
 } from "./provisioner.ts";
 import { createRateLimiter } from "./rate-limiter.ts";
 import { ReadCounter } from "./read-meter.ts";
-import { SharedWebhookAccounts } from "./shared-webhook-accounts.ts";
+import {
+	SharedWebhookAccounts,
+	makeCheckSharedAccountCredits,
+} from "./shared-webhook-accounts.ts";
 import { createStackStateReporter } from "./stack-state-reporter.ts";
 import { TenantCache } from "./tenant-cache.ts";
 import { skipWhileRunning } from "./tick-guard.ts";
@@ -229,7 +232,7 @@ async function main(): Promise<void> {
 
 	const sharedWebhookAccounts = new SharedWebhookAccounts(
 		provisionerCfg,
-		resolveCheckCreditsOk(provisionerCfg),
+		makeCheckSharedAccountCredits(appServerUrl, workloadHostKey),
 	);
 	const meterSockets = createMeterSocketRegistry({
 		socketPathFor: (accountId) =>
@@ -348,6 +351,10 @@ async function main(): Promise<void> {
 			const fresh: MeterBatchItem[] = [];
 			for (const [accountId, counter] of meterSockets.counters) {
 				const item = eventsMeterItem(accountId, counter.drain(), window);
+				if (item) fresh.push(item);
+			}
+			for (const [accountId, counter] of meterSockets.rowsCounters) {
+				const item = rowsDeliveredMeterItem(accountId, counter.drain(), window);
 				if (item) fresh.push(item);
 			}
 			fresh.push(...drainReadItems(readCounter, window));
@@ -548,6 +555,7 @@ async function main(): Promise<void> {
 		// bounded so a dead app-server can't delay exit past the timeout.
 		const items = collectShutdownFlushItems({
 			eventCounters: meterSockets.counters,
+			rowsCounters: meterSockets.rowsCounters,
 			eventWindow,
 			eventPending,
 			memory: memoryAccumulator,

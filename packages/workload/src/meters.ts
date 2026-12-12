@@ -58,7 +58,7 @@ export interface MeterWindow {
 }
 
 function windowKey(
-	prefix: "mem" | "evt" | "read",
+	prefix: "mem" | "evt" | "read" | "rows",
 	accountId: string,
 	window: MeterWindow,
 ): string {
@@ -82,6 +82,13 @@ export function eventsWindowKey(
 	window: MeterWindow,
 ): string {
 	return windowKey("evt", accountId, window);
+}
+
+export function rowsDeliveredWindowKey(
+	accountId: string,
+	window: MeterWindow,
+): string {
+	return windowKey("rows", accountId, window);
 }
 
 /** Tracks where the next accumulation window starts. Created at process
@@ -270,6 +277,11 @@ export interface DeliveryLimitWire {
 	per_second: number;
 }
 
+export interface SubgraphAccountLimitWire {
+	paused: boolean;
+	pause_code: "spend_cap_reached" | "insufficient_credits" | null;
+}
+
 /** How a shared webhook stack's socket attributes per-account counts:
  *  `per_account` bills each account (mainnet), `stack` sums them into the
  *  stack's own account (testnet, free). */
@@ -278,15 +290,20 @@ export interface PerAccountSocketPolicy {
 	counterFor: (accountId: string) => EventCounter;
 	limitsFor: (accountIds: string[]) => Record<string, DeliveryLimitWire>;
 	observe?: (accountIds: string[]) => void;
+	allowRowsByAccount?: boolean;
+	rowsCounterFor?: (accountId: string) => EventCounter;
+	subgraphLimitsFor?: (
+		accountIds: string[],
+	) => Record<string, SubgraphAccountLimitWire>;
+	observeSubgraphAccounts?: (accountIds: string[]) => void;
 }
 
 const MAX_ACCOUNT_ID_LENGTH = 200;
 
-function parsePerAccountBody(body: {
-	delivered_events_by_account?: unknown;
-	account_ids?: unknown;
-}): { counts: [string, number][]; accountIds: string[] } | null {
-	const raw = body.delivered_events_by_account;
+function parseAccountCountMap(
+	raw: unknown,
+	rawAccountIds: unknown,
+): { counts: [string, number][]; accountIds: string[] } | null {
 	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
 		return null;
 	}
@@ -298,10 +315,20 @@ function parsePerAccountBody(body: {
 		(entry): entry is [string, number] =>
 			isAccountId(entry[0]) && typeof entry[1] === "number",
 	);
-	const accountIds = Array.isArray(body.account_ids)
-		? body.account_ids.filter(isAccountId)
+	const accountIds = Array.isArray(rawAccountIds)
+		? rawAccountIds.filter(isAccountId)
 		: [];
 	return { counts, accountIds };
+}
+
+function parsePerAccountBody(body: {
+	delivered_events_by_account?: unknown;
+	account_ids?: unknown;
+}): { counts: [string, number][]; accountIds: string[] } | null {
+	return parseAccountCountMap(
+		body.delivered_events_by_account,
+		body.account_ids,
+	);
 }
 
 /** Starts the unix-socket HTTP server for one tenant's event counter. Any
@@ -325,10 +352,43 @@ export function startMeterSocketServer(
 			const body = (await req.json().catch(() => null)) as {
 				delivered_events?: number;
 				delivered_events_by_account?: unknown;
+				delivered_rows_by_account?: unknown;
 				account_ids?: unknown;
 			} | null;
+			if (body?.delivered_rows_by_account !== undefined) {
+				if (!policy || !policy.allowRowsByAccount || !policy.rowsCounterFor) {
+					logger.warn("workload.meters.per_account_rows_refused", {
+						socketPath,
+					});
+					return Response.json(
+						{ error: "per_account_attribution_refused" },
+						{ status: 403 },
+					);
+				}
+				const parsed = parseAccountCountMap(
+					body.delivered_rows_by_account,
+					body.account_ids,
+				);
+				if (!parsed) {
+					return Response.json({ error: "invalid_body" }, { status: 400 });
+				}
+				for (const [accountId, count] of parsed.counts) {
+					policy.rowsCounterFor(accountId).add(count);
+				}
+				const accountIds = [
+					...new Set([
+						...parsed.accountIds,
+						...parsed.counts.map(([accountId]) => accountId),
+					]),
+				];
+				(policy.observeSubgraphAccounts ?? policy.observe)?.(accountIds);
+				return Response.json({
+					accepted: "rows_by_account",
+					accounts: policy.subgraphLimitsFor?.(accountIds) ?? {},
+				});
+			}
 			if (body?.delivered_events_by_account !== undefined) {
-				if (!policy) {
+				if (!policy || policy.allowRowsByAccount) {
 					logger.warn("workload.meters.per_account_refused", { socketPath });
 					return Response.json(
 						{ error: "per_account_attribution_refused" },
@@ -378,10 +438,16 @@ export interface SharedStackSockets {
 		billed: boolean,
 	) => Record<string, DeliveryLimitWire>;
 	observe?: (accountIds: string[]) => void;
+	subgraphAttributionFor?: (stackAccountId: string) => "per_account" | null;
+	subgraphLimitsFor?: (
+		accountIds: string[],
+	) => Record<string, SubgraphAccountLimitWire>;
+	observeSubgraphAccounts?: (accountIds: string[]) => void;
 }
 
 export interface MeterSocketRegistry {
 	readonly counters: Map<string, EventCounter>;
+	readonly rowsCounters: Map<string, EventCounter>;
 	ensure(accountId: string): EventCounter | undefined;
 	sync(runningAccountIds: readonly string[]): void;
 	gauge(): { running: number; servers: number };
@@ -400,6 +466,7 @@ export function createMeterSocketRegistry(opts: {
 }): MeterSocketRegistry {
 	const start = opts.start ?? startMeterSocketServer;
 	const counters = new Map<string, EventCounter>();
+	const rowsCounters = new Map<string, EventCounter>();
 	const servers = new Map<string, MeterSocketServerHandle>();
 	let running = new Set<string>();
 
@@ -411,10 +478,34 @@ export function createMeterSocketRegistry(opts: {
 		return counter;
 	}
 
+	function rowsCounterFor(accountId: string): EventCounter {
+		const existing = rowsCounters.get(accountId);
+		if (existing) return existing;
+		const counter = new EventCounter();
+		rowsCounters.set(accountId, counter);
+		return counter;
+	}
+
 	function policyFor(accountId: string): PerAccountSocketPolicy | undefined {
 		const shared = opts.sharedStacks;
-		const attribution = shared?.attributionFor(accountId);
-		if (!shared || !attribution) return undefined;
+		if (!shared) return undefined;
+		const subgraphAttribution = shared.subgraphAttributionFor?.(accountId);
+		if (subgraphAttribution === "per_account") {
+			return {
+				attribution: "per_account",
+				counterFor,
+				limitsFor: (accountIds) => shared.limitsFor(accountIds, true),
+				allowRowsByAccount: true,
+				rowsCounterFor,
+				subgraphLimitsFor: shared.subgraphLimitsFor
+					? (accountIds) => shared.subgraphLimitsFor?.(accountIds) ?? {}
+					: undefined,
+				observeSubgraphAccounts:
+					shared.observeSubgraphAccounts ?? shared.observe,
+			};
+		}
+		const attribution = shared.attributionFor(accountId);
+		if (!attribution) return undefined;
 		return {
 			attribution,
 			counterFor,
@@ -450,6 +541,7 @@ export function createMeterSocketRegistry(opts: {
 
 	return {
 		counters,
+		rowsCounters,
 		ensure,
 		sync(runningAccountIds) {
 			running = new Set(runningAccountIds);
@@ -471,6 +563,10 @@ export function createMeterSocketRegistry(opts: {
 			for (const [accountId, counter] of [...counters]) {
 				if (running.has(accountId) || servers.has(accountId)) continue;
 				if (counter.peek() === 0) counters.delete(accountId);
+			}
+			for (const [accountId, counter] of [...rowsCounters]) {
+				if (running.has(accountId) || servers.has(accountId)) continue;
+				if (counter.peek() === 0) rowsCounters.delete(accountId);
 			}
 			for (const accountId of running) ensure(accountId);
 			const g = gauge();
@@ -549,6 +645,21 @@ export function eventsMeterItem(
 		unit: "webhook.event",
 		quantity: count,
 		idempotencyKey: eventsWindowKey(accountId, window),
+		occurredAt: window.end.toISOString(),
+	};
+}
+
+export function rowsDeliveredMeterItem(
+	accountId: string,
+	count: number,
+	window: MeterWindow,
+): MeterBatchItem | undefined {
+	if (count <= 0) return undefined;
+	return {
+		accountId,
+		unit: "rows.delivered",
+		quantity: count,
+		idempotencyKey: rowsDeliveredWindowKey(accountId, window),
 		occurredAt: window.end.toISOString(),
 	};
 }
@@ -844,6 +955,7 @@ export async function flushAll(
 
 export interface ShutdownFlushState {
 	eventCounters: Map<string, EventCounter>;
+	rowsCounters?: Map<string, EventCounter>;
 	eventWindow: DrainWindow;
 	eventPending: MeterBatchItem[];
 	memory: MemoryAccumulator;
@@ -866,6 +978,16 @@ export function collectShutdownFlushItems(
 	for (const [accountId, counter] of state.eventCounters) {
 		const item = eventsMeterItem(accountId, counter.drain(), eventWindow);
 		if (item) items.push(item);
+	}
+	if (state.rowsCounters) {
+		for (const [accountId, counter] of state.rowsCounters) {
+			const item = rowsDeliveredMeterItem(
+				accountId,
+				counter.drain(),
+				eventWindow,
+			);
+			if (item) items.push(item);
+		}
 	}
 	items.push(...drainReadItems(state.readCounter, eventWindow));
 	items.push(...state.memory.drain(now));

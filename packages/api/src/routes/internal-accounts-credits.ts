@@ -3,10 +3,13 @@ import {
 	effectiveAccountTier,
 	hasContractStatePlan,
 } from "@secondlayer/platform/billing/account-tiers";
+import { ROWS_DELIVERED_MONTHLY_ALLOWANCE } from "@secondlayer/platform/billing/prices";
 import {
-	getCreditsStatus,
+	type CreditsStopReason,
+	accountSpendState,
 	refillStackGraceUntil,
 } from "@secondlayer/platform/db/queries/account-credits";
+import { monthlyQuantity } from "@secondlayer/platform/db/queries/usage-ledger";
 import { getDb } from "@secondlayer/shared/db";
 import {
 	AuthenticationError,
@@ -77,7 +80,17 @@ app.post("/", async (c) => {
 	);
 	const results = await Promise.all(
 		ids.map(async (id) => {
-			const status = await getCreditsStatus(db, id);
+			const spend = await accountSpendState(db, id);
+			const status = { ok: spend.canRunStack, reason: spend.stackBlock };
+			let readStopReason: CreditsStopReason | null = null;
+			if (spend.overCap) {
+				readStopReason = "cap";
+			} else if (spend.readBlock === "credits") {
+				const usedThisMonth = await monthlyQuantity(db, id, "rows.delivered");
+				if (usedThisMonth >= ROWS_DELIVERED_MONTHLY_ALLOWANCE) {
+					readStopReason = "credits";
+				}
+			}
 			const graceUntil =
 				!status.ok && status.reason === "credits"
 					? await refillStackGraceUntil(db, id)
@@ -86,6 +99,8 @@ app.post("/", async (c) => {
 				id,
 				{
 					...status,
+					read_ok: readStopReason === null,
+					read_stop_reason: readStopReason,
 					memory_profile: accountTierLimits(tiers.get(id)).stackMemory,
 					account_tier: tiers.get(id) ?? "standard",
 					...(graceUntil ? { grace_until: graceUntil.toISOString() } : {}),
