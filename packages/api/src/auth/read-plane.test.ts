@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
+import { indexBearerAuth } from "../index/auth.ts";
 import { errorHandler } from "../middleware/error.ts";
 import {
 	allowsAnonymousRead,
@@ -78,14 +79,70 @@ describe("allowsAnonymousRead", () => {
 });
 
 describe("credential errors name the recovery", () => {
+	const prevMode = process.env.INSTANCE_MODE;
+
+	afterEach(() => {
+		restoreEnv("INSTANCE_MODE", prevMode);
+	});
+
 	test.each([
-		["missing", missingCredentialError()],
-		["invalid", invalidCredentialError()],
-	])("%s credential points at INSTANCE_TOKEN", (_name, err) => {
+		["missing", () => missingCredentialError()],
+		["invalid", () => invalidCredentialError()],
+	])("%s credential points at INSTANCE_TOKEN in oss mode", (_name, make) => {
+		process.env.INSTANCE_MODE = "oss";
+		const err = make();
 		expect(err.code).toBe("AUTHENTICATION_ERROR");
 		expect(err.details?.env_var).toBe("INSTANCE_TOKEN");
+		expect(err.details?.header).toBe("Authorization: Bearer $INSTANCE_TOKEN");
 		expect(String(err.details?.hint)).toContain("secondlayer init");
 		expect(String(err.details?.hint)).toContain("loopback");
+	});
+
+	test.each([
+		["missing", () => missingCredentialError()],
+		["invalid", () => invalidCredentialError()],
+	])(
+		"%s credential points at SECONDLAYER_API_KEY in platform mode",
+		(_name, make) => {
+			process.env.INSTANCE_MODE = "platform";
+			const err = make();
+			expect(err.code).toBe("AUTHENTICATION_ERROR");
+			expect(err.details?.env_var).toBe("SECONDLAYER_API_KEY");
+			expect(err.details?.header).toBe(
+				"Authorization: Bearer $SECONDLAYER_API_KEY",
+			);
+			expect(String(err.details?.hint)).toContain("SECONDLAYER_API_KEY");
+			expect(String(err.details?.hint)).toContain("POST /api/public/trial-key");
+		},
+	);
+
+	test("indexBearerAuth X-API-Key hint follows mode", async () => {
+		const app = new Hono();
+		app.onError(errorHandler);
+		app.use("/v1/index/*", indexBearerAuth({ allowAnon: false }));
+		app.get("/v1/index/events", (c) => c.json({ ok: true }));
+
+		process.env.INSTANCE_MODE = "oss";
+		const ossRes = await app.request("/v1/index/events", {
+			headers: { "x-api-key": "test" },
+		});
+		expect(ossRes.status).toBe(401);
+		const ossBody = (await ossRes.json()) as {
+			details?: { env_var?: string; hint?: string };
+		};
+		expect(ossBody.details?.env_var).toBe("INSTANCE_TOKEN");
+		expect(ossBody.details?.hint).toContain("INSTANCE_TOKEN");
+
+		process.env.INSTANCE_MODE = "platform";
+		const platformRes = await app.request("/v1/index/events", {
+			headers: { "x-api-key": "test" },
+		});
+		expect(platformRes.status).toBe(401);
+		const platformBody = (await platformRes.json()) as {
+			details?: { env_var?: string; hint?: string };
+		};
+		expect(platformBody.details?.env_var).toBe("SECONDLAYER_API_KEY");
+		expect(platformBody.details?.hint).toContain("SECONDLAYER_API_KEY");
 	});
 });
 

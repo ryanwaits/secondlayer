@@ -104,6 +104,10 @@ export const RETAINED_ROUTE_FIXTURES = [
 	{ method: "GET", path: "/console" },
 	{ method: "POST", path: "/v1/batch" },
 	{ method: "POST", path: "/v1/webhooks/simulate" },
+	{
+		method: "GET",
+		path: "/public/contracts/SP000000000000000000002Q6VF78.pox-4/print-schema",
+	},
 ] as const;
 
 export const WORKLOAD_ROUTE_FIXTURES = [

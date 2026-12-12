@@ -4,6 +4,7 @@ import {
 	AuthorizationError,
 } from "@secondlayer/shared/errors";
 import { INDEX_INTERNAL_TENANT_ID } from "@secondlayer/shared/index-internal-auth";
+import { isPlatformMode } from "@secondlayer/shared/mode";
 import type { MiddlewareHandler } from "hono";
 import {
 	type RevokedAccountKey,
@@ -113,10 +114,15 @@ export function indexBearerAuth(opts?: {
 			throw apiKeyHeader
 				? new AuthenticationError(
 						"Use Authorization: Bearer <key>, not X-API-Key",
-						{
-							hint: "Send the instance token as `Authorization: Bearer $INSTANCE_TOKEN`.",
-							env_var: "INSTANCE_TOKEN",
-						},
+						isPlatformMode()
+							? {
+									hint: "Send your API key as `Authorization: Bearer $SECONDLAYER_API_KEY`.",
+									env_var: "SECONDLAYER_API_KEY",
+								}
+							: {
+									hint: "Send the instance token as `Authorization: Bearer $INSTANCE_TOKEN`.",
+									env_var: "INSTANCE_TOKEN",
+								},
 					)
 				: missingCredentialError();
 		}

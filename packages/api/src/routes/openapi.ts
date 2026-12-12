@@ -28,6 +28,7 @@ import {
 	jsonBody,
 	jsonError,
 	ok,
+	pp,
 } from "./openapi/shared.ts";
 import { streamsPaths, streamsSchemas } from "./openapi/streams.ts";
 import { subgraphsPaths, subgraphsSchemas } from "./openapi/subgraphs.ts";
@@ -158,6 +159,8 @@ export const OPERATION_IDS: Record<string, string> = {
 	"GET /public/data/sbtc": "getPublicSbtcData",
 	"GET /public/data/pox": "getPublicPoxData",
 	"GET /public/data/runes": "getPublicRunesData",
+	"GET /public/contracts/{contract_id}/print-schema":
+		"getPublicContractPrintSchema",
 	"POST /mcp": "callHostedMcp",
 	"GET /api/oauth/grants": "listConnectedApps",
 	"DELETE /api/oauth/grants/{id}": "revokeConnectedApp",
@@ -829,6 +832,39 @@ function platformPublicDataPaths(): Record<string, unknown> {
 				],
 			},
 		),
+		"/public/contracts/{contract_id}/print-schema": {
+			get: {
+				tags: ["public"],
+				summary: "Print payload schemas for a contract",
+				"x-nav-title": "Public print schemas",
+				description:
+					"No key. Infers the shape of a contract's `print` payloads from its canonical print events, grouped by the tuple's `topic` field. Rate-limited per IP (60 requests/minute). Held in memory for 5 minutes per contract; an empty result isn't cached.",
+				security: [],
+				parameters: [
+					{
+						...pp(
+							"contract_id",
+							"Contract principal, `<address>.<name>`. Anything that does not look like one is refused.",
+						),
+						schema: {
+							type: "string",
+							example:
+								"SP2BM6AQSMQ04CX8KDE62QBFVZTDZ2ZX80GZJSBZ4.zc-claim-helper-v2",
+						},
+					},
+				],
+				responses: {
+					"200": json200(
+						{ $ref: "#/components/schemas/PrintSchema" },
+						"Inferred print schemas",
+					),
+					"400": jsonError(
+						"`contract_id` is not a contract principal, or a query parameter was sent (`VALIDATION_ERROR`)",
+					),
+					"429": jsonError(ERROR_429),
+				},
+			},
+		},
 	};
 }
 

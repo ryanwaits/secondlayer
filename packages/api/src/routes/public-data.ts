@@ -1,6 +1,8 @@
 import { logger } from "@secondlayer/shared/logger";
 import { type Context, Hono } from "hono";
+import { ipRateLimit } from "../auth/ip-rate-limit.ts";
 import { getBitcoinTip } from "../bitcoin/db.ts";
+import { etag, matchesIfNoneMatch } from "../http/cache.ts";
 import {
 	type Pox5Cycle,
 	type Pox5CycleSigner,
@@ -8,6 +10,13 @@ import {
 	readPoxCycle,
 	readTipBurnHeight,
 } from "../index/pox-cycles.ts";
+import {
+	type PrintSchemaCache,
+	type PrintSchemaReader,
+	getPrintSchemaResponse,
+	isEmptySchema,
+	parsePrintSchemaContractId,
+} from "../index/print-schema.ts";
 import { type RuneEntry, readRunes } from "../index/runes.ts";
 import {
 	type SbtcSummaryResponse,
@@ -15,6 +24,7 @@ import {
 } from "../index/sbtc-peg.ts";
 import { type IndexTip, getIndexTip } from "../index/tip.ts";
 import { createMemoizedReader } from "../lib/memoized-reader.ts";
+import { validateQueryParams } from "../middleware/validation.ts";
 
 /**
  * Aggregates only, never a filterable list of rows: the sBTC scoreboard, the
@@ -56,6 +66,9 @@ export type PublicDataOptions = {
 	readSbtc?: () => Promise<PublicSbtcData>;
 	readPox?: () => Promise<PublicPoxData>;
 	readRunes?: () => Promise<PublicRunesData>;
+	readPrintSchema?: PrintSchemaReader;
+	printSchemaCache?: PrintSchemaCache;
+	getTip?: () => Promise<IndexTip>;
 	now?: () => number;
 	ttlMs?: number;
 	staleMs?: number;
@@ -168,6 +181,32 @@ export function createPublicDataRouter(opts: PublicDataOptions = {}) {
 	app.get("/public/data/sbtc", serve(sbtc));
 	app.get("/public/data/pox", serve(pox));
 	app.get("/public/data/runes", serve(runes));
+	app.get(
+		"/public/contracts/:contract_id/print-schema",
+		ipRateLimit(60, "public-print-schema"),
+		async (c) => {
+			validateQueryParams(new URL(c.req.url).searchParams, []);
+			const contractId = parsePrintSchemaContractId(c.req.param("contract_id"));
+			const tip = await (opts.getTip ?? getIndexTip)();
+			const response = await getPrintSchemaResponse({
+				contractId,
+				tip,
+				read: opts.readPrintSchema,
+				cache: opts.printSchemaCache,
+			});
+			c.header(
+				"Cache-Control",
+				isEmptySchema(response) ? "no-store" : "public, max-age=300",
+			);
+			const { tip: _tip, ...stableSlice } = response;
+			const tag = etag(JSON.stringify(stableSlice));
+			c.header("ETag", tag);
+			if (matchesIfNoneMatch(c.req.header("If-None-Match"), tag)) {
+				return c.body(null, 304);
+			}
+			return c.json(response);
+		},
+	);
 	return app;
 }
 

@@ -22,25 +22,36 @@ import { instanceTokenMatches, isLoopbackReachable } from "../instance-bind.ts";
 
 export const INSTANCE_TENANT_ID = "tenant_instance";
 
-const HINT =
+const OSS_HINT =
 	"Self-hosted instances use INSTANCE_TOKEN from `secondlayer init`. Send it as `Authorization: Bearer $INSTANCE_TOKEN`. Reads over loopback need no key at all; a bind past loopback requires the token on every request. Hosted api.secondlayer.tools uses SECONDLAYER_API_KEY (sk-sl_*); see https://www.secondlayer.tools/docs/authentication.";
 
-const HINT_DETAILS = {
-	hint: HINT,
+const OSS_HINT_DETAILS = {
+	hint: OSS_HINT,
 	env_var: "INSTANCE_TOKEN",
 	header: "Authorization: Bearer $INSTANCE_TOKEN",
 	docs: "https://www.secondlayer.tools/docs/authentication",
 } as const;
 
+const PLATFORM_HINT_DETAILS = {
+	hint: "Hosted api.secondlayer.tools requires SECONDLAYER_API_KEY (sk-sl_*). Send it as Authorization: Bearer $SECONDLAYER_API_KEY, or mint a 24h trial key via POST /api/public/trial-key. See https://www.secondlayer.tools/docs/authentication.",
+	env_var: "SECONDLAYER_API_KEY",
+	header: "Authorization: Bearer $SECONDLAYER_API_KEY",
+	docs: "https://www.secondlayer.tools/docs/authentication",
+} as const;
+
+export function authHintDetails() {
+	return isPlatformMode() ? PLATFORM_HINT_DETAILS : OSS_HINT_DETAILS;
+}
+
 export function missingCredentialError(): AuthenticationError {
 	return new AuthenticationError(
 		"Missing or invalid Authorization header",
-		HINT_DETAILS,
+		authHintDetails(),
 	);
 }
 
 export function invalidCredentialError(): AuthenticationError {
-	return new AuthenticationError("Unrecognized API key", HINT_DETAILS);
+	return new AuthenticationError("Unrecognized API key", authHintDetails());
 }
 
 /**
