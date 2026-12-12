@@ -387,7 +387,7 @@ export interface GraduateResult {
 	droppedSource: boolean;
 }
 
-function jsonValue(sql: Sql, value: unknown): unknown {
+function jsonValue(sql: Sql, value: unknown): ReturnType<Sql["json"]> | null {
 	if (value === null || value === undefined) return null;
 	return sql.json(value as postgres.JSONValue);
 }

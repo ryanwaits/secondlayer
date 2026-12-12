@@ -270,7 +270,7 @@ describe.skipIf(!HAS_DB)("graduateSubgraph live Postgres parity", () => {
 		>(
 			'SELECT sender, amount::text, meta FROM "subgraph_dex_swaps"."swaps" ORDER BY "_id"',
 		);
-		expect(dstRows).toEqual([
+		expect([...dstRows]).toEqual([
 			{ sender: "SP1AAA", amount: "1000", meta: { pool: "stx-usda" } },
 			{ sender: "SP2BBB", amount: "2500", meta: { pool: "stx-sbtc" } },
 			{ sender: "SP1AAA", amount: "500", meta: null },

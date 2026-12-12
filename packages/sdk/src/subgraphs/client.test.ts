@@ -21,7 +21,7 @@ describe("Subgraphs.deploy placement option", () => {
 
 	test("omits placement query param by default and for shared", async () => {
 		const urls: string[] = [];
-		globalThis.fetch = (async (input: RequestInfo | URL) => {
+		globalThis.fetch = (async (input: string | URL | Request) => {
 			urls.push(String(input));
 			return new Response(
 				JSON.stringify({
@@ -50,7 +50,7 @@ describe("Subgraphs.deploy placement option", () => {
 
 	test("appends ?placement=dedicated when placement is dedicated", async () => {
 		const urls: string[] = [];
-		globalThis.fetch = (async (input: RequestInfo | URL) => {
+		globalThis.fetch = (async (input: string | URL | Request) => {
 			urls.push(String(input));
 			return new Response(
 				JSON.stringify({
