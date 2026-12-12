@@ -12,6 +12,16 @@ The Quick Start prompt on [Get Started](/docs#quick-start) sets up all three for
 | [Connect an Agent](/docs/mcp) | Needs live state: your subgraphs, webhooks, chain tips |
 | [Docs as Markdown](#docs-as-markdown) | Needs a page, an endpoint or the whole site as text |
 
+## Free Tier for Agents
+
+Start reading with no account, then hand the agent a scoped, capped key when it is ready to deploy.
+
+| Tier | How to get it | Allowance and limits | What it covers |
+| --- | --- | --- | --- |
+| Anonymous trial key | `POST https://api.secondlayer.tools/api/public/trial-key` | 24 hours, 100,000 rows, no account | Read-only Index and Streams, `subgraphs test`, and `subgraphs deploy --dry-run` |
+| Build account | Sign in at [/signin](/signin) | $0/mo, 1M rows/mo, 100,000 subgraph reads/mo, 600 reads/min, 3 live streams | Index and Streams reads, webhooks (billed per event, no stack), local testing |
+| Hosted subgraph stack | Top up $5+ and run `secondlayer keys create --scope builder --cap 5` | $0 balance returns `402 insufficient_credits`; running stack bills ~$0.014/hr prorated against the $10/mo floor while subgraphs run | Hosted Postgres tables and REST API for subgraphs; deleting the last subgraph lets the stack auto-stop |
+
 ## Docs as Markdown
 
 Every docs page is plain text for an agent, with no HTML to strip.
@@ -29,6 +39,7 @@ Page twins end with a Notes for agents section: the rules an agent must follow o
 export const agent = `
 - Fetch 'https://www.secondlayer.tools/llms.txt' to orient, then '/docs/<page>.md' for one page. '/docs' itself is '/docs/introduction.md'; '/docs/index.md' is the Index product page.
 - '/docs/api-reference/<anchor>.md' is one endpoint; '/llms-api.txt' lists them all. '/llms-full.txt' holds every guide.
+- Read-only exploration needs no account: POST https://api.secondlayer.tools/api/public/trial-key (24h, 100k rows; Index, Streams, subgraphs test, deploy --dry-run). Hosted subgraph deploy needs a funded Build account and a builder key ('secondlayer keys create --scope builder --cap 5').
 - Skill for rules, MCP for live state, Markdown for reading: /docs/skills, /docs/mcp.
 `;
 

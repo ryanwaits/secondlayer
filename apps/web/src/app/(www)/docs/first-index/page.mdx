@@ -10,10 +10,9 @@ bun add @secondlayer/sdk
 
 ## Set your key
 
-The SDK reads two variables. Hosted reads use an account key from [Keys and Billing](/docs/authentication); on your own box, see [Use these docs on your box](/docs/self-host#use-these-docs-on-your-box).
+Hosted reads use an account key from [Keys and Billing](/docs/authentication); the SDK targets `https://api.secondlayer.tools` automatically when it is set. On your own box, see [Use these docs on your box](/docs/self-host#use-these-docs-on-your-box).
 
 ```bash
-export SECONDLAYER_API_URL=https://api.secondlayer.tools
 export SECONDLAYER_API_KEY=sk-sl_...
 ```
 
@@ -62,7 +61,7 @@ The count grows until the loop catches up with the chain. Stop it and run it aga
 Index hands you rows in the shape we decode. For your own API shape and a hosted table, use [Subgraphs](/docs/subgraphs); to run the loop somewhere permanent, see [Deploy a Consumer](/docs/deploy).
 
 export const agent = `
-- Install '@secondlayer/sdk' and set SECONDLAYER_API_URL and SECONDLAYER_API_KEY (or the instance token on a self-hosted box). new Index() reads them from env.
+- Install '@secondlayer/sdk' and set SECONDLAYER_API_KEY (targets api.secondlayer.tools automatically; on a self-hosted box set SECONDLAYER_API_URL and INSTANCE_TOKEN instead). new Index() reads them from env.
 - index.events.consume({ eventType, fromHeight, sink, onBatch }) with bunSqliteSink: write only through ctx.tx so rows and checkpoint commit in one transaction; the sink rolls back reorgs. Create the table with a block_height column first.
 `;
 

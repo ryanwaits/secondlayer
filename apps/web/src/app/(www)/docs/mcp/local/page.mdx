@@ -9,7 +9,6 @@ The `@secondlayer/mcp` package runs the server over stdio, with all 20 tools.
       "command": "npx",
       "args": ["-y", "@secondlayer/mcp"],
       "env": {
-        "SECONDLAYER_API_URL": "https://api.secondlayer.tools",
         "SECONDLAYER_API_KEY": "<sk-sl_ key from /account/keys>"
       }
     }
@@ -17,7 +16,7 @@ The `@secondlayer/mcp` package runs the server over stdio, with all 20 tools.
 }
 ```
 
-A client's JSON `env` can't read your shell, so this block holds the hosted values from [Keys and Billing](/docs/authentication) literally.
+A client's JSON `env` can't read your shell, so put your key from [Keys and Billing](/docs/authentication) here literally. Setting `SECONDLAYER_API_KEY` alone targets api.secondlayer.tools.
 
 ## Your Own Instance
 

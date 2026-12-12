@@ -3,11 +3,10 @@
 One account key reads everything hosted. Your own instance needs none on loopback.
 
 ```bash
-export SECONDLAYER_API_URL=https://api.secondlayer.tools
 export SECONDLAYER_API_KEY=sk-sl_...
 
 curl -H "Authorization: Bearer $SECONDLAYER_API_KEY" \
-  "$SECONDLAYER_API_URL/v1/index/events?event_type=ft_transfer&limit=1"
+  "https://api.secondlayer.tools/v1/index/events?event_type=ft_transfer&limit=1"
 ```
 
 ```json response.json status=200
@@ -32,20 +31,19 @@ curl -H "Authorization: Bearer $SECONDLAYER_API_KEY" \
 
 ## Your Key
 
-[Sign in](https://www.secondlayer.tools/signin) for your first key, shown once on [your account page](https://www.secondlayer.tools/account). The SDK, CLI and MCP read both variables on the hosted URL. Your own box takes the instance token instead: [Self-host](/docs/self-host#instance-token).
+[Sign in](https://www.secondlayer.tools/signin) for your first key, shown once on [your account page](https://www.secondlayer.tools/account). The SDK, CLI, and MCP target `https://api.secondlayer.tools` automatically when `SECONDLAYER_API_KEY` is set; curl calls that URL directly. Your own box takes the instance token instead: [Self-host](/docs/self-host#instance-token).
 
-| Docs key | |
+| Docs and trial keys | |
 | --- | --- |
-| Where | **Fill in a docs key** on a Streams or Index sample |
-| Reads | Streams and Index only; webhooks and subgraphs need an account key |
-| Expires | 24 hours |
+| Trial key API | `POST https://api.secondlayer.tools/api/public/trial-key` returns `{ key }`, read-only for Streams, Index, `subgraphs test`, and `deploy --dry-run` (24 hours, 100,000 rows, no account) |
+| Docs key | **Fill in a docs key** on a Streams or Index sample; same 24-hour, 100,000-row read-only allowance |
 | Signed in | Shows on your account page, where you can revoke it |
-| Signed out | One a day, good for 100,000 rows. **Make a lasting key** signs you in and swaps it for a read-only account key; the docs key stops working |
+| Signed out | One a day. **Make a lasting key** signs you in and swaps it for a read-only account key; the docs key stops working |
 | Display | The page shows the last four characters; Copy gives the real key |
 
 ### Key Access
 
-Hand an agent a key that can only do its job. Set both when you make the key, on [/account/keys](https://www.secondlayer.tools/account/keys) or with <Cmd>secondlayer keys create --scope read-only --cap 25</Cmd>.
+Hand an agent a key that can only do its job. Set both when you make the key, on [/account/keys](https://www.secondlayer.tools/account/keys) or with <Cmd>secondlayer keys create --scope builder --cap 5</Cmd>.
 
 | Scope | Can |
 | --- | --- |
@@ -79,8 +77,11 @@ Reads, live or history, are priced the same.
 | Metered | Free each month | Then |
 | --- | --- | --- |
 | Rows delivered | First 1M per account | $5 per 1M, $2 per 1M past $250 of rows in a month |
-| Subgraph table reads | First 100,000, per read whatever the page size | $10 per 1M |
+| Subgraph table reads | First 100,000, per read whatever the page size | $10 per 1M (dashboard reads free) |
+| Webhook events | Retries free | $10 per 1M delivered events, no stack needed |
 | Hosted subgraph indexing | None | Bills the event and transaction rows it reads |
+| Hosted stack memory | None | ~$20/GB-mo, $10/mo floor prorated per minute at ~$0.014/hr while subgraphs run ($0 balance returns `402 insufficient_credits` before provisioning) |
+| Hosted stack storage | None | ~$0.25/GB-mo, billed daily even while stopped |
 | `304` on `If-None-Match`, finalized page | Always | |
 | Block headers (`/v1/index/blocks`) | Always, never a `402` | |
 
@@ -94,19 +95,30 @@ The SDK sends `If-None-Match` for you and caches the last 64 pages. A stream cou
 
 | Status | When |
 | --- | --- |
-| `402 insufficient_credits` | Past the free allowance with no balance. Carries a top-up link and answers before anything is served |
+| `402 insufficient_credits` | Past the free allowance with no balance, or deploying a hosted stack at $0 balance. Carries a top-up link and answers before anything is served |
 | `402 spend_cap_reached` | Past your [spend cap](#spend-cap) |
 | `402 key_spend_cap_reached` | Past this key's own [monthly cap](#key-access) |
 
+### Plan Limits
+
+| Limit | Build ($0) | Production ($299/mo) | Contract state ($999/mo) |
+| --- | --- | --- | --- |
+| Reads per minute | 600 | 3,000 | 3,000 |
+| Live streams (SSE) | 3 | 25 | 25 |
+| Stack Postgres RAM | 192 MB | 1 GB | 1–4 GB |
+| App sandbox | 512 MB | 1 GB | 1–2 GB |
+| Webhooks | 100 | 1,000 | 1,000 |
+
 ### Hosted Stack
 
-Your stack runs your subgraphs and bills while it runs, $10/mo minimum. Webhooks need no stack: they bill delivered events only, with no minimum.
+Your stack runs your subgraphs and bills memory prorated per minute (~$0.014/hr against the $10/mo floor) while subgraphs run, plus storage (~$0.25/GB-mo). Webhooks need no stack: they bill delivered events only, with no minimum.
 
 | Rule | Behavior |
 | --- | --- |
-| Stops | Within minutes of no subgraphs; never in its first 15 minutes |
-| Restarts | On a write through the API; your tables are kept |
-| Reads while stopped | Subgraphs answer empty until you add `?wake=1` |
+| Provisioning | Requires a positive credit balance; a $0 balance returns `402 insufficient_credits` |
+| Stops | Within minutes of no subgraphs; never in its first 15 minutes. Storage still bills while stopped |
+| Restarts | On a write through the API or a read with `?wake=1`; your tables are kept |
+| Reads while stopped | Subgraph table reads return `503 STACK_ASLEEP` (`?wake=1` wakes); subgraph list returns `200 []` with `X-Stack-State: stopped` |
 
 ## Spend Cap
 
@@ -163,10 +175,11 @@ secondlayer credits balance
 | Never | In `Authorization` |
 
 export const agent = `
-- Hosted: set SECONDLAYER_API_URL=https://api.secondlayer.tools and SECONDLAYER_API_KEY (sk-sl_*), sent as a Bearer token. Never put it in INSTANCE_TOKEN.
-- 402 insufficient_credits: empty balance. 402 spend_cap_reached: monthly cap hit. Both hold webhook deliveries and stop the hosted stack.
+- Hosted: set SECONDLAYER_API_KEY (sk-sl_*), sent as a Bearer token; the SDK, CLI, and MCP target https://api.secondlayer.tools automatically. Never put it in INSTANCE_TOKEN.
+- Anonymous read-only trial key: POST https://api.secondlayer.tools/api/public/trial-key (24h, 100k rows).
+- 402 insufficient_credits: empty balance (also returned before provisioning a hosted stack at $0). 402 spend_cap_reached: monthly cap hit. Both hold webhook deliveries and stop the hosted stack.
 - 402 key_spend_cap_reached: this key's own monthly cap hit; other keys keep working. 403 on a write: the key is read-only (scope).
-- Webhooks need no stack and have no minimum. A stopped stack answers subgraph reads empty until a write or ?wake=1.
+- Webhooks need no stack and have no minimum. On a stopped stack, subgraph table reads return 503 STACK_ASLEEP (?wake=1 wakes) and list returns 200 [] with X-Stack-State: stopped.
 - Rotating a key revokes the old secret at once (401 KEY_REVOKED).
 `;
 

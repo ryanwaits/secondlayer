@@ -31,8 +31,8 @@ const UNIT_LABEL: Record<string, [string, string]> = {
 		"Subgraph reads",
 		"Reads of your tables. First 100,000 free each month",
 	],
-	"memory.gb_hour": ["Hosted stack memory", "Webhooks and subgraphs"],
-	"storage.gb_day": ["Hosted stack storage", "Webhooks and subgraphs"],
+	"memory.gb_hour": ["Hosted stack memory", "Subgraphs"],
+	"storage.gb_day": ["Hosted stack storage", "Subgraphs"],
 	"sentinel.check_run": ["Sentinel checks", "Billed per check"],
 	// Retired: Sentinel no longer runs audits. Kept so older ledger rows render.
 	"sentinel.run": ["Sentinel runs", "Billed per run"],

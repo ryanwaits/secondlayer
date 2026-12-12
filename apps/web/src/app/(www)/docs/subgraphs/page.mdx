@@ -61,6 +61,7 @@ export default defineSubgraph({
 | Read rows | `GET /v1/subgraphs/<name>/<table>` | [Read rows](#read-rows) |
 | Act on new rows | `pg_notify` on your box, polling hosted | [React to your rows](#react-to-your-rows) |
 | Recompute the rows yourself | `secondlayer verify subgraph <name> --replay` | [Check rows](#check-rows) |
+| Tear down | `secondlayer subgraphs delete <name> -y` | [Tear down](#tear-down) |
 | Every export | `@secondlayer/subgraphs` | [Package reference](#package-reference) |
 
 ## Reference
@@ -335,9 +336,19 @@ $ secondlayer verify subgraph pool-reserves --replay --from 1230000 --to 1231000
 | Exit `2` | Starting after the start block once a handler reads or merges earlier rows; a node that doesn't deliver `state_writes` |
 | Cost | Reads are free; witnesses run at 2 per second, so 1,000 blocks take 8 minutes or more |
 
+### Tear down
+
+Delete a subgraph with <Cmd>secondlayer subgraphs delete sbtc-transfers -y</Cmd>. Deleting your last subgraph stops `subgraph-processor` and lets the hosted stack auto-stop, so memory billing stops while tables stay on storage.
+
+| Surface | Delete call |
+| --- | --- |
+| CLI | `secondlayer subgraphs delete <name> -y` |
+| REST | `DELETE /api/subgraphs/{name}` |
+| SDK | `sl.subgraphs.delete(name)` |
+
 
 export const agent = `
-- 'secondlayer subgraphs create|test|deploy'. Import '@secondlayer/subgraphs'; tests '/testing', replay '/verify'.
+- 'secondlayer subgraphs create|test|deploy|delete'. Import '@secondlayer/subgraphs'; tests '/testing', replay '/verify'.
 - Single-contract sources need no abi and no casts: run 'secondlayer subgraphs test' once and it writes secondlayer-abis.d.ts beside the file. Commit it.
 - Hosted: set a startBlock (rows read bill); non-hostable sources fail SOURCE_NOT_HOSTABLE.
 - Self-host row reactions: AFTER INSERT OR UPDATE trigger calling pg_notify(channel, NEW._id::text), then LISTEN; recreate after a reindex.

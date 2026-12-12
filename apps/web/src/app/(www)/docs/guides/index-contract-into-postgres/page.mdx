@@ -65,7 +65,7 @@ sBTC is busy: 459 events in 100 blocks. That is why the file sets `startBlock`, 
 
 ## Deploy it
 
-Create a key at [/account/keys](/account/keys) and set the two variables from [Keys and Billing](/docs/authentication). Commit the file to keep a copy outside the database; deploy warns if you haven't.
+Create a key at [/account/keys](/account/keys) and export `SECONDLAYER_API_KEY` ([Keys and Billing](/docs/authentication)). Commit the file to keep a copy outside the database; deploy warns if you haven't.
 
 - Add `--dry-run` to validate and preview the tables with no changes.
 - Rows serve while the backfill drains ([Check status](/docs/subgraphs#check-status)).
@@ -93,6 +93,10 @@ secondlayer subgraphs create my-contract \
 - The scaffold sets no `startBlock`: set one before you deploy, or the first run backfills all history.
 - Preview with `secondlayer subgraphs deploy <file> --dry-run`.
 
+## Tear down
+
+Remove the subgraph when you are done with <Cmd>secondlayer subgraphs delete sbtc-transfers -y</Cmd>. Deleting your last subgraph stops `subgraph-processor` and lets the hosted stack auto-stop ([Tear down](/docs/subgraphs#tear-down)).
+
 ## Tradeoff
 
 A hosted subgraph runs on your hosted stack, with a $10 a month minimum while it runs. Its indexing bills the event and transaction rows it reads, and reads of your own subgraph tables cost $10 per 1M after the first 100,000 each month ([What it costs](/docs/authentication#what-it-costs)). The tables are Postgres, but hosted serves them over REST and streams, not as a connection string; for direct SQL, [self-host](/docs/self-host).
@@ -107,7 +111,7 @@ export const metadata = {
 };
 
 export const agent = `
-- One file: defineSubgraph({ name, startBlock, sources, schema, handlers }) from @secondlayer/subgraphs. Deploy: 'secondlayer subgraphs deploy <file>' (needs SECONDLAYER_API_URL and SECONDLAYER_API_KEY; an uncommitted file only warns). '--dry-run' validates and changes nothing.
+- One file: defineSubgraph({ name, startBlock, sources, schema, handlers }) from @secondlayer/subgraphs. Deploy: 'secondlayer subgraphs deploy <file>' (needs SECONDLAYER_API_KEY, which targets api.secondlayer.tools automatically; an uncommitted file only warns). '--dry-run' validates and changes nothing.
 - Always set startBlock: an unbounded first run backfills from genesis and every event row it reads bills.
 - 'secondlayer subgraphs test <file> --from <h> --to <h>' runs the local handler on real events with no deploy.
 - Hosted sources: event filters, contract_call, contract_deploy (else 422 SOURCE_NOT_HOSTABLE). contract_call sources with functionName need an abi for 'test' (deploy fetches it).

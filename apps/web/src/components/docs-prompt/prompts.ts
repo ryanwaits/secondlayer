@@ -22,7 +22,7 @@ const BLOCK =
 	"If a release-age policy blocks the install, stop and ask me instead of changing it.";
 
 const KEY =
-	"Ask me for a Secondlayer API key (`sk-sl_...`, from https://www.secondlayer.tools/signin) and put it in `.env` as `SECONDLAYER_API_KEY`. Never commit it. If I self-host, use `INSTANCE_TOKEN` and my instance URL instead.";
+	"Ask me for a scoped, capped Secondlayer API key (`sk-sl_...`). I can create one in two commands: `secondlayer login` then `secondlayer keys create --name <project> --scope builder --cap 5` (or at https://www.secondlayer.tools/account/keys). Put it in `.env` as `SECONDLAYER_API_KEY` and never commit it. If I self-host, use `INSTANCE_TOKEN` and my instance URL instead.";
 
 const SKILL =
 	"If you support skills, run: `bunx skills add ryanwaits/secondlayer --skill secondlayer -y`";
@@ -30,11 +30,12 @@ const SKILL =
 const agentsNote = (page: PromptProductId) =>
 	`Add a note to \`AGENTS.md\`, creating it if needed: before using Secondlayer, follow the secondlayer skill if it's installed, and read https://www.secondlayer.tools/llms.txt. Before writing code, read https://www.secondlayer.tools/docs/${page}.md. Any docs page opens as Markdown when you add \`.md\` to its URL.`;
 
-const TRIAL_KEY = `Until I give you one, read with a free trial key: \`curl -X POST ${TRIAL_KEY_URL}\` returns \`{ key }\`, read-only for Streams and Index, good for 24 hours and 100,000 rows. Keep it out of git too.`;
+const TRIAL_KEY = `Until I give you one, explore read-only with a free trial key: \`curl -X POST ${TRIAL_KEY_URL}\` returns \`{ key }\`, good for 24 hours and 100,000 rows (Streams, Index, \`subgraphs test\`, and \`deploy --dry-run\`). Keep it out of git too.`;
 
 const READS_WITH_TRIAL_KEY: ReadonlySet<PromptProductId> = new Set([
 	"index",
 	"streams",
+	"subgraphs",
 ]);
 
 const keyStep = (id: PromptProductId): string =>

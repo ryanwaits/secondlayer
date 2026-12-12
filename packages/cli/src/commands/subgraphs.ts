@@ -1256,7 +1256,7 @@ Examples:
 		.option("--json", "Output the deploy result (or dry-run preview) as JSON")
 		.addHelpText(
 			"after",
-			"\nIf the source file isn't committed in git, deploy warns that the deployed\ndefinition's only copy is the row in the database. It never blocks; pass\n--allow-uncommitted to silence the warning.\n\nHosted: set SECONDLAYER_API_KEY and SECONDLAYER_API_URL=https://api.secondlayer.tools.\nHostable sources are event filters and contract_call/contract_deploy; anything else\nreturns 422 SOURCE_NOT_HOSTABLE. Set startBlock (or --start-block) so the first\ndeploy does not backfill from genesis.",
+			"\nIf the source file isn't committed in git, deploy warns that the deployed\ndefinition's only copy is the row in the database. It never blocks; pass\n--allow-uncommitted to silence the warning.\n\nHosted: set SECONDLAYER_API_KEY (targets api.secondlayer.tools automatically).\nHostable sources are event filters and contract_call/contract_deploy; anything else\nreturns 422 SOURCE_NOT_HOSTABLE. Set startBlock (or --start-block) so the first\ndeploy does not backfill from genesis.",
 		)
 		.action(
 			async (

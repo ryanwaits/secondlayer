@@ -31,7 +31,7 @@ On hosted, the firehose is checked while it runs:
 
 - A key, allowance or balance that stops qualifying ends the stream with a final `end` event, and reconnecting gets the matching `402` or `401`.
 - A stream closes after 15 minutes with `reason: "max_age"`. Reconnect from the last `cursor`; the SDK does this for you.
-- An account holds at most 3 live streams. A fourth gets `429` with `Retry-After`.
+- An account holds at most 3 live streams on Build (25 on Production and Contract state). An extra stream gets `429` with `Retry-After`.
 - It can't run inside `POST /v1/batch` or the hosted MCP.
 
 ## Batch reads

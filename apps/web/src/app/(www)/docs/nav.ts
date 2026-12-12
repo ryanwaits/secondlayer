@@ -77,7 +77,7 @@ export const DOCS_NAV: DocsNavGroup[] = [
 		label: "Connect an Agent",
 		tab: "agents",
 		items: [
-			{ title: "Get Started", href: "/docs/mcp" },
+			{ title: "Connect an Agent", href: "/docs/mcp" },
 			{ title: "Remote Server", href: "/docs/mcp/remote" },
 			{ title: "Local Server", href: "/docs/mcp/local" },
 			{ title: "Sign-in and Permissions", href: "/docs/mcp/permissions" },

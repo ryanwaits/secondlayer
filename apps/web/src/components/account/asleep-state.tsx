@@ -14,7 +14,7 @@ const ASLEEP_GHOSTS = [
 const wakeStack = () => refreshList({ wake: true });
 
 export function AsleepState({
-	noun = "webhooks",
+	noun = "subgraphs",
 	wake = wakeStack,
 }: {
 	noun?: string;
@@ -38,9 +38,8 @@ export function AsleepState({
 			<div className="wh-asleep-c">
 				<p className="wh-asleep-t">Your hosted stack is asleep</p>
 				<p className="wh-asleep-l">
-					Every webhook is paused, so the stack stopped. Memory isn't billed,
-					storage still is. Wake it to see your {noun}
-					{noun === "webhooks" ? " and resume one" : ""}.
+					No active subgraphs, so the stack stopped. Memory isn't billed,
+					storage still is. Wake it to inspect your {noun}.
 				</p>
 				<button
 					type="button"

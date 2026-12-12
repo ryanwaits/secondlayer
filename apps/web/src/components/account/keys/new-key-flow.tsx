@@ -85,7 +85,6 @@ const mcpBlock = (apiKey: string) =>
       "command": "npx",
       "args": ["-y", "@secondlayer/mcp"],
       "env": {
-        "SECONDLAYER_API_URL": "https://api.secondlayer.tools",
         "SECONDLAYER_API_KEY": "${apiKey}"
       }
     }

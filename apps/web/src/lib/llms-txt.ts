@@ -75,11 +75,19 @@ Not a fit: sending or signing transactions, EVM or other chains, or price data.
   are free.
 - Webhooks need no stack: they bill delivered events only, $10 per 1M, with no
   minimum. A new account's first webhook answers right away.
-- A hosted stack runs your subgraphs and bills memory plus storage, $10/mo
-  minimum while it runs.
+- A hosted stack runs your subgraphs and bills memory (~$20/GB-mo, $10/mo floor
+  prorated per minute at ~$0.014/hr while subgraphs run; $0 balance returns
+  402 insufficient_credits before provisioning) plus storage (~$0.25/GB-mo,
+  billed daily even while stopped).
 - With no subgraphs the stack stops itself within minutes (never in its first
   15 minutes) and bills storage only. A write starts it again, and so does a
-  read with ?wake=1. Subgraph reads on a stopped stack answer empty.
+  read with ?wake=1. On a stopped stack, subgraph table reads return
+  503 STACK_ASLEEP and list returns 200 [] with X-Stack-State: stopped.
+- Plan limits: Build ($0) allows 600 reads/min, 3 live streams, 192 MB Postgres,
+  512 MB sandbox, 100 webhooks. Production ($299/mo) allows 3,000 reads/min,
+  25 live streams, 1 GB Postgres, 1 GB sandbox, 1,000 webhooks. Contract state
+  ($999/mo) allows 3,000 reads/min, 25 live streams, 1-4 GB Postgres, 1-2 GB
+  sandbox, 1,000 webhooks.
 - The monthly spend cap covers every charge. At the cap, reads past the free
   rows answer 402 spend_cap_reached, webhook deliveries are held and the stack
   stops until the next month or a raised cap.
@@ -114,8 +122,9 @@ Not a fit: sending or signing transactions, EVM or other chains, or price data.
 - SDK agent notes ship in the package: node_modules/@secondlayer/sdk/AGENTS.md
 - Verify: ${SITE}/docs/verification (check a block or
   transaction yourself, @secondlayer/verify)
-- Env: examples read SECONDLAYER_API_URL and SECONDLAYER_API_KEY. On your own
-  box set the URL to http://127.0.0.1:3800
+- Env: set SECONDLAYER_API_KEY for hosted (targets api.secondlayer.tools
+  automatically). On your own box set SECONDLAYER_API_URL=http://127.0.0.1:3800
+  and INSTANCE_TOKEN.
 `;
 
 export function llmsTxt(): string {
