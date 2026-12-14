@@ -1842,6 +1842,168 @@ describe("scoped and capped account keys", () => {
 	});
 });
 
+describe("subgraph-scoped keys and /v1/subgraphs CORS", () => {
+	function introspectBody(body: Record<string, unknown>) {
+		return new IntrospectClient({
+			appServerUrl: "https://api.secondlayer.tools",
+			workloadHostKey: "wh-key",
+			fetchImpl: async () =>
+				Response.json({ account_id: "acct_1", credits_ok: true, ...body }),
+		});
+	}
+
+	function upstreamSpy() {
+		const calls: string[] = [];
+		return {
+			calls,
+			fetchImpl: async (url: string | URL | Request) => {
+				calls.push(String(url));
+				return new Response(JSON.stringify({ data: [] }), {
+					status: 200,
+					headers: { "content-type": "application/json" },
+				});
+			},
+		};
+	}
+
+	test("OPTIONS /v1/subgraphs/* returns 204 with CORS headers and needs no auth", async () => {
+		const upstream = upstreamSpy();
+		const deps = baseDeps({ fetchImpl: upstream.fetchImpl });
+		for (const path of ["/v1/subgraphs", "/v1/subgraphs/my-app/transfers"]) {
+			const res = await handleGatewayRequest(
+				deps,
+				new Request(`https://gateway.internal${path}`, { method: "OPTIONS" }),
+			);
+			expect(res.status, path).toBe(204);
+			expect(res.headers.get("access-control-allow-origin"), path).toBe("*");
+			expect(res.headers.get("access-control-allow-methods"), path).toBe(
+				"GET, HEAD, OPTIONS",
+			);
+			expect(res.headers.get("access-control-allow-headers"), path).toBe(
+				"Authorization, Cache-Control, If-None-Match",
+			);
+			expect(res.headers.get("access-control-max-age"), path).toBe("86400");
+		}
+		expect(upstream.calls).toHaveLength(0);
+	});
+
+	test("a subgraph-scoped key reads its assigned subgraph with CORS headers", async () => {
+		const upstream = upstreamSpy();
+		const deps = baseDeps({
+			introspect: introspectBody({
+				scopes: ["read"],
+				allowed_subgraph: "my-app",
+			}),
+			fetchImpl: upstream.fetchImpl,
+		});
+		for (const [method, path] of [
+			["GET", "/v1/subgraphs/my-app"],
+			["GET", "/v1/subgraphs/my-app/transfers"],
+			["HEAD", "/v1/subgraphs/my-app/transfers"],
+			["GET", "/v1/subgraphs/my-app/transfers/aggregate"],
+			["GET", "/v1/subgraphs/my-app/transfers/count"],
+			["GET", "/v1/subgraphs/my-app/openapi.json"],
+			["GET", "/v1/subgraphs/my-app/transfers/stream"],
+		] as const) {
+			const res = await handleGatewayRequest(
+				deps,
+				req({ method, path, auth: "Bearer sk-sl_scoped" }),
+			);
+			expect(res.status, `${method} ${path}`).toBe(200);
+			expect(res.headers.get("access-control-allow-origin"), path).toBe("*");
+			expect(res.headers.get("access-control-expose-headers"), path).toBe(
+				"X-Stack-State, X-Request-Id, ETag",
+			);
+		}
+		expect(upstream.calls).toHaveLength(7);
+	});
+
+	test("a subgraph-scoped key is refused on other subgraphs, list, management, webhooks, and writes", async () => {
+		const upstream = upstreamSpy();
+		const deps = baseDeps({
+			introspect: introspectBody({
+				scopes: ["read"],
+				allowed_subgraph: "my-app",
+			}),
+			fetchImpl: upstream.fetchImpl,
+		});
+		for (const [method, path] of [
+			["GET", "/v1/subgraphs/other-app/transfers"],
+			["GET", "/v1/subgraphs"],
+			["GET", "/api/subgraphs/my-app"],
+			["DELETE", "/api/subgraphs/my-app"],
+			["GET", "/api/webhooks"],
+			["POST", "/v1/subgraphs/my-app/transfers"],
+		] as const) {
+			const res = await handleGatewayRequest(
+				deps,
+				req({ method, path, auth: "Bearer sk-sl_scoped" }),
+			);
+			expect(res.status, `${method} ${path}`).toBe(403);
+			const body = (await res.json()) as {
+				error: string;
+				allowed_subgraph: string;
+			};
+			expect(body.error, `${method} ${path}`).toBe("key_scope_denied");
+			expect(body.allowed_subgraph, `${method} ${path}`).toBe("my-app");
+			if (path.startsWith("/v1/subgraphs")) {
+				expect(res.headers.get("access-control-allow-origin"), path).toBe("*");
+			}
+		}
+		expect(upstream.calls).toHaveLength(0);
+	});
+
+	test("prefix spoofing and path traversal are rejected", async () => {
+		const upstream = upstreamSpy();
+		const deps = baseDeps({
+			introspect: introspectBody({
+				scopes: ["read"],
+				allowed_subgraph: "app",
+			}),
+			fetchImpl: upstream.fetchImpl,
+		});
+		for (const path of [
+			"/v1/subgraphs/app-evil/transfers",
+			"/v1/subgraphs/app_evil/transfers",
+			"/v1/subgraphs/app/../other/transfers",
+			"/v1/subgraphs/app%2fother/transfers",
+			"/v1/subgraphs/app%2F..%2Fother/transfers",
+		]) {
+			const res = await handleGatewayRequest(
+				deps,
+				req({ path, auth: "Bearer sk-sl_scoped" }),
+			);
+			expect(res.status, path).toBe(403);
+			const body = (await res.json()) as { error: string };
+			expect(body.error, path).toBe("key_scope_denied");
+		}
+		expect(upstream.calls).toHaveLength(0);
+	});
+
+	test("a subgraph-scoped key never wakes a stopped dedicated stack", async () => {
+		const started: string[] = [];
+		const deps = baseDeps({
+			introspect: introspectBody({
+				scopes: ["read"],
+				allowed_subgraph: "my-app",
+			}),
+			resolveTenant: async () => "stopped",
+			stopReason: async () => "idle",
+			startTenant: (id) => started.push(id),
+		});
+		const res = await handleGatewayRequest(
+			deps,
+			req({
+				path: "/v1/subgraphs/my-app/transfers?wake=1",
+				auth: "Bearer sk-sl_scoped",
+			}),
+		);
+		expect(res.status).toBe(503);
+		expect(res.headers.get("access-control-allow-origin")).toBe("*");
+		expect(started).toEqual([]);
+	});
+});
+
 describe("gateway reads per account tier", () => {
 	function tierDeps(accountTier: string | undefined) {
 		return baseDeps({

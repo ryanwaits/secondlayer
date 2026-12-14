@@ -178,6 +178,39 @@ const STRIPPED_RESPONSE_HEADERS = [
 	"proxy-authorization",
 ] as const;
 
+function isSubgraphsCorsPath(pathname: string): boolean {
+	return pathname === "/v1/subgraphs" || pathname.startsWith("/v1/subgraphs/");
+}
+
+export function matchesAllowedSubgraph(
+	pathname: string,
+	allowed: string,
+): boolean {
+	if (
+		pathname.includes("..") ||
+		pathname.includes("\\") ||
+		/%2f/i.test(pathname) ||
+		/%5c/i.test(pathname)
+	) {
+		return false;
+	}
+	let decoded: string;
+	try {
+		decoded = decodeURIComponent(pathname);
+	} catch {
+		return false;
+	}
+	if (decoded.includes("..") || decoded.includes("\\")) {
+		return false;
+	}
+	const exact = `/v1/subgraphs/${allowed}`;
+	const prefix = `${exact}/`;
+	return (
+		(pathname === exact || pathname.startsWith(prefix)) &&
+		(decoded === exact || decoded.startsWith(prefix))
+	);
+}
+
 async function finalize(
 	deps: GatewayDeps,
 	req: Request,
@@ -187,6 +220,14 @@ async function finalize(
 ): Promise<Response> {
 	const headers = new Headers(res.headers);
 	headers.set("x-request-id", requestId);
+	const reqUrl = new URL(req.url);
+	if (isSubgraphsCorsPath(reqUrl.pathname)) {
+		headers.set("Access-Control-Allow-Origin", "*");
+		headers.set(
+			"Access-Control-Expose-Headers",
+			"X-Stack-State, X-Request-Id, ETag",
+		);
+	}
 	const status = res.status;
 	if (status < 400) return new Response(res.body, { status, headers });
 
@@ -250,6 +291,18 @@ async function route(
 			busy: deps.isBusy?.() ?? false,
 		});
 	}
+	if (req.method === "OPTIONS" && isSubgraphsCorsPath(url.pathname)) {
+		return new Response(null, {
+			status: 204,
+			headers: {
+				"Access-Control-Allow-Origin": "*",
+				"Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+				"Access-Control-Allow-Headers":
+					"Authorization, Cache-Control, If-None-Match",
+				"Access-Control-Max-Age": "86400",
+			},
+		});
+	}
 	const presentedKey = bearerToken(req.headers.get("authorization"));
 	if (!presentedKey) {
 		return Response.json(
@@ -280,6 +333,22 @@ async function route(
 	}
 
 	ctx.accountId = introspected.accountId;
+
+	if (introspected.allowedSubgraph != null) {
+		if (
+			(req.method !== "GET" && req.method !== "HEAD") ||
+			!matchesAllowedSubgraph(url.pathname, introspected.allowedSubgraph)
+		) {
+			return Response.json(
+				{
+					error: "key_scope_denied",
+					message: `This key can only read /v1/subgraphs/${introspected.allowedSubgraph}/*.`,
+					allowed_subgraph: introspected.allowedSubgraph,
+				},
+				{ status: 403 },
+			);
+		}
+	}
 
 	if (introspected.readOnly && req.method !== "GET" && req.method !== "HEAD") {
 		return Response.json(
@@ -405,10 +474,11 @@ async function route(
 			PROVISIONING_RETRY_AFTER_SECONDS,
 		);
 	}
+	const noWake = introspected.readOnly || introspected.allowedSubgraph != null;
 	if (state === "provisioning") {
 		// Idempotent: `up()` ignores an account it is already provisioning, and
 		// retries a row a failure or restart left behind.
-		if (!introspected.readOnly) deps.startProvisioning(stackAccountId);
+		if (!noWake) deps.startProvisioning(stackAccountId);
 		return withRetryAfter(
 			Response.json(
 				{
@@ -420,7 +490,7 @@ async function route(
 			PROVISIONING_RETRY_AFTER_SECONDS,
 		);
 	}
-	if (state === "stopped" && introspected.readOnly) {
+	if (state === "stopped" && noWake) {
 		return (await deps.stopReason(stackAccountId)) === "idle"
 			? asleepRead(url.pathname, READ_ONLY_ASLEEP_MESSAGE)
 			: asleepResponse(READ_ONLY_ASLEEP_MESSAGE);

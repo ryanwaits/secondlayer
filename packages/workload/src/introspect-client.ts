@@ -22,6 +22,7 @@ export type IntrospectResult =
 			creditsStopReason: "credits" | "cap" | "key_cap" | null;
 			canWrite: boolean;
 			readOnly: boolean;
+			allowedSubgraph: string | null;
 			readsPerMin: number;
 			accountTier: string;
 			accountPlan: string;
@@ -175,6 +176,7 @@ export class IntrospectClient {
 			meter_reads?: boolean;
 			credits_stop_reason?: string | null;
 			scopes?: unknown;
+			allowed_subgraph?: string | null;
 			read_only?: unknown;
 			account_tier?: string;
 			plan?: string;
@@ -185,6 +187,11 @@ export class IntrospectClient {
 		const apiKeyId =
 			typeof body.api_key_id === "string" ? body.api_key_id : null;
 		const readOnly = body.read_only === true;
+		const allowedSubgraph =
+			typeof body.allowed_subgraph === "string" &&
+			body.allowed_subgraph.length > 0
+				? body.allowed_subgraph
+				: null;
 		return {
 			ok: true,
 			accountId: body.account_id,
@@ -202,8 +209,10 @@ export class IntrospectClient {
 					: null,
 			canWrite:
 				!readOnly &&
+				allowedSubgraph === null &&
 				(!Array.isArray(body.scopes) || body.scopes.includes("write")),
 			readOnly,
+			allowedSubgraph,
 			readsPerMin: accountTierLimits(body.account_tier).gatewayReadsPerMin,
 			accountTier: body.account_tier ?? "standard",
 			accountPlan: body.plan ?? "build",
