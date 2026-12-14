@@ -54,10 +54,17 @@ const WORKLOAD_READ_PREFIXES = [
 	"/api/webhooks",
 ] as const;
 
-export type InnerRoute = "in-process" | "workload" | null;
+export type InnerRoute = "in-process" | "workload" | "workload-write" | null;
+
+const SINGLE_SUBGRAPH_PATH = /^\/api\/subgraphs\/([^/]+)$/;
 
 export function innerRoute(path: string, method: string): InnerRoute {
 	if (isStreamingPath(path)) return null;
+	if (method === "POST" && path === "/api/subgraphs") return "workload-write";
+	if (method === "DELETE") {
+		const match = SINGLE_SUBGRAPH_PATH.exec(path);
+		if (match && match[1] !== "." && match[1] !== "..") return "workload-write";
+	}
 	if (
 		WORKLOAD_READ_PREFIXES.some(
 			(prefix) => path === prefix || path.startsWith(`${prefix}/`),
@@ -80,6 +87,17 @@ const notReachable = () =>
 		{ status: 403 },
 	);
 
+const readOnlyCredential = () =>
+	Response.json(
+		{
+			error: "read_only_credential",
+			code: "READ_ONLY_CREDENTIAL",
+			message:
+				"OAuth MCP tokens are read-only. Authenticate with a builder or admin sk-sl_* API key to deploy or delete subgraphs.",
+		},
+		{ status: 403 },
+	);
+
 export interface McpFetchOptions {
 	origin: string;
 	token: string;
@@ -99,8 +117,29 @@ export function createMcpFetch(options: McpFetchOptions): typeof fetch {
 		const route =
 			url.origin === publicOrigin ? innerRoute(url.pathname, method) : null;
 		if (!route) return notReachable();
-		const headers = new Headers(init?.headers);
+		const headers = new Headers(
+			init?.headers ?? (input instanceof Request ? input.headers : undefined),
+		);
 		headers.delete(MCP_PROOF_HEADER);
+		if (route === "workload-write") {
+			if (options.token.startsWith(OAUTH_ACCESS_PREFIX)) {
+				return readOnlyCredential();
+			}
+			headers.set("authorization", `Bearer ${options.token}`);
+			const res = await network(url.toString(), {
+				method,
+				headers,
+				body: init?.body ?? (input instanceof Request ? input.body : undefined),
+				signal: init?.signal,
+			});
+			const resHeaders = new Headers(res.headers);
+			resHeaders.delete(MCP_PROOF_HEADER);
+			return new Response(res.body, {
+				status: res.status,
+				statusText: res.statusText,
+				headers: resHeaders,
+			});
+		}
 		if (route === "workload") {
 			url.searchParams.delete("wake");
 			headers.set("authorization", `Bearer ${options.token}`);

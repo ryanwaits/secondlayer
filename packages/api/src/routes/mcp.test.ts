@@ -205,7 +205,12 @@ describe("hosted /mcp workload reads", () => {
 		else process.env.WORKLOAD_HOST_KEY = previousHostKey;
 	});
 
-	type Sent = { url: string; method: string; headers: Headers };
+	type Sent = {
+		url: string;
+		method: string;
+		headers: Headers;
+		body?: RequestInit["body"];
+	};
 
 	function harness(
 		token: string,
@@ -226,6 +231,7 @@ describe("hosted /mcp workload reads", () => {
 					url: String(input),
 					method: init?.method ?? "GET",
 					headers: new Headers(init?.headers),
+					body: init?.body,
 				});
 				return answer();
 			}) as typeof fetch,
@@ -257,7 +263,7 @@ describe("hosted /mcp workload reads", () => {
 		return client;
 	}
 
-	test("subgraph and webhook GETs route to the workload gateway; nothing else does", () => {
+	test("subgraph and webhook GETs route to workload; only subgraph deploy and delete route to workload-write", () => {
 		for (const path of [
 			"/api/subgraphs",
 			"/api/subgraphs/swaps",
@@ -267,9 +273,27 @@ describe("hosted /mcp workload reads", () => {
 			"/api/webhooks/wh_1/deliveries",
 		]) {
 			expect(innerRoute(path, "GET"), path).toBe("workload");
-			for (const method of ["POST", "PUT", "PATCH", "DELETE", "HEAD"]) {
-				expect(innerRoute(path, method), `${method} ${path}`).toBeNull();
-			}
+		}
+		expect(innerRoute("/api/subgraphs", "POST")).toBe("workload-write");
+		expect(innerRoute("/api/subgraphs/my-sg", "DELETE")).toBe("workload-write");
+		for (const [method, path] of [
+			["PUT", "/api/subgraphs"],
+			["PATCH", "/api/subgraphs"],
+			["DELETE", "/api/subgraphs"],
+			["HEAD", "/api/subgraphs"],
+			["POST", "/api/subgraphs/swaps"],
+			["PUT", "/api/subgraphs/swaps"],
+			["PATCH", "/api/subgraphs/swaps"],
+			["POST", "/api/subgraphs/foo/reindex"],
+			["DELETE", "/api/subgraphs/a/b"],
+			["DELETE", "/api/subgraphs/.."],
+			["DELETE", "/api/subgraphs/."],
+			["POST", "/v1/subgraphs/swaps/trades"],
+			["POST", "/api/webhooks"],
+			["DELETE", "/api/webhooks/1"],
+			["POST", "/api/webhooks/wh_1/deliveries"],
+		] as const) {
+			expect(innerRoute(path, method), `${method} ${path}`).toBeNull();
 		}
 		for (const path of [
 			"/v1/subgraphs/swaps/trades/stream",
@@ -281,7 +305,7 @@ describe("hosted /mcp workload reads", () => {
 		expect(innerRoute("/v1/index/blocks", "GET")).toBe("in-process");
 	});
 
-	test("hosted tools/list serves the subgraph and webhook reads and no writes", async () => {
+	test("hosted tools/list serves subgraph deploy and delete, excludes subgraphs_test, and stays <= 20", async () => {
 		const { mcpFetch } = harness(KEY);
 		const client = await hostedClient(KEY, mcpFetch);
 		const names = (await client.listTools()).tools.map((t) => t.name);
@@ -289,12 +313,13 @@ describe("hosted /mcp workload reads", () => {
 			"subgraphs_list",
 			"subgraphs_status",
 			"subgraphs_query",
+			"subgraphs_deploy",
+			"subgraphs_delete",
 			"webhooks_list",
 			"webhooks_deliveries",
 		]) {
 			expect(names, name).toContain(name);
 		}
-		expect(names).not.toContain("subgraphs_deploy");
 		expect(names).not.toContain("subgraphs_test");
 		expect(names.length).toBeLessThanOrEqual(20);
 		await client.close();
@@ -367,11 +392,19 @@ describe("hosted /mcp workload reads", () => {
 		expect(await res.json()).toEqual({ data: [] });
 	});
 
-	test("writes, streams and other origins are refused without leaving the api", async () => {
+	test("writes, streams and other origins are refused without leaving the api for OAuth tokens", async () => {
 		const { mcpFetch, network, dispatched } = harness(OAUTH_TOKEN);
+		const oauthWriteRes = await Promise.all([
+			mcpFetch(`${ORIGIN}/api/subgraphs`, { method: "POST", body: "{}" }),
+			mcpFetch(`${ORIGIN}/api/subgraphs/my-sg`, { method: "DELETE" }),
+		]);
+		for (const res of oauthWriteRes) {
+			expect(res.status).toBe(403);
+			const body = (await res.json()) as { code: string };
+			expect(body.code).toBe("READ_ONLY_CREDENTIAL");
+		}
 		const refused = [
 			mcpFetch(`${ORIGIN}/v1/subgraphs`, { method: "POST", body: "{}" }),
-			mcpFetch(`${ORIGIN}/api/subgraphs`, { method: "POST", body: "{}" }),
 			mcpFetch(`${ORIGIN}/api/webhooks/wh_1`, { method: "DELETE" }),
 			mcpFetch(`${ORIGIN}/v1/subgraphs/swaps/trades/stream`),
 			mcpFetch("https://evil.example/api/subgraphs"),
@@ -381,6 +414,55 @@ describe("hosted /mcp workload reads", () => {
 		}
 		expect(network).toHaveLength(0);
 		expect(dispatched).toHaveLength(0);
+	});
+
+	test("sk-sl_* subgraph deploy and delete forward method and body without MCP_PROOF_HEADER", async () => {
+		const { mcpFetch, network, dispatched } = harness(KEY, () =>
+			Response.json({ ok: true }),
+		);
+		const payload = JSON.stringify({ name: "my-sg" });
+		const postRes = await mcpFetch(
+			`${ORIGIN}/api/subgraphs?placement=dedicated`,
+			{
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					[MCP_PROOF_HEADER]: "forged",
+				},
+				body: payload,
+			},
+		);
+		expect(postRes.status).toBe(200);
+		const delRes = await mcpFetch(`${ORIGIN}/api/subgraphs/my-sg?force=true`, {
+			method: "DELETE",
+			headers: { [MCP_PROOF_HEADER]: "forged" },
+		});
+		expect(delRes.status).toBe(200);
+		expect(dispatched).toHaveLength(0);
+		expect(network).toHaveLength(2);
+		const [postSent, delSent] = network as [Sent, Sent];
+		expect(postSent.url).toBe(`${ORIGIN}/api/subgraphs?placement=dedicated`);
+		expect(postSent.method).toBe("POST");
+		expect(postSent.body).toBe(payload);
+		expect(postSent.headers.get("authorization")).toBe(`Bearer ${KEY}`);
+		expect(postSent.headers.get(MCP_PROOF_HEADER)).toBeNull();
+		expect(delSent.url).toBe(`${ORIGIN}/api/subgraphs/my-sg?force=true`);
+		expect(delSent.method).toBe("DELETE");
+		expect(delSent.headers.get("authorization")).toBe(`Bearer ${KEY}`);
+		expect(delSent.headers.get(MCP_PROOF_HEADER)).toBeNull();
+	});
+
+	test("sk-sl_* GET on /v1/subgraphs still sends MCP_PROOF_HEADER and strips ?wake", async () => {
+		const { mcpFetch, network } = harness(KEY);
+		await mcpFetch(`${ORIGIN}/v1/subgraphs/my-sg/rows?wake=1&limit=10`);
+		expect(network).toHaveLength(1);
+		const sent = network[0] as Sent;
+		const sentUrl = new URL(sent.url);
+		expect(sentUrl.pathname).toBe("/v1/subgraphs/my-sg/rows");
+		expect(sentUrl.searchParams.has("wake")).toBe(false);
+		expect(sentUrl.searchParams.get("limit")).toBe("10");
+		expect(sent.headers.get("authorization")).toBe(`Bearer ${KEY}`);
+		expect(verifyMcpProof(KEY, sent.headers.get(MCP_PROOF_HEADER))).toBe(true);
 	});
 
 	test("other reads stay in process, marked, with the caller's IP", async () => {
