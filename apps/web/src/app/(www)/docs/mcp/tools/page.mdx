@@ -12,7 +12,7 @@ For Index, call `contracts_find` and `index_print_schema` first to learn what a 
 
 ## Every Tool
 
-Reads are cursor-paginated. The server stays at 20 tools or fewer; create, update, replay and other admin verbs are `secondlayer <noun> ... --json` in the CLI. Account tools register only when `SECONDLAYER_API_URL` is the hosted API.
+Reads are cursor-paginated. Hosted MCP stays at 20 tools or fewer; webhook writes and other admin verbs use `secondlayer <noun> ... --json` in the CLI. Account tools register only when `SECONDLAYER_API_URL` is the hosted API.
 
 <McpTools />
 
@@ -23,7 +23,7 @@ Reads are cursor-paginated. The server stays at 20 tools or fewer; create, updat
 export const agent = `
 - Read tools: contracts_find and index_print_schema to learn what exists, then index_events (every event type, including transfers); cursor-paginate.
 - Read 'secondlayer://context' first (instance state, chain tips, capabilities), plus 'secondlayer://filters' and 'secondlayer://chain-triggers'.
-- Tools marked Local only are not on the hosted server.
+- Hosted MCP includes subgraphs_deploy and subgraphs_delete with a builder or admin sk-sl_* key (OAuth stays read-only). Tools marked Local only (subgraphs_test) are not on the hosted server.
 `;
 
 export const metadata = {

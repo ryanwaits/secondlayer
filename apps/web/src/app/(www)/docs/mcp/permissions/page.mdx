@@ -1,13 +1,13 @@
 # Sign-in and Permissions
 
-An agent reads with browser sign-in or a key, and deploys subgraphs only on the local server.
+An agent reads with browser sign-in or a key, and deploys or deletes subgraphs with a builder or admin key.
 
 | Surface | Reads | Writes |
 | --- | --- | --- |
 | Index, Streams, Contracts | Hosted: `SECONDLAYER_API_KEY`. Self-host: open on loopback | — |
 | Proofs | Free, no key | — |
 | Account (`account_whoami`, `billing_status`) | Hosted: sign-in or `SECONDLAYER_API_KEY` | — |
-| Subgraphs, Webhooks | Hosted: sign-in or `SECONDLAYER_API_KEY`. Self-host: open on loopback | `subgraphs_deploy` only, on the local server. Hosted: `SECONDLAYER_API_KEY`. Self-host: `INSTANCE_TOKEN` |
+| Subgraphs, Webhooks | Hosted: sign-in or `SECONDLAYER_API_KEY`. Self-host: open on loopback | `subgraphs_deploy` and `subgraphs_delete` on hosted or local. Hosted needs a builder or admin `sk-sl_*` key (OAuth is read-only). Self-host: `INSTANCE_TOKEN` |
 
 A token sent on a loopback read that did not need it is ignored, never rejected.
 
@@ -17,8 +17,8 @@ A token sent on a loopback read that did not need it is ignored, never rejected.
 - Revoke an app under Apps on [/account/keys](/account/keys).
 
 export const agent = `
-- subgraphs_deploy: run subgraphs_test first, then dryRun to preview the DDL.
-- Subgraph tools: list, status, query, test, deploy. Webhook tools: list, deliveries. Hosted (sign-in or key) serves list, status, query and both webhook tools, read-only; test and deploy are local. Webhook writes are CLI --json.
+- subgraphs_deploy: run subgraphs_test locally first when available, then dryRun to preview the DDL.
+- Subgraph tools: list, status, query, test, deploy, delete. Webhook tools: list, deliveries. Hosted MCP serves list, status, query, deploy, delete, and both webhook tools; subgraphs_test is local only. OAuth tokens are read-only; subgraphs_deploy and subgraphs_delete require a builder or admin sk-sl_* key. Webhook writes are CLI --json.
 - An app signed in over OAuth cannot create, rotate or revoke keys.
 `;
 

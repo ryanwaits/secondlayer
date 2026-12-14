@@ -1,10 +1,16 @@
 {
 	"tools": [
 		{
+			"name": "subgraphs_delete",
+			"group": "subgraphs",
+			"description": "Delete a deployed subgraph and drop its tables permanently. Pass force: true to cancel any active reindex or backfill operation before deleting.",
+			"remote": true
+		},
+		{
 			"name": "subgraphs_deploy",
 			"group": "subgraphs",
 			"description": "Deploy a subgraph from TypeScript code. Pass the full defineSubgraph() source — it will be bundled, validated, and deployed. Optional startBlock overrides the source definition for this deploy. dryRun validates schema/DDL only and does not run handlers — call subgraphs_test first and deploy only when it returns ok: true with written >= 1.",
-			"remote": false
+			"remote": true
 		},
 		{
 			"name": "subgraphs_list",

@@ -30,7 +30,7 @@ Reach for it when a task needs Stacks chain data that must be complete and corre
   GET /v1/index/state-writes; MCP index_state_writes. Contract state plan for webhooks and subgraphs.
 - Raw node events in order with reorgs, to build your own pipeline: GET /v1/streams/events,
   /v1/streams/reorgs; MCP streams_tip.
-- Your contract as a Postgres table: deploy a subgraph (POST /api/subgraphs); MCP subgraphs_query.
+- Your contract as a Postgres table: deploy a subgraph (POST /api/subgraphs); MCP subgraphs_deploy, subgraphs_query, subgraphs_delete.
 - A server notified when chain events land: POST /api/webhooks; MCP webhooks_list.
 - Proof that a block or transaction is canonical, checkable against Bitcoin:
   GET /v1/index/transactions/{tx_id}/proof, @secondlayer/verify; MCP proofs_inspect.
@@ -48,7 +48,7 @@ Not a fit: sending or signing transactions, EVM or other chains, or price data.
 ## Shortest path
 - Build with an agent: ${SITE}/docs/agents
 - Agent skill: bunx skills add ryanwaits/secondlayer --skill secondlayer -y
-- Hosted MCP (OAuth or sk-sl_*): https://api.secondlayer.tools/mcp
+- Hosted MCP (OAuth read-only, or builder/admin sk-sl_* for subgraph deploy/delete): https://api.secondlayer.tools/mcp
 - Local MCP (stdio): bunx @secondlayer/mcp (set SECONDLAYER_API_KEY)
 - Every endpoint as a markdown URL (~14 KB): ${SITE}/llms-api.txt
 - All guides in one file (~355 KB): ${SITE}/llms-full.txt
