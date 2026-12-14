@@ -49,6 +49,7 @@ interface IntrospectBody {
 	credits_ok: boolean;
 	credits_stop_reason: string | null;
 	scopes: string[];
+	allowed_subgraph: string | null;
 	read_only: boolean;
 	account_id: string;
 	account_tier: string;
