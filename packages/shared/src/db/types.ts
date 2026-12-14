@@ -368,6 +368,7 @@ export interface ApiKeysTable {
 	scopes: Generated<ApiKeyScope[]>;
 	/** Most this key may spend in a UTC month, in cents. Null: no key cap. */
 	monthly_cap_cents: number | null;
+	allowed_subgraph: Generated<string | null>;
 	created_at: Generated<Date>;
 }
 

@@ -87,6 +87,41 @@ describe.skipIf(SKIP)("status CHECK constraints", () => {
 		expect(error).toContain("api_keys_revoked_at_check");
 	});
 
+	test("api_keys rejects allowed_subgraph on write or admin scopes", async () => {
+		const error = await rejection((trx) =>
+			sql`
+				INSERT INTO api_keys (key_hash, key_prefix, ip_address, account_id, scopes, allowed_subgraph)
+				VALUES ('h', 'p', '127.0.0.1', ${crypto.randomUUID()}, ARRAY['read', 'write']::text[], 'my-app')
+			`.execute(trx),
+		);
+		expect(error).toContain("api_keys_allowed_subgraph_check");
+	});
+
+	test("api_keys rejects invalid allowed_subgraph characters", async () => {
+		const error = await rejection((trx) =>
+			sql`
+				INSERT INTO api_keys (key_hash, key_prefix, ip_address, account_id, scopes, allowed_subgraph)
+				VALUES ('h', 'p', '127.0.0.1', ${crypto.randomUUID()}, ARRAY['read']::text[], 'Bad/Name')
+			`.execute(trx),
+		);
+		expect(error).toContain("api_keys_allowed_subgraph_check");
+	});
+
+	test("api_keys accepts allowed_subgraph on read-only scope", async () => {
+		const error = await rejection(async (trx) => {
+			const { rows } = await sql<{ id: string }>`
+				INSERT INTO accounts (email)
+				VALUES (${`allowed-sg-${crypto.randomUUID()}@test.local`})
+				RETURNING id
+			`.execute(trx);
+			await sql`
+				INSERT INTO api_keys (key_hash, key_prefix, ip_address, account_id, scopes, allowed_subgraph)
+				VALUES ('h', 'p', '127.0.0.1', ${rows[0]?.id}, ARRAY['read']::text[], 'my-app_1')
+			`.execute(trx);
+		});
+		expect(error).toBeNull();
+	});
+
 	test("subgraph_gaps rejects an unknown reason", async () => {
 		const error = await rejection(async (trx) => {
 			const { rows } = await sql<{ id: string }>`
