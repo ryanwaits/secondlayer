@@ -141,6 +141,7 @@ export function registerSubgraphTools(
 		code: string;
 		startBlock?: number;
 		dryRun?: boolean;
+		placement?: "shared" | "dedicated";
 	}>(
 		server,
 		"subgraphs_deploy",
@@ -161,19 +162,43 @@ export function registerSubgraphTools(
 				.describe(
 					"Validate schema/DDL only — does not run handlers. Use subgraphs_test to prove a mapping writes rows.",
 				),
+			placement: z
+				.enum(["shared", "dedicated"])
+				.optional()
+				.describe("Hosted placement: shared (default) or dedicated"),
 		},
-		async ({ code, startBlock, dryRun }) => {
+		async ({ code, startBlock, dryRun, placement }) => {
 			const bundled = await bundleSubgraphCode(code);
-			const result = await clientProvider().subgraphs.deploy({
-				name: bundled.name,
-				description: bundled.description,
-				sources: bundled.sources,
-				schema: bundled.schema,
-				handlerCode: bundled.handlerCode,
-				sourceCode: code,
-				...(startBlock !== undefined ? { startBlock } : {}),
-				...(dryRun !== undefined ? { dryRun } : {}),
-			});
+			const result = await clientProvider().subgraphs.deploy(
+				{
+					name: bundled.name,
+					description: bundled.description,
+					sources: bundled.sources,
+					schema: bundled.schema,
+					handlerCode: bundled.handlerCode,
+					sourceCode: code,
+					...(startBlock !== undefined ? { startBlock } : {}),
+					...(dryRun !== undefined ? { dryRun } : {}),
+				},
+				placement ? { placement } : undefined,
+			);
+			return jsonResponse(result);
+		},
+	);
+
+	defineTool<{ name: string; force?: boolean }>(
+		server,
+		"subgraphs_delete",
+		"Delete a deployed subgraph and drop its tables permanently. Pass force: true to cancel any active reindex or backfill operation before deleting.",
+		{
+			name: subgraphNameSchema,
+			force: z
+				.boolean()
+				.optional()
+				.describe("Cancel any active reindex or backfill before deleting"),
+		},
+		async ({ name, force }) => {
+			const result = await clientProvider().subgraphs.delete(name, { force });
 			return jsonResponse(result);
 		},
 	);

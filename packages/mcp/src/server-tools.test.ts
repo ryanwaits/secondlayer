@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { isHostedArchiveUrl } from "./lib/hosted.ts";
+import { createServer } from "./server.ts";
+import { registerSubgraphTools } from "./tools/subgraphs.ts";
 
 const SRC = import.meta.dir;
 
@@ -90,10 +95,95 @@ describe("createServer account tools", () => {
 });
 
 describe("createServer tool ceiling", () => {
-	it("stays at 20 tools or fewer on the hosted archive", async () => {
+	it("stays at 21 tools or fewer on stdio pointed at the hosted archive", async () => {
 		const names = await createServerToolNames({
 			SECONDLAYER_API_URL: "https://api.secondlayer.tools",
 		});
+		expect(names.length).toBeLessThanOrEqual(21);
+	});
+
+	it("stays at 20 tools or fewer on hosted /mcp with deploy and delete enabled", async () => {
+		const server = createServer({ hosted: true, signedOut: true });
+		const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
+		const client = new Client({ name: "test-client", version: "0.0.0" });
+		await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+		const { tools } = await client.listTools();
+		const names = tools.map((t) => t.name);
 		expect(names.length).toBeLessThanOrEqual(20);
+		expect(names).toContain("subgraphs_deploy");
+		expect(names).toContain("subgraphs_delete");
+		expect(names).not.toContain("subgraphs_test");
+	});
+});
+
+const MINIMAL_SUBGRAPH_CODE = `import { defineSubgraph } from "@secondlayer/subgraphs";
+export default defineSubgraph({
+	name: "stx-watch",
+	sources: { transfers: { type: "stx_transfer" } },
+	schema: {
+		transfers: {
+			columns: {
+				sender: { type: "principal" },
+				amount: { type: "uint" },
+			},
+		},
+	},
+	handlers: {
+		transfers: (event, ctx) => {
+			ctx.insert("transfers", { sender: event.sender, amount: event.amount });
+		},
+	},
+});
+`;
+
+describe("subgraphs_deploy and subgraphs_delete tools", () => {
+	async function connectSubgraphTools(subgraphs: Record<string, unknown>) {
+		const server = new McpServer({ name: "test", version: "0.0.0" });
+		registerSubgraphTools(server, () => ({ subgraphs }) as never);
+		const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
+		const client = new Client({ name: "test-client", version: "0.0.0" });
+		await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+		return client;
+	}
+
+	it("forwards placement: dedicated to subgraphs.deploy", async () => {
+		let receivedPayload: unknown;
+		let receivedOptions: unknown;
+		const client = await connectSubgraphTools({
+			deploy: async (payload: unknown, options: unknown) => {
+				receivedPayload = payload;
+				receivedOptions = options;
+				return { subgraphId: "sg_1", version: "1.0.0", action: "created" };
+			},
+		});
+		const res = await client.callTool({
+			name: "subgraphs_deploy",
+			arguments: { code: MINIMAL_SUBGRAPH_CODE, placement: "dedicated" },
+		});
+		const body = JSON.parse(
+			(res as { content: Array<{ text: string }> }).content[0]?.text ?? "null",
+		);
+		expect(body.action).toBe("created");
+		expect((receivedPayload as { name: string }).name).toBe("stx-watch");
+		expect(receivedOptions).toEqual({ placement: "dedicated" });
+	});
+
+	it("calls subgraphs.delete and forwards force", async () => {
+		const calls: Array<{ name: string; options: unknown }> = [];
+		const client = await connectSubgraphTools({
+			delete: async (name: string, options: unknown) => {
+				calls.push({ name, options });
+				return { message: `Deleted ${name}` };
+			},
+		});
+		const res = await client.callTool({
+			name: "subgraphs_delete",
+			arguments: { name: "stx-watch", force: true },
+		});
+		const body = JSON.parse(
+			(res as { content: Array<{ text: string }> }).content[0]?.text ?? "null",
+		);
+		expect(body).toEqual({ message: "Deleted stx-watch" });
+		expect(calls).toEqual([{ name: "stx-watch", options: { force: true } }]);
 	});
 });

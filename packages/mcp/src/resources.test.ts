@@ -311,6 +311,7 @@ const GOLDEN_PATH_TOOLS = [
 	"index_state_writes",
 	"proofs_inspect",
 	"streams_tip",
+	"subgraphs_delete",
 	"subgraphs_deploy",
 	"subgraphs_list",
 	"subgraphs_query",
