@@ -1155,6 +1155,11 @@ function platformKeysPaths(): Record<string, unknown> {
 			description:
 				"Most the key may spend in a UTC month, in cents. Past it, its metered reads get 402 `key_spend_cap_reached`; other keys keep working. `null`: no key cap.",
 		},
+		allowedSubgraph: {
+			type: ["string", "null"],
+			description:
+				"When set, pins a `read-only` key to `GET`/`HEAD` requests on `/v1/subgraphs/{allowedSubgraph}/*`. Every other surface returns 403.",
+		},
 	};
 	const KEY_ROW = {
 		type: "object",
@@ -1216,6 +1221,7 @@ function platformKeysPaths(): Record<string, unknown> {
 			expiresAt: null,
 			scopes: ["read", "write", "keys"],
 			monthlyCapCents: null,
+			allowedSubgraph: null,
 			rowsDaily: new Array<number>(30).fill(0),
 			rows30d: 0,
 		},
@@ -1247,6 +1253,7 @@ function platformKeysPaths(): Record<string, unknown> {
 		tier: "free",
 		scopes: ["read"],
 		monthlyCapCents: 2500,
+		allowedSubgraph: null,
 		createdAt: "2026-11-02T12:00:00.000Z",
 	};
 	return {
@@ -1304,6 +1311,12 @@ function platformKeysPaths(): Record<string, unknown> {
 							minimum: 1,
 							description:
 								"Most the key may spend in a UTC month, in cents. Omit or `null` for no key cap. The account's own spend cap still applies.",
+						},
+						allowedSubgraph: {
+							type: ["string", "null"],
+							pattern: "^[a-z0-9][a-z0-9_-]{0,53}$",
+							description:
+								'Pin a `read-only` key to `GET`/`HEAD` requests on `/v1/subgraphs/{allowedSubgraph}/*`. Requires `scope: "read-only"`.',
 						},
 					},
 					example: { name: "Agent", scope: "read-only", monthlyCapCents: 2500 },

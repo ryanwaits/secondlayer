@@ -1,7 +1,9 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { getDb } from "@secondlayer/shared/db";
+import { Hono } from "hono";
+import { errorHandler } from "../middleware/error.ts";
 import { assertCanMint, mintApiKey, rotateApiKey } from "./mint.ts";
-import { CreateKeySchema } from "./routes.ts";
+import keysRouter, { CreateKeySchema } from "./routes.ts";
 
 describe("CreateKeySchema", () => {
 	test("a bare create is an uncapped admin key", () => {
@@ -14,7 +16,26 @@ describe("CreateKeySchema", () => {
 	test("takes a preset and a cap in cents", () => {
 		expect(
 			CreateKeySchema.parse({ scope: "read-only", monthlyCapCents: 2500 }),
-		).toMatchObject({ scope: "read-only", monthlyCapCents: 2500 });
+		).toMatchObject({
+			scope: "read-only",
+			monthlyCapCents: 2500,
+			allowedSubgraph: null,
+		});
+	});
+
+	test("accepts valid allowedSubgraph and rejects invalid names", () => {
+		expect(
+			CreateKeySchema.parse({
+				scope: "read-only",
+				allowedSubgraph: "my-app_1",
+			}),
+		).toMatchObject({ scope: "read-only", allowedSubgraph: "my-app_1" });
+		expect(() =>
+			CreateKeySchema.parse({ allowedSubgraph: "Bad/Name" }),
+		).toThrow();
+		expect(() =>
+			CreateKeySchema.parse({ allowedSubgraph: "../escape" }),
+		).toThrow();
 	});
 
 	test("refuses an unknown preset, a raw scope list and a fractional cap", () => {
@@ -70,9 +91,11 @@ describe.skipIf(!HAS_DB)("rotating a scoped key (DB)", () => {
 			ip: "127.0.0.1",
 			scopes: ["read"],
 			monthlyCapCents: 2500,
+			allowedSubgraph: "my-app",
 		});
 		expect(minted.scopes).toEqual(["read"]);
 		expect(minted.monthlyCapCents).toBe(2500);
+		expect(minted.allowedSubgraph).toBe("my-app");
 
 		const rotated = await rotateApiKey(db, {
 			accountId: account.id,
@@ -82,5 +105,70 @@ describe.skipIf(!HAS_DB)("rotating a scoped key (DB)", () => {
 		if (!rotated.ok) throw new Error(rotated.error);
 		expect(rotated.minted.scopes).toEqual(["read"]);
 		expect(rotated.minted.monthlyCapCents).toBe(2500);
+		expect(rotated.minted.allowedSubgraph).toBe("my-app");
+	});
+
+	test("POST /api/keys rejects allowedSubgraph on non-read-only scopes and returns it on create and list", async () => {
+		const account = await db
+			.insertInto("accounts")
+			.values({ email: `mint-route-${crypto.randomUUID()}@test.local` })
+			.returning("id")
+			.executeTakeFirstOrThrow();
+		accounts.push(account.id);
+		const admin = await mintApiKey(db, {
+			accountId: account.id,
+			name: "admin",
+			product: "account",
+			ip: "127.0.0.1",
+			scopes: ["read", "write", "keys"],
+		});
+
+		const app = new Hono();
+		app.onError(errorHandler);
+		app.route("/api/keys", keysRouter);
+
+		for (const scope of ["builder", "admin"] as const) {
+			const bad = await app.request("/api/keys", {
+				method: "POST",
+				headers: {
+					authorization: `Bearer ${admin.key}`,
+					"content-type": "application/json",
+				},
+				body: JSON.stringify({ scope, allowedSubgraph: "my-app" }),
+			});
+			expect(bad.status, scope).toBe(400);
+		}
+
+		const created = await app.request("/api/keys", {
+			method: "POST",
+			headers: {
+				authorization: `Bearer ${admin.key}`,
+				"content-type": "application/json",
+			},
+			body: JSON.stringify({
+				name: "widget",
+				scope: "read-only",
+				monthlyCapCents: 100,
+				allowedSubgraph: "my-app",
+			}),
+		});
+		expect(created.status).toBe(201);
+		const createdBody = (await created.json()) as {
+			id: string;
+			allowedSubgraph: string | null;
+			monthlyCapCents: number | null;
+		};
+		expect(createdBody.allowedSubgraph).toBe("my-app");
+		expect(createdBody.monthlyCapCents).toBe(100);
+
+		const listed = await app.request("/api/keys", {
+			headers: { authorization: `Bearer ${admin.key}` },
+		});
+		expect(listed.status).toBe(200);
+		const listedBody = (await listed.json()) as {
+			keys: Array<{ id: string; allowedSubgraph: string | null }>;
+		};
+		const found = listedBody.keys.find((k) => k.id === createdBody.id);
+		expect(found?.allowedSubgraph).toBe("my-app");
 	});
 });

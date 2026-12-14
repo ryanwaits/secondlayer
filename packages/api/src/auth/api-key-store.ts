@@ -6,6 +6,7 @@ import {
 	type ApiKeyStatus,
 	getDb as defaultGetDb,
 } from "@secondlayer/shared/db";
+import { AuthorizationError } from "@secondlayer/shared/errors";
 import { isPlatformMode } from "@secondlayer/shared/mode";
 import { instanceTokenMatches } from "../instance-bind.ts";
 import { touchApiKeyLastUsed } from "./key-last-used.ts";
@@ -59,6 +60,7 @@ type ApiKeyRecord = {
 	expires_at?: Date | null;
 	tier: ProductTier | null;
 	monthly_cap_cents?: number | null;
+	allowed_subgraph?: string | null;
 };
 
 type ApiKeyTokenStoreOptions<TTenant extends ProductTenant> = {
@@ -109,6 +111,7 @@ async function lookupAccountApiKey(
 			"expires_at",
 			"tier",
 			"monthly_cap_cents",
+			"allowed_subgraph",
 		])
 		.where("key_hash", "=", tokenHash)
 		.where("product", "in", acceptedKeyProducts(product))
@@ -122,6 +125,7 @@ async function lookupAccountApiKey(
 		expires_at: row.expires_at,
 		tier: row.tier === "internal" ? "internal" : "free",
 		monthly_cap_cents: row.monthly_cap_cents,
+		allowed_subgraph: row.allowed_subgraph,
 	};
 }
 
@@ -187,6 +191,11 @@ export function createApiKeyTokenStore<TTenant extends ProductTenant>(
 
 			const key = await lookupApiKey(hashToken(rawToken), opts.product, getDb);
 			if (!key || !isKeyLive(key)) return undefined;
+			if (key.allowed_subgraph != null) {
+				throw new AuthorizationError(
+					"Subgraph-scoped keys can only read their assigned subgraph.",
+				);
+			}
 			touchApiKeyLastUsed(getDb(), key.id);
 
 			return {

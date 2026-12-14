@@ -109,4 +109,28 @@ describe.skipIf(!HAS_DB)("api key last-used tracking", () => {
 
 		expect((await lastUsedAt(key))?.toISOString()).toBe(later.toISOString());
 	});
+
+	test("a subgraph-scoped key is refused on Index and Streams token stores", async () => {
+		const { accountId } = await accountWithKey();
+		const { mintApiKey } = await import("./mint.ts");
+		const scoped = await mintApiKey(db, {
+			accountId,
+			name: "widget",
+			product: "account",
+			ip: "127.0.0.1",
+			scopes: ["read"],
+			allowedSubgraph: "my-app",
+		});
+
+		for (const product of ["index", "streams"] as const) {
+			const store = createApiKeyTokenStore({
+				staticTokens: { get: () => undefined },
+				requiredScope: `${product}:read`,
+				product,
+			});
+			await expect(
+				withPlatformMode(async () => store.get(scoped.key)),
+			).rejects.toThrow(/Subgraph-scoped keys/);
+		}
+	});
 });

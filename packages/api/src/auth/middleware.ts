@@ -68,6 +68,7 @@ export function requireAuth(opts?: {
 						.select("account_id")
 						.where("key_hash", "=", devHash)
 						.where("product", "!=", "docs")
+						.where("allowed_subgraph", "is", null)
 						.where(liveKeyWhere())
 						.executeTakeFirst();
 					if (key) c.set("accountId", key.account_id);
@@ -149,6 +150,12 @@ export function requireAuth(opts?: {
 
 			if (keyRecord.product !== "account") {
 				throw new AuthenticationError("Invalid API key");
+			}
+
+			if (keyRecord.allowed_subgraph != null) {
+				throw new AuthorizationError(
+					"Subgraph-scoped keys can only read their assigned subgraph.",
+				);
 			}
 
 			const method = c.req.method.toUpperCase();

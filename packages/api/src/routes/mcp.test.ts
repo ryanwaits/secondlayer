@@ -29,7 +29,7 @@ import { _resetRateLimitStoreForTests } from "../auth/rate-limit-store.ts";
 import { OAUTH_READABLE_PATHS, createApiApp } from "../create-app.ts";
 import { errorHandler } from "../middleware/error.ts";
 import introspectRouter from "./internal-introspect.ts";
-import { createMcpFetch, innerRoute } from "./mcp.ts";
+import { createMcpFetch, createMcpRouter, innerRoute } from "./mcp.ts";
 
 const allowedInnerPath = (path: string, method: string) =>
 	innerRoute(path, method) !== null;
@@ -528,6 +528,54 @@ describe("hosted /mcp workload reads", () => {
 				expect(
 					((await provenRes.json()) as { read_only: boolean }).read_only,
 				).toBe(true);
+			} finally {
+				await db.deleteFrom("accounts").where("id", "=", account.id).execute();
+			}
+		},
+	);
+
+	test.if(!!process.env.DATABASE_URL)(
+		"a subgraph-scoped key is refused on POST /mcp with 403",
+		async () => {
+			const db = getDb();
+			const account = await db
+				.insertInto("accounts")
+				.values({ email: `mcp-scoped-${crypto.randomUUID()}@test.local` })
+				.returning("id")
+				.executeTakeFirstOrThrow();
+			try {
+				const generated = generateApiKey();
+				await db
+					.insertInto("api_keys")
+					.values({
+						account_id: account.id,
+						key_hash: generated.hash,
+						key_prefix: generated.prefix,
+						name: "widget",
+						ip_address: "127.0.0.1",
+						product: "account",
+						tier: "free",
+						scopes: ["read"],
+						allowed_subgraph: "my-app",
+					})
+					.execute();
+
+				const app = createMcpRouter(async () => new Response("ok"));
+				const res = await app.request("/", {
+					method: "POST",
+					headers: {
+						authorization: `Bearer ${generated.raw}`,
+						"content-type": "application/json",
+						accept: "application/json, text/event-stream",
+					},
+					body: JSON.stringify({
+						jsonrpc: "2.0",
+						id: 1,
+						method: "tools/list",
+						params: {},
+					}),
+				});
+				expect(res.status).toBe(403);
 			} finally {
 				await db.deleteFrom("accounts").where("id", "=", account.id).execute();
 			}

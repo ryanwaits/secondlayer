@@ -116,6 +116,7 @@ export type MintedKey = {
 	tier: string | null;
 	scopes: ApiKeyScope[];
 	monthlyCapCents: number | null;
+	allowedSubgraph: string | null;
 	createdAt: string;
 };
 
@@ -131,6 +132,7 @@ export async function mintApiKey(
 		expiresAt?: Date;
 		scopes?: readonly ApiKeyScope[];
 		monthlyCapCents?: number | null;
+		allowedSubgraph?: string | null;
 	},
 ): Promise<MintedKey> {
 	const { raw, hash, prefix } = generateApiKey(
@@ -151,6 +153,7 @@ export async function mintApiKey(
 			expires_at: input.expiresAt ?? null,
 			scopes: [...(input.scopes ?? KEY_SCOPE_PRESETS.admin)],
 			monthly_cap_cents: input.monthlyCapCents ?? null,
+			allowed_subgraph: input.allowedSubgraph ?? null,
 		})
 		.returningAll()
 		.executeTakeFirstOrThrow();
@@ -162,6 +165,7 @@ export async function mintApiKey(
 		tier: key.tier,
 		scopes: key.scopes,
 		monthlyCapCents: key.monthly_cap_cents,
+		allowedSubgraph: key.allowed_subgraph,
 		createdAt: key.created_at.toISOString(),
 	};
 }
@@ -287,6 +291,7 @@ export async function rotateApiKey(
 			internal: old.tier === INTERNAL_MINT_TIER,
 			scopes: old.scopes,
 			monthlyCapCents: old.monthly_cap_cents,
+			allowedSubgraph: old.allowed_subgraph,
 		});
 		return {
 			ok: true,

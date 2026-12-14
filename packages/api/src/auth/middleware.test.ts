@@ -231,4 +231,28 @@ describe("requireAuth key scopes", () => {
 	test("a key row without scopes keeps full access", async () => {
 		expect(await call(undefined, "POST", "/api/keys")).toBe(200);
 	});
+
+	test("a subgraph-scoped key is refused on requireAuth routes", async () => {
+		const { raw } = generateApiKey();
+		mockExecuteTakeFirst.mockResolvedValue({
+			id: "key-scoped",
+			account_id: "acct-1",
+			status: "active",
+			key_hash: hashToken(raw),
+			product: "account",
+			scopes: ["read"],
+			allowed_subgraph: "my-app",
+			// biome-ignore lint/suspicious/noExplicitAny: test mock typing for stubs/spies; constraining types adds noise without safety benefit
+		} as any);
+		// biome-ignore lint/suspicious/noExplicitAny: test mock typing for stubs/spies; constraining types adds noise without safety benefit
+		mockExecute.mockResolvedValue([] as any);
+
+		for (const path of ["/api/keys", "/api/billing/status"]) {
+			const res = await scopedApp().request(path, {
+				method: "GET",
+				headers: { Authorization: `Bearer ${raw}` },
+			});
+			expect(res.status, path).toBe(403);
+		}
+	});
 });

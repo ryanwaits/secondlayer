@@ -77,6 +77,7 @@ app.post("/", async (c) => {
 	let meterReads: boolean;
 	let scopes: readonly ApiKeyScope[] = KEY_SCOPE_PRESETS.admin;
 	let keyCapCents: number | null = null;
+	let allowedSubgraph: string | null = null;
 	let readOnly = false;
 
 	if (presented.startsWith(OAUTH_ACCESS_PREFIX)) {
@@ -101,7 +102,14 @@ app.post("/", async (c) => {
 	} else {
 		const keyRecord = await db
 			.selectFrom("api_keys")
-			.select(["id", "account_id", "product", "scopes", "monthly_cap_cents"])
+			.select([
+				"id",
+				"account_id",
+				"product",
+				"scopes",
+				"monthly_cap_cents",
+				"allowed_subgraph",
+			])
 			.where("key_hash", "=", hashToken(presented))
 			.where("product", "in", ["account", "docs"])
 			.where(liveKeyWhere())
@@ -120,6 +128,7 @@ app.post("/", async (c) => {
 		meterReads = true;
 		scopes = keyRecord.scopes;
 		keyCapCents = keyRecord.monthly_cap_cents;
+		allowedSubgraph = keyRecord.allowed_subgraph ?? null;
 		if (verifyMcpProof(presented, fields.mcp_proof)) {
 			readOnly = true;
 		}
@@ -156,6 +165,7 @@ app.post("/", async (c) => {
 				? "key_cap"
 				: null,
 		scopes,
+		allowed_subgraph: allowedSubgraph,
 		read_only: readOnly,
 		account_tier: owner
 			? effectiveAccountTier({ account_tier: owner.account_tier, plan })

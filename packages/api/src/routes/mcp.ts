@@ -168,19 +168,25 @@ export function createMcpFetch(options: McpFetchOptions): typeof fetch {
 const bearerOf = (c: Context) =>
 	c.req.header("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
 
-async function credentialIsLive(token: string): Promise<boolean> {
+async function checkCredential(
+	token: string,
+): Promise<"ok" | "invalid" | "forbidden"> {
 	if (token.startsWith(OAUTH_ACCESS_PREFIX)) {
-		return (await resolveOauthAccessToken(getDb(), token)) !== null;
+		return (await resolveOauthAccessToken(getDb(), token)) !== null
+			? "ok"
+			: "invalid";
 	}
-	if (!token.startsWith("sk-sl_")) return false;
+	if (!token.startsWith("sk-sl_")) return "invalid";
 	const key = await getDb()
 		.selectFrom("api_keys")
-		.select("id")
+		.select(["id", "allowed_subgraph"])
 		.where("key_hash", "=", hashToken(token))
 		.where("product", "=", "account")
 		.where(liveKeyWhere())
 		.executeTakeFirst();
-	return key !== undefined;
+	if (!key) return "invalid";
+	if (key.allowed_subgraph !== null) return "forbidden";
+	return "ok";
 }
 
 function unauthorized(c: Context, invalid: boolean) {
@@ -262,7 +268,20 @@ export function createMcpRouter(
 
 	app.post("/", async (c) => {
 		const token = bearerOf(c);
-		if (token && !(await credentialIsLive(token))) return unauthorized(c, true);
+		if (token) {
+			const status = await checkCredential(token);
+			if (status === "invalid") return unauthorized(c, true);
+			if (status === "forbidden") {
+				return c.json(
+					{
+						error:
+							"Subgraph-scoped keys can only read their assigned subgraph.",
+						code: "FORBIDDEN",
+					},
+					403,
+				);
+			}
+		}
 
 		if (Number(c.req.header("content-length") ?? 0) > MAX_BODY_BYTES)
 			return c.json(

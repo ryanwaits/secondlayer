@@ -144,6 +144,7 @@ async function seedSession(kind: "web" | "cli", funded: boolean) {
 async function seedKey(opts: {
 	scopes?: string[];
 	monthlyCapCents?: number | null;
+	allowedSubgraph?: string | null;
 	spentUsdMicros?: bigint;
 	accountTier?: "standard" | "production" | "production_xl";
 	plan?: "build" | "production" | "contract_state";
@@ -173,6 +174,7 @@ async function seedKey(opts: {
 			tier: "free",
 			scopes: (opts.scopes ?? ["read", "write", "keys"]) as never,
 			monthly_cap_cents: opts.monthlyCapCents ?? null,
+			allowed_subgraph: opts.allowedSubgraph ?? null,
 		})
 		.returning("id")
 		.executeTakeFirstOrThrow();
@@ -208,6 +210,16 @@ describe.skipIf(!HAS_DB)("POST /internal/keys/introspect", () => {
 			(await seedKey({ scopes: ["read"] })).raw,
 		);
 		expect(body.scopes).toEqual(["read"]);
+		expect(body.allowed_subgraph).toBeNull();
+	});
+
+	test("a subgraph-scoped key reports allowed_subgraph", async () => {
+		const { status, body } = await introspect(
+			(await seedKey({ scopes: ["read"], allowedSubgraph: "my-app" })).raw,
+		);
+		expect(status).toBe(200);
+		expect(body.scopes).toEqual(["read"]);
+		expect(body.allowed_subgraph).toBe("my-app");
 	});
 
 	test("a key under its monthly cap is ok", async () => {

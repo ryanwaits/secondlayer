@@ -6,7 +6,11 @@ import {
 	type KeyScopePreset,
 	revokeApiKey,
 } from "@secondlayer/shared/db/queries/api-keys";
-import { AuthorizationError, RateLimitError } from "@secondlayer/shared/errors";
+import {
+	AuthorizationError,
+	RateLimitError,
+	ValidationError,
+} from "@secondlayer/shared/errors";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { trackProductEvent } from "../lib/product-events.ts";
@@ -42,6 +46,15 @@ export const CreateKeySchema = z.object({
 		.max(KEY_CAP_MAX_CENTS)
 		.nullable()
 		.default(null),
+	allowedSubgraph: z
+		.string()
+		.regex(
+			/^[a-z0-9][a-z0-9_-]{0,53}$/,
+			"allowedSubgraph must be a lowercase subgraph name",
+		)
+		.nullable()
+		.optional()
+		.default(null),
 });
 
 const KEY_CREATE_LIMIT = 20;
@@ -68,6 +81,9 @@ const app = new Hono();
 app.post("/", requireAuth(), async (c) => {
 	const body = await c.req.json().catch(() => ({}));
 	const parsed = CreateKeySchema.parse(body);
+	if (parsed.allowedSubgraph !== null && parsed.scope !== "read-only") {
+		throw new ValidationError('allowedSubgraph requires scope "read-only"');
+	}
 	// biome-ignore lint/suspicious/noExplicitAny: interop boundary or dynamic-shape value where typing adds friction without runtime safety
 	const ctx = c as any;
 	const accountId = ctx.get("accountId");
@@ -89,6 +105,7 @@ app.post("/", requireAuth(), async (c) => {
 			ip: getClientIp(c),
 			scopes: KEY_SCOPE_PRESETS[parsed.scope],
 			monthlyCapCents: parsed.monthlyCapCents,
+			allowedSubgraph: parsed.allowedSubgraph,
 		});
 	});
 	trackProductEvent(
@@ -207,6 +224,7 @@ app.get("/", requireAuth(), async (c) => {
 				"expires_at",
 				"scopes",
 				"monthly_cap_cents",
+				"allowed_subgraph",
 			])
 			.where("account_id", "=", accountId)
 			.where(notExpiredWhere())
@@ -230,6 +248,7 @@ app.get("/", requireAuth(), async (c) => {
 				expiresAt: k.expires_at?.toISOString() ?? null,
 				scopes: k.scopes,
 				monthlyCapCents: k.monthly_cap_cents,
+				allowedSubgraph: k.allowed_subgraph,
 				rowsDaily,
 				rows30d: rowsDaily.reduce((sum, n) => sum + n, 0),
 			};

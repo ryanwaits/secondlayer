@@ -76,7 +76,15 @@ const DEFAULT_ARCHIVE_VERIFY_TOKEN_STORE: IndexTokenStore =
 			if (!isPlatformMode()) return null;
 			const row = await getDb()
 				.selectFrom("api_keys")
-				.select(["id", "account_id", "status", "expires_at", "tier", "product"])
+				.select([
+					"id",
+					"account_id",
+					"status",
+					"expires_at",
+					"tier",
+					"product",
+					"allowed_subgraph",
+				])
 				.where("key_hash", "=", tokenHash)
 				.where("product", "in", ["account", "docs", "tenant"])
 				.executeTakeFirst();
@@ -87,12 +95,18 @@ const DEFAULT_ARCHIVE_VERIFY_TOKEN_STORE: IndexTokenStore =
 					"Docs keys can only read Streams and Index.",
 				);
 			}
+			if (row.allowed_subgraph !== null) {
+				throw new AuthorizationError(
+					"Subgraph-scoped keys can only read their assigned subgraph.",
+				);
+			}
 			return {
 				id: row.id,
 				account_id: row.account_id,
 				status: row.status,
 				expires_at: row.expires_at,
 				tier: row.tier === "internal" ? "internal" : "free",
+				allowed_subgraph: row.allowed_subgraph,
 			};
 		},
 	});
