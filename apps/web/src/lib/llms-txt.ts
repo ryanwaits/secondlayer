@@ -76,6 +76,9 @@ Not a fit: sending or signing transactions, EVM or other chains, or price data.
 ## Auth model
 - Hosted (api.secondlayer.tools): SECONDLAYER_API_KEY (sk-sl_*). The
   secondlayer subgraphs and secondlayer webhooks commands accept the account key there.
+- Single-subgraph read-only key: secondlayer keys create --scope read-only --subgraph <name> --cap 1
+  pins GET/HEAD to /v1/subgraphs/<name>/* only (403 everywhere else). Wildcard CORS is enabled on
+  /v1/subgraphs/* for browser fetch() calls; always pass keys in Authorization: Bearer headers, never URL params.
 - Self-host: INSTANCE_TOKEN from secondlayer init. Loopback reads need no key.
 
 ## Billing (hosted)

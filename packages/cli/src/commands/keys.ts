@@ -32,6 +32,7 @@ export interface ListedKey {
 	expiresAt: string | null;
 	scopes?: string[];
 	monthlyCapCents?: number | null;
+	allowedSubgraph?: string | null;
 	rowsDaily: number[];
 	rows30d: number;
 }
@@ -57,16 +58,20 @@ export interface CreatedKey {
 	tier: string | null;
 	scopes?: string[];
 	monthlyCapCents?: number | null;
+	allowedSubgraph?: string | null;
 	createdAt: string;
 }
 
 export const KEY_SCOPES = ["read-only", "builder", "admin"] as const;
 export type KeyScope = (typeof KEY_SCOPES)[number];
 
+const SUBGRAPH_NAME_RE = /^[a-z0-9][a-z0-9_-]{0,53}$/;
+
 export interface CreateKeyOptions {
 	name?: string;
 	scope?: string;
 	cap?: string;
+	subgraph?: string;
 	json?: boolean;
 }
 
@@ -75,9 +80,14 @@ export function createKeyBody(opts: CreateKeyOptions): {
 	name?: string;
 	scope?: KeyScope;
 	monthlyCapCents?: number;
+	allowedSubgraph?: string;
 } {
-	const body: { name?: string; scope?: KeyScope; monthlyCapCents?: number } =
-		{};
+	const body: {
+		name?: string;
+		scope?: KeyScope;
+		monthlyCapCents?: number;
+		allowedSubgraph?: string;
+	} = {};
 	if (opts.name !== undefined) body.name = opts.name;
 	if (opts.scope !== undefined) {
 		if (!(KEY_SCOPES as readonly string[]).includes(opts.scope)) {
@@ -86,6 +96,18 @@ export function createKeyBody(opts: CreateKeyOptions): {
 			);
 		}
 		body.scope = opts.scope as KeyScope;
+	}
+	if (opts.subgraph !== undefined) {
+		if (!SUBGRAPH_NAME_RE.test(opts.subgraph)) {
+			throw new Error(
+				`--subgraph must be a lowercase subgraph name. Got "${opts.subgraph}".`,
+			);
+		}
+		if (body.scope !== undefined && body.scope !== "read-only") {
+			throw new Error("--subgraph requires --scope read-only");
+		}
+		body.scope = "read-only";
+		body.allowedSubgraph = opts.subgraph;
 	}
 	if (opts.cap !== undefined) {
 		const usd = Number(opts.cap.replace(/^\$/, ""));
@@ -100,9 +122,17 @@ export function createKeyBody(opts: CreateKeyOptions): {
 	return body;
 }
 
-function describeAccess(scopes: string[] | undefined): string {
-	if (!scopes || scopes.includes("keys")) return "admin";
-	return scopes.includes("write") ? "builder" : "read-only";
+function describeAccess(
+	scopes: string[] | undefined,
+	allowedSubgraph?: string | null,
+): string {
+	const base =
+		!scopes || scopes.includes("keys")
+			? "admin"
+			: scopes.includes("write")
+				? "builder"
+				: "read-only";
+	return allowedSubgraph ? `${base} (subgraph: ${allowedSubgraph})` : base;
 }
 
 function describeCap(cents: number | null | undefined): string {
@@ -270,7 +300,7 @@ async function runList(opts: { json?: boolean }): Promise<void> {
 						k.id.slice(0, 8),
 						k.name ?? "(unnamed)",
 						`${k.prefix}…`,
-						describeAccess(k.scopes),
+						describeAccess(k.scopes, k.allowedSubgraph),
 						describeCap(k.monthlyCapCents),
 						k.lastUsedAt ?? "never",
 						k.rows30d.toLocaleString("en-US"),
@@ -354,7 +384,7 @@ export async function runCreate(
 		return;
 	}
 	success(
-		`Created ${blue(opts.name ?? "(unnamed)")} (${created.prefix}…), ${describeAccess(created.scopes)}, ${describeCap(created.monthlyCapCents)}.`,
+		`Created ${blue(opts.name ?? "(unnamed)")} (${created.prefix}…), ${describeAccess(created.scopes, created.allowedSubgraph)}, ${describeCap(created.monthlyCapCents)}.`,
 	);
 	writeData(created.key);
 	note("Shown once. Copy it now.");
@@ -436,9 +466,12 @@ export function registerKeysCommand(program: Command): void {
 		.option(
 			"--scope <scope>",
 			"read-only, builder (reads and deploys) or admin (also manages keys)",
-			"admin",
 		)
 		.option("--cap <usd>", "Most the key may spend per month, in USD")
+		.option(
+			"--subgraph <name>",
+			"Pin a read-only key to GET/HEAD on /v1/subgraphs/<name>/*",
+		)
 		.option("--json", "Output as JSON")
 		.action((opts: CreateKeyOptions) => runCreate(opts));
 

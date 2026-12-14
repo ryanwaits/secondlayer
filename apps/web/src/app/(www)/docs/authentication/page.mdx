@@ -48,6 +48,7 @@ Hand an agent a key that can only do its job. Set both when you make the key, on
 | Scope | Can |
 | --- | --- |
 | `read-only` | Read Index, Streams, Bitcoin, subgraphs and billing status |
+| `read-only` + `--subgraph <name>` | Read `GET` and `HEAD` on `/v1/subgraphs/<name>/*` only; every other endpoint and subgraph returns `403` |
 | `builder` | Also deploy and change subgraphs and webhooks |
 | `admin` | Also make, rotate and revoke keys. The default |
 
@@ -57,7 +58,7 @@ Hand an agent a key that can only do its job. Set both when you make the key, on
 | Past it | Its paid reads answer `402 key_spend_cap_reached`; your other keys keep working |
 | Keys | A capped key can't make or rotate keys |
 
-A key outside its scope gets `403`.
+For browser widgets or standalone HTML views, pin a capped key to one subgraph with <Cmd>secondlayer keys create --scope read-only --subgraph my-app --cap 1</Cmd>. Wildcard CORS is enabled on `/v1/subgraphs/*`; send the key in `Authorization: Bearer` headers, never in URL query parameters. A key outside its scope gets `403`.
 
 ### Rotate a Key
 
@@ -182,6 +183,7 @@ export const agent = `
 - Shared Build subgraphs: up to 3 subgraphs at $0 balance (50 MB / 100k rows each, 10k-block backfill, pure handlers; metered by rows.delivered 1M free and subgraph.read 100k free). Pass --dedicated ($10/mo prorated) for larger workloads, deeper backfills, ctx.client, or contract state sources.
 - 402 insufficient_credits: empty balance past free allowance, or provisioning a --dedicated stack at $0. 402 spend_cap_reached: monthly cap hit. Both hold webhook deliveries and stop/pause subgraphs.
 - 402 key_spend_cap_reached: this key's own monthly cap hit; other keys keep working. 403 on a write: the key is read-only (scope).
+- Single-subgraph widget key: 'secondlayer keys create --scope read-only --subgraph <name> --cap 1' pins GET/HEAD to /v1/subgraphs/<name>/* only (403 everywhere else). Wildcard CORS is enabled on /v1/subgraphs/*; send keys in Authorization: Bearer headers, never URL query params.
 - Webhooks need no stack and have no minimum. On a stopped dedicated stack, subgraph table reads return 503 STACK_ASLEEP (?wake=1 wakes) and list returns 200 [] with X-Stack-State: stopped.
 - Rotating a key revokes the old secret at once (401 KEY_REVOKED).
 `;
