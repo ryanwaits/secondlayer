@@ -4,6 +4,14 @@ Notable changes to Secondlayer and its SDKs. Entries dated before August 2026 de
 
 ## Subgraphs — December 2026
 
+### Single-subgraph read-only API keys
+
+Pass `--subgraph <name>` to `secondlayer keys create` to mint a read-only `sk-sl_*` key pinned to one subgraph. The key reads `/v1/subgraphs/<name>/*` with browser CORS enabled and fails closed on every other route, so widgets and frontends can query a subgraph directly without exposing your account.
+
+### Hosted subgraph deploy and delete over MCP
+
+The `@secondlayer/mcp` server now includes `subgraphs_delete` and a `placement` option (`"shared"` or `"dedicated"`) on `subgraphs_deploy`. Both work on hosted `/mcp` with `builder` and `admin` API keys.
+
 ### Shared Build subgraphs at a $0 floor
 
 Build accounts can deploy up to 3 hosted subgraphs at a $0 balance, up to 50 MB or 100,000 rows each, with 10,000-block backfills and pure deterministic handlers. Indexing and queries use your monthly free allowances first (1M rows and 100,000 reads). Pass `--dedicated` on `secondlayer subgraphs deploy` (or `placement: "dedicated"` in the SDK) when you need larger tables, deeper backfills, `ctx.client`, or contract state sources.
