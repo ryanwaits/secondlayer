@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { StacksApiClient } from "../utils/api.ts";
 import { getContractPrintSchema } from "./api-client.ts";
 import { assertInstanceOrAccountKey, resolveAuth } from "./resolve-auth.ts";
 import { writeSession } from "./session.ts";
@@ -205,5 +206,33 @@ describe("getContractPrintSchema", () => {
 		expect(calls).toEqual([
 			`http://127.0.0.1:3800/v1/index/contracts/${encodeURIComponent(contractId)}/print-schema`,
 		]);
+	});
+});
+
+describe("StacksApiClient ensureProxy", () => {
+	it("uses SECONDLAYER_API_KEY on hosted api.secondlayer.tools without a login session", async () => {
+		process.env.SECONDLAYER_API_KEY = "sk-sl_test_hosted_key";
+		const client = new StacksApiClient() as unknown as {
+			ensureProxy: () => Promise<void>;
+			baseUrl: string;
+			headers: Record<string, string>;
+		};
+		await client.ensureProxy();
+		expect(client.baseUrl).toBe("https://api.secondlayer.tools");
+		expect(client.headers).toEqual({
+			authorization: "Bearer sk-sl_test_hosted_key",
+		});
+	});
+
+	it("omits authorization header on keyless loopback", async () => {
+		process.env.SECONDLAYER_API_URL = "http://127.0.0.1:3800";
+		const client = new StacksApiClient() as unknown as {
+			ensureProxy: () => Promise<void>;
+			baseUrl: string;
+			headers: Record<string, string>;
+		};
+		await client.ensureProxy();
+		expect(client.baseUrl).toBe("http://127.0.0.1:3800");
+		expect(client.headers).toEqual({});
 	});
 });

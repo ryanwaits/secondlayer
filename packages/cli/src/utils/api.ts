@@ -1,6 +1,6 @@
 import type { AbiContract } from "@secondlayer/stacks/clarity";
 import got from "got";
-import { isOssMode, resolveAuth } from "../lib/resolve-auth.ts";
+import { isOssMode, resolveHostedAuth } from "../lib/resolve-auth.ts";
 import type { NetworkName } from "../types/config";
 
 const contractFetch = got.extend({
@@ -33,9 +33,11 @@ export class StacksApiClient {
 	/** Lazy-init: resolve tenant API URL + ephemeral bearer */
 	private async ensureProxy(): Promise<void> {
 		if (this.baseUrl) return;
-		const { apiUrl, ephemeralKey } = await resolveAuth();
+		const { apiUrl, ephemeralKey } = await resolveHostedAuth();
 		this.baseUrl = apiUrl.replace(/\/$/, "");
-		this.headers = { authorization: `Bearer ${ephemeralKey}` };
+		this.headers = ephemeralKey
+			? { authorization: `Bearer ${ephemeralKey}` }
+			: {};
 	}
 
 	describeContractInfoSource(): string {
