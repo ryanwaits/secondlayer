@@ -17,7 +17,6 @@ import {
 	completeSubgraphOperation,
 	failSubgraphOperation,
 	getSubgraphOperation,
-	heartbeatSubgraphOperation,
 } from "@secondlayer/shared/db/queries/subgraph-operations";
 import {
 	listSubgraphs,
@@ -53,6 +52,7 @@ import {
 	type WriteOp,
 } from "./runtime/context.ts";
 import { validatePrintPayload } from "./runtime/print-validate.ts";
+import { renewOperationLease } from "./runtime/processor.ts";
 import { buildEventPayload } from "./runtime/runner.ts";
 import {
 	DEFAULT_SANDBOX_EVENT_TIMEOUT_MS,
@@ -1000,7 +1000,10 @@ export async function runOneSharedOperation(
 		batchSize?: number;
 		signal?: AbortSignal;
 	},
-): Promise<number> {
+): Promise<{
+	outcome: "completed" | "cancelled" | "paused" | "aborted";
+	processed: number;
+}> {
 	const sg = await db
 		.selectFrom("subgraphs")
 		.selectAll()
@@ -1015,7 +1018,7 @@ export async function runOneSharedOperation(
 			sg.id,
 			billing.pauseCode ?? "insufficient_credits",
 		);
-		return 0;
+		return { outcome: "paused", processed: 0 };
 	}
 
 	const tip = await opts.blockSource.getTip();
@@ -1031,7 +1034,9 @@ export async function runOneSharedOperation(
 	let processedTotal = 0;
 
 	for (let start = fromBlock; start <= toBlock; start += batchSize) {
-		if (opts.signal?.aborted) break;
+		if (opts.signal?.aborted) {
+			return { outcome: "aborted", processed: processedTotal };
+		}
 		const opRow = await getSubgraphOperation(db, operation.id);
 		if (!opRow || opRow.cancel_requested) {
 			await cancelSubgraphOperation(
@@ -1040,7 +1045,7 @@ export async function runOneSharedOperation(
 				opts.lockedBy,
 				processedTotal,
 			);
-			return processedTotal;
+			return { outcome: "cancelled", processed: processedTotal };
 		}
 		const end = Math.min(toBlock, start + batchSize - 1);
 		const blocks = await opts.blockSource.loadBlockRange(start, end);
@@ -1071,7 +1076,7 @@ export async function runOneSharedOperation(
 			reindex_to_block: null,
 		});
 	}
-	return processedTotal;
+	return { outcome: "completed", processed: processedTotal };
 }
 
 export interface SharedRunnerConfig {
@@ -1117,6 +1122,7 @@ export async function startSharedSubgraphRunner(
 	let running = true;
 	let ticking = false;
 	let flushingMeter = false;
+	let activeOpController: AbortController | null = null;
 
 	const flushMeter = async () => {
 		if (flushingMeter) return;
@@ -1165,8 +1171,15 @@ export async function startSharedSubgraphRunner(
 			const op = await claimSubgraphOperation(db, lockedBy);
 			if (op) {
 				const controller = new AbortController();
+				activeOpController = controller;
 				const heartbeat = setInterval(() => {
-					void heartbeatSubgraphOperation(db, op.id, lockedBy);
+					if (!running) return;
+					renewOperationLease(db, op.id, lockedBy, controller).catch((err) => {
+						logger.warn("shared_runner.heartbeat_failed", {
+							operationId: op.id,
+							error: getErrorMessage(err),
+						});
+					});
 				}, HEARTBEAT_INTERVAL_MS);
 				try {
 					const sgRow = await db
@@ -1175,7 +1188,7 @@ export async function startSharedSubgraphRunner(
 						.where("id", "=", op.subgraph_id)
 						.executeTakeFirst();
 					const opSource = blockSourceFactory(sgRow ? [sgRow] : []);
-					const processed = await runOneSharedOperation(db, op, {
+					const result = await runOneSharedOperation(db, op, {
 						blockSource: opSource,
 						sandbox,
 						meter,
@@ -1184,7 +1197,22 @@ export async function startSharedSubgraphRunner(
 						batchSize: cfg.batchSize,
 						signal: controller.signal,
 					});
-					await completeSubgraphOperation(db, op.id, lockedBy, processed);
+					if (result.outcome === "completed") {
+						await completeSubgraphOperation(
+							db,
+							op.id,
+							lockedBy,
+							result.processed,
+						);
+					} else if (result.outcome === "paused") {
+						await failSubgraphOperation(
+							db,
+							op.id,
+							lockedBy,
+							"Subgraph paused due to billing state",
+							result.processed,
+						);
+					}
 				} catch (err) {
 					await failSubgraphOperation(
 						db,
@@ -1195,6 +1223,7 @@ export async function startSharedSubgraphRunner(
 					);
 				} finally {
 					clearInterval(heartbeat);
+					activeOpController = null;
 				}
 			}
 		} catch (err) {
@@ -1236,6 +1265,7 @@ export async function startSharedSubgraphRunner(
 
 	return async () => {
 		running = false;
+		activeOpController?.abort("shutdown");
 		clearInterval(pollTimer);
 		clearInterval(meterTimer);
 		stopReorgPoll?.();

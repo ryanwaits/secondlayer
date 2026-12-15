@@ -9,10 +9,12 @@ import {
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getTargetDb } from "@secondlayer/shared/db";
+import { createSubgraphOperation } from "@secondlayer/shared/db/queries/subgraph-operations";
 import {
 	deleteSubgraph,
 	pgSchemaNameForAccount,
 	registerSubgraph,
+	transitionSubgraph,
 } from "@secondlayer/shared/db/queries/subgraphs";
 import { sql } from "kysely";
 import type { BlockData } from "./runtime/batch-loader.ts";
@@ -24,6 +26,7 @@ import {
 	createHttpSandboxClient,
 	createSharedMeterClient,
 	handleSharedReorg,
+	runOneSharedOperation,
 	runSharedFanOutPass,
 } from "./shared-runner.ts";
 import type { SubgraphDefinition, SubgraphSchema } from "./types.ts";
@@ -604,5 +607,69 @@ describe.skipIf(!HAS_DB)("shared-runner end-to-end", () => {
 			SELECT COUNT(*)::text AS count FROM ${sql.raw(`"${schemaPaused}"."transfers"`)}
 		`.execute(db);
 		expect(Number(pausedRowsAfter.rows[0]?.count)).toBe(1);
+	});
+
+	test("runOneSharedOperation returns paused or aborted without completing a reindex", async () => {
+		const acct = `aaaa7777-${crypto.randomUUID().slice(9)}`;
+		const { sg } = await deployShared({
+			accountId: acct,
+			name: "op-guard-sg",
+			assetIdentifier: "SP1OP.token::t",
+			startBlock: 400,
+		});
+		await transitionSubgraph(db, sg.id, ["active"], "reindexing", {
+			reindex_from_block: 400,
+			reindex_to_block: 405,
+		});
+
+		const op = await createSubgraphOperation(db, {
+			subgraphId: sg.id,
+			subgraphName: sg.name,
+			kind: "reindex",
+			fromBlock: 400,
+			toBlock: 405,
+		});
+
+		const pausedMeter = createSharedMeterClient({
+			url: "http://meter.local/",
+			fetchImpl: (async (_url, _init) =>
+				Response.json({
+					accepted: "rows_by_account",
+					accounts: {
+						[acct]: { paused: true, pause_code: "insufficient_credits" },
+					},
+				})) as typeof fetch,
+		});
+		await pausedMeter.flush([acct]);
+
+		const sandbox = createHttpSandboxClient({ url: sandboxServer.url });
+		const blocks = new Map<number, BlockData>([[400, makeBlock(400, [])]]);
+
+		const pausedResult = await runOneSharedOperation(db, op, {
+			blockSource: fakeBlockSource(blocks),
+			sandbox,
+			meter: pausedMeter,
+			lockedBy: "test-runner",
+		});
+		expect(pausedResult).toEqual({ outcome: "paused", processed: 0 });
+
+		const clearMeter = createSharedMeterClient();
+		const controller = new AbortController();
+		controller.abort("lost-lease");
+		const abortedResult = await runOneSharedOperation(db, op, {
+			blockSource: fakeBlockSource(blocks),
+			sandbox,
+			meter: clearMeter,
+			lockedBy: "test-runner",
+			signal: controller.signal,
+		});
+		expect(abortedResult).toEqual({ outcome: "aborted", processed: 0 });
+
+		const sgAfter = await db
+			.selectFrom("subgraphs")
+			.select(["status"])
+			.where("id", "=", sg.id)
+			.executeTakeFirstOrThrow();
+		expect(sgAfter.status).toBe("reindexing");
 	});
 });
