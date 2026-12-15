@@ -1,5 +1,11 @@
 # @secondlayer/cli
 
+## 24.10.1
+
+### Patch Changes
+
+- b0a0043: Use `resolveHostedAuth()` in `StacksApiClient` so `SECONDLAYER_API_KEY` works without a browser login session and omit empty `Bearer` headers on keyless loopback requests.
+
 ## 24.10.0
 
 ### Minor Changes
