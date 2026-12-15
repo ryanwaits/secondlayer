@@ -1,5 +1,12 @@
 # @secondlayer/platform
 
+## 0.10.61
+
+### Patch Changes
+
+- Updated dependencies [cad0c99]
+  - @secondlayer/shared@23.7.0
+
 ## 0.10.60
 
 ### Patch Changes

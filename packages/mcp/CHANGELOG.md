@@ -1,5 +1,18 @@
 # @secondlayer/mcp
 
+## 12.3.0
+
+### Minor Changes
+
+- 372ba61: Add `subgraphs_delete` tool and `placement` option on `subgraphs_deploy`, and enable both on hosted `/mcp` for `builder` and `admin` API keys.
+
+### Patch Changes
+
+- Updated dependencies [5400e26]
+- Updated dependencies [cad0c99]
+  - @secondlayer/subgraphs@8.8.1
+  - @secondlayer/shared@23.7.0
+
 ## 12.2.0
 
 ### Minor Changes

@@ -1,5 +1,13 @@
 # @secondlayer/subgraphs
 
+## 8.8.1
+
+### Patch Changes
+
+- 5400e26: Fence shared-runner operation leases via `renewOperationLease`, handle heartbeat errors without crashing, and avoid marking billing-paused or aborted operations as completed.
+- Updated dependencies [cad0c99]
+  - @secondlayer/shared@23.7.0
+
 ## 8.8.0
 
 ### Minor Changes

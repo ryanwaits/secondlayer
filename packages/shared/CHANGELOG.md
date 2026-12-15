@@ -1,5 +1,11 @@
 # @secondlayer/shared
 
+## 23.7.0
+
+### Minor Changes
+
+- cad0c99: Add single-subgraph read-only API keys (`allowed_subgraph` column and `--subgraph <name>` flag on `secondlayer keys create`).
+
 ## 23.6.0
 
 ### Minor Changes

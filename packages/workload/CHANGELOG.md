@@ -1,5 +1,13 @@
 # @secondlayer/workload
 
+## 0.2.79
+
+### Patch Changes
+
+- Updated dependencies [cad0c99]
+  - @secondlayer/shared@23.7.0
+  - @secondlayer/platform@0.10.61
+
 ## 0.2.78
 
 ### Patch Changes

@@ -1,5 +1,18 @@
 # @secondlayer/cli
 
+## 24.10.0
+
+### Minor Changes
+
+- cad0c99: Add single-subgraph read-only API keys (`allowed_subgraph` column and `--subgraph <name>` flag on `secondlayer keys create`).
+
+### Patch Changes
+
+- Updated dependencies [5400e26]
+- Updated dependencies [cad0c99]
+  - @secondlayer/subgraphs@8.8.1
+  - @secondlayer/shared@23.7.0
+
 ## 24.9.0
 
 ### Minor Changes
