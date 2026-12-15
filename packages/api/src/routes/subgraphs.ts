@@ -1208,6 +1208,8 @@ app.post("/:subgraphName/stop", async (c) => {
  *  too: a halted reindex would otherwise resume on the next processor start and
  *  wedge it again. A redeploy or reindex brings the subgraph back. */
 app.post("/:subgraphName/halt", async (c) => {
+	const refusal = refuseCustomerRequest(c);
+	if (refusal) return refusal;
 	const { subgraphName } = c.req.param();
 	const body = await c.req.json().catch(() => {
 		throw new InvalidJSONError();

@@ -101,4 +101,17 @@ describe.skipIf(SKIP)("subgraph plan lapse", () => {
 		}
 		expect((await statusOf(STATE)).status).toBe("error");
 	});
+
+	test("halt rejects requests carrying the gateway plan header", async () => {
+		const res = await app.request(`/api/subgraphs/${PRINT}/halt`, {
+			method: "POST",
+			headers: {
+				[PLAN_HEADER]: "build",
+				"content-type": "application/json",
+			},
+			body: JSON.stringify({ reason: "forged" }),
+		});
+		expect(res.status).toBe(404);
+		expect((await statusOf(PRINT)).status).toBe("active");
+	});
 });
