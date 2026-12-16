@@ -155,10 +155,10 @@ describe.skipIf(!HAS_DB)("getCreditsStatus", () => {
 });
 
 describe.skipIf(!HAS_DB)("accountSpendState", () => {
-	test("a balance of exactly one page (5,000 micros) may read and run", async () => {
-		await creditCredits(db, accountId, 5_000n);
+	test("a balance of exactly one page (1,000 micros) may read and run", async () => {
+		await creditCredits(db, accountId, 1_000n);
 		const state = await accountSpendState(db, accountId);
-		expect(state.balance).toBe(5_000n);
+		expect(state.balance).toBe(1_000n);
 		expect(state.canRead).toBe(true);
 		expect(state.canRunStack).toBe(true);
 		expect(state.readBlock).toBeNull();
@@ -166,7 +166,7 @@ describe.skipIf(!HAS_DB)("accountSpendState", () => {
 	});
 
 	test("one micro under a page refuses reads but the stack still runs", async () => {
-		await creditCredits(db, accountId, 4_999n);
+		await creditCredits(db, accountId, 999n);
 		const state = await accountSpendState(db, accountId);
 		expect(state.canRead).toBe(false);
 		expect(state.readBlock).toBe("credits");

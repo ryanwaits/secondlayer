@@ -354,8 +354,8 @@ describe.skipIf(!HAS_DB)("GET /usage", () => {
 		const now = new Date("2026-09-24T12:00:00.000Z");
 		await meter(db, {
 			accountId: account.id,
-			unit: "webhook.event",
-			quantity: 1000,
+			unit: "archive.partition",
+			quantity: 1,
 			source: "test",
 			idempotencyKey: `unpaid-${account.id}`,
 			occurredAt: now,
@@ -371,11 +371,11 @@ describe.skipIf(!HAS_DB)("GET /usage", () => {
 				unpaidUsdMicros: string;
 			}>;
 		};
-		const row = body.usage.find((u) => u.unit === "webhook.event");
+		const row = body.usage.find((u) => u.unit === "archive.partition");
 		// usdMicros still sums every row regardless of debited — unchanged
 		// behavior; unpaidUsdMicros is the additive new field.
-		expect(row?.usdMicros).toBe("10000");
-		expect(row?.unpaidUsdMicros).toBe("10000");
+		expect(row?.usdMicros).toBe("50000");
+		expect(row?.unpaidUsdMicros).toBe("50000");
 	});
 
 	type UsageResponseBody = {
@@ -473,16 +473,16 @@ describe.skipIf(!HAS_DB)("GET /usage", () => {
 		await creditCredits(db, account.id, 1_000_000n);
 		await meter(db, {
 			accountId: account.id,
-			unit: "webhook.event",
-			quantity: 10,
+			unit: "archive.partition",
+			quantity: 1,
 			source: "test",
 			idempotencyKey: `daily-before-midnight-${account.id}`,
 			occurredAt: new Date("2026-09-01T23:30:00.000Z"),
 		});
 		await meter(db, {
 			accountId: account.id,
-			unit: "webhook.event",
-			quantity: 20,
+			unit: "archive.partition",
+			quantity: 2,
 			source: "test",
 			idempotencyKey: `daily-after-midnight-${account.id}`,
 			occurredAt: new Date("2026-09-02T00:30:00.000Z"),
@@ -491,8 +491,8 @@ describe.skipIf(!HAS_DB)("GET /usage", () => {
 		const res = await appFor(account.id).request("/usage?month=2026-09");
 		const body = (await res.json()) as UsageResponseBody;
 		const byDate = new Map(body.daily.map((d) => [d.date, d]));
-		expect(byDate.get("2026-09-01")?.usdMicros).toBe("100");
-		expect(byDate.get("2026-09-02")?.usdMicros).toBe("200");
+		expect(byDate.get("2026-09-01")?.usdMicros).toBe("50000");
+		expect(byDate.get("2026-09-02")?.usdMicros).toBe("100000");
 	});
 
 	test("burn excludes a charge older than the trailing 24h window", async () => {
@@ -501,16 +501,16 @@ describe.skipIf(!HAS_DB)("GET /usage", () => {
 		await creditCredits(db, account.id, 1_000_000n);
 		await meter(db, {
 			accountId: account.id,
-			unit: "webhook.event",
-			quantity: 1000,
+			unit: "archive.partition",
+			quantity: 10,
 			source: "test",
 			idempotencyKey: `burn-old-${account.id}`,
 			occurredAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
 		});
 		await meter(db, {
 			accountId: account.id,
-			unit: "webhook.event",
-			quantity: 5,
+			unit: "archive.partition",
+			quantity: 1,
 			source: "test",
 			idempotencyKey: `burn-recent-${account.id}`,
 			occurredAt: new Date(Date.now() - 60 * 60 * 1000),
@@ -518,8 +518,8 @@ describe.skipIf(!HAS_DB)("GET /usage", () => {
 
 		const res = await appFor(account.id).request("/usage");
 		const body = (await res.json()) as UsageResponseBody;
-		// 5 events x 10µ$ = 50µ$; the 1000-event charge 25h ago must not count.
-		expect(body.burn.rateDayUsdMicros).toBe("50");
+		// 1 partition x 50,000µ$ = 50,000µ$; the 10-partition charge 25h ago must not count.
+		expect(body.burn.rateDayUsdMicros).toBe("50000");
 		expect(body.burn.windowHours).toBe(24);
 	});
 });
@@ -671,22 +671,22 @@ describe("rowsAllowance", () => {
 		date,
 		rows,
 		paidRows,
-		paidUsdMicros: String(paidRows * 5),
+		paidUsdMicros: String(paidRows),
 	});
 
 	test("exhaustedOn is the first day the running total reaches the allowance", () => {
 		const allowance = rowsAllowance(
 			[
-				day("2026-10-02", 600_000),
-				day("2026-10-06", 400_000),
+				day("2026-10-02", 1_200_000),
+				day("2026-10-06", 800_000),
 				day("2026-10-07", 50, 50),
 			],
 			now,
 		);
 		expect(allowance.exhaustedOn).toBe("2026-10-06");
-		expect(allowance.usedThisMonth).toBe(1_000_050);
+		expect(allowance.usedThisMonth).toBe(2_000_050);
 		expect(allowance.paidRowsThisMonth).toBe(50);
-		expect(allowance.paidUsdMicrosThisMonth).toBe("250");
+		expect(allowance.paidUsdMicrosThisMonth).toBe("50");
 		expect(allowance.resetsOn).toBe("2026-11-01");
 		expect(allowance.monthly).toBe(ROWS_DELIVERED_MONTHLY_ALLOWANCE);
 	});

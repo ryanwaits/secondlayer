@@ -659,13 +659,13 @@ describe.skipIf(!HAS_DB)("meter — subgraph reads", () => {
 		expect(await getCredits(db, accountId)).toBe(1_000_000n);
 	});
 
-	test("the subgraph read after the free 100,000 costs 10 µ$", async () => {
+	test("the subgraph read after the free 500,000 costs 2 µ$", async () => {
 		await creditCredits(db, accountId, 1_000_000n);
 		const now = new Date();
 		await meter(db, readInput(accountId, SUBGRAPH_READ_ALLOWANCE, now));
 		const result = await meter(db, readInput(accountId, 1, now));
 		expect(result.usdMicros).toBe(PRICES["subgraph.read"]);
-		expect(result.usdMicros).toBe(10n);
+		expect(result.usdMicros).toBe(2n);
 		expect(result.debited).toBe(true);
 	});
 
@@ -685,7 +685,7 @@ describe.skipIf(!HAS_DB)("meter — subgraph reads", () => {
 		expect(rows.viaAllowance).toBe(true);
 	});
 
-	test("subgraph reads stay at 10 µ$ past the row volume break", async () => {
+	test("subgraph reads stay at 2 µ$ past the row volume break", async () => {
 		await creditCredits(db, accountId, 1_000_000_000n);
 		await meter(db, {
 			accountId,
@@ -700,7 +700,7 @@ describe.skipIf(!HAS_DB)("meter — subgraph reads", () => {
 			db,
 			readInput(accountId, SUBGRAPH_READ_ALLOWANCE + 1000, new Date()),
 		);
-		expect(result.usdMicros).toBe(10_000n);
+		expect(result.usdMicros).toBe(2_000n);
 	});
 
 	test("other meters' spend does not move rows to the volume rate", async () => {
@@ -711,7 +711,7 @@ describe.skipIf(!HAS_DB)("meter — subgraph reads", () => {
 			readInput(accountId, SUBGRAPH_READ_ALLOWANCE + 30_000_000, now),
 		);
 		expect(await getMonthlyCreditsSpend(db, accountId)).toBeGreaterThanOrEqual(
-			250_000_000n,
+			50_000_000n,
 		);
 		const rows = await meter(db, {
 			accountId,
@@ -725,12 +725,12 @@ describe.skipIf(!HAS_DB)("meter — subgraph reads", () => {
 	});
 
 	test("a subgraph read charge on a short balance drains it to zero", async () => {
-		await creditCredits(db, accountId, 5_000n);
+		await creditCredits(db, accountId, 1_000n);
 		const result = await meter(
 			db,
 			readInput(accountId, SUBGRAPH_READ_ALLOWANCE + 1_000, new Date()),
 		);
-		expect(result.usdMicros).toBe(10_000n);
+		expect(result.usdMicros).toBe(2_000n);
 		expect(result.debited).toBe(false);
 		expect(result.balanceAfter).toBe(0n);
 		expect(await getCredits(db, accountId)).toBe(0n);

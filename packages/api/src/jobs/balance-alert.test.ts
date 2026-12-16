@@ -64,13 +64,13 @@ afterAll(async () => {
 
 const NOW = new Date("2026-09-28T12:00:00.000Z");
 
-/** Seeds a trailing-24h burn rate of exactly 100,000µ$/day (10,000 webhook
- *  events x 10µ$), one hour before `at`. */
+/** Seeds a trailing-24h burn rate of exactly 100,000µ$/day (2 archive
+ *  partitions x 50,000µ$), one hour before `at`. */
 async function seedBurnRate(accountId: string, at: Date): Promise<void> {
 	await meter(db, {
 		accountId,
-		unit: "webhook.event",
-		quantity: 10_000,
+		unit: "archive.partition",
+		quantity: 2,
 		source: "test",
 		idempotencyKey: `balance-alert-burn-${accountId}`,
 		occurredAt: new Date(at.getTime() - 60 * 60 * 1000),
@@ -297,7 +297,7 @@ async function seedEvents(
 ): Promise<void> {
 	await meter(db, {
 		accountId,
-		unit: "webhook.event",
+		unit: "archive.partition",
 		quantity,
 		source: "test",
 		idempotencyKey: `spike-${accountId}-${occurredAt.getTime()}-${quantity}`,
@@ -347,8 +347,8 @@ describe("checkSpendSpike", () => {
 
 	test("an hour at 10x the usual hour and over $1 sends one spike email", async () => {
 		const row = await spikeAccount("send");
-		await seedBaseline(row.id, 23_333);
-		await seedEvents(row.id, 200_000, new Date(NOW.getTime() - 10 * 60_000));
+		await seedBaseline(row.id, 5);
+		await seedEvents(row.id, 40, new Date(NOW.getTime() - 10 * 60_000));
 		const { sent, deps } = captureSends();
 
 		await checkSpendSpike(row, NOW, deps);
@@ -362,7 +362,7 @@ describe("checkSpendSpike", () => {
 
 	test("a busy hour under $1 sends nothing", async () => {
 		const row = await spikeAccount("floor");
-		await seedEvents(row.id, 50_000, new Date(NOW.getTime() - 10 * 60_000));
+		await seedEvents(row.id, 10, new Date(NOW.getTime() - 10 * 60_000));
 		const { sent, deps } = captureSends();
 
 		await checkSpendSpike(row, NOW, deps);
@@ -371,8 +371,8 @@ describe("checkSpendSpike", () => {
 
 	test("a steady account at its usual rate sends nothing", async () => {
 		const row = await spikeAccount("steady");
-		await seedBaseline(row.id, 8_400_000);
-		await seedEvents(row.id, 150_000, new Date(NOW.getTime() - 10 * 60_000));
+		await seedBaseline(row.id, 1_680);
+		await seedEvents(row.id, 30, new Date(NOW.getTime() - 10 * 60_000));
 		const { sent, deps } = captureSends();
 
 		await checkSpendSpike(row, NOW, deps);
@@ -381,7 +381,7 @@ describe("checkSpendSpike", () => {
 
 	test("the alert re-arms 24 hours after it was sent once spend is normal", async () => {
 		const row = await spikeAccount("rearm");
-		await seedEvents(row.id, 200_000, new Date(NOW.getTime() - 10 * 60_000));
+		await seedEvents(row.id, 40, new Date(NOW.getTime() - 10 * 60_000));
 		const { sent, deps } = captureSends();
 
 		await checkSpendSpike(row, NOW, deps);
@@ -395,7 +395,7 @@ describe("checkSpendSpike", () => {
 
 	test("two runners at the same tick send the spike email once", async () => {
 		const row = await spikeAccount("race");
-		await seedEvents(row.id, 200_000, new Date(NOW.getTime() - 10 * 60_000));
+		await seedEvents(row.id, 40, new Date(NOW.getTime() - 10 * 60_000));
 		const { sent, deps } = captureSends();
 
 		await Promise.all([

@@ -107,13 +107,13 @@ describe.skipIf(!HAS_DB)("meter — concurrent charges for one account", () => {
 	test("20 concurrent row pages straddling the allowance bill exactly the excess", async () => {
 		await creditCredits(db, accountId, 100_000_000n);
 		const now = new Date();
-		// 20 x 100k rows = 2M; the first 1M are free, the other 1M cost 5 µ$ each.
+		// 20 x 150k rows = 3M; the first 2M are free, the other 1M cost 1 µ$ each.
 		await Promise.all(
 			Array.from({ length: 20 }, () =>
 				meter(db, {
 					accountId,
 					unit: "rows.delivered",
-					quantity: 100_000,
+					quantity: 150_000,
 					source: "test",
 					idempotencyKey: randomUUID(),
 					occurredAt: now,
@@ -130,10 +130,10 @@ describe.skipIf(!HAS_DB)("meter — concurrent charges for one account", () => {
 			(sum, r) => sum + BigInt(r.debited_usd_micros),
 			0n,
 		);
-		expect(priced).toBe(5_000_000n);
-		expect(taken).toBe(5_000_000n);
-		expect(await getMonthlyCreditsSpend(db, accountId)).toBe(5_000_000n);
-		expect(await getCredits(db, accountId)).toBe(95_000_000n);
+		expect(priced).toBe(1_000_000n);
+		expect(taken).toBe(1_000_000n);
+		expect(await getMonthlyCreditsSpend(db, accountId)).toBe(1_000_000n);
+		expect(await getCredits(db, accountId)).toBe(99_000_000n);
 	});
 
 	test("20 concurrent charges against a spend cap take only what the cap allows", async () => {
