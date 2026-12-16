@@ -597,8 +597,8 @@ describe("Sentinel-tagged events", () => {
 	);
 });
 
-const PLAN_MONTH_MICROS = 100_000_000n;
-const PLAN_MONTH_CENTS = 99_900;
+const PLAN_MONTH_MICROS = 50_000_000n;
+const PLAN_MONTH_CENTS = 29_900;
 const DAY_SECONDS = 86_400;
 
 function makePlanInvoiceEvent(
@@ -858,7 +858,7 @@ describe.skipIf(!HAS_DB)("Contract state plan refunds and disputes", () => {
 		const pi = `pi_plan_${crypto.randomUUID()}`;
 		await topUp(accountId, 2500);
 		await grantPlan(accountId, pi);
-		expect(await balanceOf(accountId)).toBe(125_000_000n);
+		expect(await balanceOf(accountId)).toBe(25_000_000n + PLAN_MONTH_MICROS);
 
 		await processStripeEvent(
 			db,
@@ -877,14 +877,15 @@ describe.skipIf(!HAS_DB)("Contract state plan refunds and disputes", () => {
 		const pi = `pi_plan_${crypto.randomUUID()}`;
 		await grantPlan(accountId, pi);
 
-		const third = PLAN_MONTH_CENTS / 3;
+		const chargeCents = 30_000;
+		const third = chargeCents / 3;
 		for (const refunded of [third, third * 2, third * 2]) {
 			await processStripeEvent(
 				db,
 				makePlanChargeRefundedEvent(
 					`evt_plan_refund_${crypto.randomUUID()}`,
 					pi,
-					PLAN_MONTH_CENTS,
+					chargeCents,
 					refunded,
 				),
 			);
@@ -966,7 +967,9 @@ describe.skipIf(!HAS_DB)("Contract state plan refunds and disputes", () => {
 				half,
 			),
 		);
-		expect(await balanceOf(accountId)).toBe(75_000_000n);
+		expect(await balanceOf(accountId)).toBe(
+			25_000_000n + PLAN_MONTH_MICROS / 2n,
+		);
 
 		await processStripeEvent(
 			db,
