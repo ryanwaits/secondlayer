@@ -76,8 +76,10 @@ fi
 
 # Failure. staging-health.ts prints one line per failure to stderr plus a
 # trailing count; surface those rather than the whole notice-heavy log.
-summary=$(printf '%s\n' "$output" | grep -vE "^(streams\.dumps|[a-z_]+ decoder status=)" \
-  | grep -iE 'unavailable|stuck|missing|failed|lag [0-9]+s|status .[a-z]+.|HTTP [0-9]{3}' | tr '\n' ' ')
+summary=$(printf '%s\n' "$output" \
+  | grep -vE "^(streams\.dumps|[a-z_]+ decoder status=|observer journal: status='ok'|zero timestamp blocks: (none|skipped)|authorized status:|public status: checks complete)" \
+  | grep -iE "unavailable|stuck|missing|failed|timed out|timeout|unable to connect|ECONN|lag [0-9]+s|status '[a-z]+'|HTTP [0-9]{3}|disabled|pending receipt|timestamp=0" \
+  | tr '\n' ' ')
 [ -n "$summary" ] || summary=$(printf '%s\n' "$output" | tail -n 3 | tr '\n' ' ')
 msg="🔴 secondlayer staging-health (exit $status): $summary"
 

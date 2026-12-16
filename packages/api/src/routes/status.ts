@@ -245,22 +245,32 @@ export function publicBitcoinStatus(
 // Bounded like `getIndexerHealth`: an unreachable host would otherwise hold
 // the response for the Postgres client's 30s connect timeout.
 const BITCOIN_TIP_TIMEOUT_MS = 2000;
+const STATUS_DB_TIMEOUT_MS = 5_000;
+const STATUS_HTTP_TIMEOUT_MS = 3_000;
+const STATUS_NODE_TIP_TIMEOUT_MS = 4_500;
 
-async function readBitcoinTipBounded(): Promise<BitcoinIndexTip> {
+async function withTimeout<T>(
+	promise: Promise<T>,
+	ms: number,
+	label: string,
+): Promise<T> {
+	promise.catch(() => {});
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	try {
 		return await Promise.race([
-			getBitcoinTip(),
+			promise,
 			new Promise<never>((_, reject) => {
-				timer = setTimeout(
-					() => reject(new Error("bitcoin tip timeout")),
-					BITCOIN_TIP_TIMEOUT_MS,
-				);
+				timer = setTimeout(() => reject(new Error(`${label} timeout`)), ms);
+				timer.unref?.();
 			}),
 		]);
 	} finally {
 		clearTimeout(timer);
 	}
+}
+
+function readBitcoinTipBounded(): Promise<BitcoinIndexTip> {
+	return withTimeout(getBitcoinTip(), BITCOIN_TIP_TIMEOUT_MS, "bitcoin tip");
 }
 
 async function getIndexerHealth(): Promise<{
@@ -312,23 +322,47 @@ async function buildPublicStatus() {
 		nodeTipResult,
 		bitcoinTipResult,
 	] = await Promise.allSettled([
-		sql`SELECT 1`.execute(db),
-		getIndexerHealth(),
-		getStreamsTip(),
-		getDecodersHealth({ db: sourceDb }),
-		getStreamsBulkManifest(),
-		db
-			.selectFrom("service_heartbeats")
-			.select("updated_at")
-			.where("name", "=", "subgraph-processor")
-			.executeTakeFirst(),
-		checkChainDataIntegrity(sourceDb),
-		db
-			.selectFrom("subgraphs")
-			.select(({ fn }) => fn.min("last_processed_block").as("min_block"))
-			.where("status", "in", ["active", "reindexing"])
-			.executeTakeFirst(),
-		readNodeTip(),
+		withTimeout(sql`SELECT 1`.execute(db), STATUS_DB_TIMEOUT_MS, "db ping"),
+		withTimeout(getIndexerHealth(), STATUS_HTTP_TIMEOUT_MS, "indexer health"),
+		withTimeout(
+			Promise.resolve(getStreamsTip()),
+			STATUS_DB_TIMEOUT_MS,
+			"streams tip",
+		),
+		withTimeout(
+			getDecodersHealth({ db: sourceDb }),
+			STATUS_DB_TIMEOUT_MS,
+			"decoders health",
+		),
+		withTimeout(
+			getStreamsBulkManifest(),
+			STATUS_HTTP_TIMEOUT_MS,
+			"dumps manifest",
+		),
+		withTimeout(
+			db
+				.selectFrom("service_heartbeats")
+				.select("updated_at")
+				.where("name", "=", "subgraph-processor")
+				.executeTakeFirst(),
+			STATUS_DB_TIMEOUT_MS,
+			"subgraph heartbeat",
+		),
+		withTimeout(
+			checkChainDataIntegrity(sourceDb),
+			STATUS_DB_TIMEOUT_MS,
+			"chain integrity",
+		),
+		withTimeout(
+			db
+				.selectFrom("subgraphs")
+				.select(({ fn }) => fn.min("last_processed_block").as("min_block"))
+				.where("status", "in", ["active", "reindexing"])
+				.executeTakeFirst(),
+			STATUS_DB_TIMEOUT_MS,
+			"subgraph progress",
+		),
+		withTimeout(readNodeTip(), STATUS_NODE_TIP_TIMEOUT_MS, "node tip"),
 		isBitcoinConfigured() ? readBitcoinTipBounded() : Promise.resolve(null),
 	]);
 	// Read before the block below — the processor's verdict depends on it.
@@ -475,7 +509,8 @@ const newPublicStatusReader = () =>
 	createMemoizedReader(buildPublicStatus, {
 		ttlMs: 5_000,
 		staleMs: 60_000,
-		waitMs: 20_000,
+		waitMs: 10_000,
+		maxRefreshMs: 15_000,
 		onError: (error) =>
 			logger.warn("public_status.build_failed", { error: String(error) }),
 	});
