@@ -28,12 +28,12 @@ export const PRICES: Record<MeterUnit, bigint> = {
 	"archive.partition": 50_000n,
 	"archive.partition.events": 150_000n,
 
-	"rows.delivered": 5n,
+	"rows.delivered": 1n,
 
 	"memory.gb_hour": 28_000n,
 	"storage.gb_day": 8_333n,
-	"webhook.event": 10n,
-	"subgraph.read": 10n,
+	"webhook.event": 2n,
+	"subgraph.read": 2n,
 
 	"sentinel.run": 1_500_000n,
 	"sentinel.deep_audit": 3_000_000n,
@@ -59,17 +59,22 @@ export function stackMemoryFloorGb(): number {
 
 export const CREDIT_USD_MICROS_PER_ROW: bigint = PRICES["rows.delivered"];
 
-export const CREDIT_USD_MICROS_PER_ROW_VOLUME = 2n;
+export const CREDIT_USD_MICROS_PER_M_ROWS_VOLUME = 500_000n;
 
-export const ROWS_VOLUME_BREAK_USD_MICROS = 250_000_000n;
+export const ROWS_VOLUME_BREAK_USD_MICROS = 50_000_000n;
 
 export const ROWS_VOLUME_BREAK_BILLABLE_ROWS: number = Number(
 	ROWS_VOLUME_BREAK_USD_MICROS / CREDIT_USD_MICROS_PER_ROW,
 );
 
+export function priceVolumeRows(rows: number): bigint {
+	return (BigInt(rows) * CREDIT_USD_MICROS_PER_M_ROWS_VOLUME) / 1_000_000n;
+}
+
 export const MONTHLY_ALLOWANCE: Partial<Record<MeterUnit, number>> = {
-	"rows.delivered": 1_000_000,
-	"subgraph.read": 100_000,
+	"rows.delivered": 2_000_000,
+	"subgraph.read": 500_000,
+	"webhook.event": 100_000,
 };
 
 export const ROWS_DELIVERED_MONTHLY_ALLOWANCE = MONTHLY_ALLOWANCE[
@@ -88,18 +93,18 @@ export const SUBGRAPH_STREAM_BATCH_ROWS = 500;
  *  a pointer to signing up. */
 export const GHOST_ACCOUNT_ROWS_LIMIT = 100_000;
 
-export const MIN_CREDITED_USD_MICROS = 5_000n;
+export const MIN_CREDITED_USD_MICROS = 1_000n;
 
 export const MAX_METER_BATCH = 500;
 
 export const USD_MICROS_PER_CENT = 10_000n;
 
-export const CONTRACT_STATE_PLAN_CREDIT_USD_MICROS_PER_MONTH = 100_000_000n;
+export const CONTRACT_STATE_PLAN_CREDIT_USD_MICROS_PER_MONTH = 50_000_000n;
 
-export const PRODUCTION_PLAN_USD_PER_MONTH = 299;
-export const PRODUCTION_PLAN_USD_PER_YEAR = 2_990;
-export const CONTRACT_STATE_PLAN_USD_PER_MONTH = 999;
-export const CONTRACT_STATE_PLAN_USD_PER_YEAR = 9_990;
+export const PRODUCTION_PLAN_USD_PER_MONTH = 49;
+export const PRODUCTION_PLAN_USD_PER_YEAR = 490;
+export const CONTRACT_STATE_PLAN_USD_PER_MONTH = 299;
+export const CONTRACT_STATE_PLAN_USD_PER_YEAR = 2_990;
 
 export const PLAN_INTERVALS = ["month", "year"] as const;
 export type PlanInterval = (typeof PLAN_INTERVALS)[number];

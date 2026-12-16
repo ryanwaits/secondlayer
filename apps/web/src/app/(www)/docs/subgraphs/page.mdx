@@ -251,7 +251,7 @@ const { rows, next_cursor, tip } = await sl.subgraphs.rows("sbtc-flows", "transf
 | Pages over REST | `GET /v1/subgraphs/<name>/<table>`, wildcard CORS ([every route](/docs/api-reference#list-subgraph-rows)) |
 | A live stream | `…/stream` with `since` to replay first; `subscribe` needs a global EventSource ([wire contract](/docs/api-reference#streaming-sse)) |
 | Envelope | `rows`, a numeric `next_cursor` and `tip.blocks_behind`: [Cursors and Pages](/docs/cursors#the-envelope) |
-| Cost | Hosted: $10 per 1M reads after the first 100,000 a month, whatever the page size; a stream counts once each time it sends new rows |
+| Cost | Hosted: $2 per 1M reads after the first 500,000 a month, whatever the page size; a stream counts once each time it sends new rows |
 | Auth | Your key as `Authorization: Bearer` (never URL params). For browser widgets or standalone HTML views, pin a capped key to one subgraph with `secondlayer keys create --scope read-only --subgraph <name> --cap 1` |
 
 | Param | Rule |
@@ -352,7 +352,7 @@ Delete a subgraph with <Cmd>secondlayer subgraphs delete sbtc-transfers -y</Cmd>
 export const agent = `
 - 'secondlayer subgraphs create|test|deploy|delete'. Import '@secondlayer/subgraphs'; tests '/testing', replay '/verify'.
 - Single-contract sources need no abi and no casts: run 'secondlayer subgraphs test' once and it writes secondlayer-abis.d.ts beside the file. Commit it.
-- Hosted: Build accounts deploy up to 3 shared subgraphs at $0 balance (50 MB / 100k rows, 10k-block backfill, pure handlers; metered by rows.delivered 1M free and subgraph.read 100k free). Pass --dedicated ($10/mo prorated) for larger workloads, deeper backfills, ctx.client, or contract state sources.
+- Hosted: Build accounts deploy up to 3 shared subgraphs at $0 balance (50 MB / 100k rows, 10k-block backfill, pure handlers; metered by rows.delivered 2M free and subgraph.read 500k free). Pass --dedicated ($10/mo prorated) for larger workloads, deeper backfills, ctx.client, or contract state sources.
 - Hosted: set a startBlock (rows read bill); non-hostable sources fail SOURCE_NOT_HOSTABLE.
 - Browser widgets and standalone HTML views: /v1/subgraphs/* supports wildcard CORS (OPTIONS preflight + Access-Control-Allow-Origin: *). Mint a single-subgraph capped key with 'secondlayer keys create --scope read-only --subgraph <name> --cap 1' and pass it in Authorization: Bearer headers, never URL query params.
 - Self-host row reactions: AFTER INSERT OR UPDATE trigger calling pg_notify(channel, NEW._id::text), then LISTEN; recreate after a reindex.

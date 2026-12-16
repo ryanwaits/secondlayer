@@ -314,7 +314,7 @@ Hosted, it meters the rows it scans like an Index read. sBTC settlement and Rune
 | `timeout_ms` | Capped at 30000 |
 | Rate limits | Per account: create/update/delete 30/min, `test` 10/min, `replay` 5/hour, reads 600/min |
 | Egress | Your webhook receiver and Secondlayer's read APIs only. The webhook service can't reach internal services or any account's subgraph stack |
-| Pricing | $10 per 1M delivered events (`webhook.event`). No stack and no minimum. Retries are never billed, and the rows read to match your triggers don't bill as `rows.delivered` |
+| Pricing | $2 per 1M delivered events (`webhook.event`) after 100,000 free a month. No stack and no minimum. Retries are never billed, and the rows read to match your triggers don't bill as `rows.delivered` |
 | Isolation | Hosted Webhooks run on a shared service. Every request and delivery is scoped to your account by your key, with per-account limits: 100 webhooks, 50 deliveries a second, 10 in flight (production tiers: 1,000, 200 and 40). Hosted Subgraphs keep one stack per account, with handlers in a gVisor sandbox |
 
 ### Testnet

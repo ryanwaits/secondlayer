@@ -77,10 +77,10 @@ Reads, live or history, are priced the same.
 
 | Metered | Free each month | Then |
 | --- | --- | --- |
-| Rows delivered | First 1M per account | $5 per 1M, $2 per 1M past $250 of rows in a month |
-| Subgraph table reads | First 100,000, per read whatever the page size | $10 per 1M (dashboard reads free) |
-| Webhook events | Retries free | $10 per 1M delivered events, no stack needed |
-| Hosted subgraph indexing | First 1M rows/mo (shared allowance) | Bills the event and transaction rows it reads; shared Build subgraphs have a $0 stack floor |
+| Rows delivered | First 2M per account | $1 per 1M, $0.50 per 1M past $50 of rows in a month |
+| Subgraph table reads | First 500,000, per read whatever the page size | $2 per 1M (dashboard reads free) |
+| Webhook events | First 100,000; retries free | $2 per 1M delivered events, no stack needed |
+| Hosted subgraph indexing | First 2M rows/mo (shared allowance) | Bills the event and transaction rows it reads; shared Build subgraphs have a $0 stack floor |
 | Dedicated stack memory | None (shared Build subgraphs have a $0 floor) | ~$20/GB-mo, $10/mo floor prorated per minute at ~$0.014/hr while subgraphs run ($0 balance returns `402 insufficient_credits` on `--dedicated`) |
 | Dedicated stack storage | None (shared Build subgraphs up to 50 MB / 100k rows each) | ~$0.25/GB-mo, billed daily even while stopped |
 | `304` on `If-None-Match`, finalized page | Always | |
@@ -88,9 +88,9 @@ Reads, live or history, are priced the same.
 
 | Example month | |
 | --- | --- |
-| 3.2M rows read | 1M free + 2.2M × $5/M = $11.00 |
-| 500,000 webhook events | 0.5M × $10/M = $5.00 |
-| **Total** | **$16.00** |
+| 5.2M rows read | 2M free + 3.2M × $1/M = $3.20 |
+| 500,000 webhook events | 100k free + 0.4M × $2/M = $0.80 |
+| **Total** | **$4.00** |
 
 The SDK sends `If-None-Match` for you and caches the last 64 pages. A stream counts once each time it sends new rows.
 
@@ -102,7 +102,7 @@ The SDK sends `If-None-Match` for you and caches the last 64 pages. A stream cou
 
 ### Plan Limits
 
-| Limit | Build ($0) | Production ($299/mo) | Contract state ($999/mo) |
+| Limit | Build ($0) | Production ($49/mo) | Contract state ($299/mo) |
 | --- | --- | --- | --- |
 | Reads per minute | 600 | 3,000 | 3,000 |
 | Live streams (SSE) | 3 | 25 | 25 |
@@ -117,7 +117,7 @@ Build accounts run up to 3 pure-handler subgraphs on the shared tier at a $0 flo
 
 | Rule | Behavior |
 | --- | --- |
-| Shared Build tier | Provisions at $0 balance; metered only by your monthly rows delivered (1M free) and subgraph reads (100,000 free) |
+| Shared Build tier | Provisions at $0 balance; metered only by your monthly rows delivered (2M free) and subgraph reads (500,000 free) |
 | Dedicated provisioning | Passing `--dedicated` requires a positive credit balance; a $0 balance returns `402 insufficient_credits` |
 | Dedicated stops | Within minutes of no subgraphs; never in its first 15 minutes. Storage still bills while stopped |
 | Dedicated restarts | On a write through the API or a read with `?wake=1`; your tables are kept |
@@ -132,7 +132,7 @@ Set the cap and the alerts on [your credits page](https://www.secondlayer.tools/
 | Cap | Counts the credits you spend this month |
 | No cap set | The prepaid balance is the only limit |
 | 80% of the cap | An email, once a month |
-| The cap | Reads past your free 1M rows answer `402`, webhook deliveries are held, and the stack stops within minutes so subgraphs stop indexing, until next month |
+| The cap | Reads past your free 2M rows answer `402`, webhook deliveries are held, and the stack stops within minutes so subgraphs stop indexing, until next month |
 | A zero balance | The same stop, with webhook events held; it starts again on top-up |
 
 Raise the cap and reads resume; deliveries and the stack are back within 5 minutes. A hard cap is the tradeoff: past it, your server stops hearing about the chain.
@@ -180,7 +180,7 @@ secondlayer credits balance
 export const agent = `
 - Hosted: set SECONDLAYER_API_KEY (sk-sl_*), sent as a Bearer token; the SDK, CLI, and MCP target https://api.secondlayer.tools automatically. Never put it in INSTANCE_TOKEN.
 - Anonymous read-only trial key: POST https://api.secondlayer.tools/api/public/trial-key (24h, 100k rows).
-- Shared Build subgraphs: up to 3 subgraphs at $0 balance (50 MB / 100k rows each, 10k-block backfill, pure handlers; metered by rows.delivered 1M free and subgraph.read 100k free). Pass --dedicated ($10/mo prorated) for larger workloads, deeper backfills, ctx.client, or contract state sources.
+- Shared Build subgraphs: up to 3 subgraphs at $0 balance (50 MB / 100k rows each, 10k-block backfill, pure handlers; metered by rows.delivered 2M free and subgraph.read 500k free). Pass --dedicated ($10/mo prorated) for larger workloads, deeper backfills, ctx.client, or contract state sources.
 - 402 insufficient_credits: empty balance past free allowance, or provisioning a --dedicated stack at $0. 402 spend_cap_reached: monthly cap hit. Both hold webhook deliveries and stop/pause subgraphs.
 - 402 key_spend_cap_reached: this key's own monthly cap hit; other keys keep working. 403 on a write: the key is read-only (scope).
 - Single-subgraph widget key: 'secondlayer keys create --scope read-only --subgraph <name> --cap 1' pins GET/HEAD to /v1/subgraphs/<name>/* only (403 everywhere else). Wildcard CORS is enabled on /v1/subgraphs/*; send keys in Authorization: Bearer headers, never URL query params.

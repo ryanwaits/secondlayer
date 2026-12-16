@@ -325,7 +325,7 @@ async function evaluateRowsAllowance(
 		return {
 			refusal: {
 				error: "spend_cap_reached",
-				message: `You reached your monthly spend cap. Reads past your free 1M rows are paused until ${nextMonthResetLabel(now)} or until you raise the cap at https://secondlayer.tools/account/credits#cap.`,
+				message: `You reached your monthly spend cap. Reads past your free ${ROWS_DELIVERED_MONTHLY_ALLOWANCE / 1_000_000}M rows are paused until ${nextMonthResetLabel(now)} or until you raise the cap at https://secondlayer.tools/account/credits#cap.`,
 			},
 			spendState: state,
 		};

@@ -5,10 +5,13 @@ import {
 } from "../../../../packages/platform/src/billing/account-tiers";
 import {
 	CONTRACT_STATE_PLAN_CREDIT_USD_MICROS_PER_MONTH,
+	CREDIT_USD_MICROS_PER_M_ROWS_VOLUME,
+	MONTHLY_ALLOWANCE,
 	CONTRACT_STATE_PLAN_USD_PER_MONTH as PLATFORM_CONTRACT_STATE_PLAN_USD_PER_MONTH,
 	CONTRACT_STATE_PLAN_USD_PER_YEAR as PLATFORM_CONTRACT_STATE_PLAN_USD_PER_YEAR,
 	PRODUCTION_PLAN_USD_PER_MONTH as PLATFORM_PRODUCTION_PLAN_USD_PER_MONTH,
 	PRODUCTION_PLAN_USD_PER_YEAR as PLATFORM_PRODUCTION_PLAN_USD_PER_YEAR,
+	PRICES,
 	ROWS_VOLUME_BREAK_USD_MICROS,
 	STACK_FLOOR_USD_MICROS_PER_MONTH,
 } from "../../../../packages/platform/src/billing/prices";
@@ -19,15 +22,22 @@ import {
 	CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH,
 	CONTRACT_STATE_PLAN_USD_PER_MONTH,
 	CONTRACT_STATE_PLAN_USD_PER_YEAR,
+	FREE_ROWS_PER_MONTH,
+	FREE_SUBGRAPH_READS_PER_MONTH,
+	FREE_WEBHOOK_EVENTS_PER_MONTH,
 	LARGEST_STACK_POSTGRES_MB,
 	PRODUCTION_PLAN_USD_PER_MONTH,
 	PRODUCTION_PLAN_USD_PER_YEAR,
 	PRODUCTION_TIER_LIMITS,
 	REFILL_STACK_GRACE_HOURS,
 	ROWS_VOLUME_BREAK_USD,
+	ROW_USD_PER_M,
+	ROW_USD_PER_M_VOLUME,
 	SHARED_SUBGRAPH_LIMITS,
 	SHARED_SUBGRAPH_STORAGE_MB,
 	STACK_FLOOR_USD_PER_MONTH,
+	SUBGRAPH_READ_USD_PER_M,
+	WEBHOOK_USD_PER_M,
 } from "./prices";
 
 function postgresMb(limit: string): number {
@@ -118,6 +128,24 @@ describe("the row volume break", () => {
 	test("matches the platform break", () => {
 		expect(ROWS_VOLUME_BREAK_USD * 1_000_000).toBe(
 			Number(ROWS_VOLUME_BREAK_USD_MICROS),
+		);
+	});
+});
+
+describe("meter rates and monthly allowances", () => {
+	test("match the platform", () => {
+		expect(ROW_USD_PER_M).toBe(Number(PRICES["rows.delivered"]));
+		expect(ROW_USD_PER_M_VOLUME * 1_000_000).toBe(
+			Number(CREDIT_USD_MICROS_PER_M_ROWS_VOLUME),
+		);
+		expect(WEBHOOK_USD_PER_M).toBe(Number(PRICES["webhook.event"]));
+		expect(SUBGRAPH_READ_USD_PER_M).toBe(Number(PRICES["subgraph.read"]));
+		expect(MONTHLY_ALLOWANCE["rows.delivered"]).toBe(FREE_ROWS_PER_MONTH);
+		expect(MONTHLY_ALLOWANCE["subgraph.read"]).toBe(
+			FREE_SUBGRAPH_READS_PER_MONTH,
+		);
+		expect(MONTHLY_ALLOWANCE["webhook.event"]).toBe(
+			FREE_WEBHOOK_EVENTS_PER_MONTH,
 		);
 	});
 });

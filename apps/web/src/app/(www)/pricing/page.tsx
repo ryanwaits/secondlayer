@@ -7,6 +7,7 @@ import {
 	CONTRACT_STATE_PLAN_USD_PER_MONTH,
 	FREE_ROWS_SHORT,
 	FREE_SUBGRAPH_READS_PER_MONTH,
+	FREE_WEBHOOK_EVENTS_PER_MONTH,
 	HOURS_PER_MONTH,
 	MEMORY_USD_PER_GB_HOUR,
 	PRODUCTION_PLAN_USD_PER_MONTH,
@@ -102,7 +103,7 @@ const METERS: readonly {
 		meter: "Webhook events",
 		price: usd(WEBHOOK_USD_PER_M),
 		unit: "per 1M events",
-		note: "Retries free. No stack needed.",
+		note: `${count.format(FREE_WEBHOOK_EVENTS_PER_MONTH)} free a month. Retries free. No stack needed.`,
 	},
 	{
 		meter: "Dedicated stack memory",

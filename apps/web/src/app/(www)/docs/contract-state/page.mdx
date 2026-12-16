@@ -222,7 +222,7 @@ The node patch is public; history is a six-week replay from block 1.
 | History from block 1, and who made each change | Something new about one key's current value: a node could always read that |
 | Stored values, checkable against the block's state root | Calls between contracts: not committed on chain, so not provable |
 
-Reads are metered like event rows ([Keys and Billing](/docs/authentication#what-it-costs)), so scope by contract and map. Reading contract state and testing on it use the meters. A hosted webhook or subgraph on contract state needs the [Contract state plan](/pricing#plans): $999 a month, with $100 of usage included. Upgrade from the credits page or the pricing page.
+Reads are metered like event rows ([Keys and Billing](/docs/authentication#what-it-costs)), so scope by contract and map. Reading contract state and testing on it use the meters. A hosted webhook or subgraph on contract state needs the [Contract state plan](/pricing#plans): $299 a month, with $50 of usage included. Upgrade from the credits page or the pricing page.
 
 When the plan ends, hosted webhooks on contract state pause and hosted subgraphs on contract state stop. Nothing restarts on its own: resubscribe, then resume each webhook and redeploy each subgraph.
 
@@ -242,6 +242,6 @@ export const agent = `
 - Streams vm cursors carry a vm: prefix and only resume on clock vm. Webhook triggers: nestedContractCall, varSet, mapSet, mapInsert, mapDelete.
 - Storage keys per block: GET /v1/index/state-writes.
 - State write key kinds: vm::<contract>::0 map, 1 var, 2 FT balance, 3 FT supply, 4 NFT owner; vm-account::<principal>::18 nonce, 19 STX balance. value_hex is hex of ASCII text: CV hex (map, var, NFT; 09 = deleted/burned), decimal (FT, nonce), or STX balance bytes. decodeStateWrite from @secondlayer/sdk decodes a row.
-- Reading contract state and testing on it use the meters. A hosted webhook or subgraph on contract state needs the Contract state plan. The plan is $999 a month or $9,990 a year, $100 of usage included each month (/pricing#plans). Upgrade from the pricing page or the credits page.
+- Reading contract state and testing on it use the meters. A hosted webhook or subgraph on contract state needs the Contract state plan. The plan is $299 a month or $2,990 a year, $50 of usage included each month (/pricing#plans). Upgrade from the pricing page or the credits page.
 - When the plan ends, those webhooks pause (pauseReason plan) and those subgraphs stop. Resubscribe, then resume or redeploy.
 `;

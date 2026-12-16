@@ -3,11 +3,20 @@ import { dataPath, liveDataTopics, liveDataUrl } from "./data-topics";
 import { SITE, markdownPath } from "./docs-agent";
 import {
 	CONTRACT_STATE_PLAN_USD_PER_MONTH,
+	FREE_ROWS_SHORT,
+	FREE_SUBGRAPH_READS_PER_MONTH,
+	FREE_WEBHOOK_EVENTS_PER_MONTH,
 	HOURS_PER_MONTH,
 	PRODUCTION_PLAN_USD_PER_MONTH,
+	ROWS_VOLUME_BREAK_USD,
+	ROW_USD_PER_M,
+	ROW_USD_PER_M_VOLUME,
 	SHARED_SUBGRAPH_LIMITS,
 	SHARED_SUBGRAPH_STORAGE_MB,
 	STACK_FLOOR_USD_PER_MONTH,
+	SUBGRAPH_READ_USD_PER_M,
+	WEBHOOK_USD_PER_M,
+	usd,
 } from "./prices";
 
 const STACK_FLOOR_HOURLY = (
@@ -71,7 +80,7 @@ Not a fit: sending or signing transactions, EVM or other chains, or price data.
 - Webhooks: ${SITE}/docs/webhooks. Your server, told first.
 - Contract state: ${SITE}/docs/contract-state. Know what changed in any Stacks contract, when, and who changed it, from block 1.
 - Verify: ${SITE}/verify. Check a block or transaction yourself.
-- Pricing: ${SITE}/pricing. Build is free with 1M rows a month. Production is $${PRODUCTION_PLAN_USD_PER_MONTH} a month. Contract state is $${CONTRACT_STATE_PLAN_USD_PER_MONTH} a month.
+- Pricing: ${SITE}/pricing. Build is free with ${FREE_ROWS_SHORT} rows a month. Production is $${PRODUCTION_PLAN_USD_PER_MONTH} a month. Contract state is $${CONTRACT_STATE_PLAN_USD_PER_MONTH} a month.
 
 ## Auth model
 - Hosted (api.secondlayer.tools): SECONDLAYER_API_KEY (sk-sl_*). The
@@ -82,13 +91,13 @@ Not a fit: sending or signing transactions, EVM or other chains, or price data.
 - Self-host: INSTANCE_TOKEN from secondlayer init. Loopback reads need no key.
 
 ## Billing (hosted)
-- 1M rows free per month, then $5 per 1M ($2 per 1M past $250 of rows in a month). Block headers
+- ${FREE_ROWS_SHORT} rows free per month, then ${usd(ROW_USD_PER_M)} per 1M (${usd(ROW_USD_PER_M_VOLUME)} per 1M past ${usd(ROWS_VOLUME_BREAK_USD)} of rows in a month). Block headers
   are free.
-- Webhooks need no stack: they bill delivered events only, $10 per 1M, with no
+- Webhooks need no stack: they bill delivered events only, ${usd(WEBHOOK_USD_PER_M)} per 1M after ${FREE_WEBHOOK_EVENTS_PER_MONTH.toLocaleString("en-US")} free a month, with no
   minimum. A new account's first webhook answers right away.
 - Build accounts include shared hosted subgraphs at a $0 floor (up to ${SHARED_SUBGRAPH_LIMITS.maxSubgraphs} subgraphs,
   ${SHARED_SUBGRAPH_STORAGE_MB} MB / ${SHARED_SUBGRAPH_LIMITS.maxRows.toLocaleString("en-US")} rows each, ${SHARED_SUBGRAPH_LIMITS.maxBackfillBlocks.toLocaleString("en-US")}-block backfill, pure handlers; metered only by
-  rows.delivered 1M free and subgraph.read 100k free).
+  rows.delivered ${FREE_ROWS_SHORT} free and subgraph.read ${FREE_SUBGRAPH_READS_PER_MONTH.toLocaleString("en-US")} free).
 - A dedicated per-account stack (--dedicated, ?placement=dedicated) bills memory
   (~$20/GB-mo, $${STACK_FLOOR_USD_PER_MONTH}/mo floor prorated per minute at ~$${STACK_FLOOR_HOURLY}/hr while subgraphs run; $0
   balance returns 402 insufficient_credits before provisioning) plus storage
@@ -98,14 +107,14 @@ Not a fit: sending or signing transactions, EVM or other chains, or price data.
   read with ?wake=1. On a stopped dedicated stack, subgraph table reads return
   503 STACK_ASLEEP and list returns 200 [] with X-Stack-State: stopped.
 - Plan limits: Build ($0) allows 600 reads/min, 3 live streams, ${SHARED_SUBGRAPH_LIMITS.maxSubgraphs} shared subgraphs
-  ($0 floor) or 192 MB dedicated Postgres, 512 MB sandbox, 100 webhooks. Production ($299/mo) allows 3,000 reads/min,
+  ($0 floor) or 192 MB dedicated Postgres, 512 MB sandbox, 100 webhooks. Production ($${PRODUCTION_PLAN_USD_PER_MONTH}/mo) allows 3,000 reads/min,
   25 live streams, 1 GB Postgres, 1 GB sandbox, 1,000 webhooks. Contract state
-  ($999/mo) allows 3,000 reads/min, 25 live streams, 1-4 GB Postgres, 1-2 GB
+  ($${CONTRACT_STATE_PLAN_USD_PER_MONTH}/mo) allows 3,000 reads/min, 25 live streams, 1-4 GB Postgres, 1-2 GB
   sandbox, 1,000 webhooks.
 - The monthly spend cap covers every charge. At the cap, reads past the free
   rows answer 402 spend_cap_reached, webhook deliveries are held and the stack
   stops until the next month or a raised cap.
-- Reads of your own subgraph tables cost $10 per 1M after the first 100,000
+- Reads of your own subgraph tables cost ${usd(SUBGRAPH_READ_USD_PER_M)} per 1M after the first ${FREE_SUBGRAPH_READS_PER_MONTH.toLocaleString("en-US")}
   each month, whatever the page size. A stream counts once each time it sends
   new rows. Reads from the dashboard are free.
 - Self-host is unmetered. Archive restore and backfill are free; state writes need the Contract state plan.

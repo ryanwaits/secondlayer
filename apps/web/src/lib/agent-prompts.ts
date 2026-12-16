@@ -2,6 +2,7 @@ import { CHAIN_TRIGGER_TYPES } from "@secondlayer/shared/schemas/chain-triggers"
 import {
 	FREE_ROWS_PER_MONTH,
 	FREE_SUBGRAPH_READS_PER_MONTH,
+	FREE_WEBHOOK_EVENTS_PER_MONTH,
 	ROW_USD_PER_M,
 	STACK_FLOOR_USD_PER_MONTH,
 	SUBGRAPH_READ_USD_PER_M,
@@ -221,7 +222,7 @@ Context
 - A webhook is a name, an HTTPS receiver URL and a list of triggers. Each delivery is a Standard Webhooks signed POST, sent in the block the event lands.
 - Trigger types: ${CHAIN_TRIGGER_TYPES.join(", ")}. Each type takes a fixed set of filter fields: read them from the SDK's trigger types and never invent one.
 - A webhook starts at the chain tip and never backfills. For history, replay a block range on an existing webhook.
-- Hosted cost: $${WEBHOOK_USD_PER_M} per 1M webhook events. Webhooks need no stack, so there is no minimum.
+- Hosted cost: $${WEBHOOK_USD_PER_M} per 1M webhook events after the first ${FREE_WEBHOOK_EVENTS_PER_MONTH.toLocaleString("en-US")} each month. Webhooks need no stack, so there is no minimum.
 
 Tools
 - MCP lookups: contracts_find, contracts_get_abi, index_print_schema, index_events

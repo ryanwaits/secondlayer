@@ -1,4 +1,5 @@
 import { formatUsd } from "@/lib/account-data";
+import { FREE_ROWS_SHORT } from "@/lib/prices";
 import { type RowsResponse, hourlyPoints } from "@/lib/rows";
 import { type StackStatus, stackStatus } from "@/lib/stack-status";
 import type { ApiKey } from "@/lib/types";
@@ -39,8 +40,8 @@ export function rowsCell(data: RowsResponse, now: Date): RowsCell {
 		today,
 		caption:
 			paid > 0
-				? `Free 1M used up · ${formatRows(paid)} paid · ${formatRows(today)} today`
-				: `${formatRows(used)} of 1M free · ${formatRows(today)} today`,
+				? `Free ${FREE_ROWS_SHORT} used up · ${formatRows(paid)} paid · ${formatRows(today)} today`
+				: `${formatRows(used)} of ${FREE_ROWS_SHORT} free · ${formatRows(today)} today`,
 		age: ageShort(lastHour),
 	};
 }

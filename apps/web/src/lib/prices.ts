@@ -5,16 +5,17 @@
  * Changing a price = edit both files.
  */
 
-export const ROW_USD_PER_M = 5;
-export const ROW_USD_PER_M_VOLUME = 2;
-export const ROWS_VOLUME_BREAK_USD = 250;
-export const FREE_ROWS_PER_MONTH = 1_000_000;
+export const ROW_USD_PER_M = 1;
+export const ROW_USD_PER_M_VOLUME = 0.5;
+export const ROWS_VOLUME_BREAK_USD = 50;
+export const FREE_ROWS_PER_MONTH = 2_000_000;
 
 export const MEMORY_USD_PER_GB_HOUR = 0.028;
 export const STORAGE_USD_PER_GB_MONTH = 0.25;
-export const WEBHOOK_USD_PER_M = 10;
-export const SUBGRAPH_READ_USD_PER_M = 10;
-export const FREE_SUBGRAPH_READS_PER_MONTH = 100_000;
+export const WEBHOOK_USD_PER_M = 2;
+export const FREE_WEBHOOK_EVENTS_PER_MONTH = 100_000;
+export const SUBGRAPH_READ_USD_PER_M = 2;
+export const FREE_SUBGRAPH_READS_PER_MONTH = 500_000;
 
 export const SENTINEL_CHECK_USD = 0.25;
 export const SENTINEL_RUN_USD = 1.5;
@@ -30,11 +31,11 @@ export const HOURS_PER_MONTH = 730;
 
 export const STACK_FLOOR_USD_PER_MONTH = 10;
 
-export const PRODUCTION_PLAN_USD_PER_MONTH = 299;
-export const PRODUCTION_PLAN_USD_PER_YEAR = 2_990;
-export const CONTRACT_STATE_PLAN_USD_PER_MONTH = 999;
-export const CONTRACT_STATE_PLAN_USD_PER_YEAR = 9_990;
-export const CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH = 100;
+export const PRODUCTION_PLAN_USD_PER_MONTH = 49;
+export const PRODUCTION_PLAN_USD_PER_YEAR = 490;
+export const CONTRACT_STATE_PLAN_USD_PER_MONTH = 299;
+export const CONTRACT_STATE_PLAN_USD_PER_YEAR = 2_990;
+export const CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH = 50;
 export const CONTRACT_STATE_PLAN_MONEY_LINE_USD = 1_000_000;
 
 export interface TierLimits {

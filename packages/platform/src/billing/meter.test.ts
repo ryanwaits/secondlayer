@@ -18,12 +18,12 @@ import { usageForMonth } from "../db/queries/usage-ledger.ts";
 import { grantCredits, meter } from "./meter.ts";
 import {
 	CREDIT_USD_MICROS_PER_ROW,
-	CREDIT_USD_MICROS_PER_ROW_VOLUME,
 	MONTHLY_ALLOWANCE,
 	PRICES,
 	RETIRED_METER_UNITS,
 	ROWS_DELIVERED_MONTHLY_ALLOWANCE,
 	ROWS_VOLUME_BREAK_BILLABLE_ROWS,
+	priceVolumeRows,
 } from "./prices.ts";
 
 const HAS_DB = !!process.env.DATABASE_URL;
@@ -130,25 +130,25 @@ describe.skipIf(!HAS_DB)("meter — rows.delivered characterization", () => {
 		return result.usdMicros;
 	}
 
-	test("the volume break is $250 of row spend: 50M billable rows", () => {
+	test("the volume break is $50 of row spend: 50M billable rows", () => {
 		expect(ROWS_VOLUME_BREAK_BILLABLE_ROWS).toBe(50_000_000);
 	});
 
-	test("at $249.99 of row spend the next row still bills at the base rate", async () => {
-		const at24999 = ROWS_VOLUME_BREAK_BILLABLE_ROWS - 2_000;
-		expect(BigInt(at24999) * CREDIT_USD_MICROS_PER_ROW).toBe(249_990_000n);
-		expect(await rowsCost(at24999, 10)).toBe(10n * CREDIT_USD_MICROS_PER_ROW);
+	test("at $49.99 of row spend the next row still bills at the base rate", async () => {
+		const at4999 = ROWS_VOLUME_BREAK_BILLABLE_ROWS - 10_000;
+		expect(BigInt(at4999) * CREDIT_USD_MICROS_PER_ROW).toBe(49_990_000n);
+		expect(await rowsCost(at4999, 10)).toBe(10n * CREDIT_USD_MICROS_PER_ROW);
 	});
 
-	test("at $250 of row spend the next row bills at the volume rate", async () => {
+	test("at $50 of row spend the next row bills at the volume rate", async () => {
 		expect(await rowsCost(ROWS_VOLUME_BREAK_BILLABLE_ROWS, 10)).toBe(
-			10n * CREDIT_USD_MICROS_PER_ROW_VOLUME,
+			priceVolumeRows(10),
 		);
 	});
 
 	test("a charge that crosses the break splits at the break", async () => {
 		expect(await rowsCost(ROWS_VOLUME_BREAK_BILLABLE_ROWS - 4, 10)).toBe(
-			4n * CREDIT_USD_MICROS_PER_ROW + 6n * CREDIT_USD_MICROS_PER_ROW_VOLUME,
+			4n * CREDIT_USD_MICROS_PER_ROW + priceVolumeRows(6),
 		);
 	});
 
@@ -472,7 +472,7 @@ describe.skipIf(!HAS_DB)("meter — fractional hosted-stack units", () => {
 		const result = await meter(db, {
 			accountId,
 			unit: "webhook.event",
-			quantity: 100,
+			quantity: (MONTHLY_ALLOWANCE["webhook.event"] as number) + 100,
 			source: "internal:provisioner",
 			idempotencyKey: randomUUID(),
 		});

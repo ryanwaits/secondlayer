@@ -17,12 +17,12 @@ import {
 	recordLedgerDebit,
 } from "../db/queries/usage-ledger.ts";
 import {
-	CREDIT_USD_MICROS_PER_ROW_VOLUME,
 	MONTHLY_ALLOWANCE,
 	type MeterUnit,
 	PRICES,
 	ROWS_VOLUME_BREAK_BILLABLE_ROWS,
 	isOverMonthlyCreditCap,
+	priceVolumeRows,
 } from "./prices.ts";
 
 /**
@@ -100,7 +100,7 @@ async function priceUnit(
 	return {
 		usdMicros:
 			BigInt(baseRows) * PRICES["rows.delivered"] +
-			BigInt(billableQty - baseRows) * CREDIT_USD_MICROS_PER_ROW_VOLUME,
+			priceVolumeRows(billableQty - baseRows),
 		viaAllowance: false,
 	};
 }

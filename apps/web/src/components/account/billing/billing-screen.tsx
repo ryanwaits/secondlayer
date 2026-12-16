@@ -207,7 +207,7 @@ export function BillingBody({
 				<StatusSentence
 					sub={`Nothing spent yet. Add credits only when you pass the free rows or start a hosted stack. ${formatRows(free)} of your free ${formatRows(ROWS_ALLOWANCE)} rows used. Resets ${nextMonthLabel(month)}.`}
 				>
-					1M rows free this month.
+					{`${formatRows(ROWS_ALLOWANCE)} rows free this month.`}
 				</StatusSentence>
 				<CreditsBand urgent={false}>{addCredits}</CreditsBand>
 				{billing ? <PlanCard plan={billing.plan ?? "build"} /> : null}

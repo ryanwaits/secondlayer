@@ -2,6 +2,7 @@
 
 import { type PlanChoice, startPlan } from "@/lib/account-data";
 import {
+	CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH,
 	CONTRACT_STATE_PLAN_USD_PER_MONTH,
 	CONTRACT_STATE_PLAN_USD_PER_YEAR,
 	PRODUCTION_PLAN_USD_PER_MONTH,
@@ -33,7 +34,7 @@ const OFFERS: ReadonlyArray<{
 	{
 		plan: "contract_state",
 		name: "Contract state",
-		detail: "Everything in Production, plus $100 of usage credit each month.",
+		detail: `Everything in Production, plus $${CONTRACT_STATE_PLAN_USAGE_CREDIT_USD_PER_MONTH} of usage credit each month.`,
 		monthly: CONTRACT_STATE_PLAN_USD_PER_MONTH,
 		yearly: CONTRACT_STATE_PLAN_USD_PER_YEAR,
 	},

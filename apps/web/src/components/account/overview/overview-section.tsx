@@ -36,6 +36,7 @@ import {
 	onboardingSkipped,
 	skipOnboarding,
 } from "@/lib/onboarding";
+import { FREE_ROWS_SHORT } from "@/lib/prices";
 import type { RowsResponse } from "@/lib/rows";
 import type {
 	SubgraphsListInitial,
@@ -292,7 +293,9 @@ export function OnboardingSentence({
 }: { progress: OnboardingProgress }) {
 	if (!progress.key) {
 		return (
-			<StatusSentence sub="The SDK, the CLI and plain HTTP calls all read with it. The first 1M rows each month are free, no card needed.">
+			<StatusSentence
+				sub={`The SDK, the CLI and plain HTTP calls all read with it. The first ${FREE_ROWS_SHORT} rows each month are free, no card needed.`}
+			>
 				Make a key to start.
 			</StatusSentence>
 		);
