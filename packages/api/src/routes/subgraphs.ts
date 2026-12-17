@@ -857,6 +857,7 @@ async function executeSubgraphDeploy(
 			const op = await createSubgraphOperation(db, {
 				subgraphId: result.subgraphId,
 				subgraphName: name,
+				accountId: accountId ?? null,
 				kind: "backfill",
 				fromBlock: deployStartBlock ?? 1,
 				toBlock: tipFirstAnchor,
@@ -904,6 +905,7 @@ async function executeSubgraphDeploy(
 			const operation = await createSubgraphOperation(db, {
 				subgraphId: result.subgraphId,
 				subgraphName: name,
+				accountId: accountId ?? null,
 				kind: "reindex",
 				fromBlock: deployStartBlock,
 				toBlock: chainTip > 0 ? chainTip : undefined,
@@ -1144,6 +1146,7 @@ app.post("/:subgraphName/reindex", async (c) => {
 		const operation = await createSubgraphOperation(db, {
 			subgraphId: subgraph.id,
 			subgraphName,
+			accountId: subgraph.account_id,
 			kind: "reindex",
 			weight: reindexWeight.weight,
 			estimatedEvents: reindexWeight.estimatedEvents,
@@ -1287,6 +1290,7 @@ app.post("/:subgraphName/backfill", async (c) => {
 		const operation = await createSubgraphOperation(db, {
 			subgraphId: subgraph.id,
 			subgraphName,
+			accountId: subgraph.account_id,
 			kind: "backfill",
 			fromBlock,
 			toBlock,

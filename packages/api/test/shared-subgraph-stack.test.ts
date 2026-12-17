@@ -525,4 +525,75 @@ describe.skipIf(SKIP)("shared subgraph stack", () => {
 			error: "contract_state_plan_required",
 		});
 	});
+
+	test("records account_id on subgraph_operations for deploy, reindex, and backfill", async () => {
+		const db = getDb();
+		const deployRes = await app.request(
+			"/api/subgraphs",
+			asAccount(ACCOUNT_A, {
+				method: "POST",
+				body: deployPayload("op-acct"),
+			}),
+		);
+		expect(deployRes.status).toBe(201);
+		const deployBody = (await deployRes.json()) as {
+			subgraphId: string;
+			operationId?: string;
+		};
+		expect(deployBody.operationId).toBeDefined();
+
+		const deployOp = await db
+			.selectFrom("subgraph_operations")
+			.select(["account_id", "kind"])
+			.where("id", "=", deployBody.operationId as string)
+			.executeTakeFirstOrThrow();
+		expect(deployOp.account_id).toBe(ACCOUNT_A);
+
+		await db
+			.updateTable("subgraph_operations")
+			.set({ status: "completed", finished_at: new Date() })
+			.where("id", "=", deployBody.operationId as string)
+			.execute();
+
+		const backfillRes = await app.request(
+			"/api/subgraphs/op-acct/backfill",
+			asAccount(ACCOUNT_A, {
+				method: "POST",
+				body: JSON.stringify({
+					fromBlock: SYNTHETIC_TIP - 20,
+					toBlock: SYNTHETIC_TIP - 5,
+				}),
+			}),
+		);
+		expect(backfillRes.status).toBe(200);
+		const backfillBody = (await backfillRes.json()) as { operationId: string };
+		const backfillOp = await db
+			.selectFrom("subgraph_operations")
+			.select(["account_id", "kind"])
+			.where("id", "=", backfillBody.operationId)
+			.executeTakeFirstOrThrow();
+		expect(backfillOp.account_id).toBe(ACCOUNT_A);
+
+		await db
+			.updateTable("subgraph_operations")
+			.set({ status: "completed", finished_at: new Date() })
+			.where("id", "=", backfillBody.operationId)
+			.execute();
+
+		const reindexRes = await app.request(
+			"/api/subgraphs/op-acct/reindex",
+			asAccount(ACCOUNT_A, {
+				method: "POST",
+				body: JSON.stringify({}),
+			}),
+		);
+		expect(reindexRes.status).toBe(200);
+		const reindexBody = (await reindexRes.json()) as { operationId: string };
+		const reindexOp = await db
+			.selectFrom("subgraph_operations")
+			.select(["account_id", "kind"])
+			.where("id", "=", reindexBody.operationId)
+			.executeTakeFirstOrThrow();
+		expect(reindexOp.account_id).toBe(ACCOUNT_A);
+	});
 });
