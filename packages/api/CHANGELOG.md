@@ -1,5 +1,14 @@
 # @secondlayer/api
 
+## 1.64.56
+
+### Patch Changes
+
+- Updated dependencies [17b3445]
+  - @secondlayer/stacks@7.4.1
+  - @secondlayer/shared@23.7.1
+  - @secondlayer/platform@0.10.62
+
 ## 1.64.55
 
 ### Patch Changes

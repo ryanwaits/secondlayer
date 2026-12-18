@@ -1,5 +1,13 @@
 # @secondlayer/workload
 
+## 0.2.80
+
+### Patch Changes
+
+- Updated dependencies [17b3445]
+  - @secondlayer/shared@23.7.1
+  - @secondlayer/platform@0.10.62
+
 ## 0.2.79
 
 ### Patch Changes

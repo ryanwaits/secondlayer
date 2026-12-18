@@ -1,5 +1,11 @@
 # @secondlayer/stacks
 
+## 7.4.1
+
+### Patch Changes
+
+- 17b3445: Classify Esplora fallback timeouts as `"timeout"` instead of `"aborted"`, and route `jev` classifier calls directly to TypeSafe (`api.typesafe.ai`) when `TYPESAFE_API_KEY` is set.
+
 ## 7.4.0
 
 ### Minor Changes
