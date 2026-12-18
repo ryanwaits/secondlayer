@@ -8,7 +8,7 @@ import {
 	archiveHeightColumn,
 	isOptionalDataset,
 } from "@secondlayer/shared/archive/datasets";
-import { closeDb, getSourceDb, sql } from "@secondlayer/shared/db";
+import { closeDbOrTimeout, getSourceDb, sql } from "@secondlayer/shared/db";
 import {
 	findBurnHeightRegressions,
 	findDuplicateTxIndexes,
@@ -730,6 +730,7 @@ if (import.meta.main) {
 			process.exitCode = 1;
 		})
 		.finally(async () => {
-			await closeDb();
+			await closeDbOrTimeout().catch(() => {});
+			process.exit(process.exitCode ?? 0);
 		});
 }

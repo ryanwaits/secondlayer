@@ -158,6 +158,8 @@ export function bitcoinRpcCall(
 						doFetch,
 						signal,
 						rpcError,
+						callOptions.signal,
+						timeout,
 					)) as T;
 				}
 			}
@@ -180,6 +182,8 @@ async function esploraGetRawTransaction(
 	doFetch: typeof fetch,
 	signal: AbortSignal | undefined,
 	original: BitcoinRpcError,
+	callerSignal?: AbortSignal,
+	timeout?: AbortSignal,
 ): Promise<unknown> {
 	const method = "getrawtransaction";
 	const base = esploraUrl.replace(/\/+$/, "");
@@ -189,6 +193,12 @@ async function esploraGetRawTransaction(
 		try {
 			res = await doFetch(`${base}${path}`, { signal });
 		} catch {
+			if (callerSignal?.aborted) {
+				throw new BitcoinRpcTransportError(method, "aborted");
+			}
+			if (timeout?.aborted) {
+				throw new BitcoinRpcTransportError(method, "timeout");
+			}
 			if (signal?.aborted) {
 				throw new BitcoinRpcTransportError(method, "aborted");
 			}

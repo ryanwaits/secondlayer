@@ -390,4 +390,43 @@ describe("esplora fallback", () => {
 		expect(err.message).not.toContain("esplora.test");
 		expect(err.message).not.toContain(ESPLORA);
 	});
+
+	test("an Esplora timeout classifies as timeout rather than aborted", async () => {
+		const controller = new AbortController();
+		const fn = (async (_url: string, init: RequestInit) => {
+			if (init.method === "POST") return noSuchTx();
+			controller.abort();
+			throw new Error("timed out");
+		}) as unknown as typeof fetch;
+		const call = bitcoinRpcCall(
+			{
+				url: "http://bitcoind.test",
+				esploraUrl: ESPLORA,
+				fetch: fn,
+				timeoutMs: 5,
+			},
+			{ timeoutSignal: () => controller.signal },
+		);
+		const err = await failureOf(call("getrawtransaction", [TXID, false]));
+		expect(err.failure).toBe("timeout");
+	});
+
+	test("an Esplora caller abort classifies as aborted", async () => {
+		const caller = new AbortController();
+		const fn = (async (_url: string, init: RequestInit) => {
+			if (init.method === "POST") return noSuchTx();
+			caller.abort();
+			throw new Error("aborted");
+		}) as unknown as typeof fetch;
+		const call = bitcoinRpcCall({
+			url: "http://bitcoind.test",
+			esploraUrl: ESPLORA,
+			fetch: fn,
+			timeoutMs: 5000,
+		});
+		const err = await failureOf(
+			call("getrawtransaction", [TXID, false], { signal: caller.signal }),
+		);
+		expect(err.failure).toBe("aborted");
+	});
 });

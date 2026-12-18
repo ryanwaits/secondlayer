@@ -62,9 +62,9 @@ function mapAnswer(a: WireAnswer): DoDecideResult["answers"][string] {
 
 /** Adapter for the System One wire protocol spoken by kev and clef. */
 export function systemOneModel(opts: {
-	provider: "kev" | "clef";
+	provider: "jev" | "kev" | "clef";
 	url: string;
-	/** Sent as body.model ("kev-latest", "clef", "clef-flash"). */
+	/** Sent as body.model ("jev-latest", "kev-latest", "clef", "clef-flash"). */
 	modelId: string;
 	apiKey?: string;
 	fetchImpl?: typeof fetch;

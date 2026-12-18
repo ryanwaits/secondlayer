@@ -2,8 +2,8 @@ import { logger } from "../logger.ts";
 import { type RawAnswer, normalizeAnswer } from "./confidence.ts";
 import { MAX_STATE_CHARS, stateSize, validateQuestions } from "./limits.ts";
 import {
-	DEFAULT_MODEL,
 	buildModel,
+	defaultModelFor,
 	envModel,
 	resolveProvider,
 } from "./providers.ts";
@@ -53,7 +53,7 @@ export async function classify<
 	const modelId =
 		input.modelId ??
 		(input.provider ? undefined : envModel(env)) ??
-		DEFAULT_MODEL[name];
+		defaultModelFor(name, env);
 
 	if (stateSize(input.state) > MAX_STATE_CHARS) {
 		logger.warn(`classifier: state over ${MAX_STATE_CHARS} chars; skipped`);

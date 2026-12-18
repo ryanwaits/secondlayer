@@ -27,6 +27,17 @@ export const envModel = (env: Env): string | undefined =>
 
 /** CLASSIFIER picks the backend; unset means jev when the gateway key is set,
  *  else offline rules. A backend missing credentials falls back to rules. */
+export const DEFAULT_TYPESAFE_BASE_URL = "https://api.typesafe.ai";
+export const DEFAULT_TYPESAFE_MODEL = "jev-latest";
+
+export function defaultModelFor(
+	name: Exclude<ClassifierName, "rules">,
+	env: Env = process.env,
+): string {
+	if (name === "jev" && env.TYPESAFE_API_KEY) return DEFAULT_TYPESAFE_MODEL;
+	return DEFAULT_MODEL[name];
+}
+
 export function resolveProvider(env: Env = process.env): {
 	name: ClassifierName;
 	modelId: string;
@@ -35,7 +46,7 @@ export function resolveProvider(env: Env = process.env): {
 	const requested = env.CLASSIFIER?.trim();
 	let name: ClassifierName;
 	if (!requested) {
-		name = env.AI_GATEWAY_API_KEY ? "jev" : "rules";
+		name = env.TYPESAFE_API_KEY || env.AI_GATEWAY_API_KEY ? "jev" : "rules";
 	} else if (
 		requested === "jev" ||
 		requested === "kev" ||
@@ -48,6 +59,15 @@ export function resolveProvider(env: Env = process.env): {
 		return rules;
 	}
 	if (name === "rules") return rules;
+	if (name === "jev") {
+		if (!env.TYPESAFE_API_KEY && !env.AI_GATEWAY_API_KEY) {
+			logger.warn(
+				"classifier: CLASSIFIER=jev missing TYPESAFE_API_KEY or AI_GATEWAY_API_KEY; using rules",
+			);
+			return rules;
+		}
+		return { name, modelId: envModel(env) ?? defaultModelFor(name, env) };
+	}
 	const missing = REQUIRED_ENV[name].find((v) => !env[v]);
 	if (missing) {
 		logger.warn(
@@ -55,7 +75,7 @@ export function resolveProvider(env: Env = process.env): {
 		);
 		return rules;
 	}
-	return { name, modelId: envModel(env) ?? DEFAULT_MODEL[name] };
+	return { name, modelId: envModel(env) ?? defaultModelFor(name, env) };
 }
 
 export function buildModel(
@@ -64,8 +84,21 @@ export function buildModel(
 	env: Env = process.env,
 	fetchImpl?: typeof fetch,
 ): string | DecisionModelV4 {
-	// The AI Gateway resolves a plain model id string.
-	if (name === "jev") return modelId;
+	if (name === "jev") {
+		if (env.TYPESAFE_API_KEY) {
+			const baseUrl = (
+				env.TYPESAFE_BASE_URL?.trim() || DEFAULT_TYPESAFE_BASE_URL
+			).replace(/\/$/, "");
+			return systemOneModel({
+				provider: "jev",
+				url: `${baseUrl}/v1/systemone`,
+				modelId,
+				apiKey: env.TYPESAFE_API_KEY,
+				fetchImpl,
+			});
+		}
+		return modelId;
+	}
 	if (name === "kev") {
 		return systemOneModel({
 			provider: "kev",
