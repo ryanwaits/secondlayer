@@ -45,7 +45,10 @@ export interface RawTransaction {
  * which signal a node outage the confirmer loop should back off on.
  */
 export function bitcoinConfirmationReader(config: BitcoinRpcConfig): {
-	getConfirmations(txid: string): Promise<TxConfirmation>;
+	getConfirmations(
+		txid: string,
+		blockHash?: string | null,
+	): Promise<TxConfirmation>;
 	getRawTransaction(txid: string): Promise<RawTransaction | null>;
 } {
 	// Core delivers JSON-RPC errors (e.g. -5 "no such transaction") with HTTP
@@ -71,35 +74,70 @@ export function bitcoinConfirmationReader(config: BitcoinRpcConfig): {
 				throw error;
 			}
 		},
-		async getConfirmations(txid: string): Promise<TxConfirmation> {
+		async getConfirmations(
+			txid: string,
+			blockHash?: string | null,
+		): Promise<TxConfirmation> {
 			// Sweep txids come from Stacks `0x`-prefixed (66 chars), but Bitcoin
 			// Core's getrawtransaction wants a bare 64-hex txid and rejects the
 			// prefix ("parameter 1 must be of length 64"). Strip it for the RPC;
 			// the returned `txid` keeps the caller's original form.
 			const rpcTxid = txid.startsWith("0x") ? txid.slice(2) : txid;
-			let tx: { confirmations?: number; blockhash?: string };
-			try {
-				tx = await rpc("getrawtransaction", [rpcTxid, true]);
-			} catch (error) {
-				if (error instanceof BitcoinRpcError && error.code === RPC_NO_SUCH_TX) {
-					return {
-						txid,
-						found: false,
-						confirmations: 0,
-						blockHash: null,
-						blockHeight: null,
-					};
+			let tx:
+				| {
+						confirmations?: number;
+						blockhash?: string;
+						in_active_chain?: boolean;
+				  }
+				| undefined;
+			if (blockHash) {
+				try {
+					const hinted = await rpc<{
+						confirmations?: number;
+						blockhash?: string;
+						in_active_chain?: boolean;
+					}>("getrawtransaction", [rpcTxid, true, blockHash]);
+					if (hinted.in_active_chain !== false) {
+						tx = hinted;
+					}
+				} catch (error) {
+					if (
+						!(error instanceof BitcoinRpcError && error.code === RPC_NO_SUCH_TX)
+					) {
+						throw error;
+					}
 				}
-				throw error;
+			}
+			let resolved: { confirmations?: number; blockhash?: string };
+			if (tx) {
+				resolved = tx;
+			} else {
+				try {
+					resolved = await rpc("getrawtransaction", [rpcTxid, true]);
+				} catch (error) {
+					if (
+						error instanceof BitcoinRpcError &&
+						error.code === RPC_NO_SUCH_TX
+					) {
+						return {
+							txid,
+							found: false,
+							confirmations: 0,
+							blockHash: null,
+							blockHeight: null,
+						};
+					}
+					throw error;
+				}
 			}
 
 			// In the mempool / unconfirmed: verbose getrawtransaction omits both
 			// `blockhash` and `confirmations`.
-			if (!tx.blockhash) {
+			if (!resolved.blockhash) {
 				return {
 					txid,
 					found: true,
-					confirmations: tx.confirmations ?? 0,
+					confirmations: resolved.confirmations ?? 0,
 					blockHash: null,
 					blockHeight: null,
 				};
@@ -108,14 +146,14 @@ export function bitcoinConfirmationReader(config: BitcoinRpcConfig): {
 			// Verbose getrawtransaction gives `confirmations` but not the block
 			// height — fetch it from the block header (headers are never pruned).
 			const block = await rpc<{ height: number }>("getblockheader", [
-				tx.blockhash,
+				resolved.blockhash,
 				true,
 			]);
 			return {
 				txid,
 				found: true,
-				confirmations: tx.confirmations ?? 1,
-				blockHash: tx.blockhash,
+				confirmations: resolved.confirmations ?? 1,
+				blockHash: resolved.blockhash,
 				blockHeight: block.height,
 			};
 		},

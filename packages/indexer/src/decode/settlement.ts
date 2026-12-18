@@ -53,13 +53,17 @@ export const SETTLEMENT_REORG_WATCH_DEPTH = Number.parseInt(
 const FIVE_MINUTES_MS = 5 * 60_000;
 
 type SweepReader = {
-	getConfirmations(txid: string): Promise<TxConfirmation>;
+	getConfirmations(
+		txid: string,
+		blockHash?: string | null,
+	): Promise<TxConfirmation>;
 	getRawTransaction(txid: string): Promise<RawTransaction | null>;
 };
 
 interface PendingSweep {
 	sweep_txid: string;
 	request_id: number;
+	block_hash: string | null;
 }
 
 function db(handle?: Kysely<Database>): Kysely<Database> {
@@ -107,7 +111,7 @@ export async function readPendingSweeps(opts: {
 				]),
 			]),
 		)
-		.select(["e.sweep_txid", "e.request_id"])
+		.select(["e.sweep_txid", "e.request_id", "s.block_hash"])
 		.distinctOn("e.sweep_txid")
 		.orderBy("e.sweep_txid")
 		.orderBy(sql`s.last_checked_at asc nulls first`)
@@ -119,6 +123,7 @@ export async function readPendingSweeps(opts: {
 	return rows.map((r) => ({
 		sweep_txid: r.sweep_txid as string,
 		request_id: Number(r.request_id),
+		block_hash: r.block_hash ?? null,
 	}));
 }
 
@@ -200,6 +205,7 @@ export async function consumeSbtcSettlements(opts: {
 	batchSize?: number;
 	emptyBackoffMs?: number;
 	maxEmptyPolls?: number;
+	pollIntervalMs?: number;
 	signal?: AbortSignal;
 	onProgress?: (stats: {
 		decoded: number;
@@ -247,12 +253,19 @@ export async function consumeSbtcSettlements(opts: {
 		for (const sweep of fresh) {
 			if (opts.signal?.aborted) break;
 			seen.add(sweep.sweep_txid);
-			const conf = await reader.getConfirmations(sweep.sweep_txid);
+			const conf = await reader.getConfirmations(
+				sweep.sweep_txid,
+				sweep.block_hash,
+			);
 			const confirmed = conf.confirmations >= SETTLEMENT_CONFIRMATIONS;
 			await upsertSettlement(handle, sweep, conf, confirmed);
 			decoded += 1;
 			await opts.onProgress?.({ decoded: 1 });
 		}
+	}
+
+	if (opts.pollIntervalMs && opts.pollIntervalMs > 0 && !opts.signal?.aborted) {
+		await sleep(opts.pollIntervalMs, opts.signal);
 	}
 
 	return { cursor: null, pages, decoded };

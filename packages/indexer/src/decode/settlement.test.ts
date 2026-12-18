@@ -184,7 +184,9 @@ describe.skipIf(!HAS_DB)("sBTC settlement confirmer (DB)", () => {
 			.execute();
 
 		const pending = await readPendingSweeps({ db, limit: 100 });
-		expect(pending).toEqual([{ sweep_txid: "0xsweep1", request_id: 1 }]);
+		expect(pending).toEqual([
+			{ sweep_txid: "0xsweep1", request_id: 1, block_hash: null },
+		]);
 	});
 
 	test("drives a sweep 0 → 3 → 6 confirmations and confirms exactly once", async () => {
@@ -249,7 +251,9 @@ describe.skipIf(!HAS_DB)("sBTC settlement confirmer (DB)", () => {
 		// confirmed at 6 but still within the reorg-watch window (< 12) → stays
 		// queued for re-check; it only leaves once it buries past the watch depth.
 		const stillPending = await readPendingSweeps({ db, limit: 100 });
-		expect(stillPending).toEqual([{ sweep_txid: "0xsweep42", request_id: 42 }]);
+		expect(stillPending).toEqual([
+			{ sweep_txid: "0xsweep42", request_id: 42, block_hash: "0xblk" },
+		]);
 	});
 
 	test("health: healthy when caught up + fresh checkpoint, unhealthy when stale", async () => {
@@ -354,7 +358,7 @@ describe.skipIf(!HAS_DB)("sBTC settlement confirmer (DB)", () => {
 		expect(row?.confirmed_at).not.toBeNull();
 		// Still within the watch window → eligible for re-check.
 		expect(await readPendingSweeps({ db, limit: 100 })).toEqual([
-			{ sweep_txid: "0xsweep7", request_id: 7 },
+			{ sweep_txid: "0xsweep7", request_id: 7, block_hash: "0xblk" },
 		]);
 
 		// Reorg drops it to 2 → un-confirm + clear confirmed_at.

@@ -412,7 +412,18 @@ async function runDecoders(): Promise<void> {
 		tasks.push(runProtocolDecoders(protocolDecoders));
 	}
 	if (SETTLEMENT_CONFIRMER_ENABLED) {
-		tasks.push(runDecoder(SETTLEMENT_CONFIRMER_NAME, consumeSbtcSettlements));
+		const settlementPollIntervalMs = Number.parseInt(
+			process.env.SBTC_SETTLEMENT_POLL_INTERVAL_MS ?? "30000",
+			10,
+		);
+		tasks.push(
+			runDecoder(SETTLEMENT_CONFIRMER_NAME, (opts) =>
+				consumeSbtcSettlements({
+					...opts,
+					pollIntervalMs: settlementPollIntervalMs,
+				}),
+			),
+		);
 	} else {
 		logger.info("settlement_confirmer_disabled");
 	}
