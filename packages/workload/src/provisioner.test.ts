@@ -1177,6 +1177,7 @@ describe.skipIf(!HAS_DB)("provisioner up/stop/start/destroy", () => {
 		secretsRoot = mkdtempSync(join(tmpdir(), "workload-secrets-"));
 		const accountId = crypto.randomUUID();
 		await up(cfg(), accountId);
+		await db`UPDATE tenants SET started_at = now() - interval '1 minute' WHERE account_id = ${accountId}`;
 		const seen = (await getTenant(db, accountId))?.started_at ?? null;
 		await forceTenantState(db, accountId, "stopped", "credits");
 		await forceTenantState(db, accountId, "running");
