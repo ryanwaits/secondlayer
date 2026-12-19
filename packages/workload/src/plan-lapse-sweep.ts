@@ -48,6 +48,16 @@ export function createPlanLapseSweep(
 		return { ...target, scope: accountId };
 	}
 
+	async function sharedSubgraphStackOf(
+		accountId: string,
+	): Promise<StackTarget> {
+		const shared = cfg.sharedSubgraphStackAccountId;
+		if (!shared) return "none";
+		const target = await stackOf(shared);
+		if (target === "none") throw new Error("shared subgraph stack missing");
+		return { ...target, scope: accountId };
+	}
+
 	async function callStack<T>(
 		target: StackTarget,
 		path: string,
@@ -75,11 +85,17 @@ export function createPlanLapseSweep(
 			"/api/webhooks/plan-lapse",
 			{ paused: [] as { id: string; name: string }[] },
 		);
-		const { stopped } = await callStack(
+		const { stopped: sharedStopped } = await callStack(
+			await sharedSubgraphStackOf(accountId),
+			"/api/subgraphs/plan-lapse",
+			{ stopped: [] as string[] },
+		);
+		const { stopped: dedicatedStopped } = await callStack(
 			await stackOf(accountId),
 			"/api/subgraphs/plan-lapse",
 			{ stopped: [] as string[] },
 		);
+		const stopped = [...new Set([...sharedStopped, ...dedicatedStopped])];
 		const res = await doFetch(reportUrl, {
 			method: "POST",
 			headers: {

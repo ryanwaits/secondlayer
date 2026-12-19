@@ -4,6 +4,7 @@ import { createPlanLapseSweep } from "./plan-lapse-sweep.ts";
 import type { ProvisionerConfig } from "./provisioner.ts";
 
 const SHARED = "00000000-0000-4000-8000-0000000000aa";
+const SHARED_SUBGRAPHS = "00000000-0000-4000-8000-0000000000cc";
 const CUSTOMER = "00000000-0000-4000-8000-0000000000bb";
 const PENDING_AT = "2026-12-01T00:00:00.000Z";
 const PLATFORM = { appServerUrl: "http://platform", workloadHostKey: "hk" };
@@ -58,7 +59,11 @@ function harness(tenants: TenantRow[], cfg: Partial<ProvisionerConfig> = {}) {
 				return Response.json({ paused: [{ id: "wh-1", name: "state-hook" }] });
 			}
 			if (url.endsWith("/api/subgraphs/plan-lapse")) {
-				return Response.json({ stopped: ["state-subgraph"] });
+				return Response.json({
+					stopped: url.includes(":3000/")
+						? ["shared-state-subgraph"]
+						: ["state-subgraph"],
+				});
 			}
 			return Response.json({ cleared: true });
 		}) as never,
@@ -123,5 +128,88 @@ describe("plan lapse sweep", () => {
 			"http://platform/internal/accounts/plan-lapse",
 		]);
 		expect(calls[0]?.headers["x-secondlayer-account-id"]).toBeUndefined();
+	});
+
+	test("sweeps shared subgraph stack scoped to the account when no dedicated stack exists", async () => {
+		const { calls, sweep } = harness(
+			[
+				tenant(SHARED, "running", 1000),
+				tenant(SHARED_SUBGRAPHS, "running", 3000),
+			],
+			{
+				mainnetWebhookStackAccountId: SHARED,
+				sharedSubgraphStackAccountId: SHARED_SUBGRAPHS,
+			},
+		);
+		await sweep(new Map([[CUSTOMER, PENDING_AT]]));
+
+		expect(calls.map((c) => c.url)).toEqual([
+			"http://127.0.0.1:1000/api/webhooks/plan-lapse",
+			"http://127.0.0.1:3000/api/subgraphs/plan-lapse",
+			"http://platform/internal/accounts/plan-lapse",
+		]);
+		expect(calls[1]?.headers).toMatchObject({
+			authorization: "Bearer token-3000",
+			"x-secondlayer-account-id": CUSTOMER,
+		});
+		expect(calls[1]?.headers["x-secondlayer-account-plan"]).toBeUndefined();
+		expect(calls[2]?.body).toMatchObject({
+			account_id: CUSTOMER,
+			pending_at: PENDING_AT,
+			stopped: ["shared-state-subgraph"],
+		});
+	});
+
+	test("sweeps both shared subgraph stack and dedicated stack when both exist", async () => {
+		const { calls, sweep } = harness(
+			[
+				tenant(SHARED, "running", 1000),
+				tenant(SHARED_SUBGRAPHS, "running", 3000),
+				tenant(CUSTOMER, "running", 2000),
+			],
+			{
+				mainnetWebhookStackAccountId: SHARED,
+				sharedSubgraphStackAccountId: SHARED_SUBGRAPHS,
+			},
+		);
+		await sweep(new Map([[CUSTOMER, PENDING_AT]]));
+
+		expect(calls.map((c) => c.url)).toEqual([
+			"http://127.0.0.1:1000/api/webhooks/plan-lapse",
+			"http://127.0.0.1:3000/api/subgraphs/plan-lapse",
+			"http://127.0.0.1:2000/api/subgraphs/plan-lapse",
+			"http://platform/internal/accounts/plan-lapse",
+		]);
+		expect(calls[1]?.headers["x-secondlayer-account-id"]).toBe(CUSTOMER);
+		expect(calls[2]?.headers["x-secondlayer-account-id"]).toBeUndefined();
+		expect(calls[3]?.body).toMatchObject({
+			stopped: ["shared-state-subgraph", "state-subgraph"],
+		});
+	});
+
+	test("skips reporting when shared subgraph stack is stopped or missing so next tick retries", async () => {
+		const stopped = harness(
+			[
+				tenant(SHARED, "running", 1000),
+				tenant(SHARED_SUBGRAPHS, "stopped", 3000),
+			],
+			{
+				mainnetWebhookStackAccountId: SHARED,
+				sharedSubgraphStackAccountId: SHARED_SUBGRAPHS,
+			},
+		);
+		await stopped.sweep(new Map([[CUSTOMER, PENDING_AT]]));
+		expect(stopped.calls.some((c) => c.url.startsWith("http://platform"))).toBe(
+			false,
+		);
+
+		const missing = harness([tenant(SHARED, "running", 1000)], {
+			mainnetWebhookStackAccountId: SHARED,
+			sharedSubgraphStackAccountId: SHARED_SUBGRAPHS,
+		});
+		await missing.sweep(new Map([[CUSTOMER, PENDING_AT]]));
+		expect(missing.calls.some((c) => c.url.startsWith("http://platform"))).toBe(
+			false,
+		);
 	});
 });
