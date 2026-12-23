@@ -110,7 +110,11 @@ export function createBitcoinRouter(opts: BitcoinRouterOptions = {}) {
 
 		let answer: Awaited<ReturnType<typeof lookup>>;
 		try {
-			answer = await lookup(bitcoindCall(config), txid, vout);
+			answer = await lookup(
+				bitcoindCall(config, 30_000, c.req.raw.signal),
+				txid,
+				vout,
+			);
 		} catch (err) {
 			if (err instanceof OutspendNotFoundError) {
 				return errorResponse(c, 404, "NOT_FOUND", err.message);

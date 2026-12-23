@@ -67,6 +67,17 @@ export type BitcoinRpcCall = <T>(
 	options?: BitcoinRpcCallOptions,
 ) => Promise<T>;
 
+const ESPLORA_ATTEMPT_TIMEOUT_MS = 7_000;
+
+/** Split a comma-separated Esplora URL list into normalized base URLs. */
+export function parseEsploraUrls(value: string | undefined): string[] {
+	if (!value) return [];
+	return value
+		.split(",")
+		.map((entry) => entry.trim().replace(/\/+$/, ""))
+		.filter((entry) => entry.length > 0);
+}
+
 /**
  * One Bitcoin Core JSON-RPC call per invocation, no retries. Core answers RPC
  * errors with HTTP 500, so the body is parsed before the status is checked.
@@ -149,18 +160,60 @@ export function bitcoinRpcCall(
 				rpcError.code === RPC_NO_SUCH_TX &&
 				config.esploraUrl
 			) {
+				const urls = parseEsploraUrls(config.esploraUrl);
+				if (urls.length === 0) throw rpcError;
 				const rawTxid = params[0];
 				if (typeof rawTxid === "string" && /^[0-9a-f]{64}$/.test(rawTxid)) {
-					return (await esploraGetRawTransaction(
-						config.esploraUrl,
-						rawTxid,
-						Boolean(params[1]),
-						doFetch,
-						signal,
-						rpcError,
-						callOptions.signal,
-						timeout,
-					)) as T;
+					let lastError: unknown = rpcError;
+					for (let i = 0; i < urls.length; i++) {
+						const esploraUrl = urls[i] as string;
+						let attemptTimeout = timeout;
+						let attemptSignal = signal;
+						if (urls.length > 1) {
+							const perAttempt = makeTimeout(
+								Math.min(
+									ms ?? ESPLORA_ATTEMPT_TIMEOUT_MS,
+									ESPLORA_ATTEMPT_TIMEOUT_MS,
+								),
+							);
+							attemptTimeout = timeout
+								? AbortSignal.any([perAttempt, timeout])
+								: perAttempt;
+							const attemptSignals = [
+								attemptTimeout,
+								callOptions.signal,
+							].filter((s): s is AbortSignal => s !== undefined);
+							attemptSignal =
+								attemptSignals.length === 1
+									? attemptSignals[0]
+									: AbortSignal.any(attemptSignals);
+						}
+						try {
+							return (await esploraGetRawTransaction(
+								esploraUrl,
+								rawTxid,
+								Boolean(params[1]),
+								doFetch,
+								attemptSignal,
+								rpcError,
+								callOptions.signal,
+								attemptTimeout,
+							)) as T;
+						} catch (error) {
+							lastError = error;
+							if (callOptions.signal?.aborted || timeout?.aborted) {
+								throw error;
+							}
+							if (
+								error instanceof BitcoinRpcTransportError &&
+								i < urls.length - 1
+							) {
+								continue;
+							}
+							throw error;
+						}
+					}
+					throw lastError;
 				}
 			}
 			throw rpcError;

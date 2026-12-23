@@ -710,6 +710,351 @@ describe("bitcoin-tx", () => {
 		}
 	});
 
+	test("comma-separated esploraUrl fails over from 503 primary to healthy secondary", async () => {
+		const primary = Bun.serve({
+			port: 0,
+			hostname: "127.0.0.1",
+			fetch() {
+				return new Response("overloaded", { status: 503 });
+			},
+		});
+		const secondary = Bun.serve({
+			port: 0,
+			hostname: "127.0.0.1",
+			fetch(req) {
+				const url = new URL(req.url);
+				if (url.pathname === `/tx/${TXID}/hex`)
+					return new Response(toHex(RAW_TX));
+				if (url.pathname === `/tx/${TXID}`)
+					return Response.json({
+						txid: TXID,
+						status: {
+							confirmed: true,
+							block_height: 968461,
+							block_hash: BLOCK_HASH,
+						},
+					});
+				if (url.pathname === `/block/${BLOCK_HASH}/header`)
+					return new Response(toHex(HEADER));
+				if (url.pathname === `/block/${BLOCK_HASH}/txids`)
+					return Response.json(BLOCK_TXIDS.map((t) => toHex(reverseBytes(t))));
+				return new Response("unexpected", { status: 500 });
+			},
+		});
+		const pruned = Bun.serve({
+			port: 0,
+			hostname: "127.0.0.1",
+			fetch() {
+				return Response.json(
+					{
+						result: null,
+						error: {
+							code: -5,
+							message: "No such mempool or blockchain transaction",
+						},
+					},
+					{ status: 500 },
+				);
+			},
+		});
+		try {
+			const res = await get(`/v1/proofs/bitcoin-tx/${TXID}`, undefined, {
+				bitcoinRpc: () => ({
+					url: `http://127.0.0.1:${pruned.port}`,
+					esploraUrl: `http://127.0.0.1:${primary.port},http://127.0.0.1:${secondary.port}`,
+				}),
+			});
+			expect(res.status).toBe(200);
+			const body = (await res.json()) as Record<string, unknown>;
+			expect(body.txid).toBe(TXID);
+			expect(body.block_hash).toBe(BLOCK_HASH);
+			expect(body.block_height).toBe(968461);
+			expect(body.raw_tx).toBe(toHex(RAW_TX));
+		} finally {
+			primary.stop(true);
+			secondary.stop(true);
+			pruned.stop(true);
+		}
+	});
+
+	test("pruned-txindex bitcoind resolves block header and txids locally without Esplora block calls", async () => {
+		const esploraPaths: string[] = [];
+		const esplora = Bun.serve({
+			port: 0,
+			hostname: "127.0.0.1",
+			fetch(req) {
+				const url = new URL(req.url);
+				esploraPaths.push(url.pathname);
+				if (url.pathname === `/tx/${TXID}/hex`)
+					return new Response(toHex(RAW_TX));
+				if (url.pathname === `/tx/${TXID}`)
+					return Response.json({
+						txid: TXID,
+						status: {
+							confirmed: true,
+							block_height: 968461,
+							block_hash: BLOCK_HASH,
+						},
+					});
+				return new Response("should not be called", { status: 500 });
+			},
+		});
+		const noTxIndexMethods: string[] = [];
+		const noTxIndex = Bun.serve({
+			port: 0,
+			hostname: "127.0.0.1",
+			async fetch(req) {
+				const { method } = (await req.json()) as {
+					method: string;
+					params: unknown[];
+				};
+				noTxIndexMethods.push(method);
+				const reply = (result: unknown) =>
+					Response.json({ result, error: null, id: "secondlayer" });
+				if (method === "getrawtransaction") {
+					return Response.json(
+						{
+							result: null,
+							error: {
+								code: -5,
+								message: "No such mempool or blockchain transaction",
+							},
+						},
+						{ status: 500 },
+					);
+				}
+				if (method === "getblock") {
+					return reply({
+						height: 968461,
+						tx: BLOCK_TXIDS.map((t) => toHex(reverseBytes(t))),
+					});
+				}
+				if (method === "getblockheader") return reply(toHex(HEADER));
+				return new Response("unexpected", { status: 500 });
+			},
+		});
+		try {
+			const res = await get(`/v1/proofs/bitcoin-tx/${TXID}`, undefined, {
+				bitcoinRpc: () => ({
+					url: `http://127.0.0.1:${noTxIndex.port}`,
+					esploraUrl: `http://127.0.0.1:${esplora.port}`,
+				}),
+			});
+			expect(res.status).toBe(200);
+			const body = (await res.json()) as Record<string, unknown>;
+			expect(body.txid).toBe(TXID);
+			expect(body.block_hash).toBe(BLOCK_HASH);
+			expect(esploraPaths).not.toContain(`/block/${BLOCK_HASH}/header`);
+			expect(esploraPaths).not.toContain(`/block/${BLOCK_HASH}/txids`);
+			expect(noTxIndexMethods).toContain("getblock");
+			expect(noTxIndexMethods).toContain("getblockheader");
+		} finally {
+			esplora.stop(true);
+			noTxIndex.stop(true);
+		}
+	});
+
+	test("second bitcoin-tx request in the same block hits the block cache with zero block fetches", async () => {
+		const RAW_TX_2 = new Uint8Array(
+			Buffer.from(
+				[
+					"01000000",
+					"01",
+					"22".repeat(32),
+					"00000000",
+					"00",
+					"ffffffff",
+					"01",
+					"204e000000000000",
+					"04",
+					"cafebabe",
+					"00000000",
+				].join(""),
+				"hex",
+			),
+		);
+		const TXID_2_INTERNAL = bitcoinTxid(RAW_TX_2);
+		const TXID_2 = toHex(reverseBytes(TXID_2_INTERNAL));
+		const SHARED_TXIDS = [
+			TXID_INTERNAL,
+			TXID_2_INTERNAL,
+			OTHERS[1] as Uint8Array,
+		];
+		const SHARED_HEADER = new Uint8Array(80);
+		SHARED_HEADER.set(merkleRoot(SHARED_TXIDS), 36);
+		const SHARED_BLOCK_HASH = toHex(reverseBytes(doubleSha256(SHARED_HEADER)));
+
+		const esploraPaths: string[] = [];
+		const rpcMethods: string[] = [];
+		const esplora = Bun.serve({
+			port: 0,
+			hostname: "127.0.0.1",
+			fetch(req) {
+				const url = new URL(req.url);
+				esploraPaths.push(url.pathname);
+				if (url.pathname === `/tx/${TXID}/hex`)
+					return new Response(toHex(RAW_TX));
+				if (url.pathname === `/tx/${TXID_2}/hex`)
+					return new Response(toHex(RAW_TX_2));
+				if (url.pathname === `/tx/${TXID}` || url.pathname === `/tx/${TXID_2}`)
+					return Response.json({
+						status: {
+							confirmed: true,
+							block_height: 968462,
+							block_hash: SHARED_BLOCK_HASH,
+						},
+					});
+				if (url.pathname === `/block/${SHARED_BLOCK_HASH}/header`)
+					return new Response(toHex(SHARED_HEADER));
+				if (url.pathname === `/block/${SHARED_BLOCK_HASH}/txids`)
+					return Response.json(SHARED_TXIDS.map((t) => toHex(reverseBytes(t))));
+				return new Response("unexpected", { status: 500 });
+			},
+		});
+		const pruned = Bun.serve({
+			port: 0,
+			hostname: "127.0.0.1",
+			async fetch(req) {
+				const { method } = (await req.json()) as { method: string };
+				rpcMethods.push(method);
+				return Response.json(
+					{
+						result: null,
+						error: {
+							code: -5,
+							message: "No such mempool or blockchain transaction",
+						},
+					},
+					{ status: 500 },
+				);
+			},
+		});
+		try {
+			const sharedApp = app({
+				bitcoinRpc: () => ({
+					url: `http://127.0.0.1:${pruned.port}`,
+					esploraUrl: `http://127.0.0.1:${esplora.port}`,
+				}),
+			});
+			const first = await sharedApp.request(`/v1/proofs/bitcoin-tx/${TXID}`);
+			expect(first.status).toBe(200);
+			expect(((await first.json()) as { tx_index: number }).tx_index).toBe(0);
+
+			esploraPaths.length = 0;
+			rpcMethods.length = 0;
+
+			const second = await sharedApp.request(`/v1/proofs/bitcoin-tx/${TXID_2}`);
+			expect(second.status).toBe(200);
+			const secondBody = (await second.json()) as Record<string, unknown>;
+			expect(secondBody.txid).toBe(TXID_2);
+			expect(secondBody.block_hash).toBe(SHARED_BLOCK_HASH);
+			expect(secondBody.tx_index).toBe(1);
+			expect(esploraPaths).not.toContain(`/block/${SHARED_BLOCK_HASH}/header`);
+			expect(esploraPaths).not.toContain(`/block/${SHARED_BLOCK_HASH}/txids`);
+			expect(rpcMethods).not.toContain("getblock");
+			expect(rpcMethods).not.toContain("getblockheader");
+		} finally {
+			esplora.stop(true);
+			pruned.stop(true);
+		}
+	});
+
+	test("mismatched header from primary Esplora fails over to secondary without poisoning block cache", async () => {
+		const TAMPERED_HEADER = new Uint8Array(HEADER);
+		TAMPERED_HEADER[0] ^= 0xff;
+		let secondaryBlockCalls = 0;
+		const primary = Bun.serve({
+			port: 0,
+			hostname: "127.0.0.1",
+			fetch(req) {
+				const url = new URL(req.url);
+				if (url.pathname === `/tx/${TXID}/hex`)
+					return new Response(toHex(RAW_TX));
+				if (url.pathname === `/tx/${TXID}`)
+					return Response.json({
+						txid: TXID,
+						status: {
+							confirmed: true,
+							block_height: 968461,
+							block_hash: BLOCK_HASH,
+						},
+					});
+				if (url.pathname === `/block/${BLOCK_HASH}/header`)
+					return new Response(toHex(TAMPERED_HEADER));
+				if (url.pathname === `/block/${BLOCK_HASH}/txids`)
+					return Response.json(BLOCK_TXIDS.map((t) => toHex(reverseBytes(t))));
+				return new Response("unexpected", { status: 500 });
+			},
+		});
+		const secondary = Bun.serve({
+			port: 0,
+			hostname: "127.0.0.1",
+			fetch(req) {
+				const url = new URL(req.url);
+				if (url.pathname === `/tx/${TXID}/hex`)
+					return new Response(toHex(RAW_TX));
+				if (url.pathname === `/tx/${TXID}`)
+					return Response.json({
+						txid: TXID,
+						status: {
+							confirmed: true,
+							block_height: 968461,
+							block_hash: BLOCK_HASH,
+						},
+					});
+				if (url.pathname === `/block/${BLOCK_HASH}/header`) {
+					secondaryBlockCalls++;
+					return new Response(toHex(HEADER));
+				}
+				if (url.pathname === `/block/${BLOCK_HASH}/txids`) {
+					secondaryBlockCalls++;
+					return Response.json(BLOCK_TXIDS.map((t) => toHex(reverseBytes(t))));
+				}
+				return new Response("unexpected", { status: 500 });
+			},
+		});
+		const pruned = Bun.serve({
+			port: 0,
+			hostname: "127.0.0.1",
+			fetch() {
+				return Response.json(
+					{
+						result: null,
+						error: {
+							code: -5,
+							message: "No such mempool or blockchain transaction",
+						},
+					},
+					{ status: 500 },
+				);
+			},
+		});
+		try {
+			const sharedApp = app({
+				bitcoinRpc: () => ({
+					url: `http://127.0.0.1:${pruned.port}`,
+					esploraUrl: `http://127.0.0.1:${primary.port},http://127.0.0.1:${secondary.port}`,
+				}),
+			});
+			const first = await sharedApp.request(`/v1/proofs/bitcoin-tx/${TXID}`);
+			expect(first.status).toBe(200);
+			const firstBody = (await first.json()) as Record<string, unknown>;
+			expect(firstBody.block_hash).toBe(BLOCK_HASH);
+			expect(firstBody.header).toBe(toHex(HEADER));
+			expect(secondaryBlockCalls).toBe(2);
+
+			const second = await sharedApp.request(`/v1/proofs/bitcoin-tx/${TXID}`);
+			expect(second.status).toBe(200);
+			const secondBody = (await second.json()) as Record<string, unknown>;
+			expect(secondBody.header).toBe(toHex(HEADER));
+			expect(secondaryBlockCalls).toBe(2);
+		} finally {
+			primary.stop(true);
+			secondary.stop(true);
+			pruned.stop(true);
+		}
+	});
+
 	for (const path of [
 		`/v1/proofs/bitcoin-tx/${TXID.slice(2)}`,
 		`/v1/proofs/bitcoin-tx/${"zz".repeat(32)}`,

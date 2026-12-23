@@ -504,6 +504,25 @@ describe("GET /v1/bitcoin/outspend/:txid/:vout", () => {
 		expect(status).toBe(502);
 		expect(body.error).toContain("gettxspendingprevout");
 	});
+
+	test("threads caller abort signal into bitcoindCall", async () => {
+		const seenSignals: (AbortSignal | null | undefined)[] = [];
+		const fetchSpy = (async (_url: string, init?: RequestInit) => {
+			seenSignals.push(init?.signal);
+			if (init?.signal?.aborted) throw new Error("aborted");
+			return Response.json({ result: null, error: null });
+		}) as unknown as typeof fetch;
+		const controller = new AbortController();
+		controller.abort();
+		const res = await app({
+			bitcoinRpc: () => ({ url: "http://bitcoind.test", fetch: fetchSpy }),
+		}).request(`/v1/bitcoin/outspend/${"ab".repeat(32)}/0`, {
+			signal: controller.signal,
+		});
+		expect(res.status).toBe(502);
+		expect(seenSignals.length).toBeGreaterThan(0);
+		expect(seenSignals[0]?.aborted).toBe(true);
+	});
 });
 
 describe("scan cap", () => {

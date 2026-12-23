@@ -5,12 +5,20 @@ import { nakamotoBlockId } from "@secondlayer/shared/node/nakamoto";
 import {
 	type BitcoinRpcConfig,
 	BitcoinSourceError,
+	type BlockForTx,
+	type ProofSource,
+	bitcoinRpcCall,
 	bitcoinRpcSource,
 	blockHash,
 	buildTxProof,
 	esploraSource,
 	fallbackProofSource,
+	merkleRoot,
+	parseBlockHeader,
+	parseEsploraUrls,
+	reverseBytes,
 } from "@secondlayer/stacks/bitcoin";
+import { hexToBytes } from "@secondlayer/stacks/utils";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { getClientIp, ipBucket } from "../auth/http.ts";
 import { setRateLimitHeaders } from "../auth/rate-limit-headers.ts";
@@ -88,6 +96,30 @@ export const MAX_BITCOIN_HEADERS = 2016;
 const DEFAULT_NODE_RPC_URL = "http://localhost:20443";
 const SIDECAR_TIMEOUT_MS = 60_000;
 const NODE_TIMEOUT_MS = 30_000;
+const BITCOIN_BLOCK_CACHE_MAX = 64;
+const ESPLORA_ATTEMPT_TIMEOUT_MS = 7_000;
+
+type CachedBitcoinBlock = {
+	header: Uint8Array;
+	height: number;
+	txidsInternal: Uint8Array[];
+};
+
+function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+	if (a.length !== b.length) return false;
+	for (let i = 0; i < a.length; i++) {
+		if (a[i] !== b[i]) return false;
+	}
+	return true;
+}
+
+function findTxIndex(txidsInternal: Uint8Array[], displayTxid: string): number {
+	const want = reverseBytes(hexToBytes(displayTxid));
+	for (let i = 0; i < txidsInternal.length; i++) {
+		if (bytesEqual(txidsInternal[i] as Uint8Array, want)) return i;
+	}
+	return -1;
+}
 
 export type ProofsRouterOptions = {
 	tokens?: IndexTokenStore;
@@ -313,6 +345,25 @@ export function createProofsRouter(opts: ProofsRouterOptions = {}) {
 		(() => process.env.STACKS_NODE_RPC_URL?.trim() || DEFAULT_NODE_RPC_URL);
 
 	const bitcoinRpc = opts.bitcoinRpc ?? bitcoinRpcFromEnv;
+	const blockCache = new Map<string, CachedBitcoinBlock>();
+
+	const getCachedBlock = (hash: string): CachedBitcoinBlock | undefined => {
+		const hit = blockCache.get(hash);
+		if (!hit) return undefined;
+		blockCache.delete(hash);
+		blockCache.set(hash, hit);
+		return hit;
+	};
+
+	const setCachedBlock = (hash: string, entry: CachedBitcoinBlock): void => {
+		blockCache.delete(hash);
+		blockCache.set(hash, entry);
+		while (blockCache.size > BITCOIN_BLOCK_CACHE_MAX) {
+			const oldest = blockCache.keys().next().value;
+			if (oldest === undefined) break;
+			blockCache.delete(oldest);
+		}
+	};
 
 	const sidecar = (
 		c: Context,
@@ -478,12 +529,158 @@ export function createProofsRouter(opts: ProofsRouterOptions = {}) {
 			esploraUrl: undefined,
 			fetch: wrappedFetch,
 		});
-		const source = config.esploraUrl
-			? fallbackProofSource([
-					rpcSource,
-					esploraSource({ url: config.esploraUrl, fetch: wrappedFetch }),
-				])
-			: rpcSource;
+		const esploraUrls = parseEsploraUrls(config.esploraUrl);
+		const localRpc = bitcoinRpcCall({
+			...config,
+			esploraUrl: undefined,
+			fetch: wrappedFetch,
+		});
+		const esploraSources: ProofSource[] = esploraUrls.map((url) => {
+			const attemptFetch: typeof fetch =
+				esploraUrls.length > 1
+					? (((input, init) =>
+							doFetch(input, {
+								...init,
+								signal: AbortSignal.any([
+									signal,
+									AbortSignal.timeout(ESPLORA_ATTEMPT_TIMEOUT_MS),
+								]),
+							})) as typeof fetch)
+					: wrappedFetch;
+			const baseEsplora = esploraSource({ url, fetch: attemptFetch });
+
+			async function esploraGet(path: string): Promise<Response> {
+				let res: Response;
+				try {
+					res = await attemptFetch(`${url}${path}`);
+				} catch {
+					throw new BitcoinSourceError(
+						"unavailable",
+						`esplora GET ${path} failed`,
+					);
+				}
+				if (!res.ok) {
+					throw new BitcoinSourceError(
+						res.status === 404 ? "not-found" : "unavailable",
+						`esplora GET ${path} failed: HTTP ${res.status}`,
+					);
+				}
+				return res;
+			}
+
+			return {
+				getRawTx: (id) => baseEsplora.getRawTx(id),
+				async getBlockForTx(id): Promise<BlockForTx> {
+					const status = (await (await esploraGet(`/tx/${id}`)).json()) as {
+						status?: {
+							confirmed?: boolean;
+							block_height?: number;
+							block_hash?: string;
+						};
+					};
+					if (!status.status?.confirmed) {
+						throw new BitcoinSourceError(
+							"unconfirmed",
+							`tx ${id} is unconfirmed`,
+						);
+					}
+					const blockHashHex = status.status.block_hash;
+					const blockHeight = status.status.block_height;
+					if (
+						typeof blockHashHex !== "string" ||
+						typeof blockHeight !== "number"
+					) {
+						throw new Error(`esplora returned incomplete status for tx ${id}`);
+					}
+
+					const blockHashKey = blockHashHex.toLowerCase();
+					const cachedBlock = getCachedBlock(blockHashKey);
+					if (cachedBlock) {
+						const txIndex = findTxIndex(cachedBlock.txidsInternal, id);
+						if (txIndex < 0) {
+							throw new Error(`tx ${id} not found in block ${blockHashHex}`);
+						}
+						return {
+							header: cachedBlock.header,
+							height: cachedBlock.height,
+							txidsInternal: cachedBlock.txidsInternal,
+							txIndex,
+						};
+					}
+
+					let headerHex: string | undefined;
+					let txidsDisplay: string[] | undefined;
+					let height = blockHeight;
+					try {
+						const [rpcHeader, rpcBlock] = await Promise.all([
+							localRpc<string>("getblockheader", [blockHashHex, false]),
+							localRpc<{ tx: string[]; height: number }>("getblock", [
+								blockHashHex,
+								1,
+							]),
+						]);
+						if (typeof rpcHeader === "string" && Array.isArray(rpcBlock?.tx)) {
+							headerHex = rpcHeader;
+							txidsDisplay = rpcBlock.tx;
+							if (typeof rpcBlock.height === "number") height = rpcBlock.height;
+						}
+					} catch {
+						headerHex = undefined;
+						txidsDisplay = undefined;
+					}
+
+					if (!headerHex || !txidsDisplay) {
+						headerHex = (
+							await (await esploraGet(`/block/${blockHashHex}/header`)).text()
+						).trim();
+						txidsDisplay = (await (
+							await esploraGet(`/block/${blockHashHex}/txids`)
+						).json()) as string[];
+					}
+
+					const header = hexToBytes(headerHex);
+					if (
+						header.length !== 80 ||
+						toHex(blockHash(header, { display: true })) !== blockHashKey
+					) {
+						throw new Error(`header does not match block ${blockHashHex}`);
+					}
+					const txidsInternal = txidsDisplay.map((t) =>
+						reverseBytes(hexToBytes(t)),
+					);
+					const txIndex = findTxIndex(txidsInternal, id);
+					if (txIndex < 0) {
+						throw new Error(`tx ${id} not found in block ${blockHashHex}`);
+					}
+					if (
+						!bytesEqual(
+							merkleRoot(txidsInternal),
+							parseBlockHeader(header).merkleRoot,
+						)
+					) {
+						throw new Error(
+							`txids do not match merkle root for block ${blockHashHex}`,
+						);
+					}
+					const entry: CachedBitcoinBlock = {
+						header,
+						height,
+						txidsInternal,
+					};
+					setCachedBlock(blockHashKey, entry);
+					return {
+						header: entry.header,
+						height: entry.height,
+						txidsInternal: entry.txidsInternal,
+						txIndex,
+					};
+				},
+			};
+		});
+		const source =
+			esploraSources.length > 0
+				? fallbackProofSource([rpcSource, ...esploraSources])
+				: rpcSource;
 		let proof: Awaited<ReturnType<typeof buildTxProof>>;
 		try {
 			proof = await buildTxProof(source, { txid });

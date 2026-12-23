@@ -5,6 +5,7 @@ import {
 	BitcoinRpcTransportError,
 	bitcoinRpcCall,
 	bitcoinRpcConfigFromEnv,
+	parseEsploraUrls,
 } from "../rpc.ts";
 import { bitcoinTxid, parseBitcoinTx, reverseBytes } from "../serialize.ts";
 
@@ -428,5 +429,98 @@ describe("esplora fallback", () => {
 			call("getrawtransaction", [TXID, false], { signal: caller.signal }),
 		);
 		expect(err.failure).toBe("aborted");
+	});
+
+	test("parseEsploraUrls handles single, comma-separated, whitespace, slashes, and blank values", () => {
+		expect(parseEsploraUrls(undefined)).toEqual([]);
+		expect(parseEsploraUrls("")).toEqual([]);
+		expect(parseEsploraUrls("  ,  , /// ")).toEqual([]);
+		expect(parseEsploraUrls("https://e1.test/api/")).toEqual([
+			"https://e1.test/api",
+		]);
+		expect(
+			parseEsploraUrls(" https://e1.test/api/// , , https://e2.test/api/ "),
+		).toEqual(["https://e1.test/api", "https://e2.test/api"]);
+	});
+
+	test("comma-separated esploraUrl fails over on HTTP 503 and returns verified tx", async () => {
+		const requests: string[] = [];
+		const fn = (async (url: string, init: RequestInit) => {
+			requests.push(url);
+			if (init.method === "POST") return noSuchTx();
+			if (url.startsWith("https://e1.test/api")) {
+				return new Response("overloaded", { status: 503 });
+			}
+			if (url === `https://e2.test/api/tx/${TXID}/hex`) {
+				return new Response(RAW_TX);
+			}
+			return new Response("unexpected", { status: 500 });
+		}) as unknown as typeof fetch;
+		const call = bitcoinRpcCall({
+			url: "http://bitcoind.test",
+			esploraUrl: "https://e1.test/api,https://e2.test/api",
+			fetch: fn,
+		});
+		expect(await call<string>("getrawtransaction", [TXID, false])).toBe(RAW_TX);
+		expect(requests).toEqual([
+			"http://bitcoind.test",
+			`https://e1.test/api/tx/${TXID}/hex`,
+			`https://e2.test/api/tx/${TXID}/hex`,
+		]);
+	});
+
+	test("comma-separated esploraUrl fails over on primary timeout and returns verified tx", async () => {
+		const requests: string[] = [];
+		const timeoutControllers: AbortController[] = [];
+		const fn = (async (url: string, init: RequestInit) => {
+			requests.push(url);
+			if (init.method === "POST") return noSuchTx();
+			if (url.startsWith("https://e1.test/api")) {
+				timeoutControllers[1]?.abort();
+				throw new Error("timed out");
+			}
+			if (url === `https://e2.test/api/tx/${TXID}/hex`) {
+				return new Response(RAW_TX);
+			}
+			return new Response("unexpected", { status: 500 });
+		}) as unknown as typeof fetch;
+		const call = bitcoinRpcCall(
+			{
+				url: "http://bitcoind.test",
+				esploraUrl: "https://e1.test/api,https://e2.test/api",
+				fetch: fn,
+				timeoutMs: 30_000,
+			},
+			{
+				timeoutSignal: () => {
+					const c = new AbortController();
+					timeoutControllers.push(c);
+					return c.signal;
+				},
+			},
+		);
+		expect(await call<string>("getrawtransaction", [TXID, false])).toBe(RAW_TX);
+		expect(requests).toEqual([
+			"http://bitcoind.test",
+			`https://e1.test/api/tx/${TXID}/hex`,
+			`https://e2.test/api/tx/${TXID}/hex`,
+		]);
+	});
+
+	test("when all Esplora URLs fail, thrown error never echoes any URL", async () => {
+		const fn = (async (url: string, init: RequestInit) => {
+			if (init.method === "POST") return noSuchTx();
+			throw new Error(`connect ECONNREFUSED ${url}`);
+		}) as unknown as typeof fetch;
+		const call = bitcoinRpcCall({
+			url: "http://bitcoind.test",
+			esploraUrl:
+				"https://primary.esplora.test/api,https://backup.esplora.test/api",
+			fetch: fn,
+		});
+		const err = await failureOf(call("getrawtransaction", [TXID, false]));
+		expect(err.failure).toBe("network");
+		expect(err.message).not.toContain("primary.esplora.test");
+		expect(err.message).not.toContain("backup.esplora.test");
 	});
 });

@@ -35,6 +35,7 @@ export {
 	type BitcoinRpcTransportFailure,
 	bitcoinRpcCall,
 	bitcoinRpcConfigFromEnv,
+	parseEsploraUrls,
 	RPC_METHOD_NOT_FOUND,
 	RPC_NO_SUCH_TX,
 } from "./rpc.ts";

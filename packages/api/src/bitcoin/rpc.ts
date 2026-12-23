@@ -43,11 +43,15 @@ export type BitcoindCall = <T>(method: string, params: unknown[]) => Promise<T>;
 export function bitcoindCall(
 	config: BitcoinRpcConfig,
 	timeoutMs = 30_000,
+	signal?: AbortSignal,
 ): BitcoindCall {
 	const call = bitcoinRpcCall(config, { id: "secondlayer-api" });
 	return async <T>(method: string, params: unknown[]): Promise<T> => {
 		try {
-			return await call<T>(method, params, { timeoutMs });
+			return await call<T>(method, params, {
+				timeoutMs,
+				...(signal ? { signal } : {}),
+			});
 		} catch (error) {
 			if (error instanceof BitcoinRpcError) {
 				throw new BitcoindRpcError(method, error.code, error.rpcMessage);
