@@ -2,7 +2,7 @@
  * Read-only production smoke sweep for Secondlayer.
  * Replaces the copy-paste bash/SQL/python probes formerly in .agents/skills/prod-smoke/SKILL.md.
  *
- *   bun scripts/ops/prod-smoke.ts             run read-only sweep (requires SSH to app-server/db-server)
+ *   bun scripts/ops/prod-smoke.ts             run read-only sweep (requires SSH to core-server)
  *   bun scripts/ops/prod-smoke.ts --api-only  run public HTTP probes only (no SSH)
  */
 
@@ -51,7 +51,10 @@ export function evaluateContainers(lines: readonly string[]): {
 			else flags.push(`${name}: ${status}`);
 			continue;
 		}
-		if (name === "secondlayer-migrate-1") {
+		if (
+			name === "secondlayer-migrate-1" ||
+			name === "secondlayer-testnet-testnet-migrate-1"
+		) {
 			if (!status.startsWith("Exited (0)")) flags.push(`${name}: ${status}`);
 			continue;
 		}
@@ -221,6 +224,9 @@ async function checkPublicApi(): Promise<ProbeResult> {
 	};
 }
 
+const CORE_HOST = process.env.PROD_SMOKE_HOST || "core-server";
+const CHAIN_PG_CONTAINER = "core-server-postgres-1";
+
 const CHAIN_PSQL =
 	'cd /opt/secondlayer/docker/prod; set -a; . ./.env >/dev/null 2>&1; set +a; psql "$SOURCE_DATABASE_URL"';
 
@@ -252,32 +258,32 @@ async function runFullSweep(apiOnly: boolean): Promise<ProbeResult[]> {
 		await Promise.all([
 			runCmd([
 				"ssh",
-				"app-server",
+				CORE_HOST,
 				"docker ps -a --format '{{.Names}} {{.Status}}'",
 			]),
 			runCmd([
 				"ssh",
-				"app-server",
+				CORE_HOST,
 				`${CHAIN_PSQL} -tAc 'SELECT count(*), max(height) FROM blocks'`,
 			]),
 			runCmd([
 				"ssh",
-				"app-server",
+				CORE_HOST,
 				"docker exec secondlayer-postgres-platform-1 psql -U secondlayer -d secondlayer_platform -tAc 'SELECT (SELECT count(*) FROM accounts), (SELECT count(*) FROM api_keys)'",
 			]),
 			runCmd([
 				"ssh",
-				"app-server",
+				CORE_HOST,
 				`${CHAIN_PSQL} -tAc 'SELECT count(*) FROM pg_stat_activity'`,
 			]),
 			runCmd([
 				"ssh",
-				"db-server",
-				"docker logs db-server-postgres-1 --since 30m 2>&1 | grep -c FATAL || true",
+				CORE_HOST,
+				`docker logs ${CHAIN_PG_CONTAINER} --since 30m 2>&1 | grep -c FATAL || true`,
 			]),
 			runCmd([
 				"ssh",
-				"app-server",
+				CORE_HOST,
 				"docker logs secondlayer-postgres-platform-1 --since 30m 2>&1 | grep -c FATAL || true",
 			]),
 		]);
@@ -308,7 +314,7 @@ async function runFullSweep(apiOnly: boolean): Promise<ProbeResult[]> {
 
 	const decOut = await runCmd([
 		"ssh",
-		"app-server",
+		CORE_HOST,
 		"docker exec secondlayer-decoder-1 curl -s localhost:3710/health",
 	]);
 	const decJson = JSON.parse(decOut.stdout || '{"decoders":[]}') as {
@@ -330,13 +336,13 @@ async function runFullSweep(apiOnly: boolean): Promise<ProbeResult[]> {
 	const apiContainer = (
 		await runCmd([
 			"ssh",
-			"app-server",
+			CORE_HOST,
 			"docker ps --format '{{.Names}}' | grep -m1 secondlayer-api",
 		])
 	).stdout;
 	const chainSupplyOut = await runCmd([
 		"ssh",
-		"app-server",
+		CORE_HOST,
 		`docker exec ${apiContainer} sh -c 'curl -s -m 25 -X POST "$STACKS_NODE_RPC_URL/v2/contracts/call-read/${addr}/${name}/get-total-supply" -H "Content-Type: application/json" -d "{\\"sender\\":\\"${addr}\\",\\"arguments\\":[]}"'`,
 	]);
 	const supplyHex = (
@@ -348,7 +354,7 @@ async function runFullSweep(apiOnly: boolean): Promise<ProbeResult[]> {
 	const netSql = `SELECT (SELECT coalesce(sum(amount::numeric),0) FROM decoded_events WHERE event_type='ft_mint' AND contract_id='${cid}' AND canonical AND block_height <= ${pinnedH}) - (SELECT coalesce(sum(amount::numeric),0) FROM decoded_events WHERE event_type='ft_burn' AND contract_id='${cid}' AND canonical AND block_height <= ${pinnedH}), (WITH d AS (SELECT DISTINCT e.block_height,e.tx_id,e.event_index,e.type,(e.data->>'amount')::numeric amt FROM events e JOIN blocks b ON b.height=e.block_height WHERE b.canonical AND e.block_height <= ${pinnedH} AND e.data->>'asset_identifier' LIKE '${cid}::%' AND e.type IN ('ft_mint_event','ft_burn_event')) SELECT coalesce(sum(amt) FILTER (WHERE type='ft_mint_event'),0)-coalesce(sum(amt) FILTER (WHERE type='ft_burn_event'),0) FROM d);`;
 	const netOut = await runCmd([
 		"ssh",
-		"app-server",
+		CORE_HOST,
 		`${CHAIN_PSQL} -tAF'|' -c "${netSql}"`,
 	]);
 	const [decodedStr = "0", rawStr = "0"] = netOut.stdout.split("|");
@@ -369,7 +375,7 @@ async function runFullSweep(apiOnly: boolean): Promise<ProbeResult[]> {
 		"SELECT 'gap_rows', count(*) FROM usage_ledger WHERE debited AND debited_usd_micros = 0 AND usd_micros <> 0; WITH l AS (SELECT account_id, sum(debited_usd_micros) net FROM usage_ledger GROUP BY 1) SELECT 'drift', left(c.account_id::text,8), c.balance_usd_micros + coalesce(l.net,0) FROM account_credits c LEFT JOIN l USING (account_id) WHERE c.balance_usd_micros + coalesce(l.net,0) <> 0;";
 	const billOut = await runCmd([
 		"ssh",
-		"app-server",
+		CORE_HOST,
 		`docker exec secondlayer-postgres-platform-1 psql -U secondlayer -d secondlayer_platform -tA -c "${billingSql}"`,
 	]);
 	let gapRows = 0;
@@ -392,7 +398,7 @@ async function runFullSweep(apiOnly: boolean): Promise<ProbeResult[]> {
 		"SELECT coalesce(sum(greatest(d.cnt - coalesce(r.cnt,0),0)),0) FROM (SELECT de.block_height, de.tx_id, count(*) cnt FROM (SELECT DISTINCT generate_series(fork_point_height, orphaned_to_height) h FROM chain_reorgs) cr CROSS JOIN LATERAL (SELECT block_height, tx_id FROM decoded_events WHERE block_height = cr.h) de GROUP BY 1,2) d LEFT JOIN LATERAL (SELECT count(*) cnt FROM events e WHERE e.block_height=d.block_height AND e.tx_id=d.tx_id AND e.type IN ('stx_transfer_event','stx_mint_event','stx_burn_event','stx_lock_event','ft_transfer_event','ft_mint_event','ft_burn_event','nft_transfer_event','nft_mint_event','nft_burn_event','smart_contract_event','contract_event')) r ON true;";
 	const reorgOut = await runCmd([
 		"ssh",
-		"app-server",
+		CORE_HOST,
 		`${CHAIN_PSQL} -tA -c "${reorgSql}"`,
 	]);
 	const staleExcess = Number(reorgOut.stdout || 0);

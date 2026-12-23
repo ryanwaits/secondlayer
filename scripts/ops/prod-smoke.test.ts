@@ -25,6 +25,27 @@ describe("prod-smoke evaluators", () => {
 		expect(bad.flags.length).toBe(2);
 	});
 
+	test("evaluateContainers accepts Exited (0) testnet migrate alongside core-server postgres and flags Exited (1)", () => {
+		const ok = evaluateContainers([
+			"secondlayer-api-94 Up 3 hours (healthy)",
+			"secondlayer-api-95 Up 3 hours (healthy)",
+			"core-server-postgres-1 Up 2 weeks (healthy)",
+			"secondlayer-testnet-testnet-migrate-1 Exited (0) 13 days ago",
+		]);
+		expect(ok).toEqual({ ok: true, flags: [] });
+
+		const bad = evaluateContainers([
+			"secondlayer-api-94 Up 3 hours (healthy)",
+			"secondlayer-api-95 Up 3 hours (healthy)",
+			"core-server-postgres-1 Up 2 weeks (healthy)",
+			"secondlayer-testnet-testnet-migrate-1 Exited (1) 13 days ago",
+		]);
+		expect(bad.ok).toBe(false);
+		expect(bad.flags).toEqual([
+			"secondlayer-testnet-testnet-migrate-1: Exited (1) 13 days ago",
+		]);
+	});
+
 	test("evaluateDecoders distinguishes quiet chain from real stall and allows null settlement lag", () => {
 		const quiet1 = [
 			{
