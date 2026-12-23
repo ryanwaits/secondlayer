@@ -51,6 +51,18 @@ if [ "${unhealthy:-0}" -gt 0 ]; then
   problems+=("containers|testnet: $unhealthy unhealthy container(s)")
 fi
 
+max_restarts="${TESTNET_MAX_RESTARTS:-5}"
+cids=$(docker ps -a --filter label=com.docker.compose.project=secondlayer-testnet --filter label=com.docker.compose.oneoff=False -q 2>/dev/null)
+looping=""
+if [ -n "$cids" ]; then
+  # shellcheck disable=SC2086
+  looping=$(docker inspect --format '{{.Name}} {{.RestartCount}} {{.State.OOMKilled}}' $cids 2>/dev/null \
+    | awk -v max="$max_restarts" '$2+0 >= max || $3 == "true" { gsub(/^\//, "", $1); printf "%s(restarts=%s,oom=%s) ", $1, $2, $3 }')
+fi
+if [ -n "${looping// /}" ]; then
+  problems+=("restarts|testnet: restart/OOM loop detected: ${looping% }")
+fi
+
 used=$(df --output=pcent "$DISK_PATH" 2>/dev/null | tail -1 | tr -dc '0-9')
 if [ -n "$used" ] && [ "$used" -ge 80 ]; then
   if [ "$used" -ge 90 ]; then

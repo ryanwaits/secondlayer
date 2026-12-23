@@ -64,8 +64,8 @@ services:
       # the mainnet node's (the rule allows one node IP). Pinned by
       # scripts/ops/indexer-firewall.test.ts.
       - "3701:3700"
-    mem_limit: 384m
-    cpus: 0.5
+    mem_limit: 2g
+    cpus: 1
     restart: unless-stopped
     logging: *logging
     depends_on:
@@ -78,7 +78,7 @@ services:
       SBTC_DECODER_ENABLED: "false"
       POX5_DECODER_ENABLED: "false"
       BNS_DECODER_ENABLED: "false"
-    mem_limit: 256m
+    mem_limit: 512m
     cpus: 0.5
     restart: unless-stopped
     logging: *logging
