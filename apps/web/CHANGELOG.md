@@ -1,5 +1,12 @@
 # @secondlayer/web
 
+## 0.14.59
+
+### Patch Changes
+
+- Updated dependencies [26492f2]
+  - @secondlayer/stacks@7.4.2
+
 ## 0.14.58
 
 ### Patch Changes

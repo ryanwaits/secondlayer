@@ -1,5 +1,11 @@
 # @secondlayer/stacks
 
+## 7.4.2
+
+### Patch Changes
+
+- 26492f2: Support comma-separated Esplora failover URLs with bounded per-endpoint timeouts in Bitcoin RPC fallback.
+
 ## 7.4.1
 
 ### Patch Changes
