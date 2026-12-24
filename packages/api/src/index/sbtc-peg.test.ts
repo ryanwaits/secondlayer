@@ -4,6 +4,7 @@ import type { SbtcEventTopic } from "@secondlayer/shared/db";
 import { SBTC_EVENT_TOPICS } from "@secondlayer/stacks/sbtc";
 import {
 	type ReadSbtcEventsParams,
+	SBTC_SUMMARY_CACHE_STALE_MS,
 	SBTC_SUMMARY_CACHE_TTL_MS,
 	type SbtcDepositsReader,
 	type SbtcEventsReader,
@@ -364,19 +365,31 @@ describe("sBTC peg helpers", () => {
 
 		nowMs += 1;
 		shouldFail = true;
-		await expect(
-			getSbtcSummaryResponse({
-				tip: TIP,
-				readSbtcSummary: readSummary,
-				readSbtcSupply: readSupply,
-				decoderEnabled: true,
-				cache: true,
-				now: () => nowMs,
-			}),
-		).rejects.toThrow(/db down/);
+		const staleDuringFailure = await getSbtcSummaryResponse({
+			tip: TIP,
+			readSbtcSummary: readSummary,
+			readSbtcSupply: readSupply,
+			decoderEnabled: true,
+			cache: true,
+			now: () => nowMs,
+		});
+		expect(staleDuringFailure.summary.total_deposits).toBe(1);
 		expect(summaryCalls).toBe(2);
+		await new Promise((r) => setTimeout(r, 0));
 
 		shouldFail = false;
+		const staleTriggeringRefresh = await getSbtcSummaryResponse({
+			tip: TIP,
+			readSbtcSummary: readSummary,
+			readSbtcSupply: readSupply,
+			decoderEnabled: true,
+			cache: true,
+			now: () => nowMs,
+		});
+		expect(staleTriggeringRefresh.summary.total_deposits).toBe(1);
+		expect(summaryCalls).toBe(3);
+		await new Promise((r) => setTimeout(r, 0));
+
 		const refreshed = await getSbtcSummaryResponse({
 			tip: TIP,
 			readSbtcSummary: readSummary,
@@ -389,6 +402,34 @@ describe("sBTC peg helpers", () => {
 		expect(supplyCalls).toBe(3);
 		expect(refreshed.summary.total_deposits).toBe(3);
 		expect(refreshed.summary.sbtc_supply_sats).toBe("300");
+
+		nowMs += SBTC_SUMMARY_CACHE_STALE_MS;
+		shouldFail = true;
+		await expect(
+			getSbtcSummaryResponse({
+				tip: TIP,
+				readSbtcSummary: readSummary,
+				readSbtcSupply: readSupply,
+				decoderEnabled: true,
+				cache: true,
+				now: () => nowMs,
+			}),
+		).rejects.toThrow(/db down/);
+		expect(summaryCalls).toBe(4);
+
+		shouldFail = false;
+		const hardRefreshed = await getSbtcSummaryResponse({
+			tip: TIP,
+			readSbtcSummary: readSummary,
+			readSbtcSupply: readSupply,
+			decoderEnabled: true,
+			cache: true,
+			now: () => nowMs,
+		});
+		expect(summaryCalls).toBe(5);
+		expect(supplyCalls).toBe(5);
+		expect(hardRefreshed.summary.total_deposits).toBe(5);
+		expect(hardRefreshed.summary.sbtc_supply_sats).toBe("500");
 
 		resetSbtcSummaryCache();
 	});

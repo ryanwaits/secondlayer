@@ -176,10 +176,6 @@ export async function readContractCalls(
 		sql`t.function_name IS NOT NULL`,
 		sql`t.block_height >= ${params.fromHeight}`,
 		sql`t.block_height <= ${params.toHeight}`,
-		sql`EXISTS (
-			SELECT 1 FROM blocks b
-			WHERE b.height = t.block_height AND b.canonical = true
-		)`,
 	];
 
 	if (params.contractId) {
@@ -229,12 +225,7 @@ export async function readContractCalls(
 	const { rows } = await sql<ContractCallDbRow>`
 		SELECT
 			t.block_height,
-			(
-				SELECT to_timestamp(b.timestamp) AT TIME ZONE 'UTC'
-				FROM blocks b
-				WHERE b.height = t.block_height AND b.canonical = true
-				LIMIT 1
-			) AS block_time,
+			to_timestamp(b.timestamp) AT TIME ZONE 'UTC' AS block_time,
 			t.tx_id,
 			t.tx_index,
 			t.contract_id,
@@ -244,6 +235,7 @@ export async function readContractCalls(
 			t.function_args,
 			t.raw_result
 		FROM transactions t
+		INNER JOIN blocks b ON b.height = t.block_height AND b.canonical = true
 		WHERE ${sql.join(predicates, sql` AND `)}
 		ORDER BY t.block_height ASC, t.tx_index ASC
 		LIMIT ${params.limit + 1}

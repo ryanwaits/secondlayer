@@ -1,3 +1,4 @@
+import type { VmEventType } from "@secondlayer/shared";
 import { readChainReorgsForHeightRange } from "@secondlayer/shared/db/queries/chain-reorgs";
 import { RateLimitError, ValidationError } from "@secondlayer/shared/errors";
 import { isPlatformMode } from "@secondlayer/shared/mode";
@@ -30,7 +31,7 @@ import {
 	getBlocksResponse,
 	readBlockByRef,
 } from "../index/blocks.ts";
-import { indexCachePlan } from "../index/cache.ts";
+import { type IndexCachePlan, indexCachePlan } from "../index/cache.ts";
 import {
 	CANONICAL_FILTERS,
 	type CanonicalRangeReader,
@@ -50,8 +51,10 @@ import { debitCreditedRead, indexCreditsGate } from "../index/credits-gate.ts";
 import {
 	ALL_INDEX_EVENT_TYPES,
 	INDEX_EVENT_CONFIG,
+	type IndexEventType,
 	type IndexEventsReader,
 	getIndexEventsResponse,
+	indexReadTip,
 } from "../index/events.ts";
 import {
 	type FtTransfersReader,
@@ -166,6 +169,7 @@ import {
 	DEFAULT_STREAMS_REORGS_READER,
 	type StreamsReorgsReader,
 } from "../streams/reorgs.ts";
+import { STREAMS_BLOCKS_PER_DAY } from "../streams/tiers.ts";
 
 const INDEX_COMMON = [
 	"limit",
@@ -258,6 +262,84 @@ function parseOptionalToHeight(query: URLSearchParams): number | undefined {
 	return Number.isSafeInteger(n) && n >= 0 ? n : undefined;
 }
 
+const FINALIZED_CACHE_MAX_ENTRIES = 256;
+const FINALIZED_CACHE_MAX_ENTRY_BYTES = 512_000;
+
+type CachedFinalizedPage = {
+	slice: Record<string, unknown>;
+	rows: readonly unknown[];
+	etag: string;
+};
+
+class FinalizedIndexCache {
+	private readonly store = new Map<string, CachedFinalizedPage>();
+
+	constructor(
+		private readonly maxEntries: number = FINALIZED_CACHE_MAX_ENTRIES,
+		private readonly maxEntryBytes: number = FINALIZED_CACHE_MAX_ENTRY_BYTES,
+	) {}
+
+	get(key: string): CachedFinalizedPage | undefined {
+		const hit = this.store.get(key);
+		if (hit === undefined) return undefined;
+		this.store.delete(key);
+		this.store.set(key, hit);
+		return hit;
+	}
+
+	set(
+		key: string,
+		slice: Record<string, unknown>,
+		rows: readonly unknown[],
+	): string {
+		const serialized = JSON.stringify(slice);
+		const tag = etag(serialized);
+		if (Buffer.byteLength(serialized, "utf8") <= this.maxEntryBytes) {
+			if (this.store.has(key)) this.store.delete(key);
+			this.store.set(key, { slice, rows, etag: tag });
+			while (this.store.size > this.maxEntries) {
+				const oldest = this.store.keys().next().value;
+				if (oldest === undefined) break;
+				this.store.delete(oldest);
+			}
+		}
+		return tag;
+	}
+}
+
+function finalizedCacheKey(
+	route: string,
+	query: URLSearchParams,
+	tip: IndexTip,
+): string {
+	const entries = [...query.entries()].sort(
+		([ka, va], [kb, vb]) => ka.localeCompare(kb) || va.localeCompare(vb),
+	);
+	const sorted = new URLSearchParams(entries);
+	const base = `${route}?${sorted.toString()}`;
+	if (
+		!sorted.has("from_height") &&
+		!sorted.has("cursor") &&
+		!sorted.has("from_cursor")
+	) {
+		const defaultFrom = Math.max(0, tip.block_height - STREAMS_BLOCKS_PER_DAY);
+		return `${base}|from=${defaultFrom}`;
+	}
+	return base;
+}
+
+function safeIndexCachePlan(
+	query: URLSearchParams,
+	tip: IndexTip,
+	opts?: { tipOnly?: boolean },
+): IndexCachePlan | null {
+	try {
+		return indexCachePlan(query, tip, opts);
+	} catch {
+		return null;
+	}
+}
+
 function applyIndexCache(
 	c: Context<IndexEnv>,
 	query: URLSearchParams,
@@ -281,6 +363,27 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 	const readReorgs = opts.readReorgs ?? DEFAULT_STREAMS_REORGS_READER;
 	const getRunesTip = opts.getBitcoinTip ?? getBitcoinTip;
 	const readRuneReorgs = opts.readBtcReorgs ?? readBtcReorgs;
+	const finalizedCache = new FinalizedIndexCache();
+
+	const applyFinalizedCacheStore = (
+		c: Context<IndexEnv>,
+		query: URLSearchParams,
+		tip: IndexTip,
+		slice: Record<string, unknown>,
+		rows: readonly unknown[],
+		cacheKey: string,
+		cacheOpts?: { tipOnly?: boolean },
+	): Response | null => {
+		const plan = indexCachePlan(query, tip, cacheOpts);
+		c.header("Cache-Control", plan.cacheControl);
+		if (!plan.fullyFinalized) return null;
+		const tag = finalizedCache.set(cacheKey, slice, rows);
+		c.header("ETag", tag);
+		if (matchesIfNoneMatch(c.req.header("If-None-Match"), tag)) {
+			return c.body(null, 304);
+		}
+		return null;
+	};
 
 	const meterRows = async (c: Context<IndexEnv>, rows: readonly unknown[]) => {
 		c.set("rowsServed", rows.length);
@@ -544,6 +647,37 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 		const query = new URL(c.req.url).searchParams;
 		const waitSeconds = parseWaitSeconds(query.get("wait") ?? undefined);
 		const requestedToHeight = parseOptionalToHeight(query);
+		const rawEventType =
+			waitSeconds === undefined
+				? (query.get("event_type") ?? query.get("types"))
+				: null;
+		const validEventType =
+			rawEventType !== null &&
+			!(query.has("event_type") && query.has("types")) &&
+			(ALL_INDEX_EVENT_TYPES as readonly string[]).includes(rawEventType)
+				? (rawEventType as IndexEventType | VmEventType)
+				: null;
+		let prefetchedTip: IndexTip | undefined;
+		let cacheKey: string | null = null;
+		if (validEventType !== null) {
+			prefetchedTip = await getTip();
+			const effectiveTip = indexReadTip(prefetchedTip, validEventType);
+			const plan = safeIndexCachePlan(query, effectiveTip);
+			if (plan?.fullyFinalized) {
+				cacheKey = finalizedCacheKey("/events", query, effectiveTip);
+				const cached = finalizedCache.get(cacheKey);
+				if (cached) {
+					c.set("indexTip", effectiveTip);
+					c.header("Cache-Control", plan.cacheControl);
+					c.header("ETag", cached.etag);
+					if (matchesIfNoneMatch(c.req.header("If-None-Match"), cached.etag)) {
+						return c.body(null, 304);
+					}
+					await meterRows(c, cached.rows);
+					return c.json({ ...cached.slice, tip: effectiveTip });
+				}
+			}
+		}
 		let releaseSlot: (() => Promise<void>) | null = null;
 		if (waitSeconds !== undefined && waitSeconds > 0) {
 			const slotKey = longPollSlotKey(c);
@@ -568,7 +702,8 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 				// Re-fetches the tip fresh every attempt — a stale tip would report
 				// "still empty" forever regardless of what actually committed.
 				build: async () => {
-					const tip = await getTip();
+					const tip = prefetchedTip ?? (await getTip());
+					prefetchedTip = undefined;
 					return getIndexEventsResponse({
 						query,
 						tip,
@@ -581,11 +716,21 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 			await releaseSlot?.();
 		}
 		c.set("indexTip", response.tip);
-		const notModified = applyIndexCache(c, query, response.tip, {
+		const slice = {
 			events: response.events,
 			next_cursor: response.next_cursor,
 			reorgs: response.reorgs,
-		});
+		};
+		const notModified = cacheKey
+			? applyFinalizedCacheStore(
+					c,
+					query,
+					response.tip,
+					slice,
+					response.events,
+					cacheKey,
+				)
+			: applyIndexCache(c, query, response.tip, slice);
 		if (notModified) return notModified;
 		await meterRows(c, response.events);
 		return c.json(response);
@@ -596,17 +741,42 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 		validateQueryParams(query, CONTRACT_CALLS_FILTERS);
 		const tip = await getTip();
 		c.set("indexTip", tip);
+		const plan = safeIndexCachePlan(query, tip);
+		let cacheKey: string | null = null;
+		if (plan?.fullyFinalized) {
+			cacheKey = finalizedCacheKey("/contract-calls", query, tip);
+			const cached = finalizedCache.get(cacheKey);
+			if (cached) {
+				c.header("Cache-Control", plan.cacheControl);
+				c.header("ETag", cached.etag);
+				if (matchesIfNoneMatch(c.req.header("If-None-Match"), cached.etag)) {
+					return c.body(null, 304);
+				}
+				await meterRows(c, cached.rows);
+				return c.json({ ...cached.slice, tip });
+			}
+		}
 		const response = await getContractCallsResponse({
 			query,
 			tip,
 			readContractCalls: opts.readContractCalls,
 			readReorgs: (range) => readChainReorgsForHeightRange(range),
 		});
-		const notModified = applyIndexCache(c, query, tip, {
+		const slice = {
 			contract_calls: response.contract_calls,
 			next_cursor: response.next_cursor,
 			reorgs: response.reorgs,
-		});
+		};
+		const notModified = cacheKey
+			? applyFinalizedCacheStore(
+					c,
+					query,
+					tip,
+					slice,
+					response.contract_calls,
+					cacheKey,
+				)
+			: applyIndexCache(c, query, tip, slice);
 		if (notModified) return notModified;
 		await meterRows(c, response.contract_calls);
 		return c.json(response);
@@ -708,6 +878,26 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 		// of decode, making a decoded-tip-based `from_height` baseline never
 		// register as "still nothing new". Compare the tip field directly instead.
 		const tipOnly = query.get("tip_only") === "true";
+		let prefetchedTip: IndexTip | undefined;
+		let cacheKey: string | null = null;
+		if (waitSeconds === undefined && !tipOnly) {
+			prefetchedTip = await getTip();
+			const sourceTip = indexSourceWindowTip(prefetchedTip);
+			const plan = safeIndexCachePlan(query, sourceTip, { tipOnly });
+			if (plan?.fullyFinalized) {
+				cacheKey = finalizedCacheKey("/blocks", query, sourceTip);
+				const cached = finalizedCache.get(cacheKey);
+				if (cached) {
+					c.set("indexTip", prefetchedTip);
+					c.header("Cache-Control", plan.cacheControl);
+					c.header("ETag", cached.etag);
+					if (matchesIfNoneMatch(c.req.header("If-None-Match"), cached.etag)) {
+						return c.body(null, 304);
+					}
+					return c.json({ ...cached.slice, tip: prefetchedTip });
+				}
+			}
+		}
 		const fromHeightParam = query.get("from_height");
 		const parsedFromHeight =
 			fromHeightParam !== null ? Number(fromHeightParam) : undefined;
@@ -745,7 +935,8 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 				// knownHeight })` uses to learn the tip: an empty page here (nothing
 				// past `knownHeight + 1`) is exactly what makes waiting meaningful.
 				build: async () => {
-					const tip = await getTip();
+					const tip = prefetchedTip ?? (await getTip());
+					prefetchedTip = undefined;
 					return getBlocksResponse({ query, tip, readBlocks: opts.readBlocks });
 				},
 			});
@@ -753,16 +944,22 @@ export function createIndexRouter(opts: IndexRouterOptions = {}) {
 			await releaseSlot?.();
 		}
 		c.set("indexTip", response.tip);
-		const notModified = applyIndexCache(
-			c,
-			query,
-			indexSourceWindowTip(response.tip),
-			{
-				blocks: response.blocks,
-				next_cursor: response.next_cursor,
-			},
-			{ tipOnly },
-		);
+		const slice = {
+			blocks: response.blocks,
+			next_cursor: response.next_cursor,
+		};
+		const sourceTip = indexSourceWindowTip(response.tip);
+		const notModified = cacheKey
+			? applyFinalizedCacheStore(
+					c,
+					query,
+					sourceTip,
+					slice,
+					response.blocks,
+					cacheKey,
+					{ tipOnly },
+				)
+			: applyIndexCache(c, query, sourceTip, slice, { tipOnly });
 		if (notModified) return notModified;
 		// Block headers are reference data — served but not metered (and exempt
 		// from the allowance 402 in `indexCreditsGate`).

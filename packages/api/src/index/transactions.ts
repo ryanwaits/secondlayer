@@ -154,18 +154,8 @@ type TransactionDbRow = {
 
 const TRANSACTION_COLUMNS = sql`
 	t.block_height,
-	(
-		SELECT to_timestamp(b.timestamp) AT TIME ZONE 'UTC'
-		FROM blocks b
-		WHERE b.height = t.block_height AND b.canonical = true
-		LIMIT 1
-	) AS block_time,
-	(
-		SELECT b.burn_block_height
-		FROM blocks b
-		WHERE b.height = t.block_height AND b.canonical = true
-		LIMIT 1
-	) AS burn_block_height,
+	to_timestamp(b.timestamp) AT TIME ZONE 'UTC' AS block_time,
+	b.burn_block_height,
 	t.tx_id,
 	t.tx_index,
 	t.type,
@@ -266,10 +256,6 @@ export function transactionsQuery(
 	const predicates: RawBuilder<unknown>[] = [
 		sql`t.block_height >= ${params.fromHeight}`,
 		sql`t.block_height <= ${params.toHeight}`,
-		sql`EXISTS (
-			SELECT 1 FROM blocks b
-			WHERE b.height = t.block_height AND b.canonical = true
-		)`,
 	];
 
 	if (params.type) predicates.push(sql`t.type = ${params.type}`);
@@ -293,6 +279,7 @@ export function transactionsQuery(
 	return sql<TransactionDbRow>`
 		SELECT ${TRANSACTION_COLUMNS}
 		FROM transactions t
+		INNER JOIN blocks b ON b.height = t.block_height AND b.canonical = true
 		WHERE ${sql.join(predicates, sql` AND `)}
 		ORDER BY t.block_height ASC, t.tx_index ASC
 		LIMIT ${params.limit}
@@ -337,11 +324,8 @@ export async function readTransactionById(
 	const { rows } = await sql<TransactionDbRow>`
 		SELECT ${TRANSACTION_COLUMNS}
 		FROM transactions t
+		INNER JOIN blocks b ON b.height = t.block_height AND b.canonical = true
 		WHERE t.tx_id = ${txId}
-			AND EXISTS (
-				SELECT 1 FROM blocks b
-				WHERE b.height = t.block_height AND b.canonical = true
-			)
 		LIMIT 1
 	`.execute(db);
 

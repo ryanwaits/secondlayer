@@ -193,6 +193,13 @@ function isPermanentItemError(err: unknown): boolean {
 	);
 }
 
+const MAX_METER_CONCURRENCY = 8;
+
+type PreparedMeterTask = {
+	index: number;
+	item: MeterItemInput;
+};
+
 const app = new Hono();
 
 app.post("/", async (c) => {
@@ -250,72 +257,94 @@ app.post("/", async (c) => {
 	// One bad item never fails the batch: each item parses and meters on its
 	// own and gets its own result, so the caller drops what was rejected and
 	// resends only what failed. Replays are safe either way (idempotency key).
-	const results = await Promise.all(
-		rawItems.map(async (raw, index): Promise<ItemResult> => {
-			const rawKey = (raw as { idempotencyKey?: unknown } | null)
-				?.idempotencyKey;
-			const idempotencyKey = typeof rawKey === "string" ? rawKey : null;
-			let item: MeterItemInput;
-			try {
-				item = parseItem(raw, index);
-			} catch (err) {
-				if (err instanceof ValidationError) {
-					return {
-						status: "rejected",
-						idempotencyKey,
-						error: err.message,
-					};
-				}
-				throw err;
-			}
-			if (
-				item.apiKeyId !== undefined &&
-				keyOwners.get(item.apiKeyId) !== item.accountId
-			) {
-				return {
+	const results = new Array<ItemResult>(rawItems.length);
+	const byAccount = new Map<string, PreparedMeterTask[]>();
+	for (let index = 0; index < rawItems.length; index++) {
+		const raw = rawItems[index];
+		const rawKey = (raw as { idempotencyKey?: unknown } | null)?.idempotencyKey;
+		const idempotencyKey = typeof rawKey === "string" ? rawKey : null;
+		let item: MeterItemInput;
+		try {
+			item = parseItem(raw, index);
+		} catch (err) {
+			if (err instanceof ValidationError) {
+				results[index] = {
 					status: "rejected",
-					idempotencyKey: item.idempotencyKey,
-					error: `items[${index}].apiKeyId does not belong to accountId`,
+					idempotencyKey,
+					error: err.message,
 				};
+				continue;
 			}
-			try {
-				const result = await meter(db, {
-					apiKeyId: item.apiKeyId ?? null,
-					accountId: item.accountId,
-					unit: item.unit,
-					quantity: item.quantity,
-					observedQuantity: item.observedQuantity,
-					source: item.source ?? "internal:workload-host",
-					idempotencyKey: item.idempotencyKey,
-					occurredAt: item.occurredAt ? new Date(item.occurredAt) : undefined,
-				});
-				return {
-					status: "ok",
-					idempotencyKey: item.idempotencyKey,
-					accountId: item.accountId,
-					unit: item.unit,
-					usd_micros: Number(result.usdMicros),
-					debited: result.debited,
-					balance_after_usd_micros: Number(result.balanceAfter),
-				};
-			} catch (err) {
-				const message = err instanceof Error ? err.message : String(err);
-				if (isPermanentItemError(err)) {
-					return {
-						status: "rejected",
-						idempotencyKey: item.idempotencyKey,
-						error: message,
-					};
+			throw err;
+		}
+		if (
+			item.apiKeyId !== undefined &&
+			keyOwners.get(item.apiKeyId) !== item.accountId
+		) {
+			results[index] = {
+				status: "rejected",
+				idempotencyKey: item.idempotencyKey,
+				error: `items[${index}].apiKeyId does not belong to accountId`,
+			};
+			continue;
+		}
+		const group = byAccount.get(item.accountId);
+		if (group) group.push({ index, item });
+		else byAccount.set(item.accountId, [{ index, item }]);
+	}
+
+	const groups = [...byAccount.values()];
+	let nextGroup = 0;
+	const workerCount = Math.min(MAX_METER_CONCURRENCY, groups.length);
+	await Promise.all(
+		Array.from({ length: workerCount }, async () => {
+			while (true) {
+				const groupIdx = nextGroup++;
+				if (groupIdx >= groups.length) return;
+				for (const { index, item } of groups[groupIdx]) {
+					try {
+						const result = await meter(db, {
+							apiKeyId: item.apiKeyId ?? null,
+							accountId: item.accountId,
+							unit: item.unit,
+							quantity: item.quantity,
+							observedQuantity: item.observedQuantity,
+							source: item.source ?? "internal:workload-host",
+							idempotencyKey: item.idempotencyKey,
+							occurredAt: item.occurredAt
+								? new Date(item.occurredAt)
+								: undefined,
+						});
+						results[index] = {
+							status: "ok",
+							idempotencyKey: item.idempotencyKey,
+							accountId: item.accountId,
+							unit: item.unit,
+							usd_micros: Number(result.usdMicros),
+							debited: result.debited,
+							balance_after_usd_micros: Number(result.balanceAfter),
+						};
+					} catch (err) {
+						const message = err instanceof Error ? err.message : String(err);
+						if (isPermanentItemError(err)) {
+							results[index] = {
+								status: "rejected",
+								idempotencyKey: item.idempotencyKey,
+								error: message,
+							};
+							continue;
+						}
+						logger.error("internal meters: item failed, caller should resend", {
+							idempotencyKey: item.idempotencyKey,
+							error: message,
+						});
+						results[index] = {
+							status: "failed",
+							idempotencyKey: item.idempotencyKey,
+							error: message,
+						};
+					}
 				}
-				logger.error("internal meters: item failed, caller should resend", {
-					idempotencyKey: item.idempotencyKey,
-					error: message,
-				});
-				return {
-					status: "failed",
-					idempotencyKey: item.idempotencyKey,
-					error: message,
-				};
 			}
 		}),
 	);

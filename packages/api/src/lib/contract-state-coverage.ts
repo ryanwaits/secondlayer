@@ -114,7 +114,7 @@ export async function readStateWritesFromHeight(
 	db: Kysely<Database> = getSourceReadDb(),
 ): Promise<number | null> {
 	const { rows } = await sql<{ h: string | null }>`
-		SELECT min(block_height)::text AS h FROM state_writes
+		SELECT block_height::text AS h FROM state_writes ORDER BY block_height ASC LIMIT 1
 	`.execute(db);
 	const h = rows[0]?.h;
 	return h == null ? null : Number(h);
@@ -311,7 +311,9 @@ export function createContractStateCoverage(
 			value = null;
 			return;
 		}
-		const fromHeight = await readFromHeight();
+		const saved = await store.load();
+		const fromHeight =
+			saved?.fromHeight != null ? saved.fromHeight : await readFromHeight();
 		if (fromHeight === null) {
 			value = NO_STATE_WRITES;
 			return;
@@ -319,13 +321,17 @@ export function createContractStateCoverage(
 		const frozen = Math.min(bounds.finalized, bounds.tip);
 		let lease = await store.claim();
 		if (!lease) {
-			const stored = await store.load();
-			if (stored) value = publish(stored);
+			if (saved) value = publish(saved);
 			return;
 		}
 		try {
 			const stored = await store.load();
-			lease = await scan(stored, fromHeight, frozen, lease);
+			lease = await scan(
+				stored,
+				stored?.fromHeight ?? fromHeight,
+				frozen,
+				lease,
+			);
 		} finally {
 			if (lease) await store.release(lease);
 		}

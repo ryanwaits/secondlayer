@@ -161,7 +161,7 @@ export function createEventsTotalCounter(
 	const countRange = opts.countRange ?? countCanonicalEvents;
 	const now = opts.now ?? Date.now;
 	const refreshMs = opts.refreshMs ?? 10_000;
-	const rebaselineMs = opts.rebaselineMs ?? 6 * 60 * 60 * 1000;
+	const rebaselineMs = opts.rebaselineMs ?? 24 * 60 * 60 * 1000;
 	const chunkBlocks = opts.chunkBlocks ?? 250_000;
 	const store = opts.store;
 

@@ -95,6 +95,40 @@ describe("contract-state-coverage lease fencing and truncation recovery", () => 
 		expect(persisted.gapHeights).toBe(1);
 	});
 
+	test("skips readFromHeight when stored coverage already has fromHeight", async () => {
+		let persisted: SavedCoverage = {
+			fromHeight: 42,
+			checkedThrough: 100,
+			gaps: [],
+			gapHeights: 0,
+		};
+		let fromHeightReads = 0;
+		const store: ContractStateCoverageStore = {
+			load: async () => persisted,
+			claim: async () => "lease-1",
+			save: async (state) => {
+				persisted = state;
+				return "lease-2";
+			},
+			release: async () => {},
+		};
+
+		const scanner = createContractStateCoverage({
+			store,
+			readBounds: async () => ({ tip: 110, finalized: 110 }),
+			readFromHeight: async () => {
+				fromHeightReads += 1;
+				return 1;
+			},
+			findMissing: async () => [],
+		});
+
+		await scanner.refresh();
+		expect(fromHeightReads).toBe(0);
+		expect(persisted.fromHeight).toBe(42);
+		expect(persisted.checkedThrough).toBe(110);
+	});
+
 	test.skipIf(!process.env.DATABASE_URL)(
 		"postgresContractStateCoverageStore fences save() and release() by claimed_at lease",
 		async () => {

@@ -1300,13 +1300,15 @@ export async function readSbtcSummary(opts?: {
 	};
 }
 
-export const SBTC_SUMMARY_CACHE_TTL_MS = 15_000;
+export const SBTC_SUMMARY_CACHE_TTL_MS = 60_000;
+export const SBTC_SUMMARY_CACHE_STALE_MS = 10 * 60_000;
 
 type SbtcSummaryCacheValue = readonly [SbtcSummary, string | null];
 
 let summaryCacheEntry: {
 	value: SbtcSummaryCacheValue;
 	expiresAt: number;
+	staleUntil: number;
 } | null = null;
 let summaryCacheInflight: Promise<SbtcSummaryCacheValue> | null = null;
 
@@ -1315,26 +1317,20 @@ export function resetSbtcSummaryCache(): void {
 	summaryCacheInflight = null;
 }
 
-async function loadSbtcSummaryPair(
+function startSbtcSummaryRefresh(
 	reader: SbtcSummaryReader,
 	readSupply: SbtcSupplyReader,
-	useCache: boolean,
 	now: () => number,
 ): Promise<SbtcSummaryCacheValue> {
-	if (!useCache) {
-		return Promise.all([reader(), readSupply()]);
-	}
-	const ts = now();
-	if (summaryCacheEntry && ts < summaryCacheEntry.expiresAt) {
-		return summaryCacheEntry.value;
-	}
 	if (!summaryCacheInflight) {
 		const pending = Promise.all([reader(), readSupply()]).then(
 			(value) => {
 				if (summaryCacheInflight === pending) {
+					const settledAt = now();
 					summaryCacheEntry = {
 						value,
-						expiresAt: now() + SBTC_SUMMARY_CACHE_TTL_MS,
+						expiresAt: settledAt + SBTC_SUMMARY_CACHE_TTL_MS,
+						staleUntil: settledAt + SBTC_SUMMARY_CACHE_STALE_MS,
 					};
 					summaryCacheInflight = null;
 				}
@@ -1350,6 +1346,27 @@ async function loadSbtcSummaryPair(
 		summaryCacheInflight = pending;
 	}
 	return summaryCacheInflight;
+}
+
+async function loadSbtcSummaryPair(
+	reader: SbtcSummaryReader,
+	readSupply: SbtcSupplyReader,
+	useCache: boolean,
+	now: () => number,
+): Promise<SbtcSummaryCacheValue> {
+	if (!useCache) {
+		return Promise.all([reader(), readSupply()]);
+	}
+	const ts = now();
+	if (summaryCacheEntry && ts < summaryCacheEntry.expiresAt) {
+		return summaryCacheEntry.value;
+	}
+	const inflight = startSbtcSummaryRefresh(reader, readSupply, now);
+	if (summaryCacheEntry && ts < summaryCacheEntry.staleUntil) {
+		inflight.catch(() => {});
+		return summaryCacheEntry.value;
+	}
+	return inflight;
 }
 
 export async function getSbtcSummaryResponse(opts: {
