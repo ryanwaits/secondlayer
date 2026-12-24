@@ -1,6 +1,7 @@
 import postgres from "postgres";
 import {
 	describeDbUrl,
+	getRawClient,
 	resolveSourceUrl,
 	resolveTargetUrl,
 } from "../db/index.ts";
@@ -160,12 +161,22 @@ export async function createWakeBus(
 	};
 }
 
+function sharedNotifyClient(
+	url: string,
+): ReturnType<typeof postgres> | undefined {
+	if (url === resolveSourceUrl()) return getRawClient("source");
+	if (url === resolveTargetUrl()) return getRawClient("target");
+	return undefined;
+}
+
 export async function notify(
 	channel: string,
 	payload?: string,
 	opts?: ListenOptions,
 ): Promise<void> {
-	const client = postgres(resolveUrl(opts), { max: 1 });
+	const url = resolveUrl(opts);
+	const pooled = sharedNotifyClient(url);
+	const client = pooled ?? postgres(url, { max: 1 });
 
 	try {
 		if (payload) {
@@ -174,6 +185,6 @@ export async function notify(
 			await client`SELECT pg_notify(${channel}, '')`;
 		}
 	} finally {
-		await client.end();
+		if (!pooled) await client.end();
 	}
 }

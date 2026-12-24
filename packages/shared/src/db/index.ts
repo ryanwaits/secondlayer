@@ -30,8 +30,20 @@ interface PoolEntry {
  * (`DATABASE_MAX_POOLS`, default 25) with LRU eviction — the hot source/target
  * pools are never evicted.
  */
-const pools = new Map<string, PoolEntry>();
-let poolSeq = 0;
+interface PoolRegistry {
+	pools: Map<string, PoolEntry>;
+	seq: number;
+}
+
+const POOL_REGISTRY_KEY = Symbol.for("secondlayer.shared.db.poolRegistry.v1");
+const registry: PoolRegistry = ((globalThis as Record<symbol, unknown>)[
+	POOL_REGISTRY_KEY
+] as PoolRegistry | undefined) ?? {
+	pools: new Map<string, PoolEntry>(),
+	seq: 0,
+};
+(globalThis as Record<symbol, unknown>)[POOL_REGISTRY_KEY] = registry;
+const pools = registry.pools;
 
 const READ_POOL_PREFIX = "read:";
 const READ_STATEMENT_TIMEOUT_MS = 30_000;
@@ -269,13 +281,13 @@ function getOrCreatePool(
 	const existing = pools.get(key);
 	if (existing) {
 		existing.lastUsed = Date.now();
-		existing.seq = poolSeq++;
+		existing.seq = registry.seq++;
 		return existing;
 	}
 
 	const poolMax = Number.parseInt(process.env.DATABASE_POOL_MAX ?? "20", 10);
 	const idleTimeout = Number.parseInt(
-		process.env.DATABASE_IDLE_TIMEOUT ?? "300",
+		process.env.DATABASE_IDLE_TIMEOUT ?? "60",
 		10,
 	);
 	const rawClient = postgres(url, {
@@ -310,7 +322,7 @@ function getOrCreatePool(
 		db,
 		rawClient,
 		lastUsed: Date.now(),
-		seq: poolSeq++,
+		seq: registry.seq++,
 	};
 	pools.set(key, entry);
 	evictIfNeeded();
