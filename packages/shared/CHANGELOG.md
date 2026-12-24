@@ -1,5 +1,13 @@
 # @secondlayer/shared
 
+## 23.7.2
+
+### Patch Changes
+
+- d49d2be: Add partial indexes for contract registry queries, batch `recordContractDeploys` upserts, and reuse the cached classified height in `registryLagBlocks`.
+- 018e965: Share the DB connection pool registry across bundled package entrypoints via `globalThis` and lower the default idle timeout to 60s.
+- d6d8210: Add single-pass `findGapsAndMissingCount` integrity query to avoid scanning `blocks` twice per integrity cycle.
+
 ## 23.7.1
 
 ### Patch Changes

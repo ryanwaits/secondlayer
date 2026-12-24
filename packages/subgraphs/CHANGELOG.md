@@ -1,5 +1,15 @@
 # @secondlayer/subgraphs
 
+## 8.8.2
+
+### Patch Changes
+
+- 5d2dc62: Batch `ctx.increment` and webhook outbox writes and avoid per-block full-table `COUNT(*)` scans in the shared runner.
+- Updated dependencies [d49d2be]
+- Updated dependencies [018e965]
+- Updated dependencies [d6d8210]
+  - @secondlayer/shared@23.7.2
+
 ## 8.8.1
 
 ### Patch Changes
