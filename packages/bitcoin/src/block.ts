@@ -10,8 +10,7 @@
  * port here; the spec is the wire format itself.
  */
 
-import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex, concatBytes, hexToBytes } from "@noble/hashes/utils.js";
+import { createHash } from "node:crypto";
 
 export interface TxInput {
 	/** Big-endian (display order) txid of the spent output, all-zero for coinbase. */
@@ -146,11 +145,28 @@ function u64leBytes(n: bigint): Uint8Array {
 
 /** Reverses byte order and hex-encodes — bitcoind displays hashes in this order. */
 function displayHex(internalOrderBytes: Uint8Array): string {
-	return bytesToHex(Uint8Array.from(internalOrderBytes).reverse());
+	return Buffer.from(internalOrderBytes).reverse().toString("hex");
 }
 
-function doubleSha256(data: Uint8Array): Uint8Array {
-	return sha256(sha256(data));
+function hexToBytesNative(hex: string): Uint8Array {
+	if (typeof hex !== "string") {
+		throw new Error(`hex string expected, got ${typeof hex}`);
+	}
+	if (hex.length % 2 !== 0) {
+		throw new Error(
+			`hex string expected, got unpadded hex of length ${hex.length}`,
+		);
+	}
+	const buf = Buffer.from(hex, "hex");
+	if (buf.length !== hex.length / 2) {
+		throw new Error("hex string expected, got non-hex character");
+	}
+	return buf;
+}
+
+function doubleSha256Native(bytes: Uint8Array): Uint8Array {
+	const first = createHash("sha256").update(bytes).digest();
+	return createHash("sha256").update(first).digest();
 }
 
 interface RawInput {
@@ -232,32 +248,32 @@ function parseTx(r: ByteReader): ParsedTx {
 
 	const locktime = r.u32le();
 
-	// Non-witness ("legacy") serialization — used for the txid, per BIP-141.
-	const parts: Uint8Array[] = [u32leBytes(version)];
-	parts.push(writeCompactSize(inputs.length));
-	for (const input of inputs) {
-		parts.push(input.prevTxidInternal);
-		parts.push(u32leBytes(input.prevVout));
-		parts.push(writeCompactSize(input.scriptSig.length));
-		parts.push(input.scriptSig);
-		parts.push(u32leBytes(input.sequence));
+	let txidBytes: Uint8Array;
+	let wtxidBytes: Uint8Array;
+	if (segwit) {
+		const parts: Uint8Array[] = [u32leBytes(version)];
+		parts.push(writeCompactSize(inputs.length));
+		for (const input of inputs) {
+			parts.push(input.prevTxidInternal);
+			parts.push(u32leBytes(input.prevVout));
+			parts.push(writeCompactSize(input.scriptSig.length));
+			parts.push(input.scriptSig);
+			parts.push(u32leBytes(input.sequence));
+		}
+		parts.push(writeCompactSize(outputs.length));
+		for (const output of outputs) {
+			parts.push(u64leBytes(output.value));
+			parts.push(writeCompactSize(output.script.length));
+			parts.push(output.script);
+		}
+		parts.push(u32leBytes(locktime));
+		txidBytes = doubleSha256Native(Buffer.concat(parts));
+		wtxidBytes = doubleSha256Native(r.sliceFrom(txStart));
+	} else {
+		txidBytes = doubleSha256Native(r.sliceFrom(txStart));
+		wtxidBytes = txidBytes;
 	}
-	parts.push(writeCompactSize(outputs.length));
-	for (const output of outputs) {
-		parts.push(u64leBytes(output.value));
-		parts.push(writeCompactSize(output.script.length));
-		parts.push(output.script);
-	}
-	parts.push(u32leBytes(locktime));
-
-	const txidBytes = doubleSha256(concatBytes(...parts));
 	const txid = displayHex(txidBytes);
-
-	// Full wire serialization (including the segwit marker/flag/witness, when
-	// present) is exactly the bytes just read for this tx — no need to rebuild
-	// it. For a non-segwit tx this span is byte-identical to the non-witness
-	// serialization above, so wtxidBytes == txidBytes, as required.
-	const wtxidBytes = segwit ? doubleSha256(r.sliceFrom(txStart)) : txidBytes;
 
 	return {
 		txid,
@@ -276,7 +292,7 @@ function parseTx(r: ByteReader): ParsedTx {
 }
 
 export function parseBlock(hex: string): ParsedBlock {
-	const buf = hexToBytes(hex);
+	const buf = hexToBytesNative(hex);
 	const r = new ByteReader(buf);
 
 	// Header (80 bytes): version(4) + prevBlockHash(32) + merkleRoot(32) + time(4) + bits(4) + nonce(4).
@@ -288,7 +304,7 @@ export function parseBlock(hex: string): ParsedBlock {
 	r.bytes(4);
 	r.bytes(4);
 	const header = buf.subarray(headerStart, r.offset);
-	const hash = displayHex(doubleSha256(header));
+	const hash = displayHex(doubleSha256Native(header));
 	const prevHash = displayHex(prevHashInternal);
 
 	const txCount = r.compactSize();
@@ -301,5 +317,5 @@ export function parseBlock(hex: string): ParsedBlock {
 }
 
 export function parseTransaction(hex: string): ParsedTx {
-	return parseTx(new ByteReader(hexToBytes(hex)));
+	return parseTx(new ByteReader(hexToBytesNative(hex)));
 }

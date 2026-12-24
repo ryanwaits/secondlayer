@@ -52,4 +52,16 @@ describe("parseBlock", () => {
 		expect(tx?.inputs[0]?.witness.length).toBeGreaterThan(0);
 		expect(tx?.outputs).toHaveLength(2);
 	});
+
+	test("rejects malformed hex inputs like odd length or non-hex characters", () => {
+		expect(() => parseBlock("abc")).toThrow(/unpadded hex/);
+		expect(() => parseBlock("01zz")).toThrow(/non-hex/);
+		expect(() => parseBlock("010z")).toThrow(/non-hex/);
+	});
+
+	test("reuses txidBytes as wtxidBytes for non-segwit transactions", () => {
+		const hex = readFixture("genesis-block.hex");
+		const block = parseBlock(hex);
+		expect(block.txs[0]?.wtxidBytes).toBe(block.txs[0]?.txidBytes);
+	});
 });

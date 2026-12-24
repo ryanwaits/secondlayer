@@ -1,4 +1,3 @@
-import { concatBytes } from "@noble/hashes/utils.js";
 /**
  * Block integrity: Bitcoin's txid merkle root and the BIP-141 witness
  * commitment. Not a port of any ord file — ord relies on the `bitcoin` crate
@@ -7,7 +6,7 @@ import { concatBytes } from "@noble/hashes/utils.js";
  * for the bytes the Runes decoder reads (see plan 039 "Why this matters").
  */
 
-import { sha256 } from "@noble/hashes/sha2.js";
+import { createHash } from "node:crypto";
 import type { ParsedBlock } from "../block.ts";
 
 export class MerkleRootError extends Error {
@@ -24,8 +23,19 @@ export class WitnessCommitmentError extends Error {
 	}
 }
 
-function doubleSha256(data: Uint8Array): Uint8Array {
-	return sha256(sha256(data));
+function doubleSha256Pair(
+	a: Uint8Array,
+	b: Uint8Array,
+	scratch: Uint8Array,
+): Uint8Array {
+	if (a.length === 32 && b.length === 32) {
+		scratch.set(a, 0);
+		scratch.set(b, 32);
+		const first = createHash("sha256").update(scratch).digest();
+		return createHash("sha256").update(first).digest();
+	}
+	const first = createHash("sha256").update(a).update(b).digest();
+	return createHash("sha256").update(first).digest();
 }
 
 function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
@@ -44,6 +54,7 @@ export function merkleRoot(hashes: Uint8Array[]): Uint8Array {
 	if (hashes.length === 0) {
 		throw new MerkleRootError("merkleRoot: no hashes given");
 	}
+	const scratch = new Uint8Array(64);
 	let level = hashes;
 	while (level.length > 1) {
 		const next: Uint8Array[] = [];
@@ -51,7 +62,7 @@ export function merkleRoot(hashes: Uint8Array[]): Uint8Array {
 			// biome-ignore lint/style/noNonNullAssertion: i < level.length by loop bound
 			const a = level[i]!;
 			const b = i + 1 < level.length ? (level[i + 1] as Uint8Array) : a;
-			next.push(doubleSha256(concatBytes(a, b)));
+			next.push(doubleSha256Pair(a, b, scratch));
 		}
 		level = next;
 	}
@@ -118,7 +129,11 @@ export function verifyBlockIntegrity(block: ParsedBlock): void {
 			);
 		}
 
-		const expected = doubleSha256(concatBytes(witnessRoot, reserved));
+		const expected = doubleSha256Pair(
+			witnessRoot,
+			reserved,
+			new Uint8Array(64),
+		);
 		const commitment = commitmentScript.slice(6, 38);
 		if (!bytesEqual(expected, commitment)) {
 			throw new WitnessCommitmentError(
