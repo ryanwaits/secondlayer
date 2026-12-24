@@ -2,7 +2,7 @@ import type { Database } from "@secondlayer/shared/db";
 import {
 	listContractsPendingAbi,
 	recordAbiFetchFailure,
-	recordContractDeploy,
+	recordContractDeploys,
 	setContractAbi,
 } from "@secondlayer/shared/db/queries/contracts";
 import { logger } from "@secondlayer/shared/logger";
@@ -58,17 +58,21 @@ export async function discoverDeploys(
 		.limit(opts.limit ?? 500)
 		.execute();
 
-	let recorded = 0;
+	const validRows: Array<{
+		contractId: string;
+		deployer: string;
+		blockHeight: number;
+	}> = [];
 	for (const row of rows) {
 		if (!row.contract_id) continue;
-		await recordContractDeploy(db, {
+		validRows.push({
 			contractId: row.contract_id,
 			deployer: row.sender,
 			blockHeight: Number(row.block_height),
 		});
-		recorded++;
 	}
-	return recorded;
+	await recordContractDeploys(db, validRows);
+	return validRows.length;
 }
 
 export async function processPendingAbis(

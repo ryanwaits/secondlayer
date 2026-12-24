@@ -44,6 +44,56 @@ export async function recordContractDeploy(
 		.execute();
 }
 
+const RECORD_CONTRACT_DEPLOYS_CHUNK_SIZE = 500;
+
+/**
+ * Batch-record contract deploys (idempotent). Deduplicates by `contractId`
+ * keeping the highest `blockHeight` so multi-row `ON CONFLICT DO UPDATE` never
+ * touches the same target row twice, and chunks at 500 rows per statement.
+ */
+export async function recordContractDeploys(
+	db: Kysely<Database>,
+	rows: ReadonlyArray<{
+		contractId: string;
+		deployer: string;
+		blockHeight: number;
+	}>,
+): Promise<void> {
+	if (rows.length === 0) return;
+
+	const deduped = new Map<
+		string,
+		{ contractId: string; deployer: string; blockHeight: number }
+	>();
+	for (const row of rows) {
+		const existing = deduped.get(row.contractId);
+		if (!existing || row.blockHeight > existing.blockHeight) {
+			deduped.set(row.contractId, row);
+		}
+	}
+
+	const values = Array.from(deduped.values(), (row) => ({
+		contract_id: row.contractId,
+		deployer: row.deployer,
+		block_height: row.blockHeight,
+	}));
+
+	for (let i = 0; i < values.length; i += RECORD_CONTRACT_DEPLOYS_CHUNK_SIZE) {
+		const chunk = values.slice(i, i + RECORD_CONTRACT_DEPLOYS_CHUNK_SIZE);
+		await db
+			.insertInto("contracts")
+			.values(chunk)
+			.onConflict((oc) =>
+				oc.column("contract_id").doUpdateSet((eb) => ({
+					deployer: eb.ref("excluded.deployer"),
+					block_height: eb.ref("excluded.block_height"),
+					canonical: true,
+				})),
+			)
+			.execute();
+	}
+}
+
 /**
  * ABI fetch lifecycle. `failed` is retryable: a transient RPC error must not
  * strand a contract. Each failure backs off (see {@link abiRetryDelayMs}) and
@@ -389,14 +439,14 @@ async function canonicalTip(db: Kysely<Database>): Promise<number | null> {
 
 /**
  * How many blocks the registry trails the canonical tip (tip minus
- * {@link registryClassifiedThrough}). 0 when fully classified, `null` with an
- * empty chain. A trait-scoped subgraph waits this many blocks, so a growing
- * value is a stalled registry worker.
+ * {@link cachedRegistryClassifiedThrough}). 0 when fully classified, `null`
+ * with an empty chain. A trait-scoped subgraph waits this many blocks, so a
+ * growing value is a stalled registry worker.
  */
 export async function registryLagBlocks(
 	db: Kysely<Database>,
 ): Promise<number | null> {
-	const through = await registryClassifiedThrough(db);
+	const through = await cachedRegistryClassifiedThrough(db);
 	if (through === null) return null;
 	const tip = await canonicalTip(db);
 	return tip === null ? null : Math.max(0, tip - through);
