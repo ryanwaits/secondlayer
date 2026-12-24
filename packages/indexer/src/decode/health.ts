@@ -1,6 +1,5 @@
 import { committedHeight } from "@secondlayer/shared";
 import { getSourceDb } from "@secondlayer/shared/db";
-import { resolveChainTip } from "@secondlayer/shared/db/queries/integrity";
 import type { Database } from "@secondlayer/shared/db/schema";
 import type { Kysely } from "kysely";
 import {
@@ -31,6 +30,17 @@ export type DecodersHealth = {
 	decoders: DecoderHealth[];
 };
 
+type CheckpointHealthRow = {
+	last_cursor: string | null;
+	updated_at: Date;
+	last_output_at: Date | null;
+};
+
+type BlockTimestampRow = {
+	height: number;
+	timestamp: number;
+};
+
 function cursorBlockHeight(cursor: string | null): number | null {
 	if (!cursor) return null;
 	const [height] = cursor.split(":");
@@ -38,47 +48,20 @@ function cursorBlockHeight(cursor: string | null): number | null {
 	return Number(height);
 }
 
-export async function getDecoderHealth(opts?: {
-	db?: Kysely<Database>;
-	decoderName?: string;
-	now?: Date;
-}): Promise<DecoderHealth> {
-	const db = opts?.db ?? getSourceDb();
-	const decoderName = opts?.decoderName ?? FT_TRANSFER_DECODER_NAME;
-	const now = opts?.now ?? new Date();
-
-	const checkpoint = await db
-		.selectFrom("decoder_checkpoints")
-		.select(["last_cursor", "updated_at", "last_output_at"])
-		.where("decoder_name", "=", decoderName)
-		.executeTakeFirst();
+function buildDecoderHealth(opts: {
+	decoderName: string;
+	checkpoint: CheckpointHealthRow | undefined;
+	tip: BlockTimestampRow | undefined;
+	checkpointBlock: BlockTimestampRow | null | undefined;
+	now: Date;
+}): DecoderHealth {
+	const { decoderName, checkpoint, tip, checkpointBlock, now } = opts;
 	const checkpointBlockHeight = cursorBlockHeight(
 		checkpoint?.last_cursor ?? null,
 	);
 	const checkpointCommittedHeight = committedHeight(
 		checkpoint?.last_cursor ?? null,
 	);
-
-	const tipHeight = await resolveChainTip(db, "canonical");
-	const tip =
-		tipHeight === null
-			? undefined
-			: await db
-					.selectFrom("blocks")
-					.select(["height", "timestamp"])
-					.where("height", "=", tipHeight)
-					.where("canonical", "=", true)
-					.executeTakeFirst();
-
-	const checkpointBlock =
-		checkpointBlockHeight === null
-			? null
-			: await db
-					.selectFrom("blocks")
-					.select(["height", "timestamp"])
-					.where("height", "=", checkpointBlockHeight)
-					.where("canonical", "=", true)
-					.executeTakeFirst();
 
 	// Guard against block rows with timestamp = 0 (historical bulk imports
 	// occasionally produce these). Without the guard, lag_seconds = now - 0 ≈
@@ -127,17 +110,95 @@ export async function getDecoderHealth(opts?: {
 	};
 }
 
+export async function getDecoderHealth(opts?: {
+	db?: Kysely<Database>;
+	decoderName?: string;
+	now?: Date;
+}): Promise<DecoderHealth> {
+	const decoderName = opts?.decoderName ?? FT_TRANSFER_DECODER_NAME;
+	const { decoders } = await getDecodersHealth({
+		db: opts?.db,
+		decoderNames: [decoderName],
+		now: opts?.now,
+	});
+	return decoders[0] as DecoderHealth;
+}
+
 export async function getDecodersHealth(opts?: {
 	db?: Kysely<Database>;
 	decoderNames?: readonly string[];
 	now?: Date;
 }): Promise<DecodersHealth> {
 	const decoderNames = opts?.decoderNames ?? getEnabledDecoderNames();
-	const decoders = await Promise.all(
-		decoderNames.map((decoderName) =>
-			getDecoderHealth({ db: opts?.db, decoderName, now: opts?.now }),
-		),
+	if (decoderNames.length === 0) {
+		return { status: "healthy", decoders: [] };
+	}
+
+	const db = opts?.db ?? getSourceDb();
+	const now = opts?.now ?? new Date();
+
+	const [checkpointRows, tip] = await Promise.all([
+		db
+			.selectFrom("decoder_checkpoints")
+			.select(["decoder_name", "last_cursor", "updated_at", "last_output_at"])
+			.where("decoder_name", "in", [...decoderNames])
+			.execute(),
+		db
+			.selectFrom("blocks")
+			.select(["height", "timestamp"])
+			.where("canonical", "=", true)
+			.orderBy("height", "desc")
+			.limit(1)
+			.executeTakeFirst(),
+	]);
+
+	const checkpointsByName = new Map(
+		checkpointRows.map((row) => [row.decoder_name, row]),
 	);
+
+	const blocksByHeight = new Map<number, BlockTimestampRow>();
+	if (tip) {
+		blocksByHeight.set(Number(tip.height), tip);
+	}
+
+	const missingHeights = new Set<number>();
+	for (const decoderName of decoderNames) {
+		const height = cursorBlockHeight(
+			checkpointsByName.get(decoderName)?.last_cursor ?? null,
+		);
+		if (height !== null && !blocksByHeight.has(height)) {
+			missingHeights.add(height);
+		}
+	}
+
+	if (missingHeights.size > 0) {
+		const checkpointBlocks = await db
+			.selectFrom("blocks")
+			.select(["height", "timestamp"])
+			.where("canonical", "=", true)
+			.where("height", "in", [...missingHeights])
+			.execute();
+		for (const block of checkpointBlocks) {
+			blocksByHeight.set(Number(block.height), block);
+		}
+	}
+
+	const decoders = decoderNames.map((decoderName) => {
+		const checkpoint = checkpointsByName.get(decoderName);
+		const checkpointBlockHeight = cursorBlockHeight(
+			checkpoint?.last_cursor ?? null,
+		);
+		return buildDecoderHealth({
+			decoderName,
+			checkpoint,
+			tip,
+			checkpointBlock:
+				checkpointBlockHeight === null
+					? null
+					: blocksByHeight.get(checkpointBlockHeight),
+			now,
+		});
+	});
 
 	return {
 		status: decoders.every((decoder) => decoder.status === "healthy")

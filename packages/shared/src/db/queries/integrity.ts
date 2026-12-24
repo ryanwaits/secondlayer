@@ -47,6 +47,45 @@ export async function resolveChainTip(
 	return row ? Number(row[column]) : null;
 }
 
+export async function findGapsAndMissingCount(
+	db: Kysely<Database>,
+	limit?: number,
+): Promise<{ gaps: Gap[]; totalMissing: number }> {
+	const limitClause = limit ? sql`LIMIT ${limit}` : sql``;
+	const { rows } = await sql<{
+		gap_start: string;
+		gap_end: string;
+		size: string;
+		total_missing: string;
+	}>`
+    WITH all_gaps AS (
+      SELECT height + 1 AS gap_start, next_height - 1 AS gap_end, next_height - height - 1 AS size
+      FROM (
+        SELECT height, LEAD(height) OVER (ORDER BY height) AS next_height
+        FROM blocks WHERE canonical = true
+      ) sub
+      WHERE next_height - height > 1
+    )
+    SELECT
+      gap_start,
+      gap_end,
+      size,
+      COALESCE(SUM(size) OVER (), 0) AS total_missing
+    FROM all_gaps
+    ORDER BY gap_start
+    ${limitClause}
+  `.execute(db);
+
+	return {
+		gaps: rows.map((r) => ({
+			gapStart: Number(r.gap_start),
+			gapEnd: Number(r.gap_end),
+			size: Number(r.size),
+		})),
+		totalMissing: Number(rows[0]?.total_missing ?? 0),
+	};
+}
+
 export async function findGaps(
 	db: Kysely<Database>,
 	limit?: number,

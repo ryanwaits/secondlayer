@@ -450,15 +450,16 @@ function stxLockContractPredicate(
 }
 
 function payloadFieldPredicate(
-	field: string,
+	field: "sender" | "recipient" | "asset_identifier",
 	value: string | readonly string[] | undefined,
 ): RawBuilder<unknown> {
 	const values = toFilterList(value);
 	if (!values) return sql``;
+	const key = sql.lit(field);
 	if (values.length === 1) {
-		return sql` AND e.data->>${field} = ${values[0]}`;
+		return sql` AND e.data->>${key} = ${values[0]}`;
 	}
-	return sql` AND e.data->>${field} IN (${inList(values)})`;
+	return sql` AND e.data->>${key} IN (${inList(values)})`;
 }
 
 function streamsFilterPredicate(

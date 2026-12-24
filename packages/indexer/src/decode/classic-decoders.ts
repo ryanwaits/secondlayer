@@ -67,7 +67,6 @@ import {
 	DECODER_EVENT_TYPES,
 	DECODER_NAMES,
 	type DecoderName,
-	readDecoderCheckpoint,
 } from "./storage.ts";
 
 /** The 11 classic types, in `DECODER_NAMES` order — the fixed order every
@@ -215,12 +214,17 @@ export async function runClassicDecodeCycle(opts?: {
 	const maxPages = opts?.maxPagesPerCycle ?? DEFAULT_MAX_PAGES_PER_CYCLE;
 	const commit = opts?.commit ?? commitClassicDecoderBatch;
 
+	const checkpointRows = await db
+		.selectFrom("decoder_checkpoints")
+		.select(["decoder_name", "last_cursor"])
+		.where("decoder_name", "in", [...DECODER_NAMES])
+		.execute();
+	const checkpointByName = new Map(
+		checkpointRows.map((row) => [row.decoder_name, row.last_cursor]),
+	);
 	const startCheckpoints = {} as Record<DecoderName, string | null>;
 	for (const name of DECODER_NAMES) {
-		startCheckpoints[name] = await readDecoderCheckpoint({
-			db,
-			decoderName: name,
-		});
+		startCheckpoints[name] = checkpointByName.get(name) ?? null;
 	}
 
 	const lowestCursor = pickLowestCursor(Object.values(startCheckpoints));

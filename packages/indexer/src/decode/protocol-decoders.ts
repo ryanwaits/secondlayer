@@ -13,6 +13,7 @@ import type {
 } from "@secondlayer/shared/streams-rows";
 import type { Kysely } from "kysely";
 import {
+	type StreamsLabelledFilter,
 	readCanonicalStreamsEvents,
 	readCanonicalStreamsEventsByTxId,
 } from "../streams-events.ts";
@@ -75,7 +76,8 @@ type DecodedPage = {
 type ProtocolDecoderSpec = {
 	name: ProtocolDecoderName;
 	types: readonly StreamsEventType[];
-	contractId: () => string | readonly string[];
+	contractId?: () => string | readonly string[];
+	filters?: () => Readonly<Record<string, StreamsLabelledFilter>>;
 	startCycle?: (
 		db: Kysely<Database>,
 		checkpoint: string | null,
@@ -89,7 +91,16 @@ const SPECS: readonly ProtocolDecoderSpec[] = [
 	{
 		name: SBTC_DECODER_NAME,
 		types: SBTC_STREAM_TYPES,
-		contractId: () => [registryContractId(), tokenContractId()],
+		filters: () => ({
+			registry: {
+				types: ["print"],
+				contractId: registryContractId(),
+			},
+			mint: {
+				types: ["ft_mint"],
+				assetIdentifier: `${tokenContractId()}::sbtc-token`,
+			},
+		}),
 		createPageHandler: (db) => {
 			let carry: SbtcPageCarry = { lastMint: null };
 			return async (page) => {
@@ -227,7 +238,8 @@ async function decodeUntilTip(opts: {
 			after,
 			toHeight,
 			types: spec.types,
-			contractId: spec.contractId(),
+			contractId: spec.contractId?.(),
+			filters: spec.filters?.(),
 			limit,
 		});
 		result.readMs += Date.now() - readStart;

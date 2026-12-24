@@ -3,14 +3,13 @@ import { getSourceDb, sql } from "@secondlayer/shared/db";
 import { registryLagBlocks } from "@secondlayer/shared/db/queries/contracts";
 import {
 	computeContiguousTip,
-	countMissingBlocks,
 	eventsLogicalIndexState,
 	findBrokenLinks,
 	findBurnHeightRegressions,
 	findDuplicateTxIndexes,
 	findEventCountMismatches,
 	findEventIndexMismatches,
-	findGaps,
+	findGapsAndMissingCount,
 	findShortBlocks,
 	resolveChainTip,
 	resolveContiguousFloor,
@@ -74,8 +73,10 @@ function gapKey(gap: Gap): string {
 async function runIntegrityCheck() {
 	try {
 		const db = getSourceDb();
-		const gaps = await findGaps(db, 100);
-		const missing = await countMissingBlocks(db);
+		const { gaps, totalMissing: missing } = await findGapsAndMissingCount(
+			db,
+			100,
+		);
 		// Every height can be present while the chain still does not join up —
 		// that is exactly how a losing-fork adoption hides. Ask separately.
 		if (integrityRuns % FULL_SCAN_EVERY === 0) {
