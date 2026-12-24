@@ -78,6 +78,8 @@ const DEFAULT_METER_FLUSH_INTERVAL_MS = 60_000;
 const DEFAULT_BATCH_SIZE = 25;
 const CAP_CHECK_BLOCK_INTERVAL = 10;
 const HEARTBEAT_INTERVAL_MS = 15_000;
+const SMALL_SCHEMA_EXACT_BYTES = 256_000;
+const APPROX_CAP_EXACT_THRESHOLD = 0.8;
 const TX_SOURCE_TYPES = new Set(["contract_call", "contract_deploy"]);
 
 export interface SandboxClient {
@@ -249,12 +251,41 @@ export interface SchemaUsage {
 	rows: number;
 }
 
+export interface MeasureSchemaUsageOptions {
+	exact?: boolean;
+	rowCap?: number;
+	pendingRows?: number;
+}
+
+async function countExactRows(
+	db: Kysely<Database> | Transaction<Database>,
+	schemaName: string,
+	tableNames: readonly string[],
+): Promise<number> {
+	if (tableNames.length === 0) return 0;
+	const union = tableNames
+		.map(
+			(table) =>
+				`SELECT COUNT(*)::bigint AS cnt FROM "${schemaName}"."${table}"`,
+		)
+		.join(" UNION ALL ");
+	const countRes = await sql<{ count: string }>`
+		SELECT COALESCE(SUM(cnt), 0)::bigint AS count
+		FROM (${sql.raw(union)}) AS _counts
+	`.execute(db);
+	return Number(countRes.rows[0]?.count ?? 0);
+}
+
 export async function measureSchemaUsage(
 	db: Kysely<Database> | Transaction<Database>,
 	schemaName: string,
 	tableNames: readonly string[],
+	opts?: MeasureSchemaUsageOptions,
 ): Promise<SchemaUsage> {
 	validateIdentifier(schemaName);
+	for (const table of tableNames) {
+		validateIdentifier(table);
+	}
 	const sizeRes = await sql<{ bytes: string }>`
 		SELECT COALESCE(SUM(pg_total_relation_size(c.oid)), 0)::bigint AS bytes
 		FROM pg_class c
@@ -263,16 +294,35 @@ export async function measureSchemaUsage(
 	`.execute(db);
 	const bytes = Number(sizeRes.rows[0]?.bytes ?? 0);
 
-	let rows = 0;
-	for (const table of tableNames) {
-		validateIdentifier(table);
-		const countRes = await sql<{ count: string }>`
-			SELECT COUNT(*)::bigint AS count
-			FROM ${sql.raw(`"${schemaName}"."${table}"`)}
-		`.execute(db);
-		rows += Number(countRes.rows[0]?.count ?? 0);
+	if (tableNames.length === 0) {
+		return { bytes, rows: 0 };
 	}
-	return { bytes, rows };
+
+	if (opts?.exact || bytes <= SMALL_SCHEMA_EXACT_BYTES) {
+		const rows = await countExactRows(db, schemaName, tableNames);
+		return { bytes, rows };
+	}
+
+	const statRes = await sql<{ rows: string }>`
+		SELECT COALESCE(SUM(n_live_tup), 0)::bigint AS rows
+		FROM pg_stat_user_tables
+		WHERE schemaname = ${schemaName}
+			AND relname IN (${sql.join(tableNames.map((t) => sql.val(t)))})
+	`.execute(db);
+	const approxRows = Number(statRes.rows[0]?.rows ?? 0);
+	const pendingRows = opts?.pendingRows ?? 0;
+	const estimatedRows = approxRows + pendingRows;
+
+	const nearCap =
+		opts?.rowCap !== undefined &&
+		estimatedRows >= opts.rowCap * APPROX_CAP_EXACT_THRESHOLD;
+
+	if (approxRows === 0 || nearCap) {
+		const rows = await countExactRows(db, schemaName, tableNames);
+		return { bytes, rows };
+	}
+
+	return { bytes, rows: estimatedRows };
 }
 
 function parseDefinitionParts(sg: Subgraph): {
@@ -565,7 +615,10 @@ export async function processSharedSubgraphBlock(
 			}
 
 			if (flushedCount > 0 || blockHeight % CAP_CHECK_BLOCK_INTERVAL === 0) {
-				const usage = await measureSchemaUsage(tx, schemaName, tableNames);
+				const usage = await measureSchemaUsage(tx, schemaName, tableNames, {
+					rowCap: limits.maxRows,
+					pendingRows: flushedCount,
+				});
 				if (
 					usage.bytes > limits.maxStorageBytes ||
 					usage.rows > limits.maxRows

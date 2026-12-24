@@ -21,6 +21,18 @@ export interface WriteOp {
 	set?: Record<string, unknown>;
 }
 
+const INCREMENT_BATCH_CHUNK_SIZE = 500;
+const INC_ROW_IDX_COL = "__sl_idx";
+
+interface IncrementBatchRow {
+	idx: number;
+	keyPred: string;
+	keyLiterals: string[];
+	deltaLiterals: string[];
+	blockHeightLiteral: string;
+	txIdLiteral: string;
+}
+
 /**
  * One step of a flush. Most writes are a plain SQL string executed in order.
  * An increment is a PAIR the executor branches on, because closing its
@@ -39,6 +51,14 @@ type FlushStatement =
 			/** Key predicate, for the (unreachable-by-design) error message. */
 			keyPred: string;
 			table: string;
+	  }
+	| {
+			kind: "increment_batch";
+			table: string;
+			qualifiedTable: string;
+			keyCols: string[];
+			deltaCols: string[];
+			rows: IncrementBatchRow[];
 	  };
 
 export interface FlushWrite {
@@ -681,6 +701,54 @@ export class SubgraphContext {
 				await sql.raw(stmt).execute(executor);
 				continue;
 			}
+			if (stmt.kind === "increment_batch") {
+				const updated = await sql
+					.raw(
+						buildIncrementBatchUpdateSQL(
+							stmt.qualifiedTable,
+							stmt.keyCols,
+							stmt.deltaCols,
+							stmt.rows,
+						),
+					)
+					.execute(executor);
+				const updatedSet = extractRowIndices(updated.rows);
+				const missing = stmt.rows.filter((r) => !updatedSet.has(r.idx));
+				if (missing.length === 0) continue;
+
+				const inserted = await sql
+					.raw(
+						buildIncrementBatchInsertSQL(
+							stmt.qualifiedTable,
+							stmt.keyCols,
+							stmt.deltaCols,
+							missing,
+						),
+					)
+					.execute(executor);
+				const insertedSet = extractRowIndices(inserted.rows);
+				const stillMissing = missing.filter((r) => !insertedSet.has(r.idx));
+				if (stillMissing.length === 0) continue;
+
+				const retried = await sql
+					.raw(
+						buildIncrementBatchUpdateSQL(
+							stmt.qualifiedTable,
+							stmt.keyCols,
+							stmt.deltaCols,
+							stillMissing,
+						),
+					)
+					.execute(executor);
+				const retriedSet = extractRowIndices(retried.rows);
+				const failed = stillMissing.find((r) => !retriedSet.has(r.idx));
+				if (failed) {
+					throw new Error(
+						`increment could not be applied to ${this.pgSchemaName}.${stmt.table} where ${failed.keyPred}: row neither updated nor inserted`,
+					);
+				}
+				continue;
+			}
 			const updated = await sql.raw(stmt.update).execute(executor);
 			if (affected(updated) > 0n) continue;
 
@@ -870,33 +938,86 @@ export class SubgraphContext {
 			// nothing means a concurrent transaction created the row after our
 			// UPDATE missed it, and the delta has to be re-applied instead of
 			// silently dropped. See `execStatements`.
-			for (const r of batch.rows.values()) {
-				const keyPred = batch.keyCols
-					.map((k) => `"${k}" = ${escapeLiteral(r.keys[k])}`)
-					.join(" AND ");
-				const updSet = batch.deltaCols
-					.map(
-						(c) =>
-							`"${c}" = COALESCE("${c}", 0) + (${String(r.deltas[c] ?? 0n)})`,
-					)
-					.join(", ");
-				const insertVals = [
-					...batch.keyCols.map((k) => escapeLiteral(r.keys[k])),
-					...batch.deltaCols.map((c) => String(r.deltas[c] ?? 0n)),
-					escapeLiteral(r.meta.blockHeight),
-					escapeLiteral(r.meta.txId),
-					"NOW()",
-				];
-				statements.push({
-					kind: "increment",
-					table: batch.table,
-					keyPred,
-					update: `UPDATE ${qualifiedTable} SET ${updSet} WHERE ${keyPred}`,
-					insert:
-						`INSERT INTO ${qualifiedTable} (${cols.map((c) => `"${c}"`).join(", ")}) ` +
-						`SELECT ${insertVals.join(", ")} ` +
-						`WHERE NOT EXISTS (SELECT 1 FROM ${qualifiedTable} WHERE ${keyPred})`,
-				});
+			const keyTypes = batch.keyCols.map((k) =>
+				this.columnSqlType(batch.table, k),
+			);
+			const deltaTypes = batch.deltaCols.map((c) =>
+				this.columnSqlType(batch.table, c),
+			);
+			const canBatch =
+				batch.rows.size > 1 &&
+				!batch.keyCols.includes(INC_ROW_IDX_COL) &&
+				!batch.deltaCols.includes(INC_ROW_IDX_COL) &&
+				keyTypes.every((t): t is string => t !== undefined) &&
+				deltaTypes.every((t): t is string => t !== undefined);
+
+			if (canBatch) {
+				const resolvedKeyTypes = keyTypes as string[];
+				const resolvedDeltaTypes = deltaTypes as string[];
+				const batchEntries = Array.from(batch.rows.values());
+				for (
+					let offset = 0;
+					offset < batchEntries.length;
+					offset += INCREMENT_BATCH_CHUNK_SIZE
+				) {
+					const slice = batchEntries.slice(
+						offset,
+						offset + INCREMENT_BATCH_CHUNK_SIZE,
+					);
+					const batchRows: IncrementBatchRow[] = slice.map((r, idx) => ({
+						idx,
+						keyPred: batch.keyCols
+							.map((k) => `"${k}" = ${escapeLiteral(r.keys[k])}`)
+							.join(" AND "),
+						keyLiterals: batch.keyCols.map(
+							(k, ki) =>
+								`CAST(${escapeLiteral(r.keys[k])} AS ${resolvedKeyTypes[ki]})`,
+						),
+						deltaLiterals: batch.deltaCols.map(
+							(c, ci) =>
+								`CAST(${String(r.deltas[c] ?? 0n)} AS ${resolvedDeltaTypes[ci]})`,
+						),
+						blockHeightLiteral: `CAST(${escapeLiteral(r.meta.blockHeight)} AS BIGINT)`,
+						txIdLiteral: `CAST(${escapeLiteral(r.meta.txId)} AS TEXT)`,
+					}));
+					statements.push({
+						kind: "increment_batch",
+						table: batch.table,
+						qualifiedTable,
+						keyCols: batch.keyCols,
+						deltaCols: batch.deltaCols,
+						rows: batchRows,
+					});
+				}
+			} else {
+				for (const r of batch.rows.values()) {
+					const keyPred = batch.keyCols
+						.map((k) => `"${k}" = ${escapeLiteral(r.keys[k])}`)
+						.join(" AND ");
+					const updSet = batch.deltaCols
+						.map(
+							(c) =>
+								`"${c}" = COALESCE("${c}", 0) + (${String(r.deltas[c] ?? 0n)})`,
+						)
+						.join(", ");
+					const insertVals = [
+						...batch.keyCols.map((k) => escapeLiteral(r.keys[k])),
+						...batch.deltaCols.map((c) => String(r.deltas[c] ?? 0n)),
+						escapeLiteral(r.meta.blockHeight),
+						escapeLiteral(r.meta.txId),
+						"NOW()",
+					];
+					statements.push({
+						kind: "increment",
+						table: batch.table,
+						keyPred,
+						update: `UPDATE ${qualifiedTable} SET ${updSet} WHERE ${keyPred}`,
+						insert:
+							`INSERT INTO ${qualifiedTable} (${cols.map((c) => `"${c}"`).join(", ")}) ` +
+							`SELECT ${insertVals.join(", ")} ` +
+							`WHERE NOT EXISTS (SELECT 1 FROM ${qualifiedTable} WHERE ${keyPred})`,
+					});
+				}
 			}
 			incBatch = null;
 			incBatchKey = "";
@@ -1123,4 +1244,97 @@ function buildWhereClause(where: Record<string, unknown>): {
 			: `"${k}" = ${escapeLiteral(v)}`,
 	);
 	return { clause: parts.join(" AND "), values: [] };
+}
+
+function extractRowIndices(rows: unknown[]): Set<number> {
+	const out = new Set<number>();
+	for (const row of rows) {
+		const raw = (row as Record<string, unknown>)[INC_ROW_IDX_COL];
+		if (raw !== undefined && raw !== null) {
+			out.add(Number(raw));
+		}
+	}
+	return out;
+}
+
+function buildIncrementBatchUpdateSQL(
+	qualifiedTable: string,
+	keyCols: string[],
+	deltaCols: string[],
+	rows: IncrementBatchRow[],
+): string {
+	const valueCols = [INC_ROW_IDX_COL, ...keyCols, ...deltaCols]
+		.map((c) => `"${c}"`)
+		.join(", ");
+	const valuesList = rows
+		.map(
+			(r) => `(${r.idx}, ${[...r.keyLiterals, ...r.deltaLiterals].join(", ")})`,
+		)
+		.join(", ");
+	const setClauses = deltaCols
+		.map((c) => `"${c}" = COALESCE(t."${c}", 0) + v."${c}"`)
+		.join(", ");
+	const whereClauses = keyCols.map((k) => `t."${k}" = v."${k}"`).join(" AND ");
+	return (
+		`UPDATE ${qualifiedTable} AS t SET ${setClauses} ` +
+		`FROM (VALUES ${valuesList}) AS v(${valueCols}) ` +
+		`WHERE ${whereClauses} ` +
+		`RETURNING v."${INC_ROW_IDX_COL}" AS "${INC_ROW_IDX_COL}"`
+	);
+}
+
+function buildIncrementBatchInsertSQL(
+	qualifiedTable: string,
+	keyCols: string[],
+	deltaCols: string[],
+	rows: IncrementBatchRow[],
+): string {
+	const insertCols = [
+		...keyCols,
+		...deltaCols,
+		"_block_height",
+		"_tx_id",
+		"_created_at",
+	];
+	const valCols = [
+		INC_ROW_IDX_COL,
+		...keyCols,
+		...deltaCols,
+		"_block_height",
+		"_tx_id",
+	];
+	const valuesList = rows
+		.map(
+			(r) =>
+				`(${r.idx}, ${[
+					...r.keyLiterals,
+					...r.deltaLiterals,
+					r.blockHeightLiteral,
+					r.txIdLiteral,
+				].join(", ")})`,
+		)
+		.join(", ");
+	const selectExprs = [
+		...keyCols.map((k) => `v."${k}"`),
+		...deltaCols.map((c) => `v."${c}"`),
+		`v."_block_height"`,
+		`v."_tx_id"`,
+		"NOW()",
+	].join(", ");
+	const notExistsCond = keyCols.map((k) => `t."${k}" = v."${k}"`).join(" AND ");
+	const returningKeys = keyCols.map((k) => `"${k}"`).join(", ");
+	const joinCond = keyCols.map((k) => `i."${k}" = v."${k}"`).join(" AND ");
+	const valColList = valCols.map((c) => `"${c}"`).join(", ");
+	const insertColList = insertCols.map((c) => `"${c}"`).join(", ");
+	return [
+		`WITH "_sl_vals"(${valColList}) AS (VALUES ${valuesList}),`,
+		`"_sl_ins" AS (`,
+		`INSERT INTO ${qualifiedTable} (${insertColList})`,
+		`SELECT ${selectExprs} FROM "_sl_vals" v`,
+		`WHERE NOT EXISTS (SELECT 1 FROM ${qualifiedTable} t WHERE ${notExistsCond})`,
+		`RETURNING ${returningKeys}`,
+		")",
+		`SELECT v."${INC_ROW_IDX_COL}" AS "${INC_ROW_IDX_COL}"`,
+		`FROM "_sl_vals" v JOIN "_sl_ins" i ON ${joinCond}`,
+	].join(" ");
 }

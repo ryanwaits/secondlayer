@@ -557,6 +557,27 @@ export function capRowsPerWebhook(
 	});
 }
 
+export const OUTBOX_INSERT_CHUNK_SIZE = 500;
+
+export async function insertOutboxRows(
+	db: Kysely<Database>,
+	rows: InsertWebhookOutbox[],
+	chunkSize: number = OUTBOX_INSERT_CHUNK_SIZE,
+): Promise<number> {
+	if (rows.length === 0) return 0;
+	let inserted = 0;
+	for (let i = 0; i < rows.length; i += chunkSize) {
+		const chunk = rows.slice(i, i + chunkSize);
+		const result = await db
+			.insertInto("webhook_outbox")
+			.values(chunk)
+			.onConflict((oc) => oc.columns(["webhook_id", "dedup_key"]).doNothing())
+			.executeTakeFirst();
+		inserted += Number(result.numInsertedOrUpdatedRows ?? 0);
+	}
+	return inserted;
+}
+
 export async function emitChainOutbox(
 	db: Kysely<Database>,
 	matches: MatchedTx[],
@@ -575,15 +596,9 @@ export async function emitChainOutbox(
 		opts,
 	);
 	const rows = opts?.budget ? capRowsPerWebhook(built, opts.budget) : built;
-	if (rows.length === 0) return 0;
 	// Net-inserted (not built) so callers count genuinely new deliveries — a
 	// re-processed block or a re-run replay returns 0.
-	const result = await db
-		.insertInto("webhook_outbox")
-		.values(rows)
-		.onConflict((oc) => oc.columns(["webhook_id", "dedup_key"]).doNothing())
-		.executeTakeFirst();
-	return Number(result.numInsertedOrUpdatedRows ?? 0);
+	return insertOutboxRows(db, rows);
 }
 
 function sbtcSubsOf<T extends TriggerOwner>(chainSubs: T[]): T[] {
@@ -782,13 +797,7 @@ export async function emitSbtcOutbox(
 	const outboxRows = opts?.budget
 		? capRowsPerWebhook(built, opts.budget)
 		: built;
-	if (outboxRows.length === 0) return 0;
-	const result = await db
-		.insertInto("webhook_outbox")
-		.values(outboxRows)
-		.onConflict((oc) => oc.columns(["webhook_id", "dedup_key"]).doNothing())
-		.executeTakeFirst();
-	return Number(result.numInsertedOrUpdatedRows ?? 0);
+	return insertOutboxRows(db, outboxRows);
 }
 
 /** The apply rows one block's sBTC rows produce for these webhooks' sBTC triggers. */

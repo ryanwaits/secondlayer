@@ -1,5 +1,5 @@
 import { getErrorMessage } from "@secondlayer/shared";
-import type { Database } from "@secondlayer/shared/db";
+import type { Database, InsertWebhookOutbox } from "@secondlayer/shared/db";
 import { getTargetDb } from "@secondlayer/shared/db";
 import { listActiveChainWebhooks } from "@secondlayer/shared/db/queries/webhooks";
 import type { IndexHttpClient } from "@secondlayer/shared/index-http";
@@ -18,15 +18,17 @@ import {
 	blockTimeOf,
 	buildSourcesMap,
 	buildTraitContracts,
+	capRowsPerWebhook,
+	chainApplyRows,
 	chainSubsNeedTransactions,
-	emitChainOutbox,
-	emitSbtcOutbox,
 	emitSbtcSettlementOutbox,
 	evaluateBlock,
+	insertOutboxRows,
 	loadSbtcEventsForRange,
 	pendingOutboxCounts,
 	referencedDecoderNames,
 	referencedEventTypes,
+	sbtcApplyRows,
 	webhookMaxPendingOutbox,
 	widenOutboxGap,
 } from "./trigger-evaluator.ts";
@@ -446,29 +448,36 @@ export async function runEvaluatorOnce(
 			}
 			if (lastDone >= from) {
 				const res = await commitBatch(db, lastDone, generation, async (trx) => {
-					let count = 0;
+					const outboxRows: InsertWebhookOutbox[] = [];
 					for (const { height, bd, blockTime } of resolved) {
 						const matches = evaluateBlock(bd, sources, traitContracts);
 						if (matches.length > 0) {
-							count += await emitChainOutbox(
-								trx,
+							const built = chainApplyRows(
 								matches,
 								keyMeta,
 								height,
 								bd.block.hash,
 								blockTime,
-								{ budget: outboxBudget },
 							);
+							for (const row of capRowsPerWebhook(built, outboxBudget)) {
+								outboxRows.push(row);
+							}
 						}
-						count += await emitSbtcOutbox(
-							trx,
-							chainSubs,
-							height,
-							bd.block.hash,
-							blockTime,
-							{ rows: sbtcByHeight.get(height) ?? [], budget: outboxBudget },
-						);
+						const sbtcRows = sbtcByHeight.get(height);
+						if (sbtcRows && sbtcRows.length > 0) {
+							const builtSbtc = sbtcApplyRows(
+								chainSubs,
+								height,
+								bd.block.hash,
+								sbtcRows,
+								blockTime,
+							);
+							for (const row of capRowsPerWebhook(builtSbtc, outboxBudget)) {
+								outboxRows.push(row);
+							}
+						}
 					}
+					const count = await insertOutboxRows(trx, outboxRows);
 					const first = resolved[0]?.height;
 					const last = resolved[resolved.length - 1]?.height;
 					if (first !== undefined && last !== undefined) {
