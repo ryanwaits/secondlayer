@@ -1,4 +1,8 @@
-import { type Database, getSourceDb } from "@secondlayer/shared/db";
+import {
+	type Database,
+	getSourceDb,
+	getSourceReadDb,
+} from "@secondlayer/shared/db";
 import { logger } from "@secondlayer/shared/logger";
 import { type Kysely, sql } from "kysely";
 import { StreamsTipUnavailableError, getStreamsTip } from "../streams/tip.ts";
@@ -75,7 +79,7 @@ export async function readEventsTotalBounds(): Promise<EventsTotalBounds | null>
 export async function countCanonicalEvents(
 	from: number,
 	to: number,
-	db: Kysely<Database> = getSourceDb(),
+	db: Kysely<Database> = getSourceReadDb(),
 ): Promise<number> {
 	const { rows } = await sql<{ n: string }>`
 		SELECT count(*)::text AS n

@@ -1,4 +1,4 @@
-import { getSourceDb } from "@secondlayer/shared/db";
+import { getSourceReadDb } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db/schema";
 import { ValidationError } from "@secondlayer/shared/errors";
 import type { Kysely } from "kysely";
@@ -29,7 +29,7 @@ export function parseStreamsHeight(value: string, name = "height"): number {
 }
 
 export function createCanonicalBlockReader(
-	db: Kysely<Database> = getSourceDb(),
+	db: Kysely<Database> = getSourceReadDb(),
 ): StreamsCanonicalBlockReader {
 	return async (height: number) => {
 		const row = await db

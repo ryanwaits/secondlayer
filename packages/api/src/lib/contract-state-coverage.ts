@@ -1,4 +1,8 @@
-import { type Database, getSourceDb } from "@secondlayer/shared/db";
+import {
+	type Database,
+	getSourceDb,
+	getSourceReadDb,
+} from "@secondlayer/shared/db";
 import { logger } from "@secondlayer/shared/logger";
 import { type Kysely, sql } from "kysely";
 import {
@@ -107,7 +111,7 @@ export function gapHeightCount(ranges: HeightRange[]): number {
 }
 
 export async function readStateWritesFromHeight(
-	db: Kysely<Database> = getSourceDb(),
+	db: Kysely<Database> = getSourceReadDb(),
 ): Promise<number | null> {
 	const { rows } = await sql<{ h: string | null }>`
 		SELECT min(block_height)::text AS h FROM state_writes
@@ -119,7 +123,7 @@ export async function readStateWritesFromHeight(
 export async function findCanonicalBlocksWithoutStateWrites(
 	from: number,
 	to: number,
-	db: Kysely<Database> = getSourceDb(),
+	db: Kysely<Database> = getSourceReadDb(),
 ): Promise<number[]> {
 	const { rows } = await sql<{ h: string }>`
 		SELECT b.height::text AS h FROM blocks b

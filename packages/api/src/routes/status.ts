@@ -5,7 +5,11 @@ import {
 	getEnabledDecoderNames,
 } from "@secondlayer/indexer/decode/health";
 import { stacksNetwork } from "@secondlayer/shared";
-import { getDb, getDbSplitStatus, getSourceDb } from "@secondlayer/shared/db";
+import {
+	getDb,
+	getDbSplitStatus,
+	getSourceReadDb,
+} from "@secondlayer/shared/db";
 import { checkChainDataIntegrity } from "@secondlayer/shared/db/queries/integrity";
 import { getGapSummaryBySubgraph } from "@secondlayer/shared/db/queries/subgraph-gaps";
 import { logger } from "@secondlayer/shared/logger";
@@ -309,7 +313,7 @@ async function buildPublicStatus() {
 	// them from there. Under the active DB split getDb() is TARGET (control plane),
 	// where those tables exist but are empty — reading them via getDb() falsely
 	// reports the decoders/chain as degraded.
-	const sourceDb = getSourceDb();
+	const sourceDb = getSourceReadDb();
 	const [
 		dbResult,
 		indexerResult,
@@ -566,7 +570,7 @@ app.get("/public/streams/signing-key", (c) => {
 app.get("/status", async (c) => {
 	const db = getDb();
 	const mode = getInstanceMode();
-	const sourceDb = getSourceDb();
+	const sourceDb = getSourceReadDb();
 
 	const [
 		dbResult,
