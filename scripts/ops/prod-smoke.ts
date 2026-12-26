@@ -12,9 +12,21 @@ export const BASELINES = {
 	minApiKeys: 12,
 	maxPgConnections: 150,
 	expectedApiReplicas: 2,
+	unusedLargeIndexBytes: 1_073_741_824,
+	knownUnusedLargeIndexes: [
+		"events_recipient_height_idx",
+		"events_sender_height_idx",
+		"blocks_hash_idx",
+	] as readonly string[],
 	billingDriftBaseline: { "005f2b11": 9_941_635 } as Record<string, number>,
 	sbtcTokenContract: "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token",
 } as const;
+
+export type UnusedIndexEntry = {
+	name: string;
+	size: string;
+	bytes: number;
+};
 
 export type ProbeStatus = "pass" | "fail" | "na" | "skip";
 
@@ -153,6 +165,19 @@ export function evaluateBillingReconcile(input: {
 	return { ok: flags.length === 0, flags };
 }
 
+export function evaluateUnusedLargeIndexes(
+	entries: readonly UnusedIndexEntry[],
+): { ok: boolean; flags: string[] } {
+	const known = new Set(BASELINES.knownUnusedLargeIndexes);
+	const flags: string[] = [];
+	for (const entry of entries) {
+		if (entry.bytes < BASELINES.unusedLargeIndexBytes) continue;
+		if (known.has(entry.name)) continue;
+		flags.push(`unused large index: ${entry.name} (${entry.size}, 0 scans)`);
+	}
+	return { ok: flags.length === 0, flags };
+}
+
 export function formatScorecard(
 	date: string,
 	results: readonly ProbeResult[],
@@ -254,39 +279,51 @@ async function runFullSweep(apiOnly: boolean): Promise<ProbeResult[]> {
 		return results;
 	}
 
-	const [psOut, chainOut, platOut, connOut, dbFatalOut, platFatalOut] =
-		await Promise.all([
-			runCmd([
-				"ssh",
-				CORE_HOST,
-				"docker ps -a --format '{{.Names}} {{.Status}}'",
-			]),
-			runCmd([
-				"ssh",
-				CORE_HOST,
-				`${CHAIN_PSQL} -tAc 'SELECT count(*), max(height) FROM blocks'`,
-			]),
-			runCmd([
-				"ssh",
-				CORE_HOST,
-				"docker exec secondlayer-postgres-platform-1 psql -U secondlayer -d secondlayer_platform -tAc 'SELECT (SELECT count(*) FROM accounts), (SELECT count(*) FROM api_keys)'",
-			]),
-			runCmd([
-				"ssh",
-				CORE_HOST,
-				`${CHAIN_PSQL} -tAc 'SELECT count(*) FROM pg_stat_activity'`,
-			]),
-			runCmd([
-				"ssh",
-				CORE_HOST,
-				`docker logs ${CHAIN_PG_CONTAINER} --since 30m 2>&1 | grep -c FATAL || true`,
-			]),
-			runCmd([
-				"ssh",
-				CORE_HOST,
-				"docker logs secondlayer-postgres-platform-1 --since 30m 2>&1 | grep -c FATAL || true",
-			]),
-		]);
+	const [
+		psOut,
+		chainOut,
+		platOut,
+		connOut,
+		dbFatalOut,
+		platFatalOut,
+		unusedIdxOut,
+	] = await Promise.all([
+		runCmd([
+			"ssh",
+			CORE_HOST,
+			"docker ps -a --format '{{.Names}} {{.Status}}'",
+		]),
+		runCmd([
+			"ssh",
+			CORE_HOST,
+			`${CHAIN_PSQL} -tAc 'SELECT count(*), max(height) FROM blocks'`,
+		]),
+		runCmd([
+			"ssh",
+			CORE_HOST,
+			"docker exec secondlayer-postgres-platform-1 psql -U secondlayer -d secondlayer_platform -tAc 'SELECT (SELECT count(*) FROM accounts), (SELECT count(*) FROM api_keys)'",
+		]),
+		runCmd([
+			"ssh",
+			CORE_HOST,
+			`${CHAIN_PSQL} -tAc 'SELECT count(*) FROM pg_stat_activity'`,
+		]),
+		runCmd([
+			"ssh",
+			CORE_HOST,
+			`docker logs ${CHAIN_PG_CONTAINER} --since 30m 2>&1 | grep -c FATAL || true`,
+		]),
+		runCmd([
+			"ssh",
+			CORE_HOST,
+			"docker logs secondlayer-postgres-platform-1 --since 30m 2>&1 | grep -c FATAL || true",
+		]),
+		runCmd([
+			"ssh",
+			CORE_HOST,
+			`${CHAIN_PSQL} -tAF'|' -c "SELECT indexrelname, pg_size_pretty(pg_relation_size(indexrelid)), pg_relation_size(indexrelid) FROM pg_stat_user_indexes WHERE idx_scan = 0 AND pg_relation_size(indexrelid) >= ${BASELINES.unusedLargeIndexBytes} ORDER BY pg_relation_size(indexrelid) DESC"`,
+		]),
+	]);
 	const cEval = evaluateContainers(psOut.stdout.split("\n"));
 	const [blockCount = 0, maxHeight = 0] = chainOut.stdout
 		.split("|")
@@ -295,7 +332,16 @@ async function runFullSweep(apiOnly: boolean): Promise<ProbeResult[]> {
 	const conns = Number(connOut.stdout || 0);
 	const fatals =
 		Number(dbFatalOut.stdout || 0) + Number(platFatalOut.stdout || 0);
-	const infraFlags = [...cEval.flags];
+	const unusedIndexes: UnusedIndexEntry[] = unusedIdxOut.stdout
+		.split("\n")
+		.map((line) => line.trim())
+		.filter(Boolean)
+		.map((line) => {
+			const [name = "", size = "", bytesStr = "0"] = line.split("|");
+			return { name, size, bytes: Number(bytesStr) };
+		});
+	const unusedIdxEval = evaluateUnusedLargeIndexes(unusedIndexes);
+	const infraFlags = [...cEval.flags, ...unusedIdxEval.flags];
 	if (blockCount < BASELINES.minBlocks)
 		infraFlags.push(`blocks=${blockCount} < ${BASELINES.minBlocks}`);
 	if (accounts < BASELINES.minAccounts)
@@ -308,7 +354,7 @@ async function runFullSweep(apiOnly: boolean): Promise<ProbeResult[]> {
 	results.push({
 		phase: "Infra:",
 		status: infraFlags.length === 0 ? "pass" : "fail",
-		summary: `blocks=${blockCount} tip=${maxHeight} accounts=${accounts} keys=${apiKeys} conns=${conns} fatals=${fatals}`,
+		summary: `blocks=${blockCount} tip=${maxHeight} accounts=${accounts} keys=${apiKeys} conns=${conns} fatals=${fatals} unused_gt1g=${unusedIndexes.length}`,
 		flags: infraFlags,
 	});
 
@@ -351,7 +397,7 @@ async function runFullSweep(apiOnly: boolean): Promise<ProbeResult[]> {
 		}
 	).result;
 	const chainAtTip = BigInt(`0x${supplyHex.slice(6)}`);
-	const netSql = `SELECT (SELECT coalesce(sum(amount::numeric),0) FROM decoded_events WHERE event_type='ft_mint' AND contract_id='${cid}' AND canonical AND block_height <= ${pinnedH}) - (SELECT coalesce(sum(amount::numeric),0) FROM decoded_events WHERE event_type='ft_burn' AND contract_id='${cid}' AND canonical AND block_height <= ${pinnedH}), (WITH d AS (SELECT DISTINCT e.block_height,e.tx_id,e.event_index,e.type,(e.data->>'amount')::numeric amt FROM events e JOIN blocks b ON b.height=e.block_height WHERE b.canonical AND e.block_height <= ${pinnedH} AND e.data->>'asset_identifier' LIKE '${cid}::%' AND e.type IN ('ft_mint_event','ft_burn_event')) SELECT coalesce(sum(amt) FILTER (WHERE type='ft_mint_event'),0)-coalesce(sum(amt) FILTER (WHERE type='ft_burn_event'),0) FROM d);`;
+	const netSql = `SELECT (SELECT coalesce(sum(amount::numeric),0) FROM decoded_events WHERE event_type='ft_mint' AND contract_id='${cid}' AND canonical AND block_height <= ${pinnedH}) - (SELECT coalesce(sum(amount::numeric),0) FROM decoded_events WHERE event_type='ft_burn' AND contract_id='${cid}' AND canonical AND block_height <= ${pinnedH}), (WITH d AS (SELECT DISTINCT e.block_height,e.tx_id,e.event_index,e.type,(e.data->>'amount')::numeric amt FROM events e JOIN blocks b ON b.height=e.block_height WHERE b.canonical AND e.block_height <= ${pinnedH} AND e.data->>'asset_identifier' = '${cid}::sbtc-token' AND e.type IN ('ft_mint_event','ft_burn_event')) SELECT coalesce(sum(amt) FILTER (WHERE type='ft_mint_event'),0)-coalesce(sum(amt) FILTER (WHERE type='ft_burn_event'),0) FROM d);`;
 	const netOut = await runCmd([
 		"ssh",
 		CORE_HOST,

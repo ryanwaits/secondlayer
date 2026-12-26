@@ -4,6 +4,7 @@ import {
 	evaluateContainers,
 	evaluateDecoders,
 	evaluateSupplyConservation,
+	evaluateUnusedLargeIndexes,
 	formatScorecard,
 } from "./prod-smoke.ts";
 
@@ -119,6 +120,27 @@ describe("prod-smoke evaluators", () => {
 				driftByAccountPrefix: { deadbeef: 100 },
 			}).flags,
 		).toHaveLength(2);
+	});
+
+	test("evaluateUnusedLargeIndexes ignores known baseline and sub-1GB indexes, flags new large unused indexes", () => {
+		expect(
+			evaluateUnusedLargeIndexes([
+				{
+					name: "events_recipient_height_idx",
+					size: "6078 MB",
+					bytes: 6_373_072_896,
+				},
+				{ name: "tiny_unused_idx", size: "128 MB", bytes: 134_217_728 },
+			]),
+		).toEqual({ ok: true, flags: [] });
+
+		const bad = evaluateUnusedLargeIndexes([
+			{ name: "events_dead_expr_idx", size: "4096 MB", bytes: 4_294_967_296 },
+		]);
+		expect(bad.ok).toBe(false);
+		expect(bad.flags).toEqual([
+			"unused large index: events_dead_expr_idx (4096 MB, 0 scans)",
+		]);
 	});
 
 	test("formatScorecard prints explicit SKIP/N/A rows and flags", () => {
