@@ -87,3 +87,6 @@ cassettes/
 
 # SEO baseline exports (GSC/Bing), local only
 .seo-baseline/
+
+# Local R&D pilots (e.g. Blood prototypes), never commit
+experiments/
