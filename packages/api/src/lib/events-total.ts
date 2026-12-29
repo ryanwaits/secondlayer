@@ -52,9 +52,12 @@ export type EventsTotalStore = {
 export type EventsTotalOptions = {
 	readBounds?: () => Promise<EventsTotalBounds | null>;
 	countRange?: (from: number, to: number) => Promise<number>;
+	estimateTotal?: () => Promise<number | null>;
 	now?: () => number;
 	refreshMs?: number;
 	rebaselineMs?: number;
+	failureBackoffMs?: number;
+	maxFailureBackoffMs?: number;
 	/** Heights per baseline query, so no single statement scans all history. */
 	chunkBlocks?: number;
 	store?: EventsTotalStore;
@@ -74,6 +77,20 @@ export async function readEventsTotalBounds(): Promise<EventsTotalBounds | null>
 		if (err instanceof StreamsTipUnavailableError) return null;
 		throw err;
 	}
+}
+
+export async function estimateCanonicalEvents(
+	db: Kysely<Database> = getSourceReadDb(),
+): Promise<number | null> {
+	const { rows } = await sql<{ n: string | null }>`
+		SELECT greatest(0, n_live_tup)::bigint::text AS n
+		FROM pg_stat_user_tables
+		WHERE schemaname = current_schema() AND relname = 'events'
+	`.execute(db);
+	const raw = rows[0]?.n;
+	if (raw == null) return null;
+	const n = Number(raw);
+	return Number.isFinite(n) && n > 0 ? n : null;
 }
 
 export async function countCanonicalEvents(
@@ -159,15 +176,21 @@ export function createEventsTotalCounter(
 ): EventsTotalCounter {
 	const readBounds = opts.readBounds ?? readEventsTotalBounds;
 	const countRange = opts.countRange ?? countCanonicalEvents;
+	const estimateTotal =
+		opts.estimateTotal ??
+		(opts.countRange ? undefined : estimateCanonicalEvents);
 	const now = opts.now ?? Date.now;
 	const refreshMs = opts.refreshMs ?? 10_000;
-	const rebaselineMs = opts.rebaselineMs ?? 24 * 60 * 60 * 1000;
-	const chunkBlocks = opts.chunkBlocks ?? 250_000;
+	const rebaselineMs = opts.rebaselineMs ?? Number.POSITIVE_INFINITY;
+	const failureBackoffMs = opts.failureBackoffMs ?? 60_000;
+	const maxFailureBackoffMs = opts.maxFailureBackoffMs ?? 15 * 60_000;
+	const chunkBlocks = opts.chunkBlocks ?? 10_000;
 	const store = opts.store;
 
 	let baseline: SavedBaseline | null = null;
 	let value: number | null = null;
-	let refreshedAt = Number.NEGATIVE_INFINITY;
+	let nextRefreshAt = Number.NEGATIVE_INFINITY;
+	let consecutiveFailures = 0;
 	let inflight: Promise<void> | null = null;
 
 	async function countChunked(from: number, to: number): Promise<number> {
@@ -178,73 +201,94 @@ export function createEventsTotalCounter(
 		return total;
 	}
 
+	async function computeBaselineCount(frozen: number): Promise<number> {
+		if (estimateTotal && frozen > chunkBlocks) {
+			const estimated = await estimateTotal();
+			if (estimated !== null) return estimated;
+		}
+		return countChunked(0, frozen);
+	}
+
 	async function run(): Promise<void> {
 		const startedAt = now();
 		// Stamped up front so a failing refresh also waits `refreshMs` before
 		// the next attempt instead of retrying on every request.
-		refreshedAt = startedAt;
-		const bounds = await readBounds();
-		if (!bounds) {
-			baseline = null;
-			value = 0;
-			return;
-		}
-		const frozen = Math.min(bounds.finalized, bounds.tip);
-		if (!baseline && store) baseline = await store.load();
-		const stale =
-			!baseline ||
-			frozen < baseline.through ||
-			startedAt - baseline.takenAt >= rebaselineMs;
-		if (stale) {
-			if (!store) {
-				baseline = {
-					through: frozen,
-					count: await countChunked(0, frozen),
-					takenAt: startedAt,
-				};
-			} else {
-				const lease = await store.claimRebaseline();
-				if (lease) {
-					try {
-						const nextBaseline = {
-							through: frozen,
-							count: await countChunked(0, frozen),
-							takenAt: startedAt,
-						};
-						const saved = await store.save(nextBaseline, lease);
-						if (saved) {
-							baseline = nextBaseline;
-						} else {
-							const latest = await store.load();
-							if (!latest || latest.through > frozen) return;
-							baseline = latest;
-						}
-					} catch (err) {
-						await store.release?.(lease).catch(() => {});
-						throw err;
-					}
+		nextRefreshAt = startedAt + refreshMs;
+		try {
+			const bounds = await readBounds();
+			if (!bounds) {
+				baseline = null;
+				value = 0;
+				consecutiveFailures = 0;
+				return;
+			}
+			const frozen = Math.min(bounds.finalized, bounds.tip);
+			if (!baseline && store) baseline = await store.load();
+			const stale =
+				!baseline ||
+				frozen < baseline.through ||
+				startedAt - baseline.takenAt >= rebaselineMs;
+			if (stale) {
+				if (!store) {
+					baseline = {
+						through: frozen,
+						count: await computeBaselineCount(frozen),
+						takenAt: startedAt,
+					};
 				} else {
-					const saved = await store.load();
-					if (!saved || saved.through > frozen) return;
-					baseline = saved;
+					const lease = await store.claimRebaseline();
+					if (lease) {
+						try {
+							const nextBaseline = {
+								through: frozen,
+								count: await computeBaselineCount(frozen),
+								takenAt: startedAt,
+							};
+							const saved = await store.save(nextBaseline, lease);
+							if (saved) {
+								baseline = nextBaseline;
+							} else {
+								const latest = await store.load();
+								if (!latest || latest.through > frozen) return;
+								baseline = latest;
+							}
+						} catch (err) {
+							await store.release?.(lease).catch(() => {});
+							throw err;
+						}
+					} else {
+						const saved = await store.load();
+						if (!saved || saved.through > frozen) return;
+						baseline = saved;
+					}
 				}
 			}
+			if (baseline && frozen > baseline.through) {
+				baseline = {
+					...baseline,
+					through: frozen,
+					count:
+						baseline.count + (await countChunked(baseline.through + 1, frozen)),
+				};
+				await store?.extend(baseline.through, baseline.count);
+			}
+			if (!baseline) return;
+			const tail =
+				bounds.tip > baseline.through
+					? await countRange(baseline.through + 1, bounds.tip)
+					: 0;
+			value = baseline.count + tail;
+			consecutiveFailures = 0;
+			nextRefreshAt = now() + refreshMs;
+		} catch (err) {
+			consecutiveFailures += 1;
+			const backoff = Math.min(
+				maxFailureBackoffMs,
+				failureBackoffMs * 2 ** (consecutiveFailures - 1),
+			);
+			nextRefreshAt = now() + Math.max(refreshMs, backoff);
+			throw err;
 		}
-		if (baseline && frozen > baseline.through) {
-			baseline = {
-				...baseline,
-				through: frozen,
-				count:
-					baseline.count + (await countChunked(baseline.through + 1, frozen)),
-			};
-			await store?.extend(baseline.through, baseline.count);
-		}
-		if (!baseline) return;
-		const tail =
-			bounds.tip > baseline.through
-				? await countRange(baseline.through + 1, bounds.tip)
-				: 0;
-		value = baseline.count + tail;
 	}
 
 	function refresh(): Promise<void> {
@@ -258,7 +302,7 @@ export function createEventsTotalCounter(
 
 	return {
 		read() {
-			if (!inflight && now() - refreshedAt >= refreshMs) {
+			if (!inflight && now() >= nextRefreshAt) {
 				refresh().catch((err) => {
 					logger.warn("events total refresh failed", {
 						error: err instanceof Error ? err.message : String(err),

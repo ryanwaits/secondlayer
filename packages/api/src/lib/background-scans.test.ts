@@ -195,6 +195,129 @@ describe("events-total lease fencing", () => {
 		expect(counter.read()).toBe(1234);
 	});
 
+	test("default rebaselineMs adopts aged baseline and extends forward without full recount", async () => {
+		let claimed = 0;
+		const extended: number[] = [];
+		const ranges: Array<[number, number]> = [];
+		const persisted: SavedBaseline = {
+			through: 9_800_000,
+			count: 439_000_000,
+			takenAt: 1_000,
+		};
+		const store: EventsTotalStore = {
+			load: async () => persisted,
+			claimRebaseline: async () => {
+				claimed += 1;
+				return "lease-unused";
+			},
+			save: async () => true,
+			extend: async (through) => {
+				extended.push(through);
+			},
+		};
+
+		const counter = createEventsTotalCounter({
+			store,
+			now: () => 1_000 + 30 * 24 * 60 * 60 * 1000,
+			readBounds: async () => ({ tip: 9_800_010, finalized: 9_800_005 }),
+			countRange: async (from, to) => {
+				ranges.push([from, to]);
+				return (to - from + 1) * 10;
+			},
+		});
+
+		await counter.refresh();
+		expect(claimed).toBe(0);
+		expect(extended).toEqual([9_800_005]);
+		expect(ranges).toEqual([
+			[9_800_001, 9_800_005],
+			[9_800_006, 9_800_010],
+		]);
+		expect(counter.read()).toBe(439_000_100);
+	});
+
+	test("uses estimateTotal on cold start for large chains and exact countRange for small chains", async () => {
+		const bigRanges: Array<[number, number]> = [];
+		const big = createEventsTotalCounter({
+			chunkBlocks: 10_000,
+			readBounds: async () => ({ tip: 50_005, finalized: 50_000 }),
+			estimateTotal: async () => 1_000_000,
+			countRange: async (from, to) => {
+				bigRanges.push([from, to]);
+				return 42;
+			},
+		});
+		await big.refresh();
+		expect(bigRanges).toEqual([[50_001, 50_005]]);
+		expect(big.read()).toBe(1_000_042);
+
+		const smallRanges: Array<[number, number]> = [];
+		let estimatedCalled = 0;
+		const small = createEventsTotalCounter({
+			chunkBlocks: 10_000,
+			readBounds: async () => ({ tip: 500, finalized: 500 }),
+			estimateTotal: async () => {
+				estimatedCalled += 1;
+				return 999_999;
+			},
+			countRange: async (from, to) => {
+				smallRanges.push([from, to]);
+				return 123;
+			},
+		});
+		await small.refresh();
+		expect(estimatedCalled).toBe(0);
+		expect(smallRanges).toEqual([[0, 500]]);
+		expect(small.read()).toBe(123);
+	});
+
+	test("backs off exponentially after refresh errors and resets on recovery", async () => {
+		let clock = 1_000;
+		let attempts = 0;
+		let shouldFail = true;
+		const counter = createEventsTotalCounter({
+			now: () => clock,
+			refreshMs: 10_000,
+			failureBackoffMs: 60_000,
+			maxFailureBackoffMs: 300_000,
+			readBounds: async () => {
+				attempts += 1;
+				if (shouldFail) throw new Error("statement timeout");
+				return { tip: 10, finalized: 10 };
+			},
+			countRange: async () => 50,
+		});
+
+		await expect(counter.refresh()).rejects.toThrow("statement timeout");
+		expect(attempts).toBe(1);
+
+		clock += 30_000;
+		counter.read();
+		await Promise.resolve();
+		expect(attempts).toBe(1);
+
+		clock += 30_000;
+		await expect(counter.refresh()).rejects.toThrow("statement timeout");
+		expect(attempts).toBe(2);
+
+		clock += 100_000;
+		counter.read();
+		await Promise.resolve();
+		expect(attempts).toBe(2);
+
+		shouldFail = false;
+		clock += 20_000;
+		counter.read();
+		await new Promise((r) => setTimeout(r, 10));
+		expect(attempts).toBe(3);
+		expect(counter.read()).toBe(50);
+
+		clock += 10_000;
+		counter.read();
+		await new Promise((r) => setTimeout(r, 10));
+		expect(attempts).toBe(4);
+	});
+
 	test.skipIf(!process.env.DATABASE_URL)(
 		"postgresEventsTotalStore fences save() and release() by claimed_at lease",
 		async () => {
