@@ -54,6 +54,8 @@ export const LIVE_BACKLOG_MAX = 10;
 export const LIVE_BURN_TIP_DISTANCE = 6;
 
 const BATCH_SIZE = 32;
+const LIVE_PAYLOAD_HANDOFF_MAX = 4;
+const EMPTY_BODY = Buffer.alloc(0);
 const IDLE_POLL_MS = 1_000;
 const RETRY_MIN_MS = 500;
 const RETRY_MAX_MS = 30_000;
@@ -112,9 +114,8 @@ export function cachedNodeBurnTip(
 	};
 }
 
-type JournalRow = {
+type JournalRowMeta = {
 	sequence: string | number | bigint;
-	raw_body: Buffer;
 	raw_body_sha256: string;
 	received_at: Date;
 };
@@ -220,6 +221,7 @@ export class JournalApplier {
 
 	private handledThrough = 0n;
 	private readonly waiters = new Map<string, Waiter>();
+	private readonly livePayloads = new Map<string, NewBlockPayload>();
 	private roomWaiters: Array<() => void> = [];
 	private idleWaiters: Array<() => void> = [];
 	private wake: (() => void) | null = null;
@@ -264,8 +266,19 @@ export class JournalApplier {
 			waiter.reject(new Error(`applier stopped before sequence ${sequence}`));
 		}
 		this.waiters.clear();
+		this.livePayloads.clear();
 		for (const resolve of this.roomWaiters.splice(0)) resolve();
 		for (const resolve of this.idleWaiters.splice(0)) resolve();
+	}
+
+	handoffLivePayload(sequence: string, payload: NewBlockPayload): void {
+		if (this.livePayloads.has(sequence)) {
+			this.livePayloads.delete(sequence);
+		} else if (this.livePayloads.size >= LIVE_PAYLOAD_HANDOFF_MAX) {
+			const oldest = this.livePayloads.keys().next().value;
+			if (oldest !== undefined) this.livePayloads.delete(oldest);
+		}
+		this.livePayloads.set(sequence, payload);
 	}
 
 	notify(): void {
@@ -390,17 +403,17 @@ export class JournalApplier {
 
 				const rows = (await conn
 					.selectFrom("observer_journal")
-					.select(["sequence", "raw_body", "raw_body_sha256", "received_at"])
+					.select(["sequence", "raw_body_sha256", "received_at"])
 					.where("status", "=", "received")
 					.where("path", "=", "/new_block")
 					.where("network", "=", this.network)
 					.orderBy("sequence", "asc")
 					.limit(BATCH_SIZE)
-					.execute()) as JournalRow[];
+					.execute()) as JournalRowMeta[];
 
 				for (const [i, row] of rows.entries()) {
 					if (this.stopped) return i;
-					await this.applyRow(row);
+					await this.applyRow(conn, row);
 					const next = rows[i + 1];
 					this.oldestReceivedAt = next
 						? new Date(next.received_at)
@@ -417,19 +430,33 @@ export class JournalApplier {
 		});
 	}
 
-	private async applyRow(row: JournalRow): Promise<void> {
+	private async applyRow(
+		conn: Kysely<Database>,
+		row: JournalRowMeta,
+	): Promise<void> {
 		const sequence = String(row.sequence);
+		const handedOff = this.livePayloads.get(sequence);
+		if (handedOff !== undefined) this.livePayloads.delete(sequence);
 		const receipt: ObserverReceipt = {
 			sequence,
 			path: "/new_block",
-			body: row.raw_body,
+			body: EMPTY_BODY,
 			rawBodySha256: row.raw_body_sha256,
 		};
 		let committed = false;
 		let payload: NewBlockPayload | null = null;
 		let result: IngestResult;
 		try {
-			payload = parseObserverBody<NewBlockPayload>(row.raw_body);
+			if (handedOff !== undefined) {
+				payload = handedOff;
+			} else {
+				const bodyRow = await conn
+					.selectFrom("observer_journal")
+					.select("raw_body")
+					.where("sequence", "=", sequence)
+					.executeTakeFirstOrThrow();
+				payload = parseObserverBody<NewBlockPayload>(bodyRow.raw_body);
+			}
 			result = await this.ingest(payload);
 			committed = true;
 			await markObserverProcessed(this.db, receipt, {
@@ -580,6 +607,7 @@ export class JournalApplier {
 	}
 
 	private finishRow(sequence: string): void {
+		this.livePayloads.delete(sequence);
 		const seq = BigInt(sequence);
 		if (seq > this.handledThrough) this.handledThrough = seq;
 		this.backlog = Math.max(0, this.backlog - 1);
@@ -608,6 +636,7 @@ export class JournalApplier {
 		const waiter = this.waiters.get(sequence);
 		if (!waiter) return;
 		this.waiters.delete(sequence);
+		this.livePayloads.delete(sequence);
 		if (row.status === "processed") {
 			waiter.resolve(row.result as IngestResult);
 		} else {
@@ -631,34 +660,42 @@ export async function receiveNewBlock(
 	input: { body: Uint8Array; source: string },
 ): Promise<ReceiveOutcome> {
 	const db = deps.db ?? getSourceDb();
-	const receipt = await appendObserverReceipt(db, {
+	let receipt: ObserverReceipt | undefined = await appendObserverReceipt(db, {
 		network: deps.network,
 		path: "/new_block",
 		source: input.source,
 		body: input.body,
 	});
-	let payload: NewBlockPayload;
+	const sequence = receipt.sequence;
+	let payload: NewBlockPayload | undefined;
 	try {
 		payload = parseObserverBody<NewBlockPayload>(receipt.body);
 	} catch (error) {
 		await markObserverFailed(db, receipt, error).catch(() => {});
 		throw error;
 	}
+	receipt = undefined;
+	const blockHeight = payload.block_height;
+	const burnHeight = payload.burn_block_height;
 	const mode = chooseIngestMode({
 		forcedLive: deps.forcedLive,
 		backlog: deps.applier.backlog,
-		blockBurnHeight: payload.burn_block_height,
+		blockBurnHeight: burnHeight,
 		nodeBurnTip: deps.nodeBurnTip(),
 	});
-	deps.applier.notify();
 	if (mode === "live") {
-		const result = await deps.applier.waitApplied(receipt.sequence);
-		return { mode, sequence: receipt.sequence, result };
+		deps.applier.handoffLivePayload(sequence, payload);
+		payload = undefined;
+		deps.applier.notify();
+		const result = await deps.applier.waitApplied(sequence);
+		return { mode, sequence, result };
 	}
+	payload = undefined;
+	deps.applier.notify();
 	await deps.applier.waitForRoom();
 	return {
 		mode,
-		sequence: receipt.sequence,
-		block_height: payload.block_height,
+		sequence,
+		block_height: blockHeight,
 	};
 }

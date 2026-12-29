@@ -1,10 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import {
+	canonicalJson,
+	semanticObserverSha256,
+	sha256Hex,
+} from "./observer-journal.ts";
+import {
 	VM_NODE_TO_STORED_TYPE,
 	parseBlock,
 	parseEvent,
 	parseTransaction,
 	parseVmEvent,
+	stripNullBytes,
 	vmTxIndexById,
 } from "./parser";
 import type {
@@ -523,5 +529,92 @@ describe("parseEvent", () => {
 		});
 		const { committed: _, ...unflagged } = rolledBack;
 		expect(parseEvent(unflagged, 862)?.event_index).toBe(4);
+	});
+});
+
+describe("stripNullBytes", () => {
+	test("returns the exact same reference when no null bytes exist", () => {
+		const nested = {
+			a: "clean",
+			b: [1, "two", { c: true, d: null, e: ["x", "y"] }],
+			f: 42,
+		};
+
+		const result = stripNullBytes(nested) as typeof nested;
+
+		expect(result).toBe(nested);
+		expect(result.b).toBe(nested.b);
+		expect(result.b[2]).toBe(nested.b[2]);
+	});
+
+	test("clones only dirty branches and leaves clean sibling branches untouched", () => {
+		const cleanSibling = { items: ["alpha", "beta"], count: 2 };
+		const cleanLeaf = { nested: "untouched" };
+		const input = {
+			cleanSibling,
+			dirtyBranch: {
+				text: "a\0b\0\0c",
+				list: ["keep", "x\0y", cleanLeaf],
+			},
+			trailing: "ok",
+		};
+
+		const result = stripNullBytes(input) as typeof input;
+
+		expect(result).not.toBe(input);
+		expect(result.cleanSibling).toBe(cleanSibling);
+		expect(result.dirtyBranch).not.toBe(input.dirtyBranch);
+		expect(result.dirtyBranch.text).toBe("abc");
+		expect(result.dirtyBranch.list).not.toBe(input.dirtyBranch.list);
+		expect(result.dirtyBranch.list[0]).toBe("keep");
+		expect(result.dirtyBranch.list[1]).toBe("xy");
+		expect(result.dirtyBranch.list[2]).toBe(cleanLeaf);
+		expect(result.trailing).toBe("ok");
+	});
+});
+
+describe("semanticObserverSha256", () => {
+	test("matches sha256Hex(canonicalJson({ path, payload })) across complex values", () => {
+		const payloads: unknown[] = [
+			{
+				z: 1,
+				a: {
+					d: true,
+					b: false,
+					c: null,
+					u: undefined,
+				},
+				arr: [[], [1, "two", true, null, undefined, { y: 2, x: 1 }]],
+				big: 123456789012345678901234567890n,
+				negZero: -0,
+				float: 12.75,
+				escaped: 'quote"slash\\newline\ntab\tunicode\u2028null\0end',
+				emptyObj: {},
+			},
+			[],
+			null,
+			"plain-string",
+			999n,
+		];
+
+		for (const path of ["/new_block", "/new_burn_block"] as const) {
+			for (const payload of payloads) {
+				expect(semanticObserverSha256(path, payload)).toBe(
+					sha256Hex(canonicalJson({ path, payload })),
+				);
+			}
+		}
+	});
+
+	test("rejects non-finite numbers like canonicalJson", () => {
+		for (const bad of [
+			Number.NaN,
+			Number.POSITIVE_INFINITY,
+			Number.NEGATIVE_INFINITY,
+		]) {
+			expect(() =>
+				semanticObserverSha256("/new_block", { nested: [bad] }),
+			).toThrow("Cannot hash non-finite JSON");
+		}
 	});
 });

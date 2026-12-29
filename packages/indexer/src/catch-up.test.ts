@@ -1,7 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { getSourceDb } from "@secondlayer/shared/db";
+import { type Database, getSourceDb } from "@secondlayer/shared/db";
 import { OBSERVER_APPLY_LOCK_KEY } from "@secondlayer/shared/leader";
-import { sql } from "kysely";
+import {
+	type CompiledQuery,
+	type DatabaseConnection,
+	type Driver,
+	Kysely,
+	PostgresAdapter,
+	PostgresIntrospector,
+	PostgresQueryCompiler,
+	type QueryResult,
+	sql,
+} from "kysely";
 import {
 	JournalApplier,
 	LIVE_BACKLOG_MAX,
@@ -74,6 +84,303 @@ describe("chooseIngestMode", () => {
 				nodeBurnTip: FAR_TIP,
 			}),
 		).toBe("live");
+	});
+});
+
+interface FakeJournalRow {
+	sequence: string;
+	network: string;
+	path: string;
+	raw_body: Buffer;
+	raw_body_sha256: string;
+	status: string;
+	received_at: Date;
+}
+
+function createFakeJournalDb() {
+	let seq = 1;
+	const rows: FakeJournalRow[] = [];
+	const queries: string[] = [];
+
+	const conn: DatabaseConnection = {
+		async executeQuery<R>(compiled: CompiledQuery): Promise<QueryResult<R>> {
+			const text = compiled.sql.trim();
+			const params = compiled.parameters;
+			queries.push(text);
+
+			if (
+				text.startsWith("SET LOCAL") ||
+				text.includes("pg_advisory_xact_lock") ||
+				text.includes("pg_advisory_lock") ||
+				text.includes("pg_advisory_unlock")
+			) {
+				return { rows: [] };
+			}
+
+			if (text.startsWith('insert into "observer_journal"')) {
+				const sequence = String(seq++);
+				const rawBody = params.find((p): p is Buffer => Buffer.isBuffer(p));
+				rows.push({
+					sequence,
+					network: String(params[0]),
+					path: String(params[1]),
+					raw_body: rawBody ? Buffer.from(rawBody) : Buffer.alloc(0),
+					raw_body_sha256: String(params[4] ?? ""),
+					status: "received",
+					received_at: new Date(),
+				});
+				return { rows: [{ sequence } as R] };
+			}
+
+			if (text.includes("FILTER (WHERE status = 'received'")) {
+				const pending = rows.filter(
+					(r) => r.status === "received" && r.path === "/new_block",
+				);
+				return {
+					rows: [
+						{
+							received: pending.length,
+							oldest: pending[0]?.received_at ?? null,
+							failed: rows.filter((r) => r.status === "failed").length,
+							poisoned: rows.filter((r) => r.status === "poisoned").length,
+						} as R,
+					],
+				};
+			}
+
+			if (text.startsWith('select "raw_body" from "observer_journal"')) {
+				const sequence = String(params[0]);
+				const match = rows.find((r) => r.sequence === sequence);
+				return { rows: match ? [{ raw_body: match.raw_body } as R] : [] };
+			}
+
+			if (
+				text.startsWith(
+					'select "sequence", "raw_body_sha256", "received_at" from "observer_journal"',
+				)
+			) {
+				const pending = rows
+					.filter((r) => r.status === "received" && r.path === "/new_block")
+					.map((r) => ({
+						sequence: r.sequence,
+						raw_body_sha256: r.raw_body_sha256,
+						received_at: r.received_at,
+					}));
+				return { rows: pending as R[] };
+			}
+
+			if (text.startsWith('select "sequence" from "observer_journal"')) {
+				return { rows: [] };
+			}
+
+			if (text.startsWith('UPDATE "observer_journal"')) {
+				const to = String(params[0]);
+				const sequence = String(params[params.length - 2]);
+				const from = params[params.length - 1] as string[];
+				const match = rows.find((r) => r.sequence === sequence);
+				if (match && from.includes(match.status)) {
+					match.status = to;
+					return { rows: [{ sequence } as R] };
+				}
+				return { rows: [] };
+			}
+
+			return { rows: [] };
+		},
+		streamQuery() {
+			throw new Error("streamQuery not implemented");
+		},
+	};
+
+	const driver: Driver = {
+		async init() {},
+		async acquireConnection() {
+			return conn;
+		},
+		async beginTransaction() {},
+		async commitTransaction() {},
+		async rollbackTransaction() {},
+		async releaseConnection() {},
+		async destroy() {},
+	};
+
+	const db = new Kysely<Database>({
+		dialect: {
+			createAdapter: () => new PostgresAdapter(),
+			createDriver: () => driver,
+			createIntrospector: (instance) => new PostgresIntrospector(instance),
+			createQueryCompiler: () => new PostgresQueryCompiler(),
+		},
+	});
+
+	return { db, rows, queries };
+}
+
+function getLivePayloadsMap(
+	applier: JournalApplier,
+): Map<string, NewBlockPayload> {
+	return (applier as unknown as { livePayloads: Map<string, NewBlockPayload> })
+		.livePayloads;
+}
+
+describe("live payload handoff", () => {
+	test("reuses handed-off payload in live mode with single JSON.parse and clears cache on success", async () => {
+		const fake = createFakeJournalDb();
+		const ingested: NewBlockPayload[] = [];
+		const applier = new JournalApplier({
+			network: NETWORK,
+			db: fake.db,
+			ingest: async (payload) => {
+				ingested.push(payload);
+				return {
+					status: "ok",
+					block_height: payload.block_height,
+					transactions: 0,
+					events: 0,
+				};
+			},
+		});
+		applier.start();
+
+		const originalParse = JSON.parse;
+		let parseCalls = 0;
+		JSON.parse = ((...args: Parameters<typeof JSON.parse>) => {
+			parseCalls++;
+			return originalParse(...args);
+		}) as typeof JSON.parse;
+
+		try {
+			const outcome = await receiveNewBlock(
+				{
+					db: fake.db,
+					network: NETWORK,
+					applier,
+					forcedLive: true,
+					nodeBurnTip: () => BURN,
+				},
+				{
+					body: bodyFromText(JSON.stringify(block(777))),
+					source: "stacks-node",
+				},
+			);
+
+			expect(outcome.mode).toBe("live");
+			expect(parseCalls).toBe(1);
+			expect(ingested).toHaveLength(1);
+			expect(ingested[0]?.block_height).toBe(777);
+			expect(getLivePayloadsMap(applier).size).toBe(0);
+			expect(
+				fake.queries.filter(
+					(q) => q.startsWith("select") && q.includes('"raw_body"'),
+				).length,
+			).toBe(0);
+		} finally {
+			JSON.parse = originalParse;
+			await applier.stop();
+		}
+	});
+
+	test("clears livePayloads on live failure without selecting raw_body", async () => {
+		const fake = createFakeJournalDb();
+		const applier = new JournalApplier({
+			network: NETWORK,
+			db: fake.db,
+			ingest: async () => {
+				throw new Error("live-fail");
+			},
+		});
+		applier.start();
+
+		try {
+			await expect(
+				receiveNewBlock(
+					{
+						db: fake.db,
+						network: NETWORK,
+						applier,
+						forcedLive: true,
+						nodeBurnTip: () => BURN,
+					},
+					{
+						body: bodyFromText(JSON.stringify(block(778))),
+						source: "stacks-node",
+					},
+				),
+			).rejects.toThrow("live-fail");
+
+			expect(getLivePayloadsMap(applier).size).toBe(0);
+			expect(fake.rows[0]?.status).toBe("failed");
+			expect(
+				fake.queries.filter(
+					(q) => q.startsWith("select") && q.includes('"raw_body"'),
+				).length,
+			).toBe(0);
+		} finally {
+			await applier.stop();
+		}
+	});
+
+	test("fetches raw_body per row on catch-up miss and bounds livePayloads to 4 entries", async () => {
+		const fake = createFakeJournalDb();
+		const applied: number[] = [];
+		const applier = new JournalApplier({
+			network: NETWORK,
+			db: fake.db,
+			ingest: async (payload) => {
+				applied.push(payload.block_height);
+				return {
+					status: "ok",
+					block_height: payload.block_height,
+					transactions: 0,
+					events: 0,
+				};
+			},
+		});
+
+		for (let i = 1; i <= 6; i++) {
+			applier.handoffLivePayload(String(i), block(100 + i));
+		}
+		expect([...getLivePayloadsMap(applier).keys()]).toEqual([
+			"3",
+			"4",
+			"5",
+			"6",
+		]);
+		await applier.stop();
+		expect(getLivePayloadsMap(applier).size).toBe(0);
+
+		applier.start();
+		try {
+			const outcome = await receiveNewBlock(
+				{
+					db: fake.db,
+					network: NETWORK,
+					applier,
+					forcedLive: false,
+					nodeBurnTip: () => FAR_TIP,
+				},
+				{
+					body: bodyFromText(JSON.stringify(block(779))),
+					source: "stacks-node",
+				},
+			);
+			expect(outcome.mode).toBe("catch-up");
+			await applier.whenIdle();
+			expect(applied).toEqual([779]);
+			expect(getLivePayloadsMap(applier).size).toBe(0);
+			expect(
+				fake.queries.filter((q) =>
+					q.startsWith('select "raw_body" from "observer_journal"'),
+				).length,
+			).toBe(1);
+			expect(
+				fake.queries.filter(
+					(q) => q.startsWith('select "sequence"') && q.includes('"raw_body"'),
+				).length,
+			).toBe(0);
+		} finally {
+			await applier.stop();
+		}
 	});
 });
 

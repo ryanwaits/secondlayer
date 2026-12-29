@@ -347,14 +347,47 @@ export function parseStateWrites(
 
 /** Strip null bytes from all string values — Postgres text/jsonb columns reject \0 */
 export function stripNullBytes(obj: unknown): unknown {
-	if (typeof obj === "string") return obj.split("\0").join("");
-	if (Array.isArray(obj)) return obj.map(stripNullBytes);
-	if (obj && typeof obj === "object") {
-		const result: Record<string, unknown> = {};
-		for (const [k, v] of Object.entries(obj)) {
-			result[k] = stripNullBytes(v);
+	if (typeof obj === "string") {
+		return obj.includes("\0") ? obj.replace(/\0/g, "") : obj;
+	}
+	if (Array.isArray(obj)) {
+		let out: unknown[] | null = null;
+		for (let i = 0; i < obj.length; i++) {
+			const cur = obj[i];
+			const next = stripNullBytes(cur);
+			if (out === null) {
+				if (next !== cur) {
+					out = obj.slice(0, i);
+					out.push(next);
+				}
+			} else {
+				out.push(next);
+			}
 		}
-		return result;
+		return out ?? obj;
+	}
+	if (obj && typeof obj === "object") {
+		const record = obj as Record<string, unknown>;
+		const keys = Object.keys(record);
+		let out: Record<string, unknown> | null = null;
+		for (let i = 0; i < keys.length; i++) {
+			const k = keys[i] as string;
+			const cur = record[k];
+			const next = stripNullBytes(cur);
+			if (out === null) {
+				if (next !== cur) {
+					out = {};
+					for (let j = 0; j < i; j++) {
+						const prevKey = keys[j] as string;
+						out[prevKey] = record[prevKey];
+					}
+					out[k] = next;
+				}
+			} else {
+				out[k] = next;
+			}
+		}
+		return out ?? obj;
 	}
 	return obj;
 }

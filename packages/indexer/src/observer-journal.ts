@@ -79,11 +79,60 @@ export function canonicalJson(value: unknown): string {
 	return "null";
 }
 
+function updateCanonicalJsonHash(
+	hash: ReturnType<typeof createHash>,
+	value: unknown,
+): void {
+	if (value === null) {
+		hash.update("null");
+		return;
+	}
+	if (typeof value === "string" || typeof value === "boolean") {
+		hash.update(JSON.stringify(value));
+		return;
+	}
+	if (typeof value === "number") {
+		if (!Number.isFinite(value)) throw new Error("Cannot hash non-finite JSON");
+		hash.update(JSON.stringify(value));
+		return;
+	}
+	if (typeof value === "bigint") {
+		hash.update(JSON.stringify(value.toString()));
+		return;
+	}
+	if (Array.isArray(value)) {
+		hash.update("[");
+		for (let i = 0; i < value.length; i++) {
+			if (i > 0) hash.update(",");
+			updateCanonicalJsonHash(hash, value[i]);
+		}
+		hash.update("]");
+		return;
+	}
+	if (typeof value === "object") {
+		const object = value as Record<string, unknown>;
+		const keys = Object.keys(object).sort();
+		hash.update("{");
+		for (let i = 0; i < keys.length; i++) {
+			const key = keys[i] as string;
+			if (i > 0) hash.update(",");
+			hash.update(JSON.stringify(key));
+			hash.update(":");
+			updateCanonicalJsonHash(hash, object[key]);
+		}
+		hash.update("}");
+		return;
+	}
+	hash.update("null");
+}
+
 export function semanticObserverSha256(
 	path: ObserverPath,
 	payload: unknown,
 ): string {
-	return sha256Hex(canonicalJson({ path, payload }));
+	const hash = createHash("sha256");
+	updateCanonicalJsonHash(hash, { path, payload });
+	return hash.digest("hex");
 }
 
 export function parseObserverBody<T>(body: Uint8Array): T {
@@ -113,7 +162,13 @@ export async function appendObserverReceipt(
 		body: Uint8Array;
 	},
 ): Promise<ObserverReceipt> {
-	const body = Buffer.from(input.body);
+	const body = Buffer.isBuffer(input.body)
+		? input.body
+		: Buffer.from(
+				input.body.buffer,
+				input.body.byteOffset,
+				input.body.byteLength,
+			);
 	const rawBodySha256 = sha256Hex(body);
 	const row = await db.transaction().execute(async (tx) => {
 		await sql`SET LOCAL synchronous_commit = 'on'`.execute(tx);
