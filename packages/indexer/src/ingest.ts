@@ -148,29 +148,66 @@ async function ingestLocked(
 		// months exactly this way under the pre-staging code. Staging the deposed
 		// block as a contender gives the flip-back the same one-block settlement
 		// path a normal fork gets.
-		const deposed = await new LocalClient().getBlockForReplay(
-			db,
-			settled.height,
-		);
+		const localClient = new LocalClient();
+		const sweptRows = await db
+			.selectFrom("blocks")
+			.select(["height", "hash"])
+			.where("canonical", "=", true)
+			.where("height", ">=", settled.height)
+			.orderBy("height", "asc")
+			.limit(64)
+			.execute();
+		const deposedEntries: Array<{
+			height: number;
+			expectedHash: string;
+			payload: Awaited<ReturnType<LocalClient["getBlockForReplay"]>>;
+		}> = [];
+		for (const row of sweptRows) {
+			const height = Number(row.height);
+			const expectedHash =
+				height === settled.height ? settled.incumbentHash : row.hash;
+			const replayPayload = await localClient.getBlockForReplay(db, height);
+			deposedEntries.push({
+				height,
+				expectedHash,
+				payload: replayPayload,
+			});
+		}
 		await handleReorg(
 			settled.height,
 			settled.incumbentHash,
 			settled.blockHash,
 			(settled.payload as NewBlockPayload).index_block_hash,
 		);
-		if (deposed && deposed.block_hash === settled.incumbentHash) {
-			await stageForkContender(db, {
-				height: settled.height,
-				blockHash: deposed.block_hash,
-				parentHash: deposed.parent_block_hash,
-				incumbentHash: settled.blockHash,
-				payload: deposed,
-			});
-		} else {
+		let settledHeightSeen = false;
+		for (const entry of deposedEntries) {
+			if (entry.height === settled.height) {
+				settledHeightSeen = true;
+			}
+			if (entry.payload && entry.payload.block_hash === entry.expectedHash) {
+				await stageForkContender(db, {
+					height: entry.height,
+					blockHash: entry.payload.block_hash,
+					parentHash: entry.payload.parent_block_hash,
+					incumbentHash:
+						entry.height === settled.height
+							? settled.blockHash
+							: entry.expectedHash,
+					payload: entry.payload,
+				});
+			} else {
+				logger.warn("Deposed incumbent could not be staged for flip-back", {
+					height: entry.height,
+					incumbent: entry.expectedHash,
+					reconstructed: entry.payload?.block_hash ?? null,
+				});
+			}
+		}
+		if (!settledHeightSeen) {
 			logger.warn("Deposed incumbent could not be staged for flip-back", {
 				height: settled.height,
 				incumbent: settled.incumbentHash,
-				reconstructed: deposed?.block_hash ?? null,
+				reconstructed: null,
 			});
 		}
 		// Replays through this same path, so a fork several blocks deep unwinds

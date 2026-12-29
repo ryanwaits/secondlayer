@@ -496,4 +496,32 @@ for (const path of HAS_DB ? [directPath(), catchUpPath()] : [directPath()])
 				{ ordinal: 1, tx_index: 0, key: "vm::SP.store::0::map::orig-map" },
 			]);
 		});
+
+		test("settling a fork stages all swept canonical blocks above the fork point", async () => {
+			if (!db) throw new Error("missing db");
+			await ingest(payload(H - 1, "0xbase", "0xancestor"));
+			await ingest(payload(H, "0xoriginal", "0xbase"));
+			await ingest(payload(H + 2, "0xabove", "0xmissing-parent"));
+			await ingest(payload(H, "0xcontender", "0xbase"));
+			await ingest(payload(H + 1, "0xchild-of-contender", "0xcontender"));
+
+			expect((await canonicalRow(H))?.hash).toBe("0xcontender");
+			expect((await canonicalRow(H + 1))?.hash).toBe("0xchild-of-contender");
+			expect(await canonicalRow(H + 2)).toBeUndefined();
+
+			const staged = await db
+				.selectFrom("pending_fork_blocks")
+				.select(["height", "block_hash", "incumbent_hash"])
+				.where("height", ">=", H)
+				.where("height", "<=", H + 2)
+				.orderBy("height", "asc")
+				.orderBy("block_hash", "asc")
+				.execute();
+			expect(
+				staged.map((r) => [Number(r.height), r.block_hash, r.incumbent_hash]),
+			).toEqual([
+				[H, "0xoriginal", "0xcontender"],
+				[H + 2, "0xabove", "0xabove"],
+			]);
+		});
 	});
