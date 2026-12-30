@@ -1,5 +1,13 @@
 # @secondlayer/shared
 
+## 23.7.3
+
+### Patch Changes
+
+- 9e5a74e: Surface API `details.hint` on `AuthError`, add hosted guidance to loopback transport errors (including Streams), distinguish trial/invalid/missing credentials in `secondlayer whoami`, make `context` and `doctor` diagnostics hosted-aware, and add `--asset-identifier` and `--fields` parity to `secondlayer index ft-transfers` (plus `--fields` on `nft-transfers` and `events`).
+- Updated dependencies [d1fee20]
+  - @secondlayer/stacks@7.4.3
+
 ## 23.7.2
 
 ### Patch Changes

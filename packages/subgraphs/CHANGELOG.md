@@ -1,5 +1,17 @@
 # @secondlayer/subgraphs
 
+## 8.8.3
+
+### Patch Changes
+
+- f1d8990: Resolve same-file hoisted `schema` and `sources` bindings (including `as const`, `satisfies`, and `defineSchema`) in the AST extractor and bundler stub, enable declaration splitting so `TypedSubgraphContext` and `WriteRow` share one type identity across `@secondlayer/subgraphs` and `@secondlayer/subgraphs/testing`, and decouple `@secondlayer/subgraphs/testing` from `@secondlayer/shared/db` so in-memory tests emit no `DATABASE_URL unset` warnings on import.
+- d1fee20: Emit nested `{ tuple: { ... } }` print schemas in `subgraphs create` / `add --from-contract`, fall back to contract ABI sources (SIP-010, SIP-009, or public `contract_call` functions) in `subgraphs add` when a contract has no print events, omit nested `package.json` generation in `subgraphs scaffold` inside existing projects, support `order` (`asc` | `desc`) on `index.contractCalls.list`, clarify `ctx.upsert` `uniqueKeys` JSDoc, and replace the ES private `#code` field on `BaseError` so emitted `.d.ts` files compile without `skipLibCheck`.
+- 7c0e15b: Match production runtime behavior in the local subgraph test runner: decode `print_event` uint/int fields as `bigint`, decode `contract_call` `event.input` from ABI, dispatch multi-source events in chronological `(block_height, tx_index, event_index)` order with block commits, fail closed on any handler error, deduplicate and paginate `--recent` print fetches, and expose top-level event IN keys and `increment`/`upsert`/`update` OUT traces.
+- Updated dependencies [9e5a74e]
+- Updated dependencies [d1fee20]
+  - @secondlayer/shared@23.7.3
+  - @secondlayer/stacks@7.4.3
+
 ## 8.8.2
 
 ### Patch Changes

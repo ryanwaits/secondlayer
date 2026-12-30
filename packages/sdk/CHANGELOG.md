@@ -1,5 +1,20 @@
 # @secondlayer/sdk
 
+## 21.7.1
+
+### Patch Changes
+
+- 9e5a74e: Surface API `details.hint` on `AuthError`, add hosted guidance to loopback transport errors (including Streams), distinguish trial/invalid/missing credentials in `secondlayer whoami`, make `context` and `doctor` diagnostics hosted-aware, and add `--asset-identifier` and `--fields` parity to `secondlayer index ft-transfers` (plus `--fields` on `nft-transfers` and `events`).
+- 0a89f83: Fix fact count heading in `AGENTS.md` (six facts, matching sections 1–6).
+- d1fee20: Emit nested `{ tuple: { ... } }` print schemas in `subgraphs create` / `add --from-contract`, fall back to contract ABI sources (SIP-010, SIP-009, or public `contract_call` functions) in `subgraphs add` when a contract has no print events, omit nested `package.json` generation in `subgraphs scaffold` inside existing projects, support `order` (`asc` | `desc`) on `index.contractCalls.list`, clarify `ctx.upsert` `uniqueKeys` JSDoc, and replace the ES private `#code` field on `BaseError` so emitted `.d.ts` files compile without `skipLibCheck`.
+- Updated dependencies [9e5a74e]
+- Updated dependencies [f1d8990]
+- Updated dependencies [d1fee20]
+- Updated dependencies [7c0e15b]
+  - @secondlayer/shared@23.7.3
+  - @secondlayer/subgraphs@8.8.3
+  - @secondlayer/stacks@7.4.3
+
 ## 21.7.0
 
 ### Minor Changes
