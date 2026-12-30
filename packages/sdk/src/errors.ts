@@ -174,6 +174,22 @@ export class ApiError extends SecondLayerError {
 	}
 }
 
+function extractErrorHint(body: unknown): string | undefined {
+	if (!body || typeof body !== "object") return undefined;
+	const details = (body as { details?: unknown }).details;
+	if (!details || typeof details !== "object") return undefined;
+	const hint = (details as { hint?: unknown }).hint;
+	return typeof hint === "string" && hint.trim().length > 0
+		? hint.trim()
+		: undefined;
+}
+
+function appendErrorHint(message: string, body: unknown): string {
+	const hint = extractErrorHint(body);
+	if (!hint || message.includes(hint)) return message;
+	return `${message} ${hint}`;
+}
+
 /** Thrown on a 401 by both the instance clients and Streams. Carries the
  *  server's `{error, code}` envelope when it sent one, so a revoked token reads
  *  differently from a missing one. */
@@ -185,7 +201,7 @@ export class AuthError extends ApiError {
 		body?: unknown,
 		code?: string,
 	) {
-		super(401, message, body, code);
+		super(401, appendErrorHint(message, body), body, code);
 		this.name = "AuthError";
 	}
 }

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { SecondLayer } from "./client.ts";
 import {
 	ApiError,
+	AuthError,
 	ContractStatePlanRequiredError,
 	ValidationError,
 } from "./errors.ts";
@@ -172,5 +173,106 @@ describe("contract state plan refusals", () => {
 			})
 			.catch((e: unknown) => e);
 		expect(error).toBeInstanceOf(ApiError);
+	});
+});
+
+describe("AuthError hint surfacing and transport errors", () => {
+	it("appends body.details.hint to AuthError message on Index and Streams 401s", async () => {
+		const body = {
+			error: "Missing API key.",
+			code: "AUTHENTICATION_ERROR",
+			details: {
+				hint: "Export SECONDLAYER_API_KEY or POST /api/public/trial-key for a free trial key.",
+			},
+		};
+		const client = new SecondLayer({
+			baseUrl: "https://api.secondlayer.tools",
+			fetchImpl: async () => Response.json(body, { status: 401 }),
+		});
+
+		const indexErr = await client.index.ftTransfers
+			.list()
+			.catch((e: unknown) => e);
+		expect(indexErr).toBeInstanceOf(AuthError);
+		expect((indexErr as AuthError).shortMessage).toBe(
+			"Missing API key. Export SECONDLAYER_API_KEY or POST /api/public/trial-key for a free trial key.",
+		);
+		expect((indexErr as AuthError).message).toContain(
+			"POST /api/public/trial-key",
+		);
+
+		const streamsErr = await client.streams.tip().catch((e: unknown) => e);
+		expect(streamsErr).toBeInstanceOf(AuthError);
+		expect((streamsErr as AuthError).shortMessage).toBe(
+			"Missing API key. Export SECONDLAYER_API_KEY or POST /api/public/trial-key for a free trial key.",
+		);
+	});
+
+	it("does not duplicate hint when already present in message", () => {
+		const hint = "Set SECONDLAYER_API_KEY.";
+		const err = new AuthError(`Unauthorized. ${hint}`, {
+			details: { hint },
+		});
+		expect(err.shortMessage).toBe(`Unauthorized. ${hint}`);
+	});
+
+	it("appends hosted hint on loopback transport errors only", async () => {
+		const networkFail = async () => {
+			throw new TypeError("fetch failed");
+		};
+
+		for (const url of [
+			"http://127.0.0.1:3800",
+			"http://localhost:3800",
+			"http://[::1]:3800",
+		]) {
+			const client = new SecondLayer({ baseUrl: url, fetchImpl: networkFail });
+			const err = await client.index.ftTransfers
+				.list()
+				.catch((e: unknown) => e);
+			expect(err).toBeInstanceOf(ApiError);
+			expect((err as ApiError).status).toBe(0);
+			expect((err as ApiError).retryable).toBe(true);
+			expect((err as ApiError).message).toContain(
+				"For hosted api.secondlayer.tools, set SECONDLAYER_API_KEY or run `secondlayer login`.",
+			);
+		}
+
+		const hosted = new SecondLayer({
+			baseUrl: "https://api.secondlayer.tools",
+			fetchImpl: networkFail,
+		});
+		const hostedErr = await hosted.index.ftTransfers
+			.list()
+			.catch((e: unknown) => e);
+		expect(hostedErr).toBeInstanceOf(ApiError);
+		expect((hostedErr as ApiError).message).toContain(
+			"Cannot reach API at https://api.secondlayer.tools.",
+		);
+		expect((hostedErr as ApiError).message).not.toContain(
+			"For hosted api.secondlayer.tools",
+		);
+	});
+
+	it("wraps Streams network failures as ApiError(0) with hosted hint on loopback", async () => {
+		const cause = new TypeError("fetch failed");
+		const client = new SecondLayer({
+			baseUrl: "http://127.0.0.1:3800",
+			fetchImpl: async () => {
+				throw cause;
+			},
+		});
+
+		const err = await client.streams.tip().catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(ApiError);
+		expect((err as ApiError).status).toBe(0);
+		expect((err as ApiError).retryable).toBe(true);
+		expect((err as ApiError).cause).toBe(cause);
+		expect((err as ApiError).message).toContain(
+			"Cannot reach API at http://127.0.0.1:3800.",
+		);
+		expect((err as ApiError).message).toContain(
+			"For hosted api.secondlayer.tools, set SECONDLAYER_API_KEY or run `secondlayer login`.",
+		);
 	});
 });

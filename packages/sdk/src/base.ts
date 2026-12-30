@@ -156,6 +156,34 @@ export function isHostedApiUrl(url: string): boolean {
 	}
 }
 
+export function isLoopbackUrl(url: string): boolean {
+	try {
+		const { hostname } = new URL(url);
+		return (
+			hostname === "localhost" ||
+			hostname === "127.0.0.1" ||
+			hostname === "::1" ||
+			hostname === "[::1]" ||
+			hostname.startsWith("127.")
+		);
+	} catch {
+		return false;
+	}
+}
+
+export function unreachableApiError(baseUrl: string, cause: unknown): ApiError {
+	const hostedHint = isLoopbackUrl(baseUrl)
+		? " For hosted api.secondlayer.tools, set SECONDLAYER_API_KEY or run `secondlayer login`."
+		: "";
+	return new ApiError(
+		0,
+		`Cannot reach API at ${baseUrl}. Check your connection or try again.${hostedHint}`,
+		undefined,
+		undefined,
+		{ retryable: true, cause: cause instanceof Error ? cause : undefined },
+	);
+}
+
 /** Resolve the bearer credential; the key follows the host. Precedence:
  *  explicit `apiKey` (including `""` for keyless) → on the hosted API,
  *  `SECONDLAYER_API_KEY`; anywhere else (or with no `baseUrl`),
@@ -515,13 +543,7 @@ export abstract class BaseClient {
 			response = signal ? await raceAbort(pending, signal) : await pending;
 		} catch (err) {
 			if (signal?.aborted) throw err;
-			throw new ApiError(
-				0,
-				`Cannot reach API at ${this.baseUrl}. Check your connection or try again.`,
-				undefined,
-				undefined,
-				{ retryable: true, cause: err instanceof Error ? err : undefined },
-			);
+			throw unreachableApiError(this.baseUrl, err);
 		}
 
 		if (response.status === 304) return response;

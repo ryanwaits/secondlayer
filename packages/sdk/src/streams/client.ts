@@ -1,5 +1,13 @@
 import { ed25519 } from "@secondlayer/shared";
-import { buildQuery, resolveApiKey, resolveBaseUrl, seg } from "../base.ts";
+import {
+	buildQuery,
+	isLoopbackUrl,
+	resolveApiKey,
+	resolveBaseUrl,
+	seg,
+	unreachableApiError,
+} from "../base.ts";
+import { SecondLayerError } from "../errors.ts";
 import type { IndexEvent } from "../index-api/client.ts";
 import type { ConsumerSink } from "../sinks/types.ts";
 import {
@@ -148,24 +156,6 @@ function normalizeBaseUrl(baseUrl: string): string {
 	return baseUrl.replace(/\/+$/, "");
 }
 
-/** Loopback hosts, where plain http carries no more exposure than the box
- *  itself. Anywhere else, http means a network hop anyone on the path can
- *  rewrite, key endpoint included. */
-function isLoopbackUrl(baseUrl: string): boolean {
-	try {
-		const { hostname } = new URL(baseUrl);
-		return (
-			hostname === "localhost" ||
-			hostname === "127.0.0.1" ||
-			hostname === "::1" ||
-			hostname === "[::1]" ||
-			hostname.startsWith("127.")
-		);
-	} catch {
-		return false;
-	}
-}
-
 export function createStreamsClient(
 	options: CreateStreamsClientOptions,
 ): StreamsClient {
@@ -305,9 +295,15 @@ export function createStreamsClient(
 	});
 
 	async function request<T>(path: string): Promise<T> {
-		const response = await fetchImpl(`${baseUrl}${path}`, {
-			headers: authHeaders(),
-		});
+		let response: Response;
+		try {
+			response = await fetchImpl(`${baseUrl}${path}`, {
+				headers: authHeaders(),
+			});
+		} catch (err) {
+			if (err instanceof SecondLayerError) throw err;
+			throw unreachableApiError(baseUrl, err);
+		}
 		if (!response.ok) await mapStreamsError(response);
 		const text = await response.text();
 		if (verifyMode !== "off") {
