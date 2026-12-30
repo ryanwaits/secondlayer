@@ -23,7 +23,7 @@ const config: DefineConfigItem = defineConfig({
 	// dist/src and breaking every exports subpath.
 	sourceBase: "src",
 	format: ["esm"],
-	dts: true,
+	dts: { splitting: true },
 	sourcemap: "linked",
 	minify: false,
 	splitting: false,

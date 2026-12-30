@@ -45,9 +45,24 @@ export function extractSubgraphDefinition(code: string): ExtractedSubgraph {
 		ts.ScriptKind.TS,
 	);
 	const arg = findSoleDefineSubgraphArg(sf);
+	const bindings = collectTopLevelStaticBindings(sf);
 
 	const out: ExtractedSubgraph = { handlerSources: {} };
 	for (const prop of arg.properties) {
+		if (ts.isShorthandPropertyAssignment(prop)) {
+			const key = prop.name.text;
+			if (key !== "schema" && key !== "sources") {
+				throw new SubgraphNotStaticError(
+					`non-literal property in defineSubgraph({...}) (${ts.SyntaxKind[prop.kind]})`,
+				);
+			}
+			const resolved = resolveHoistedProperty(prop.name, key, bindings);
+			(out as unknown as Record<string, unknown>)[key] = evalLiteral(
+				resolved,
+				sf,
+			);
+			continue;
+		}
 		if (!ts.isPropertyAssignment(prop)) {
 			throw new SubgraphNotStaticError(
 				`non-literal property in defineSubgraph({...}) (${ts.SyntaxKind[prop.kind]})`,
@@ -69,10 +84,11 @@ export function extractSubgraphDefinition(code: string): ExtractedSubgraph {
 			continue;
 		}
 		if ((META_KEYS as readonly string[]).includes(key)) {
-			(out as unknown as Record<string, unknown>)[key] = evalLiteral(
-				prop.initializer,
-				sf,
-			);
+			const expr =
+				key === "schema" || key === "sources"
+					? resolveHoistedProperty(prop.initializer, key, bindings)
+					: prop.initializer;
+			(out as unknown as Record<string, unknown>)[key] = evalLiteral(expr, sf);
 		}
 		// Unknown keys are ignored (validator's .strict() on filters still guards sources).
 	}
@@ -98,27 +114,26 @@ export function injectSourceAbis(
 		ts.ScriptKind.TS,
 	);
 	const arg = findSoleDefineSubgraphArg(sf);
-	const sourcesProp = arg.properties.find(
-		(p): p is ts.PropertyAssignment =>
-			ts.isPropertyAssignment(p) && keyText(p.name, sf) === "sources",
-	);
-	if (!sourcesProp || !ts.isObjectLiteralExpression(sourcesProp.initializer)) {
+	const bindings = collectTopLevelStaticBindings(sf);
+	const sourcesObj = findSourcesObjectLiteral(arg, sf, bindings);
+	if (!sourcesObj) {
 		throw new SubgraphNotStaticError(
 			"defineSubgraph({...}) has no object-literal `sources` to add an abi to",
 		);
 	}
 	const inserts: Array<{ pos: number; text: string }> = [];
 	for (const [name, abi] of Object.entries(abis)) {
-		const src = sourcesProp.initializer.properties.find(
+		const src = sourcesObj.properties.find(
 			(p): p is ts.PropertyAssignment =>
 				ts.isPropertyAssignment(p) && keyText(p.name, sf) === name,
 		);
-		if (!src || !ts.isObjectLiteralExpression(src.initializer)) {
+		const srcObj = src ? unwrapStaticExpr(src.initializer, false) : undefined;
+		if (!srcObj || !ts.isObjectLiteralExpression(srcObj)) {
 			throw new SubgraphNotStaticError(
 				`source "${name}" is not an object literal; add its abi by hand`,
 			);
 		}
-		const hasAbi = src.initializer.properties.some(
+		const hasAbi = srcObj.properties.some(
 			(p) =>
 				!ts.isSpreadAssignment(p) &&
 				p.name !== undefined &&
@@ -126,7 +141,7 @@ export function injectSourceAbis(
 		);
 		if (hasAbi) continue;
 		inserts.push({
-			pos: src.initializer.getStart(sf) + 1,
+			pos: srcObj.getStart(sf) + 1,
 			text: ` abi: ${JSON.stringify(abi)},`,
 		});
 	}
@@ -144,12 +159,149 @@ function keyText(name: ts.PropertyName, sf: ts.SourceFile): string {
 	return name.getText(sf);
 }
 
+function unwrapStaticExpr(
+	node: ts.Expression,
+	allowDefineSchema: boolean,
+): ts.Expression {
+	let cur = node;
+	while (true) {
+		if (ts.isParenthesizedExpression(cur)) {
+			cur = cur.expression;
+			continue;
+		}
+		if (ts.isAsExpression(cur) || ts.isSatisfiesExpression(cur)) {
+			cur = cur.expression;
+			continue;
+		}
+		if (
+			allowDefineSchema &&
+			ts.isCallExpression(cur) &&
+			ts.isIdentifier(cur.expression) &&
+			cur.expression.text === "defineSchema" &&
+			cur.arguments.length === 1 &&
+			cur.arguments[0]
+		) {
+			cur = cur.arguments[0];
+			continue;
+		}
+		return cur;
+	}
+}
+
+function invalidateAssignedNames(
+	node: ts.Node,
+	bindings: Map<string, ts.Expression | null>,
+): void {
+	if (ts.isIdentifier(node)) {
+		if (bindings.has(node.text)) bindings.set(node.text, null);
+		return;
+	}
+	if (
+		ts.isObjectLiteralExpression(node) ||
+		ts.isArrayLiteralExpression(node) ||
+		ts.isParenthesizedExpression(node) ||
+		ts.isShorthandPropertyAssignment(node) ||
+		ts.isPropertyAssignment(node) ||
+		ts.isSpreadAssignment(node) ||
+		ts.isSpreadElement(node)
+	) {
+		ts.forEachChild(node, (child) => invalidateAssignedNames(child, bindings));
+	}
+}
+
+function collectTopLevelStaticBindings(
+	sf: ts.SourceFile,
+): Map<string, ts.Expression | null> {
+	const bindings = new Map<string, ts.Expression | null>();
+	for (const stmt of sf.statements) {
+		if (!ts.isVariableStatement(stmt)) continue;
+		const isLet = (stmt.declarationList.flags & ts.NodeFlags.Let) !== 0;
+		for (const decl of stmt.declarationList.declarations) {
+			if (!ts.isIdentifier(decl.name)) continue;
+			const name = decl.name.text;
+			if (isLet || !decl.initializer || bindings.has(name)) {
+				bindings.set(name, null);
+			} else {
+				bindings.set(name, decl.initializer);
+			}
+		}
+	}
+	if (bindings.size === 0) return bindings;
+	const scan = (node: ts.Node): void => {
+		if (
+			ts.isBinaryExpression(node) &&
+			node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+			node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+		) {
+			invalidateAssignedNames(node.left, bindings);
+		} else if (
+			(ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
+			(node.operator === ts.SyntaxKind.PlusPlusToken ||
+				node.operator === ts.SyntaxKind.MinusMinusToken)
+		) {
+			invalidateAssignedNames(node.operand, bindings);
+		}
+		ts.forEachChild(node, scan);
+	};
+	scan(sf);
+	return bindings;
+}
+
+function resolveHoistedProperty(
+	node: ts.Expression,
+	key: "schema" | "sources",
+	bindings: Map<string, ts.Expression | null>,
+): ts.Expression {
+	const allowDefineSchema = key === "schema";
+	const unwrapped = unwrapStaticExpr(node, allowDefineSchema);
+	if (!ts.isIdentifier(unwrapped)) return unwrapped;
+	const init = bindings.get(unwrapped.text);
+	if (!init) {
+		throw new SubgraphNotStaticError(
+			`non-static identifier "${unwrapped.text}" for "${key}"`,
+		);
+	}
+	const resolved = unwrapStaticExpr(init, allowDefineSchema);
+	if (!ts.isObjectLiteralExpression(resolved)) {
+		throw new SubgraphNotStaticError(
+			`non-literal "${key}" binding "${unwrapped.text}" (${ts.SyntaxKind[resolved.kind]})`,
+		);
+	}
+	return resolved;
+}
+
+function findSourcesObjectLiteral(
+	arg: ts.ObjectLiteralExpression,
+	sf: ts.SourceFile,
+	bindings: Map<string, ts.Expression | null>,
+): ts.ObjectLiteralExpression | undefined {
+	for (const prop of arg.properties) {
+		if (
+			ts.isShorthandPropertyAssignment(prop) &&
+			prop.name.text === "sources"
+		) {
+			const resolved = resolveHoistedProperty(prop.name, "sources", bindings);
+			return ts.isObjectLiteralExpression(resolved) ? resolved : undefined;
+		}
+		if (ts.isPropertyAssignment(prop) && keyText(prop.name, sf) === "sources") {
+			const resolved = resolveHoistedProperty(
+				prop.initializer,
+				"sources",
+				bindings,
+			);
+			return ts.isObjectLiteralExpression(resolved) ? resolved : undefined;
+		}
+	}
+	return undefined;
+}
+
 /**
  * Statically evaluate a literal subset of expressions. Throws
  * `SubgraphNotStaticError` on anything that isn't a plain literal — this is
  * the security boundary: no branch here may execute user code.
  */
-function evalLiteral(node: ts.Expression, sf: ts.SourceFile): unknown {
+function evalLiteral(rawNode: ts.Expression, sf: ts.SourceFile): unknown {
+	const node = unwrapStaticExpr(rawNode, false);
 	if (ts.isStringLiteralLike(node)) return node.text;
 	if (ts.isNumericLiteral(node)) return Number(node.text);
 	if (ts.isBigIntLiteral(node)) return BigInt(node.text.replace(/n$/, ""));
