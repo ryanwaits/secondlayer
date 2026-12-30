@@ -17,7 +17,10 @@ import type {
 	PrintSourceSelector,
 	SubgraphDefinition,
 } from "@secondlayer/subgraphs";
-import type { SubgraphBundleResult } from "@secondlayer/subgraphs/bundler";
+import type {
+	RepairModeEvidence,
+	SubgraphBundleResult,
+} from "@secondlayer/subgraphs/bundler";
 import {
 	generatePrintPayloadTypes,
 	generatePrintSchemaSubgraph,
@@ -88,6 +91,7 @@ import {
 } from "../lib/output.ts";
 import {
 	assertInstanceOrAccountKey,
+	isMerchantUrl,
 	resolveApiUrl,
 	resolveHostedAuth,
 } from "../lib/resolve-auth.ts";
@@ -188,24 +192,33 @@ export function detectPackageManager(
 	return runtimeIsBun ? "bun" : "npm";
 }
 
+export function findNearestTsconfig(startDir: string): string | null {
+	let dir = resolve(startDir);
+	while (true) {
+		const candidate = join(dir, "tsconfig.json");
+		if (existsSync(candidate)) return candidate;
+		const parent = dirname(dir);
+		if (parent === dir) return null;
+		dir = parent;
+	}
+}
+
+export function buildTypecheckArgs(absPath: string): string[] {
+	const tsconfig = findNearestTsconfig(dirname(absPath));
+	if (tsconfig) return ["tsc", "--noEmit", "-p", tsconfig];
+	return ["tsc", "--noEmit", "--allowJs", "--target", "es2022", absPath];
+}
+
 async function typecheckHandler(absPath: string): Promise<void> {
-	const manager =
-		PACKAGE_MANAGER_COMMANDS[detectPackageManager(dirname(absPath))];
+	const tsconfig = findNearestTsconfig(dirname(absPath));
+	const managerDir = tsconfig ? dirname(tsconfig) : dirname(absPath);
+	const manager = PACKAGE_MANAGER_COMMANDS[detectPackageManager(managerDir)];
+	const tscArgs = buildTypecheckArgs(absPath);
 	await new Promise<void>((res, rej) => {
 		const [command = "npx", ...execArgs] = manager.exec;
-		const child = spawn(
-			command,
-			[
-				...execArgs,
-				"tsc",
-				"--noEmit",
-				"--allowJs",
-				"--target",
-				"es2022",
-				absPath,
-			],
-			{ stdio: "inherit" },
-		);
+		const child = spawn(command, [...execArgs, ...tscArgs], {
+			stdio: "inherit",
+		});
 		child.on("error", (err) =>
 			rej(
 				new Error(
@@ -218,6 +231,63 @@ async function typecheckHandler(absPath: string): Promise<void> {
 			else rej(new Error(`Type-check failed (tsc exit ${code})`));
 		});
 	});
+}
+
+const NON_REPLAYABLE_CTX_PATTERNS = [
+	/\bctx\s*\??\.\s*(?:update|increment|findOne|findMany)\b/,
+	/\bctx\s*\[\s*(['"`])(?:update|increment|findOne|findMany)\1\s*\]/,
+	/\{[^{}]*\b(?:update|increment|findOne|findMany)\b[^{}]*\}\s*=\s*ctx\b/,
+];
+
+const CROSS_BLOCK_READ_PATTERNS = [
+	/\bctx\s*\??\.\s*(?:findOne|findMany)\b/,
+	/\bctx\s*\[\s*(['"`])(?:findOne|findMany)\1\s*\]/,
+	/\{[^{}]*\b(?:findOne|findMany)\b[^{}]*\}\s*=\s*ctx\b/,
+];
+
+export const TIP_FIRST_NON_REPLAYABLE_MESSAGE =
+	"TIP_FIRST_NON_REPLAYABLE_HANDLER: Tip-first (backfillMode: concurrent) requires replay-safe handlers: ctx.update / ctx.increment apply deltas and findOne/findMany read-modify-writes depend on block order, both wrong when the history fill revisits blocks. Deploy with the default blocking mode instead.";
+
+export const SHARED_CROSS_BLOCK_READ_WARNING =
+	"Handler uses ctx.findOne/ctx.findMany (cross-block reads require --dedicated).";
+
+export interface DryRunGateResult {
+	repairMode: RepairModeEvidence;
+	warnings: string[];
+	errors: string[];
+}
+
+export async function evaluateDryRunGates(input: {
+	source: string;
+	handlerCode: string;
+	tipFirst?: boolean;
+	dedicated?: boolean;
+	hosted?: boolean;
+}): Promise<DryRunGateResult> {
+	const { extractSubgraphDefinition, inferRepairModeFromHandlers } =
+		await import("@secondlayer/subgraphs/bundler");
+	const { handlerSources } = extractSubgraphDefinition(input.source);
+	const repairMode = inferRepairModeFromHandlers(handlerSources);
+	const combined = `${input.source}\n${input.handlerCode}`;
+	const warnings: string[] = [];
+	const errors: string[] = [];
+
+	if (
+		input.tipFirst &&
+		NON_REPLAYABLE_CTX_PATTERNS.some((re) => re.test(combined))
+	) {
+		errors.push(TIP_FIRST_NON_REPLAYABLE_MESSAGE);
+	}
+
+	if (
+		input.hosted &&
+		!input.dedicated &&
+		CROSS_BLOCK_READ_PATTERNS.some((re) => re.test(combined))
+	) {
+		warnings.push(SHARED_CROSS_BLOCK_READ_WARNING);
+	}
+
+	return { repairMode, warnings, errors };
 }
 
 export function subgraphsDir(cwd: string): string {
@@ -1381,6 +1451,17 @@ Examples:
 						);
 
 						if (dryRun) {
+							const gate = await evaluateDryRunGates({
+								source,
+								handlerCode,
+								tipFirst: effectiveDef.backfillMode === "concurrent",
+								dedicated: options.dedicated,
+								hosted: isMerchantUrl(),
+							});
+							if (gate.errors.length > 0) {
+								for (const e of gate.errors) error(e);
+								process.exit(1);
+							}
 							const preview = createSubgraphDeployPreview(validated, {
 								bundleBytes: Buffer.byteLength(handlerCode, "utf8"),
 							});
@@ -1392,6 +1473,8 @@ Examples:
 									file: absPath,
 									...preview,
 									verification: localVerification,
+									repairMode: gate.repairMode,
+									warnings: gate.warnings,
 								},
 								human: () => {
 									printSubgraphDeployPreview(preview, {
@@ -1404,6 +1487,7 @@ Examples:
 									)) {
 										info(`  ${line}`);
 									}
+									for (const w of gate.warnings) warn(w);
 								},
 							});
 							return;
@@ -1597,6 +1681,17 @@ Examples:
 						);
 
 						if (dryRun) {
+							const gate = await evaluateDryRunGates({
+								source,
+								handlerCode: bundled.handlerCode,
+								tipFirst: effectiveDef.backfillMode === "concurrent",
+								dedicated: options.dedicated,
+								hosted: false,
+							});
+							if (gate.errors.length > 0) {
+								for (const e of gate.errors) error(e);
+								process.exit(1);
+							}
 							const preview = createSubgraphDeployPreview(validated);
 							output({
 								json: options.json,
@@ -1606,6 +1701,8 @@ Examples:
 									file: absPath,
 									...preview,
 									verification,
+									repairMode: gate.repairMode,
+									warnings: gate.warnings,
 								},
 								human: () => {
 									printSubgraphDeployPreview(preview, {
@@ -1616,6 +1713,7 @@ Examples:
 									for (const line of formatVerificationLines(verification)) {
 										info(`  ${line}`);
 									}
+									for (const w of gate.warnings) warn(w);
 								},
 							});
 							return;
