@@ -37,6 +37,14 @@ export class GhostKeyReadOnlyError extends Error {
 	}
 }
 
+export const TRIAL_KEY_READ_ONLY_MESSAGE =
+	"Trial keys can only read Streams and Index. Sign in or create an account key for account, subgraph, and webhook endpoints.";
+
+export const TRIAL_KEY_READ_ONLY_DETAILS = {
+	reason: "trial_key_read_only",
+	hint: "Sign in at https://secondlayer.tools or run `secondlayer login` to create an account key.",
+};
+
 export function requireAuth(opts?: {
 	getDb?: typeof _getDb;
 	/**
@@ -144,7 +152,8 @@ export function requireAuth(opts?: {
 
 			if (keyRecord.product === "docs") {
 				throw new AuthorizationError(
-					"Docs keys can only read Streams and Index.",
+					TRIAL_KEY_READ_ONLY_MESSAGE,
+					TRIAL_KEY_READ_ONLY_DETAILS,
 				);
 			}
 

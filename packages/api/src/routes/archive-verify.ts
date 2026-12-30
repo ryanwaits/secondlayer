@@ -40,6 +40,10 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { createApiKeyTokenStore } from "../auth/api-key-store.ts";
 import { getClientIp, ipBucket } from "../auth/http.ts";
 import { isKeyLive } from "../auth/key-state.ts";
+import {
+	TRIAL_KEY_READ_ONLY_DETAILS,
+	TRIAL_KEY_READ_ONLY_MESSAGE,
+} from "../auth/middleware.ts";
 import { setRateLimitHeaders } from "../auth/rate-limit-headers.ts";
 import { getRateLimitStore } from "../auth/rate-limit-store.ts";
 import {
@@ -92,7 +96,8 @@ const DEFAULT_ARCHIVE_VERIFY_TOKEN_STORE: IndexTokenStore =
 			if (!isKeyLive(row)) return null;
 			if (row.product === "docs") {
 				throw new AuthorizationError(
-					"Docs keys can only read Streams and Index.",
+					TRIAL_KEY_READ_ONLY_MESSAGE,
+					TRIAL_KEY_READ_ONLY_DETAILS,
 				);
 			}
 			if (row.allowed_subgraph !== null) {

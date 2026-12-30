@@ -8,6 +8,7 @@ import {
 	test,
 } from "bun:test";
 import { Hono } from "hono";
+import { errorHandler } from "../middleware/error.ts";
 import { generateApiKey, hashToken } from "./keys.ts";
 import { requireAuth } from "./middleware.ts";
 
@@ -53,20 +54,7 @@ const mockGetDb = () => mockDb as any;
 
 function createApp() {
 	const app = new Hono();
-	app.onError((err, c) => {
-		// biome-ignore lint/suspicious/noExplicitAny: test mock typing for stubs/spies; constraining types adds noise without safety benefit
-		if ((err as any).code === "KEY_REVOKED")
-			return c.json({ error: err.message, code: "KEY_REVOKED" }, 401);
-		if (err.message.includes("revoked"))
-			return c.json({ error: err.message }, 403);
-		// biome-ignore lint/suspicious/noExplicitAny: test mock typing for stubs/spies; constraining types adds noise without safety benefit
-		if ((err as any).code === "AUTHENTICATION_ERROR")
-			return c.json({ error: err.message }, 401);
-		// biome-ignore lint/suspicious/noExplicitAny: test mock typing for stubs/spies; constraining types adds noise without safety benefit
-		if ((err as any).code === "AUTHORIZATION_ERROR")
-			return c.json({ error: err.message }, 403);
-		return c.json({ error: err.message }, 500);
-	});
+	app.onError(errorHandler);
 	app.use("/*", requireAuth({ getDb: mockGetDb }));
 	app.get("/test", (c) =>
 		// biome-ignore lint/suspicious/noExplicitAny: test mock typing for stubs/spies; constraining types adds noise without safety benefit
@@ -130,6 +118,32 @@ describe("requireAuth middleware", () => {
 			headers: { Authorization: `Bearer ${raw}` },
 		});
 		expect(res.status).toBe(401);
+	});
+
+	test("trial (docs-product) key → 403 unified envelope", async () => {
+		const { raw } = generateApiKey();
+		mockExecuteTakeFirst.mockResolvedValue({
+			id: "test-id",
+			account_id: "acct-1",
+			status: "active",
+			key_hash: hashToken(raw),
+			product: "docs",
+		} as never);
+		const res = await createApp().request("/test", {
+			headers: { Authorization: `Bearer ${raw}` },
+		});
+		expect(res.status).toBe(403);
+		const body = (await res.json()) as {
+			error: string;
+			code: string;
+			details: { reason: string; hint: string };
+		};
+		expect(body.error).toBe(
+			"Trial keys can only read Streams and Index. Sign in or create an account key for account, subgraph, and webhook endpoints.",
+		);
+		expect(body.code).toBe("AUTHORIZATION_ERROR");
+		expect(body.details.reason).toBe("trial_key_read_only");
+		expect(body.details.hint).toContain("secondlayer login");
 	});
 
 	test("valid key → passes with apiKey on context", async () => {

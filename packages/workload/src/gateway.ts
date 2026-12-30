@@ -323,8 +323,13 @@ async function route(
 		if (introspected.docsKey) {
 			return Response.json(
 				{
-					error: "docs_key_read_only",
-					hint: "Docs keys only read Streams and Index. Use an account key: https://www.secondlayer.tools/account/keys",
+					error:
+						"Trial keys can only read Streams and Index. Sign in or create an account key for account, subgraph, and webhook endpoints.",
+					code: "AUTHORIZATION_ERROR",
+					details: {
+						reason: "trial_key_read_only",
+						hint: "Sign in at https://secondlayer.tools or run `secondlayer login` to create an account key.",
+					},
 				},
 				{ status: 403 },
 			);

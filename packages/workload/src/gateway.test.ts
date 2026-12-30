@@ -165,9 +165,17 @@ describe("handleGatewayRequest", () => {
 			req({ auth: "Bearer sk-sl_docs", path: "/testnet/api/webhooks" }),
 		);
 		expect(res.status).toBe(403);
-		const body = (await res.json()) as { error: string; hint: string };
-		expect(body.error).toBe("docs_key_read_only");
-		expect(body.hint).toContain("account key");
+		const body = (await res.json()) as {
+			error: string;
+			code: string;
+			details: { reason: string; hint: string };
+		};
+		expect(body.error).toBe(
+			"Trial keys can only read Streams and Index. Sign in or create an account key for account, subgraph, and webhook endpoints.",
+		);
+		expect(body.code).toBe("AUTHORIZATION_ERROR");
+		expect(body.details.reason).toBe("trial_key_read_only");
+		expect(body.details.hint).toContain("account key");
 		expect(upstreamCalled).toBe(false);
 	});
 
