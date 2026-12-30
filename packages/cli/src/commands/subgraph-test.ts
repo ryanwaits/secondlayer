@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { Index, resolveBaseUrl } from "@secondlayer/sdk";
 import type { IndexContractCall, IndexEvent } from "@secondlayer/sdk";
+import type { AbiContract } from "@secondlayer/stacks/clarity";
 import {
 	type FetchEventsSource,
 	SourceReadError,
@@ -49,6 +50,7 @@ interface Cassette {
 	fromHeight: number;
 	toHeight: number;
 	recordedAt: string;
+	abis?: Record<string, unknown>;
 	/** Events per source name, in chain order. */
 	events: Record<string, CassetteRow[]>;
 }
@@ -93,6 +95,64 @@ export function loadCassette(
 		return { stale: "sources changed since it was recorded" };
 	}
 	return parsed;
+}
+
+export function peekCassetteAbis(
+	name: string,
+	dir = CASSETTE_DIR,
+): Record<string, AbiContract> | undefined {
+	const path = cassettePath(name, dir);
+	if (!existsSync(path)) return undefined;
+	try {
+		const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<Cassette>;
+		if (
+			parsed?.abis &&
+			typeof parsed.abis === "object" &&
+			!Array.isArray(parsed.abis)
+		) {
+			return parsed.abis as Record<string, AbiContract>;
+		}
+	} catch {}
+	return undefined;
+}
+
+export async function deriveOfflineAbis(
+	raw: string,
+	dir = CASSETTE_DIR,
+): Promise<{
+	source: string;
+	byContract: Record<string, AbiContract>;
+}> {
+	const { extractSubgraphDefinition } = await import(
+		"@secondlayer/subgraphs/bundler"
+	);
+	const { withDerivedAbis } = await import("../lib/derive-abi.ts");
+	let name: string;
+	try {
+		const extracted = extractSubgraphDefinition(raw).name;
+		if (typeof extracted !== "string" || extracted.length === 0) {
+			return { source: raw, byContract: {} };
+		}
+		name = extracted;
+	} catch {
+		return { source: raw, byContract: {} };
+	}
+	const cachedAbis = peekCassetteAbis(name, dir);
+	if (!cachedAbis || Object.keys(cachedAbis).length === 0) {
+		return { source: raw, byContract: {} };
+	}
+	const { source, byContract } = await withDerivedAbis(raw, {
+		async getContractInfo(contractId: string): Promise<AbiContract> {
+			const abi = cachedAbis[contractId];
+			if (!abi) {
+				throw new Error(
+					`No cached ABI for ${contractId} in cassette "${name}". Re-record online first.`,
+				);
+			}
+			return abi;
+		},
+	});
+	return { source, byContract };
 }
 
 /** Where the metered reads this command makes actually go. Resolved through
@@ -233,7 +293,7 @@ export async function runSubgraphTest(
 
 	const raw = await readFile(absPath, "utf8");
 	const { source, byContract } = options.offline
-		? { source: raw, byContract: {} }
+		? await deriveOfflineAbis(raw)
 		: await withDerivedAbis(raw);
 	await syncAbiTypes(absPath, byContract);
 	const { mod, bundled } = await loadSubgraphDefinition(
@@ -343,6 +403,7 @@ export async function runSubgraphTest(
 				fromHeight,
 				toHeight,
 				recordedAt: new Date().toISOString(),
+				...(Object.keys(byContract).length > 0 ? { abis: byContract } : {}),
 				events,
 			};
 			const path = cassettePath(bundled.name);

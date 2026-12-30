@@ -28,11 +28,12 @@ export function formatEventTrace(t: EventTrace): string[] {
 	const lines = [`${block}  ${tx}  source=${t.source}`];
 	lines.push(`  IN   { ${t.inKeys.length > 0 ? t.inKeys.join(", ") : ""} }`);
 	if (t.outs.length === 0) {
-		lines.push("  OUT  (no insert)");
+		lines.push("  OUT  (no write)");
 	} else {
 		for (const o of t.outs) {
+			const opPrefix = o.op && o.op !== "insert" ? `${o.op} ` : "";
 			lines.push(
-				`  OUT  ${o.table} ← { ${o.keys.length > 0 ? o.keys.join(", ") : ""} }`,
+				`  OUT  ${opPrefix}${o.table} ← { ${o.keys.length > 0 ? o.keys.join(", ") : ""} }`,
 			);
 		}
 	}
