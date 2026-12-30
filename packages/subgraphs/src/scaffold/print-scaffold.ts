@@ -11,6 +11,7 @@
  * snake-cased columns) are deterministically suffixed.
  */
 
+import type { ColumnType, PrintField } from "../types.ts";
 import { escapeJs, key, str } from "./escape.ts";
 
 /** One inferred field of a topic — structural subset of the print-schema response. */
@@ -19,10 +20,14 @@ export interface PrintScaffoldField {
 	name: string;
 	/** What handlers see on `event.data`. */
 	camel_name: string;
+	/** Rendered Clarity type (e.g. `(tuple (name (buff 48)))`) when available. */
+	clarity_type?: string;
 	/** Subgraph ColumnType vocab (conflicts arrive as "jsonb"). */
 	column_type: string;
 	/** Present in 100% of the topic's samples. */
 	always_present: boolean;
+	/** Share of present samples that were `(some ...)` when optional observed. */
+	optional_some_rate?: number;
 }
 
 /** One inferred topic — structural subset of the print-schema response. */
@@ -158,6 +163,178 @@ function insertHandler(
 	return `    ${key(srcKey)}: (event, ctx) => {\n      ctx.insert(${str(table)}, {\n${fields}\n      });\n    }`;
 }
 
+function tokenizeClarityType(input: string): string[] {
+	const tokens: string[] = [];
+	let i = 0;
+	while (i < input.length) {
+		const ch = input[i];
+		if (ch === " " || ch === "\t" || ch === "\r" || ch === "\n") {
+			i++;
+			continue;
+		}
+		if (ch === "(" || ch === ")" || ch === "|") {
+			tokens.push(ch);
+			i++;
+			continue;
+		}
+		let end = i;
+		while (
+			end < input.length &&
+			input[end] !== " " &&
+			input[end] !== "\t" &&
+			input[end] !== "\r" &&
+			input[end] !== "\n" &&
+			input[end] !== "(" &&
+			input[end] !== ")" &&
+			input[end] !== "|"
+		) {
+			end++;
+		}
+		tokens.push(input.slice(i, end));
+		i = end;
+	}
+	return tokens;
+}
+
+type ClaritySExpr =
+	| { kind: "atom"; value: string }
+	| { kind: "list"; items: ClaritySExpr[] }
+	| { kind: "union" };
+
+function parseClarityTypeExpr(input: string): ClaritySExpr | null {
+	const tokens = tokenizeClarityType(input);
+	let pos = 0;
+
+	function readPrimary(): ClaritySExpr | null {
+		const tok = tokens[pos];
+		if (tok === undefined || tok === ")" || tok === "|") return null;
+		if (tok === "(") {
+			pos++;
+			const items: ClaritySExpr[] = [];
+			while (pos < tokens.length && tokens[pos] !== ")") {
+				const expr = readExpr();
+				if (!expr) break;
+				items.push(expr);
+			}
+			if (tokens[pos] !== ")") return null;
+			pos++;
+			return { kind: "list", items };
+		}
+		pos++;
+		return { kind: "atom", value: tok };
+	}
+
+	function readExpr(): ClaritySExpr | null {
+		const first = readPrimary();
+		if (!first) return null;
+		if (tokens[pos] !== "|") return first;
+		while (tokens[pos] === "|") {
+			pos++;
+			if (!readPrimary()) return null;
+		}
+		return { kind: "union" };
+	}
+
+	const expr = readExpr();
+	return pos === tokens.length ? expr : null;
+}
+
+function clarityExprToPrintField(
+	expr: ClaritySExpr,
+	allowList: boolean,
+): PrintField {
+	if (expr.kind === "union") return "jsonb";
+	if (expr.kind === "atom") {
+		switch (expr.value) {
+			case "uint":
+				return "uint";
+			case "int":
+				return "int";
+			case "bool":
+				return "boolean";
+			case "principal":
+				return "principal";
+			default:
+				return "jsonb";
+		}
+	}
+	const [head, ...rest] = expr.items;
+	if (!head || head.kind !== "atom") return "jsonb";
+	switch (head.value) {
+		case "buff":
+		case "string-ascii":
+		case "string-utf8":
+			return "text";
+		case "optional": {
+			const inner = rest[0]
+				? clarityExprToPrintField(rest[0], allowList)
+				: "jsonb";
+			if (typeof inner === "object" && "optional" in inner) return inner;
+			return { type: inner, optional: true };
+		}
+		case "list": {
+			if (!allowList) return "jsonb";
+			const inner = rest[0] ? clarityExprToPrintField(rest[0], true) : "jsonb";
+			return { list: inner };
+		}
+		case "tuple": {
+			const tuple: Record<string, PrintField> = {};
+			for (const entry of rest) {
+				if (entry.kind !== "list" || entry.items.length !== 2) return "jsonb";
+				const [k, v] = entry.items;
+				if (!k || k.kind !== "atom" || !v) return "jsonb";
+				tuple[toCamelCase(k.value)] = clarityExprToPrintField(v, true);
+			}
+			return Object.keys(tuple).length > 0 ? { tuple } : "jsonb";
+		}
+		default:
+			return "jsonb";
+	}
+}
+
+function isFieldOptional(field: PrintScaffoldField): boolean {
+	if (!field.always_present) return true;
+	if (field.optional_some_rate !== undefined && field.optional_some_rate < 1) {
+		return true;
+	}
+	return (
+		typeof field.clarity_type === "string" &&
+		field.clarity_type.trimStart().startsWith("(optional ")
+	);
+}
+
+function resolvePrintField(field: PrintScaffoldField): PrintField {
+	let base: PrintField = field.column_type as ColumnType;
+	if (field.clarity_type) {
+		const parsed = parseClarityTypeExpr(field.clarity_type);
+		if (parsed) {
+			const resolved = clarityExprToPrintField(parsed, false);
+			const unwrapped =
+				typeof resolved === "object" && "optional" in resolved
+					? resolved.type
+					: resolved;
+			if (typeof unwrapped === "object" && "tuple" in unwrapped) {
+				base = unwrapped;
+			}
+		}
+	}
+	return isFieldOptional(field) ? { type: base, optional: true } : base;
+}
+
+function formatPrintField(field: PrintField): string {
+	if (typeof field === "string") return str(field);
+	if ("optional" in field) {
+		return `{ type: ${formatPrintField(field.type)}, optional: true }`;
+	}
+	if ("list" in field) {
+		return `{ list: ${formatPrintField(field.list)} }`;
+	}
+	const entries = Object.entries(field.tuple)
+		.map(([k, v]) => `${key(k)}: ${formatPrintField(v)}`)
+		.join(", ");
+	return `{ tuple: { ${entries} } }`;
+}
+
 function sourceEntry(
 	srcKey: string,
 	contractId: string,
@@ -182,9 +359,7 @@ function sourceEntry(
 		// Honor always_present: a field seen on only SOME sampled events is
 		// declared optional, so `event.data.x` is `T | undefined` rather than
 		// a lie.
-		const declared = f.always_present
-			? str(f.column_type)
-			: `{ type: ${str(f.column_type)}, optional: true }`;
+		const declared = formatPrintField(resolvePrintField(f));
 		fieldLines.push(`          ${key(f.camel_name)}: ${declared}`);
 	}
 	lines[lines.length - 1] += ",";
@@ -299,7 +474,8 @@ export function generatePrintSchemaSubgraph(input: PrintScaffoldInput): string {
 						? [...snakeFor.entries()]
 								.map(([camel, snake]) => {
 									const f = t.fields.find((f) => f.camel_name === camel);
-									return `        ${key(snake)}: { type: ${str(f?.column_type ?? "jsonb")}${f?.always_present ? "" : ", nullable: true"} }`;
+									const optional = f ? isFieldOptional(f) : true;
+									return `        ${key(snake)}: { type: ${str(f?.column_type ?? "jsonb")}${optional ? ", nullable: true" : ""} }`;
 								})
 								.join(",\n")
 						: `        value: { type: 'jsonb', nullable: true }`;
@@ -314,12 +490,14 @@ export function generatePrintSchemaSubgraph(input: PrintScaffoldInput): string {
 				return insertHandler(
 					srcKey(t),
 					table,
-					[...snakeFor.entries()].map(([camel, snake]) => ({
-						snake,
-						camel,
-						optional: !t.fields.find((f) => f.camel_name === camel)
-							?.always_present,
-					})),
+					[...snakeFor.entries()].map(([camel, snake]) => {
+						const f = t.fields.find((f) => f.camel_name === camel);
+						return {
+							snake,
+							camel,
+							optional: f ? isFieldOptional(f) : true,
+						};
+					}),
 				);
 			})
 			.join(",\n\n");
@@ -342,7 +520,7 @@ export function generatePrintSchemaSubgraph(input: PrintScaffoldInput): string {
 			}
 			col.columnTypes.add(f.column_type);
 			if (!col.topics.includes(t.topic)) col.topics.push(t.topic);
-			if (!f.always_present) col.alwaysPresentEverywhere = false;
+			if (isFieldOptional(f)) col.alwaysPresentEverywhere = false;
 		}
 	}
 	// Union semantics stay keyed by camel_name; only DIFFERENT fields whose
@@ -380,7 +558,7 @@ export function generatePrintSchemaSubgraph(input: PrintScaffoldInput): string {
 				if (seen.has(f.camel_name)) continue;
 				seen.add(f.camel_name);
 				const snake = columns.get(f.camel_name)?.snake ?? f.camel_name;
-				cols.push({ snake, camel: f.camel_name, optional: !f.always_present });
+				cols.push({ snake, camel: f.camel_name, optional: isFieldOptional(f) });
 			}
 			return insertHandler(srcKey(t), wideTable, cols);
 		})

@@ -8,7 +8,10 @@ import {
 	extractSubgraphDefinition,
 } from "@secondlayer/subgraphs/bundler";
 import {
+	type AbiFallbackScaffoldInput,
+	type AbiFallbackScaffoldResult,
 	type PrintScaffoldInput,
+	generateAbiFallbackSubgraph,
 	generatePrintSchemaSubgraph,
 } from "@secondlayer/subgraphs/scaffold";
 import ts from "typescript";
@@ -59,18 +62,11 @@ function objectProp(
 	return undefined;
 }
 
-/**
- * Append print-schema sources/schema/handlers for `input.contractId` into
- * `existingCode`. Keeps the existing subgraph `name`. Collision suffixes use
- * the same deduper as print-scaffold.
- */
-export function mergePrintSchemaIntoFile(
-	existingCode: string,
-	input: Omit<
-		PrintScaffoldInput,
-		"name" | "reservedSourceKeys" | "reservedTableNames"
-	>,
-): string {
+function extractExistingMeta(existingCode: string): {
+	name: string;
+	reservedSourceKeys: string[];
+	reservedTableNames: string[];
+} {
 	let extracted: ReturnType<typeof extractSubgraphDefinition>;
 	try {
 		extracted = extractSubgraphDefinition(existingCode);
@@ -88,20 +84,21 @@ export function mergePrintSchemaIntoFile(
 		throw new Error("cannot merge: existing subgraph has no static name");
 	}
 
-	const reservedSourceKeys = Object.keys(
-		(extracted.sources as Record<string, unknown> | undefined) ?? {},
-	);
-	const reservedTableNames = Object.keys(
-		(extracted.schema as Record<string, unknown> | undefined) ?? {},
-	);
-
-	const addition = generatePrintSchemaSubgraph({
-		...input,
+	return {
 		name,
-		reservedSourceKeys,
-		reservedTableNames,
-	});
+		reservedSourceKeys: Object.keys(
+			(extracted.sources as Record<string, unknown> | undefined) ?? {},
+		),
+		reservedTableNames: Object.keys(
+			(extracted.schema as Record<string, unknown> | undefined) ?? {},
+		),
+	};
+}
 
+function spliceSubgraphAddition(
+	existingCode: string,
+	addition: string,
+): string {
 	const existingSf = ts.createSourceFile(
 		"existing.ts",
 		existingCode,
@@ -148,4 +145,57 @@ export function mergePrintSchemaIntoFile(
 		result = result.slice(0, s.at) + s.text + result.slice(s.at);
 	}
 	return result;
+}
+
+/**
+ * Append print-schema sources/schema/handlers for `input.contractId` into
+ * `existingCode`. Keeps the existing subgraph `name`. Collision suffixes use
+ * the same deduper as print-scaffold.
+ */
+export function mergePrintSchemaIntoFile(
+	existingCode: string,
+	input: Omit<
+		PrintScaffoldInput,
+		"name" | "reservedSourceKeys" | "reservedTableNames"
+	>,
+): string {
+	const { name, reservedSourceKeys, reservedTableNames } =
+		extractExistingMeta(existingCode);
+	const addition = generatePrintSchemaSubgraph({
+		...input,
+		name,
+		reservedSourceKeys,
+		reservedTableNames,
+	});
+	return spliceSubgraphAddition(existingCode, addition);
+}
+
+/**
+ * Append ABI-derived sources/schema/handlers (SIP-010, SIP-009, or public
+ * `contract_call` functions) for `input.contractId` into `existingCode`.
+ */
+export function mergeAbiContractIntoFile(
+	existingCode: string,
+	input: Omit<
+		AbiFallbackScaffoldInput,
+		"name" | "reservedSourceKeys" | "reservedTableNames"
+	>,
+): { kind: AbiFallbackScaffoldResult["kind"]; code: string } {
+	const { name, reservedSourceKeys, reservedTableNames } =
+		extractExistingMeta(existingCode);
+	const fallback = generateAbiFallbackSubgraph({
+		...input,
+		name,
+		reservedSourceKeys,
+		reservedTableNames,
+	});
+	if (!fallback) {
+		throw new Error(
+			`No token standard or public functions found in ABI for ${input.contractId}.`,
+		);
+	}
+	return {
+		kind: fallback.kind,
+		code: spliceSubgraphAddition(existingCode, fallback.code),
+	};
 }

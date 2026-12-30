@@ -184,3 +184,105 @@ describe("print scaffold for action contracts", () => {
 		expect(code).toContain("where: { action: 'x' }");
 	});
 });
+
+describe("print scaffold nested tuple prints", () => {
+	it("emits { tuple: { ... } } for nested tuple fields instead of coarse jsonb", async () => {
+		const code = generatePrintSchemaSubgraph({
+			contractId: "SP2QEZ06AGJ3RKJPBV14SY1V5BBFNAW33D96YPGZF.BNS-V2",
+			name: "bns-v2",
+			topics: [
+				{
+					topic: "name-register",
+					non_tuple: false,
+					fields: [
+						{
+							name: "name",
+							camel_name: "name",
+							clarity_type: "(tuple (name (buff 48)) (namespace (buff 20)))",
+							column_type: "jsonb",
+							always_present: true,
+						},
+						{
+							name: "owner",
+							camel_name: "owner",
+							clarity_type: "principal",
+							column_type: "principal",
+							always_present: true,
+						},
+						{
+							name: "meta",
+							camel_name: "meta",
+							clarity_type:
+								"(optional (tuple (fee uint) (tags (list (string-ascii 16))) (note (optional (string-utf8 32)))))",
+							column_type: "jsonb",
+							always_present: true,
+							optional_some_rate: 0.5,
+						},
+					],
+				},
+			],
+		});
+
+		expect(code).toContain(
+			"name: { tuple: { name: 'text', namespace: 'text' } }",
+		);
+		expect(code).toContain(
+			"meta: { type: { tuple: { fee: 'uint', tags: { list: 'text' }, note: { type: 'text', optional: true } } }, optional: true }",
+		);
+		expect(code).not.toContain("name: 'jsonb'");
+
+		const { def, diagnostics } = await loadAndTypecheck(code);
+		expect(diagnostics).toEqual([]);
+		expect(def.sources.nameRegister.prints["name-register"]).toEqual({
+			name: { tuple: { name: "text", namespace: "text" } },
+			owner: "principal",
+			meta: {
+				type: {
+					tuple: {
+						fee: "uint",
+						tags: { list: "text" },
+						note: { type: "text", optional: true },
+					},
+				},
+				optional: true,
+			},
+		});
+		const { validateSubgraphDefinition } = await import(
+			"@secondlayer/subgraphs/validate"
+		);
+		expect(() => validateSubgraphDefinition(def)).not.toThrow();
+	});
+
+	it("keeps top-level lists and unions as jsonb so ctx.insert typechecks", async () => {
+		const code = generatePrintSchemaSubgraph({
+			contractId: CONTRACT_ID,
+			topics: [
+				{
+					topic: "batch",
+					non_tuple: false,
+					fields: [
+						{
+							name: "ids",
+							camel_name: "ids",
+							clarity_type: "(list uint)",
+							column_type: "jsonb",
+							always_present: true,
+						},
+						{
+							name: "mixed",
+							camel_name: "mixed",
+							clarity_type: "uint | (buff 4)",
+							column_type: "jsonb",
+							always_present: true,
+						},
+					],
+				},
+			],
+		});
+
+		expect(code).toContain("ids: 'jsonb'");
+		expect(code).toContain("mixed: 'jsonb'");
+		const { diagnostics } = await loadAndTypecheck(code);
+		expect(diagnostics).toEqual([]);
+	});
+});

@@ -25,6 +25,9 @@ export {
 export { generateSubgraphCode } from "./subgraph.ts";
 export type { AbiFunction, AbiMap } from "./subgraph.ts";
 export {
+	type AbiFallbackScaffoldInput,
+	type AbiFallbackScaffoldResult,
+	generateAbiFallbackSubgraph,
 	generateTokenSubgraph,
 	generateTokenSubgraphFromAbi,
 	type TokenScaffoldInput,

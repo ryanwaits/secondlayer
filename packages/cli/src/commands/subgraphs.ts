@@ -73,7 +73,10 @@ import {
 	inspectSourceGitState,
 	uncommittedSourceWarning,
 } from "../lib/git-status.ts";
-import { mergePrintSchemaIntoFile } from "../lib/merge-print-subgraph.ts";
+import {
+	mergeAbiContractIntoFile,
+	mergePrintSchemaIntoFile,
+} from "../lib/merge-print-subgraph.ts";
 import {
 	confirmDestructive,
 	dim,
@@ -629,7 +632,34 @@ function createLocalSubgraphDetail(input: {
 	};
 }
 
-function readCliSubgraphsDependency(): string {
+export function findNearestPackageJson(startDir: string): string | null {
+	let dir = resolve(startDir);
+	while (true) {
+		const candidate = join(dir, "package.json");
+		if (existsSync(candidate)) return candidate;
+		const parent = dirname(dir);
+		if (parent === dir) return null;
+		dir = parent;
+	}
+}
+
+export function readCliSubgraphsDependency(): string {
+	try {
+		const resolved = fileURLToPath(
+			import.meta.resolve("@secondlayer/subgraphs"),
+		);
+		const pkgPath = findNearestPackageJson(dirname(resolved));
+		if (pkgPath) {
+			const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as {
+				name?: string;
+				version?: string;
+			};
+			if (pkg.name === "@secondlayer/subgraphs" && pkg.version) {
+				return `^${pkg.version}`;
+			}
+		}
+	} catch {}
+
 	const here = dirname(fileURLToPath(import.meta.url));
 	const candidates = [
 		resolve(here, "..", "..", "package.json"),
@@ -643,39 +673,30 @@ function readCliSubgraphsDependency(): string {
 		const dep = pkg.dependencies?.["@secondlayer/subgraphs"];
 		if (dep) return dep;
 	}
-	return "^1.3.2";
+	return "latest";
 }
 
-export function ensureScaffoldPackageJson(dir: string): void {
+export function ensureScaffoldPackageJson(dir: string): "created" | "existing" {
+	const nearest = findNearestPackageJson(dir);
+	if (nearest) return "existing";
+
 	const packagePath = join(dir, "package.json");
 	const subgraphsDep = readCliSubgraphsDependency();
-	if (!existsSync(packagePath)) {
-		writeFileSync(
-			packagePath,
-			`${JSON.stringify(
-				{
-					type: "module",
-					dependencies: {
-						"@secondlayer/subgraphs": subgraphsDep,
-					},
+	writeFileSync(
+		packagePath,
+		`${JSON.stringify(
+			{
+				type: "module",
+				dependencies: {
+					"@secondlayer/subgraphs": subgraphsDep,
 				},
-				null,
-				2,
-			)}\n`,
-			"utf8",
-		);
-		return;
-	}
-
-	const pkg = JSON.parse(readFileSync(packagePath, "utf8")) as {
-		dependencies?: Record<string, string>;
-	};
-	if (pkg.dependencies?.["@secondlayer/subgraphs"]) return;
-	pkg.dependencies = {
-		...(pkg.dependencies ?? {}),
-		"@secondlayer/subgraphs": subgraphsDep,
-	};
-	writeFileSync(packagePath, `${JSON.stringify(pkg, null, 2)}\n`, "utf8");
+			},
+			null,
+			2,
+		)}\n`,
+		"utf8",
+	);
+	return "created";
 }
 
 export type ScaffoldDependencyInstaller = (dir: string) => Promise<void>;
@@ -1144,11 +1165,11 @@ Examples:
 	subgraphs
 		.command("add <file>")
 		.description(
-			"Merge another contract's observed print sources into an existing subgraph file",
+			"Merge another contract's print, token, or ABI sources into an existing subgraph file",
 		)
 		.requiredOption(
 			"--from-contract <contractId>",
-			"Contract whose print schema to merge (requires network)",
+			"Contract whose print schema or ABI to merge (requires network)",
 		)
 		.option(
 			"--table-per-topic",
@@ -1159,7 +1180,10 @@ Examples:
 			`
 Adds sources/schema/handlers for a second (or Nth) contract into an existing
 static defineSubgraph file without clobbering the subgraph name or existing
-tables. Collision suffixes use the same deduper as print-scaffold (swap_2).
+tables. Uses print events when observed; falls back to the contract ABI
+(SIP-010 FT events, SIP-009 NFT events, or public contract_call functions)
+when the contract emits no prints. Collision suffixes use the same deduper
+as print-scaffold (swap_2).
 
 Does not execute the file — non-static definitions exit 1; paste by hand.
 
@@ -1184,30 +1208,64 @@ Examples:
 				} catch (err) {
 					handleApiError(err, "fetch contract print schema");
 				}
-				if (!schema || schema.topics.length === 0) {
-					error(
-						`No print events observed for ${opts.fromContract}.\nCheck the contract id, and that the contract has emitted print events.`,
-					);
-					process.exit(1);
-				}
 
 				const existing = readFileSync(absPath, "utf8");
 				let merged: string;
-				try {
-					merged = mergePrintSchemaIntoFile(existing, {
-						contractId: opts.fromContract,
-						topics: schema.topics,
-						tablePerTopic: opts.tablePerTopic,
-						sample: schema.sample,
-					});
-				} catch (err) {
-					error(err instanceof Error ? err.message : String(err));
-					process.exit(1);
+				let sourceSummary: string;
+				if (schema && schema.topics.length > 0) {
+					try {
+						merged = mergePrintSchemaIntoFile(existing, {
+							contractId: opts.fromContract,
+							topics: schema.topics,
+							tablePerTopic: opts.tablePerTopic,
+							sample: schema.sample,
+						});
+					} catch (err) {
+						error(err instanceof Error ? err.message : String(err));
+						process.exit(1);
+					}
+					sourceSummary = "print events";
+				} else {
+					const network = inferNetwork(opts.fromContract) ?? "mainnet";
+					const client = new StacksApiClient(network);
+					info(
+						`No print events observed for ${opts.fromContract}; fetching ABI via ${client.describeContractInfoSource()}...`,
+					);
+					let abi: ReturnType<typeof parseApiResponse>;
+					try {
+						const contractInfo = await client.getContractInfo(
+							opts.fromContract,
+						);
+						abi = parseApiResponse(contractInfo);
+					} catch (err) {
+						error(
+							`No print events observed for ${opts.fromContract}, and ABI lookup failed: ${err instanceof Error ? err.message : String(err)}`,
+						);
+						process.exit(1);
+					}
+					try {
+						const added = mergeAbiContractIntoFile(existing, {
+							contractId: opts.fromContract,
+							abi,
+						});
+						merged = added.code;
+						sourceSummary =
+							added.kind === "sip-010"
+								? "SIP-010 FT events"
+								: added.kind === "sip-009"
+									? "SIP-009 NFT events"
+									: "ABI contract_call functions";
+					} catch (err) {
+						error(err instanceof Error ? err.message : String(err));
+						process.exit(1);
+					}
 				}
 
 				const content = await formatCode(merged);
 				await writeTextFile(absPath, content);
-				success(`Updated ${absPath} with ${opts.fromContract}`);
+				success(
+					`Updated ${absPath} with ${opts.fromContract} (${sourceSummary})`,
+				);
 				info(
 					`Next: secondlayer subgraphs test ${file} then secondlayer subgraphs deploy ${file}`,
 				);
@@ -2653,25 +2711,27 @@ Examples:
 					const dir = resolve(outPath, "..");
 					if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
 					await writeTextFile(outPath, content);
-					ensureScaffoldPackageJson(dir);
+					const packageState = ensureScaffoldPackageJson(dir);
 
 					success(`Created ${outPath}`);
-					const installCommand =
-						PACKAGE_MANAGER_COMMANDS[detectPackageManager(dir)].install.join(
-							" ",
-						);
-					if (options.install === false) {
-						info(`Run: cd ${dir} && ${installCommand}`);
-					} else {
-						info(`Installing dependencies with ${installCommand}...`);
-						try {
-							await installScaffoldDependencies(dir);
-						} catch (err) {
-							error(
-								`Dependency install failed: ${err instanceof Error ? err.message : String(err)}`,
+					if (packageState === "created") {
+						const installCommand =
+							PACKAGE_MANAGER_COMMANDS[detectPackageManager(dir)].install.join(
+								" ",
 							);
+						if (options.install === false) {
 							info(`Run: cd ${dir} && ${installCommand}`);
-							process.exit(1);
+						} else {
+							info(`Installing dependencies with ${installCommand}...`);
+							try {
+								await installScaffoldDependencies(dir);
+							} catch (err) {
+								error(
+									`Dependency install failed: ${err instanceof Error ? err.message : String(err)}`,
+								);
+								info(`Run: cd ${dir} && ${installCommand}`);
+								process.exit(1);
+							}
 						}
 					}
 					info(`Next: secondlayer subgraphs deploy ${options.output}`);
