@@ -151,6 +151,12 @@ export function diagnoseInstanceStatus(
 	};
 }
 
+export interface ContextFieldErrorSummary {
+	status?: number;
+	code?: string;
+	message?: string;
+}
+
 export interface ContextProbe {
 	/** The endpoint the snapshot was read from. */
 	apiUrl: string;
@@ -162,6 +168,8 @@ export interface ContextProbe {
 	status: PublicStatus | null;
 	/** Why the probe failed, when it did. */
 	statusError?: string;
+	/** Per-field errors from `context()`, keyed by snapshot field name. */
+	fieldErrors?: Record<string, ContextFieldErrorSummary>;
 }
 
 export interface ContextExplanation {
@@ -203,7 +211,7 @@ export function explainContextNulls(
 	if (!probe.status) {
 		const reason = `No instance answered at ${probe.apiUrl} (${probe.statusError ?? "unreachable"}), so this read never reached an API.`;
 		return {
-			summary: `${reason} Start it from docker/oss with: docker compose up -d — or point SECONDLAYER_API_URL at the instance you meant.`,
+			summary: `${reason} Start your local instance, or set SECONDLAYER_API_KEY to use https://api.secondlayer.tools.`,
 			nulls: Object.fromEntries(nullFields.map((field) => [field, reason])),
 		};
 	}
@@ -212,32 +220,33 @@ export function explainContextNulls(
 	const blocks = probe.status.chainIntegrity?.maxHeight ?? null;
 	const accountReason = probe.selfHosted
 		? "Expected: a self-hosted instance has no account system. Accounts exist only on the metered archive deployment at api.secondlayer.tools, so null here is normal and not a failure."
-		: "Not authenticated — run `secondlayer login`, or export INSTANCE_TOKEN.";
+		: probe.fieldErrors?.account?.status === 403
+			? "Scoped or trial key — this key can read Streams and Index, not account endpoints. Run `secondlayer login` or use an account key."
+			: "Not authenticated — export SECONDLAYER_API_KEY or run `secondlayer login`.";
 
 	// An empty index explains the chain tips and nothing else: the subgraph and
 	// webhook lists are control-plane reads that answer on a bare instance.
-	const listReason = unresolvedReadReason(probe, blocks);
-	const chainReason = emptyIndex
-		? `No blocks indexed yet — this instance holds 0 blocks, so there is no tip to report. ${BOOTSTRAP_STEP}`
-		: listReason;
-
 	const nulls: Record<string, string> = {};
 	for (const field of nullFields) {
 		if (field === "account") nulls[field] = accountReason;
 		else if (field === "streamsTip" || field === "indexTip")
-			nulls[field] = chainReason;
+			nulls[field] = emptyIndex
+				? `No blocks indexed yet — this instance holds 0 blocks, so there is no tip to report. ${BOOTSTRAP_STEP}`
+				: unresolvedReadReason(probe, blocks, field);
 		else if (field === "activeOperations")
 			nulls[field] =
 				(snapshot.subgraphs ?? null) === null
 					? "Not probed: in-flight operations are read per subgraph, and the subgraph list did not resolve."
-					: listReason;
-		else nulls[field] = listReason;
+					: unresolvedReadReason(probe, blocks, field);
+		else nulls[field] = unresolvedReadReason(probe, blocks, field);
 	}
 
 	const summary = emptyIndex
 		? `Instance at ${probe.apiUrl} is reachable but holds 0 blocks — the chain fields are null because nothing has been indexed yet. ${BOOTSTRAP_STEP}`
 		: nullFields.length === 1 && nullFields[0] === "account"
-			? `Instance at ${probe.apiUrl} is reachable and indexed to block ${blocks ?? "unknown"}; only \`account\` is null, which is normal when self-hosting.`
+			? probe.selfHosted
+				? `Instance at ${probe.apiUrl} is reachable and indexed to block ${blocks ?? "unknown"}; only \`account\` is null, which is normal when self-hosting.`
+				: accountReason
 			: `Instance at ${probe.apiUrl} is reachable, but ${nullFields.length} field${nullFields.length === 1 ? "" : "s"} did not resolve — see \`nulls\` below for each one.`;
 
 	return { summary, nulls };
@@ -246,9 +255,20 @@ export function explainContextNulls(
 function unresolvedReadReason(
 	probe: ContextProbe,
 	blocks: number | null,
+	field?: string,
 ): string {
+	if (
+		!probe.selfHosted &&
+		field &&
+		probe.fieldErrors?.[field]?.status === 403
+	) {
+		return `Scoped or trial key — this key can read Streams and Index, not ${field} endpoints. Run \`secondlayer login\` or use an account key.`;
+	}
 	const where = `The instance at ${probe.apiUrl} is reachable${blocks !== null ? ` and indexed to block ${blocks}` : ""}, but this read returned nothing.`;
-	return probe.hasCredential
-		? `${where} Check the surface directly: secondlayer status --json`
-		: `${where} No credential resolved: export INSTANCE_TOKEN — an instance published past loopback requires it on every /v1 read.`;
+	if (!probe.hasCredential) {
+		return probe.selfHosted
+			? `${where} No credential resolved: export INSTANCE_TOKEN — an instance published past loopback requires it on every /v1 read.`
+			: `${where} No credential resolved: export SECONDLAYER_API_KEY or run \`secondlayer login\`.`;
+	}
+	return `${where} Check the surface directly: secondlayer status --json`;
 }
