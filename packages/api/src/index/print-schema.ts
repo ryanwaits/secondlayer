@@ -69,6 +69,17 @@ export async function readPrintSchemaWindows(params: {
 	db?: ReturnType<typeof getSourceReadDb>;
 }): Promise<PrintSchemaReadResult> {
 	const db = params.db ?? getSourceReadDb();
+	const exists = await sql<{ exists: number }>`
+		SELECT 1 AS exists
+		FROM events
+		WHERE (data->>'contract_identifier') = ${params.contractId}
+			AND type IN ('smart_contract_event', 'contract_event')
+		LIMIT 1
+	`.execute(db);
+	if (exists.rows.length === 0) {
+		return { rows: [], total_events: 0, total_events_capped: false };
+	}
+
 	const where = sql`contract_id = ${params.contractId} AND event_type = 'print' AND canonical = true`;
 
 	const newest = await sql<WindowRow>`
@@ -78,6 +89,9 @@ export async function readPrintSchemaWindows(params: {
 		ORDER BY block_height DESC, event_index DESC
 		LIMIT ${NEWEST_WINDOW}
 	`.execute(db);
+	if (newest.rows.length === 0) {
+		return { rows: [], total_events: 0, total_events_capped: false };
+	}
 	const oldest = await sql<WindowRow>`
 		SELECT cursor, block_height, payload, raw_value
 		FROM decoded_events

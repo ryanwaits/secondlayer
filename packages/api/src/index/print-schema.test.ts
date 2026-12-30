@@ -4,6 +4,7 @@ import {
 	PrintSchemaCache,
 	extractPrintGroup,
 	getPrintSchemaBody,
+	readPrintSchemaWindows,
 } from "./print-schema.ts";
 
 describe("extractPrintGroup", () => {
@@ -54,5 +55,74 @@ describe("getPrintSchemaBody", () => {
 			["swap-y-for-x", "action"],
 		]);
 		expect(body.topics[0]?.fields.map((f) => f.name)).toEqual(["dx"]);
+	});
+
+	it("short-circuits zero-print contracts via events without scanning decoded_events", async () => {
+		const executedSql: string[] = [];
+		const fakeDb = {
+			getExecutor: () => ({
+				transformQuery: (node: unknown) => node,
+				compileQuery: (node: { sqlFragments?: string[] }) => ({
+					sql: (node.sqlFragments ?? []).join("?"),
+					parameters: [],
+				}),
+				executeQuery: async (compiled: { sql: string }) => {
+					executedSql.push(compiled.sql);
+					return { rows: [] };
+				},
+			}),
+		} as unknown as Parameters<typeof readPrintSchemaWindows>[0]["db"];
+
+		const cache = new PrintSchemaCache();
+		const body = await getPrintSchemaBody({
+			contractId: "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token",
+			cache,
+			read: ({ contractId }) =>
+				readPrintSchemaWindows({ contractId, db: fakeDb }),
+		});
+
+		expect(executedSql).toHaveLength(1);
+		expect(executedSql[0]).toContain("FROM events");
+		expect(executedSql[0]).toContain("data->>'contract_identifier'");
+		expect(executedSql[0]).not.toContain("decoded_events");
+		expect(body.topics).toEqual([]);
+		expect(body.total_events).toBe(0);
+		expect(body.total_events_capped).toBe(false);
+		expect(cache.size).toBe(0);
+	});
+
+	it("short-circuits before oldest and count queries when newest decoded_events window is empty", async () => {
+		const executedSql: string[] = [];
+		const fakeDb = {
+			getExecutor: () => ({
+				transformQuery: (node: unknown) => node,
+				compileQuery: (node: { sqlFragments?: string[] }) => ({
+					sql: (node.sqlFragments ?? []).join("?"),
+					parameters: [],
+				}),
+				executeQuery: async (compiled: { sql: string }) => {
+					executedSql.push(compiled.sql);
+					if (compiled.sql.includes("FROM events")) {
+						return { rows: [{ exists: 1 }] };
+					}
+					return { rows: [] };
+				},
+			}),
+		} as unknown as Parameters<typeof readPrintSchemaWindows>[0]["db"];
+
+		const result = await readPrintSchemaWindows({
+			contractId: "SP1.non-canonical-only",
+			db: fakeDb,
+		});
+
+		expect(executedSql).toHaveLength(2);
+		expect(executedSql[0]).toContain("FROM events");
+		expect(executedSql[1]).toContain("FROM decoded_events");
+		expect(executedSql[1]).toContain("ORDER BY block_height DESC");
+		expect(result).toEqual({
+			rows: [],
+			total_events: 0,
+			total_events_capped: false,
+		});
 	});
 });
