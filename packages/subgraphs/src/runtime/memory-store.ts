@@ -1,8 +1,13 @@
 import type { AbiContract } from "@secondlayer/stacks/clarity";
 import { normalizeAbi, toCamelCase } from "@secondlayer/stacks/clarity";
 import { isFieldOp } from "../ops.ts";
+import {
+	type GeneratedExprNode,
+	evaluateGeneratedExpr,
+	parseAndValidateGeneratedExpr,
+} from "../schema/generated-expr.ts";
 import { effectiveUniqueKeys } from "../schema/generator.ts";
-import type { SubgraphSchema } from "../types.ts";
+import type { ColumnType, SubgraphSchema } from "../types.ts";
 import type { ChainReadClient } from "./chain-read.ts";
 import {
 	type BlockMetaInput,
@@ -28,6 +33,10 @@ export class MemoryStore {
 export class MemorySubgraphContext extends SubgraphContext {
 	private readonly store: MemoryStore;
 	private readonly tables: SubgraphSchema;
+	private readonly compiledGenerated: Map<
+		string,
+		Array<{ name: string; type: ColumnType; ast: GeneratedExprNode }>
+	> = new Map();
 
 	constructor(
 		store: MemoryStore,
@@ -40,6 +49,58 @@ export class MemorySubgraphContext extends SubgraphContext {
 		super(undefined as never, "memory", schema, block, tx, false);
 		this.store = store;
 		this.tables = schema;
+		for (const [tableName, tableDef] of Object.entries(schema)) {
+			const nonGenerated = new Set<string>();
+			const generated = new Set<string>();
+			for (const [colName, col] of Object.entries(tableDef.columns)) {
+				if (col.generated !== undefined) generated.add(colName);
+				else nonGenerated.add(colName);
+			}
+			if (generated.size === 0) continue;
+			const compiled: Array<{
+				name: string;
+				type: ColumnType;
+				ast: GeneratedExprNode;
+			}> = [];
+			for (const [colName, col] of Object.entries(tableDef.columns)) {
+				if (col.generated === undefined) continue;
+				const { ast } = parseAndValidateGeneratedExpr(
+					col.generated,
+					nonGenerated,
+					{ generatedColumns: generated },
+				);
+				compiled.push({ name: colName, type: col.type, ast });
+			}
+			this.compiledGenerated.set(tableName, compiled);
+		}
+	}
+
+	private applyGenerated(
+		table: string,
+		row: Record<string, unknown>,
+	): Record<string, unknown> {
+		const compiled = this.compiledGenerated.get(table);
+		if (!compiled || compiled.length === 0) return row;
+		const tableDef = this.tables[table];
+		const next: Record<string, unknown> = { ...row };
+		if (tableDef) {
+			for (const [colName, colDef] of Object.entries(tableDef.columns)) {
+				if (
+					colDef.generated === undefined &&
+					colDef.default !== undefined &&
+					next[colName] === undefined
+				) {
+					next[colName] =
+						colDef.type === "uint" || colDef.type === "int"
+							? BigInt(colDef.default as number | string)
+							: colDef.default;
+				}
+			}
+		}
+		for (const col of compiled) {
+			next[col.name] = evaluateGeneratedExpr(col.ast, next, col.type);
+		}
+		return next;
 	}
 
 	/** The one seam: committed rows come from memory, not Postgres. */
@@ -66,19 +127,33 @@ export class MemorySubgraphContext extends SubgraphContext {
 		this.readDependent ??= what;
 	}
 
-	override findOne(
+	override async findOne(
 		table: string,
 		where: Record<string, unknown>,
 	): Promise<Record<string, unknown> | null> {
 		this.dependsOnPrior(`findOne("${table}")`);
+		if (this.compiledGenerated.has(table)) {
+			const rows = await this.rowsOf(table);
+			return (
+				rows.find((row) =>
+					Object.entries(where).every(([k, v]) => sameValue(row[k], v)),
+				) ?? null
+			);
+		}
 		return super.findOne(table, where);
 	}
 
-	override findMany(
+	override async findMany(
 		table: string,
 		where: Record<string, unknown>,
 	): Promise<Record<string, unknown>[]> {
 		this.dependsOnPrior(`findMany("${table}")`);
+		if (this.compiledGenerated.has(table)) {
+			const rows = await this.rowsOf(table);
+			return rows.filter((row) =>
+				Object.entries(where).every(([k, v]) => sameValue(row[k], v)),
+			);
+		}
 		return super.findMany(table, where);
 	}
 
@@ -118,7 +193,8 @@ export class MemorySubgraphContext extends SubgraphContext {
 					uk.length === keyCols.length && uk.every((c) => keyCols.includes(c)),
 			);
 			const omitted = Object.keys(def.columns).find(
-				(c) => !(c in key) && !(c in row),
+				(c) =>
+					def.columns[c]?.generated === undefined && !(c in key) && !(c in row),
 			);
 			const fieldOpEntry = Object.entries(row).find(([, v]) => isFieldOp(v));
 			// Without a matching unique key the runtime reads to decide; with one,
@@ -137,7 +213,9 @@ export class MemorySubgraphContext extends SubgraphContext {
 
 	/** Current rows of `table`, pending ops overlaid exactly as a read would. */
 	async rowsOf(table: string): Promise<Record<string, unknown>[]> {
-		return this.overlayMany(table, {}, await this.readRows(table, {}));
+		const rows = this.overlayMany(table, {}, await this.readRows(table, {}));
+		if (!this.compiledGenerated.has(table)) return rows;
+		return rows.map((row) => this.applyGenerated(table, row));
 	}
 
 	/**

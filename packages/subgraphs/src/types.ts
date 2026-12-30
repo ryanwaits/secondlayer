@@ -19,6 +19,8 @@ export interface SubgraphColumn {
 	search?: boolean;
 	unique?: boolean;
 	default?: string | number | boolean;
+	/** Allowlisted SQL expression compiled to a stored generated column. */
+	generated?: string;
 }
 
 /**

@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import type {
 	ColumnType,
+	SubgraphColumn,
 	SubgraphDefinition,
 	SubgraphTable,
 } from "../types.ts";
+import { parseAndValidateGeneratedExpr } from "./generated-expr.ts";
 import { pgSchemaName, quotePgIdent } from "./utils.ts";
 
 export const TYPE_MAP: Record<ColumnType, string> = {
@@ -134,6 +136,75 @@ export function tableNeedsTrgm(tableDef: SubgraphTable): boolean {
 	return Object.values(tableDef.columns).some((col) => col.search);
 }
 
+function nonGeneratedColumnSets(tableDef: SubgraphTable): {
+	nonGenerated: Set<string>;
+	generated: Set<string>;
+} {
+	const nonGenerated = new Set<string>();
+	const generated = new Set<string>();
+	for (const [name, col] of Object.entries(tableDef.columns)) {
+		if (col.generated !== undefined) {
+			generated.add(name);
+		} else {
+			nonGenerated.add(name);
+		}
+	}
+	return { nonGenerated, generated };
+}
+
+/** Build the column DDL fragment for CREATE TABLE or ALTER TABLE ADD COLUMN. */
+export function emitColumnDefDDL(
+	colName: string,
+	col: SubgraphColumn,
+	nonGenerated: ReadonlySet<string>,
+	generated?: ReadonlySet<string>,
+): string {
+	const sqlType = TYPE_MAP[col.type];
+	const nullable = col.nullable ? "" : " NOT NULL";
+	let colDef: string;
+	if (col.generated !== undefined) {
+		const validated = parseAndValidateGeneratedExpr(
+			col.generated,
+			nonGenerated,
+			{ generatedColumns: generated },
+		);
+		colDef = `${quotePgIdent(colName)} ${sqlType} GENERATED ALWAYS AS (${validated.sql}) STORED${nullable}`;
+	} else {
+		colDef = `${quotePgIdent(colName)} ${sqlType}${nullable}`;
+		if (col.default !== undefined) {
+			colDef += ` DEFAULT ${escapeLiteralDefault(col.default)}`;
+		}
+	}
+	if (col.type === "uint") {
+		colDef += ` CHECK (${quotePgIdent(colName)} >= 0)`;
+	}
+	return colDef;
+}
+
+/** Emit an additive ALTER TABLE ADD COLUMN statement for a single column. */
+export function emitAddColumnDDL(
+	schemaName: string,
+	tableName: string,
+	colName: string,
+	tableDef: SubgraphTable,
+	fallbackDefault: (type: ColumnType) => string,
+): string {
+	const col = tableDef.columns[colName];
+	if (!col) {
+		throw new Error(`Column "${colName}" not found on table "${tableName}"`);
+	}
+	const qualifiedName = `${quotePgIdent(schemaName)}.${quotePgIdent(tableName)}`;
+	if (col.generated !== undefined) {
+		const { nonGenerated, generated } = nonGeneratedColumnSets(tableDef);
+		return `ALTER TABLE ${qualifiedName} ADD COLUMN ${emitColumnDefDDL(colName, col, nonGenerated, generated)}`;
+	}
+	const sqlType = TYPE_MAP[col.type];
+	const nullable = col.nullable
+		? ""
+		: ` NOT NULL DEFAULT ${fallbackDefault(col.type)}`;
+	return `ALTER TABLE ${qualifiedName} ADD COLUMN ${quotePgIdent(colName)} ${sqlType}${nullable}`;
+}
+
 /**
  * All per-table DDL for ONE table — create + meta/user/composite indexes + UNIQUE
  * constraints. Single-sourced so the full
@@ -154,20 +225,9 @@ export function emitTableDDL(
 		"_tx_id TEXT NOT NULL",
 		"_created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()",
 	];
+	const { nonGenerated, generated } = nonGeneratedColumnSets(tableDef);
 	for (const [colName, col] of Object.entries(tableDef.columns)) {
-		const sqlType = TYPE_MAP[col.type];
-		const nullable = col.nullable ? "" : " NOT NULL";
-		let colDef = `${quotePgIdent(colName)} ${sqlType}${nullable}`;
-		if (col.default !== undefined) {
-			colDef += ` DEFAULT ${escapeLiteralDefault(col.default)}`;
-		}
-		// uint is unsigned by definition — fail loudly instead of silently
-		// storing a negative (fix-f040 B4). Handlers run in chain order, so a
-		// legitimate same-block receive-then-spend never trips this.
-		if (col.type === "uint") {
-			colDef += ` CHECK (${quotePgIdent(colName)} >= 0)`;
-		}
-		columnDefs.push(colDef);
+		columnDefs.push(emitColumnDefDDL(colName, col, nonGenerated, generated));
 	}
 	statements.push(
 		`CREATE TABLE IF NOT EXISTS ${qualifiedName} (\n  ${columnDefs.join(",\n  ")}\n)`,

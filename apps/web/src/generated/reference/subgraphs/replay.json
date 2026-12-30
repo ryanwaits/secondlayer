@@ -1021,6 +1021,12 @@
 					"type": "string | number | boolean",
 					"required": false,
 					"description": ""
+				},
+				{
+					"name": "generated",
+					"type": "string",
+					"required": false,
+					"description": "Allowlisted SQL expression compiled to a stored generated column."
 				}
 			]
 		},

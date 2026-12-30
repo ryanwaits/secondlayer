@@ -200,6 +200,8 @@ export interface SubgraphTableClient<TRow> {
 	): () => void;
 }
 
+type IsGeneratedColumn<C> = C extends { generated: string } ? true : false;
+
 type IsOptionalColumn<C> = C extends { nullable: true }
 	? true
 	: C extends { default: string | number | boolean }
@@ -221,17 +223,22 @@ export type WriteColumnType<C extends SubgraphColumn> = C["type"] extends
 
 /**
  * Row shape accepted by `ctx.insert`. System columns (`_id`, `_blockHeight`,
- * `_txId`, `_createdAt`) are omitted — the runtime adds them. Nullable and
- * defaulted columns are optional; all others required.
+ * `_txId`, `_createdAt`) and generated columns are omitted — the runtime and
+ * database populate them. Nullable and defaulted columns are optional; all
+ * others required.
  */
 export type WriteRow<T extends SubgraphTable> = {
-	[K in keyof T["columns"] as IsOptionalColumn<T["columns"][K]> extends true
+	[K in keyof T["columns"] as IsGeneratedColumn<T["columns"][K]> extends true
 		? never
-		: K]: WriteColumnType<T["columns"][K]>;
+		: IsOptionalColumn<T["columns"][K]> extends true
+			? never
+			: K]: WriteColumnType<T["columns"][K]>;
 } & {
-	[K in keyof T["columns"] as IsOptionalColumn<T["columns"][K]> extends true
-		? K
-		: never]?: WriteColumnType<T["columns"][K]>;
+	[K in keyof T["columns"] as IsGeneratedColumn<T["columns"][K]> extends true
+		? never
+		: IsOptionalColumn<T["columns"][K]> extends true
+			? K
+			: never]?: WriteColumnType<T["columns"][K]>;
 };
 
 /** Value or field operation accepted for a column in upsert. */
@@ -246,7 +253,9 @@ export type UpsertColumnType<C extends SubgraphColumn> =
 
 /** Partial row of values or field operations accepted by upsert. */
 export type UpsertRow<T extends SubgraphTable> = {
-	[K in keyof T["columns"]]?: UpsertColumnType<T["columns"][K]>;
+	[K in keyof T["columns"] as IsGeneratedColumn<T["columns"][K]> extends true
+		? never
+		: K]?: UpsertColumnType<T["columns"][K]>;
 };
 
 type TableName<S extends SubgraphSchema> = keyof S & string;

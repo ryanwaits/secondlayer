@@ -16,6 +16,7 @@ import {
 	TYPE_MAP,
 	compositeIndexName,
 	effectiveUniqueKeys,
+	emitAddColumnDDL,
 	emitIndexedColumnIndexDDL,
 	emitTableDDL,
 	generateSubgraphSQL,
@@ -476,12 +477,15 @@ export async function deploySchema(
 					if (!col) continue;
 					const sqlType = TYPE_MAP[col.type];
 					if (!sqlType) continue;
-					const nullable = col.nullable
-						? ""
-						: ` NOT NULL DEFAULT ${getDefault(col.type)}`;
 					await sql
 						.raw(
-							`ALTER TABLE ${qualifiedName} ADD COLUMN ${colName} ${sqlType}${nullable}`,
+							emitAddColumnDDL(
+								schemaName,
+								tableName,
+								colName,
+								tableDef,
+								getDefault,
+							),
 						)
 						.execute(ddlDb);
 					if (col.indexed) {

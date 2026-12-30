@@ -10535,6 +10535,10 @@
 				{
 					"name": "default",
 					"type": "string | number | boolean"
+				},
+				{
+					"name": "generated",
+					"type": "string"
 				}
 			],
 			"route": "/docs/sdk",

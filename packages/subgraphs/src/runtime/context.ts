@@ -213,6 +213,12 @@ export class SubgraphContext {
 
 	insert(table: string, row: Record<string, unknown>): void {
 		this.validateTable(table);
+		rejectGeneratedColumns(
+			"insert",
+			table,
+			this.subgraphSchema[table],
+			Object.keys(row),
+		);
 		this.ops.push({
 			kind: "insert",
 			table,
@@ -226,6 +232,12 @@ export class SubgraphContext {
 		set: Record<string, unknown>,
 	): void {
 		this.validateTable(table);
+		rejectGeneratedColumns(
+			"update",
+			table,
+			this.subgraphSchema[table],
+			Object.keys(set),
+		);
 		this.ops.push({ kind: "update", table, data: where, set });
 	}
 
@@ -272,6 +284,8 @@ export class SubgraphContext {
 		this.validateTable(table);
 		const tableDef = this.subgraphSchema[table];
 		const keyColumns = Object.keys(key);
+		rejectGeneratedColumns("increment", table, tableDef, keyColumns);
+		rejectGeneratedColumns("increment", table, tableDef, Object.keys(deltas));
 		const hasUniqueConstraint = (
 			tableDef ? effectiveUniqueKeys(tableDef) : []
 		).some(
@@ -343,6 +357,13 @@ export class SubgraphContext {
 			}
 			if (op.kind === "insert") {
 				const rawUpsertKeys = op.data._upsert_keys;
+				const tableDef = this.subgraphSchema[op.table];
+				rejectGeneratedColumns(
+					rawUpsertKeys !== undefined ? "upsert" : "insert",
+					op.table,
+					tableDef,
+					Object.keys(op.data).filter((k) => !isSystemColumn(k)),
+				);
 				let resolvedFieldOps: Record<string, FieldOpKind> | undefined;
 				const nextData: Record<string, unknown> = {};
 				if (rawUpsertKeys !== undefined) {
@@ -353,7 +374,7 @@ export class SubgraphContext {
 						throw new Error(`Invalid _upsert_keys for table "${op.table}"`);
 					}
 					for (const k of rawUpsertKeys) validateColumnName(k);
-					const tableDef = this.subgraphSchema[op.table];
+					rejectGeneratedColumns("upsert", op.table, tableDef, rawUpsertKeys);
 					const hasUnique = (
 						tableDef ? effectiveUniqueKeys(tableDef) : []
 					).some(
@@ -448,6 +469,7 @@ export class SubgraphContext {
 				}
 				for (const k of rawUpsertKeys) validateColumnName(k);
 				const tableDef = this.subgraphSchema[op.table];
+				rejectGeneratedColumns("increment", op.table, tableDef, rawUpsertKeys);
 				const hasUnique = (tableDef ? effectiveUniqueKeys(tableDef) : []).some(
 					(uk) =>
 						uk.length === rawUpsertKeys.length &&
@@ -461,6 +483,12 @@ export class SubgraphContext {
 				if (!op.set || typeof op.set !== "object" || Array.isArray(op.set)) {
 					throw new Error(`increment("${op.table}") requires delta set`);
 				}
+				rejectGeneratedColumns(
+					"increment",
+					op.table,
+					tableDef,
+					Object.keys(op.set),
+				);
 				for (const [col, v] of Object.entries(op.set)) {
 					validateColumnName(col);
 					if (rawUpsertKeys.includes(col)) {
@@ -495,6 +523,12 @@ export class SubgraphContext {
 					throw new Error(`update("${op.table}") requires non-empty set`);
 				}
 				for (const col of Object.keys(op.set)) validateColumnName(col);
+				rejectGeneratedColumns(
+					"update",
+					op.table,
+					this.subgraphSchema[op.table],
+					Object.keys(op.set),
+				);
 				this.ops.push({
 					kind: "update",
 					table: op.table,
@@ -1436,6 +1470,23 @@ function validateFieldOpValue(
 	}
 }
 
+/** Throw when a write attempts to set a generated column directly. */
+export function rejectGeneratedColumns(
+	opName: string,
+	table: string,
+	tableDef: SubgraphTable | undefined,
+	cols: Iterable<string>,
+): void {
+	if (!tableDef) return;
+	for (const col of cols) {
+		if (tableDef.columns[col]?.generated !== undefined) {
+			throw new Error(
+				`${opName}("${table}"): cannot write to generated column "${col}"`,
+			);
+		}
+	}
+}
+
 export function normalizeUpsertFields(
 	table: string,
 	tableDef: SubgraphTable,
@@ -1447,6 +1498,8 @@ export function normalizeUpsertFields(
 	fieldOps?: Record<string, FieldOpKind>;
 } {
 	const keyColumns = Object.keys(key);
+	rejectGeneratedColumns("upsert", table, tableDef, keyColumns);
+	rejectGeneratedColumns("upsert", table, tableDef, Object.keys(row));
 	for (const k of keyColumns) {
 		validateColumnName(k);
 		if (isFieldOp(key[k])) {

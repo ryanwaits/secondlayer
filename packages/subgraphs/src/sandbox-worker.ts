@@ -7,6 +7,7 @@ import {
 	type WriteOp,
 	applyWriteOpToRow,
 	normalizeUpsertFields,
+	rejectGeneratedColumns,
 	withBlockUtcFields,
 } from "./runtime/context.ts";
 import { NondeterminismError, checkRowValues } from "./runtime/realm.ts";
@@ -129,6 +130,12 @@ class SandboxRecordingContext implements SubgraphContextInterface {
 		this.validateTable(table);
 		checkRowValues(`insert ${table}`, row);
 		for (const col of Object.keys(row)) validateColumnName(col);
+		rejectGeneratedColumns(
+			"insert",
+			table,
+			this.schema[table],
+			Object.keys(row),
+		);
 		this.ops.push({
 			kind: "insert",
 			table,
@@ -146,6 +153,12 @@ class SandboxRecordingContext implements SubgraphContextInterface {
 		checkRowValues(`update ${table}`, set);
 		for (const col of Object.keys(where)) validateColumnName(col);
 		for (const col of Object.keys(set)) validateColumnName(col);
+		rejectGeneratedColumns(
+			"update",
+			table,
+			this.schema[table],
+			Object.keys(set),
+		);
 		this.ops.push({
 			kind: "update",
 			table,
@@ -197,6 +210,8 @@ class SandboxRecordingContext implements SubgraphContextInterface {
 		const tableDef = this.schema[table];
 		const keyColumns = Object.keys(key);
 		for (const col of keyColumns) validateColumnName(col);
+		rejectGeneratedColumns("increment", table, tableDef, keyColumns);
+		rejectGeneratedColumns("increment", table, tableDef, Object.keys(deltas));
 
 		const hasUniqueConstraint = (
 			tableDef ? effectiveUniqueKeys(tableDef) : []

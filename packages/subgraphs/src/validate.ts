@@ -1,5 +1,6 @@
 import { PrintWhereSchema } from "@secondlayer/shared/schemas/webhooks";
 import { z } from "zod";
+import { parseAndValidateGeneratedExpr } from "./schema/generated-expr.ts";
 import type {
 	ColumnType,
 	SubgraphColumn,
@@ -116,18 +117,71 @@ export const SubgraphColumnSchema: z.ZodType<SubgraphColumn> = z.object({
 	search: z.boolean().optional(),
 	unique: z.boolean().optional(),
 	default: z.union([z.string(), z.number(), z.boolean()]).optional(),
+	generated: z.string().optional(),
 }) as z.ZodType<SubgraphColumn>;
 
-export const SubgraphTableSchema: z.ZodType<SubgraphTable> = z.object({
-	columns: z
-		.record(SqlIdentifierSchema, SubgraphColumnSchema)
-		.refine(
-			(c) => Object.keys(c).length > 0,
-			"Table must have at least one column",
-		),
-	indexes: z.array(z.array(SqlIdentifierSchema)).optional(),
-	uniqueKeys: z.array(z.array(SqlIdentifierSchema)).optional(),
-}) as z.ZodType<SubgraphTable>;
+export const SubgraphTableSchema: z.ZodType<SubgraphTable> = z
+	.object({
+		columns: z
+			.record(SqlIdentifierSchema, SubgraphColumnSchema)
+			.refine(
+				(c) => Object.keys(c).length > 0,
+				"Table must have at least one column",
+			),
+		indexes: z.array(z.array(SqlIdentifierSchema)).optional(),
+		uniqueKeys: z.array(z.array(SqlIdentifierSchema)).optional(),
+	})
+	.superRefine((table, ctx) => {
+		const generatedCols = new Set<string>();
+		const nonGeneratedCols = new Set<string>();
+		for (const [colName, col] of Object.entries(table.columns)) {
+			if (col.generated !== undefined) {
+				generatedCols.add(colName);
+			} else {
+				nonGeneratedCols.add(colName);
+			}
+		}
+		for (const [colName, col] of Object.entries(table.columns)) {
+			if (col.generated === undefined) continue;
+			if (col.default !== undefined) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["columns", colName, "default"],
+					message: `Generated column "${colName}" cannot also specify default`,
+				});
+			}
+			if (col.unique) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["columns", colName, "unique"],
+					message: `Generated column "${colName}" cannot be marked unique`,
+				});
+			}
+			try {
+				parseAndValidateGeneratedExpr(col.generated, nonGeneratedCols, {
+					generatedColumns: generatedCols,
+				});
+			} catch (err) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["columns", colName, "generated"],
+					message: err instanceof Error ? err.message : String(err),
+				});
+			}
+		}
+		for (let i = 0; i < (table.uniqueKeys?.length ?? 0); i++) {
+			const tuple = table.uniqueKeys?.[i] ?? [];
+			for (const colName of tuple) {
+				if (generatedCols.has(colName)) {
+					ctx.addIssue({
+						code: "custom",
+						path: ["uniqueKeys", i],
+						message: `Generated column "${colName}" cannot appear in uniqueKeys`,
+					});
+				}
+			}
+		}
+	}) as z.ZodType<SubgraphTable>;
 
 export const SubgraphSchemaSchema: z.ZodType<Record<string, SubgraphTable>> = z
 	.record(SqlIdentifierSchema, SubgraphTableSchema)

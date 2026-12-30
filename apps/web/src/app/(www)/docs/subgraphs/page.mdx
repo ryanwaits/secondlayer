@@ -136,6 +136,33 @@ ctx.upsert("holders", { address }, {
 | Tip-first and `backfill` | Refuse handlers that call `add()`, `update`, `findOne` or `findMany`; plain `upsert`, `min()`, `max()` and `once()` stay replay-safe |
 | System columns | Every row carries `_block_height` and `_tx_id` of its creator. Upserting an existing key leaves them; delete then write is a new row |
 
+### Generated columns
+
+Derived columns computed from other columns on the same table compile to Postgres `GENERATED ALWAYS AS (...) STORED` columns.
+
+```ts
+schema: {
+  holders: {
+    columns: {
+      address: { type: "principal", unique: true },
+      net_balance_sats: { type: "int", default: 0 },
+      whale_tier: {
+        type: "text",
+        indexed: true,
+        generated: "CASE WHEN net_balance_sats >= 1000000000 THEN 'whale' ELSE 'shrimp' END",
+      },
+    },
+  },
+}
+```
+
+| Rule | Detail |
+| --- | --- |
+| Grammar | Literals, same-table non-generated columns, arithmetic, comparisons, boolean logic, `IS [NOT] NULL`, `CASE WHEN`, and `COALESCE`, `NULLIF`, `GREATEST`, `LEAST`, `ABS`, `FLOOR`, `CEIL`, `LOWER`, `UPPER` |
+| Writes | Read-only in handlers; TypeScript and runtime reject writes, `default`, `unique`, and `uniqueKeys` on generated columns |
+| Indexing and queries | Stored on write, filterable and sortable over `/v1`, and indexable with `indexed: true` |
+| Schema changes | Adding a generated column applies in place; editing an expression triggers a reindex |
+
 ### Reading the chain from a handler
 
 `ctx.client` reads state events don't carry, like decimals.
