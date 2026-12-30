@@ -5,14 +5,18 @@ import { ValidationError } from "@secondlayer/shared/errors";
 import type { Kysely, RawBuilder } from "kysely";
 import type { StreamsReorg } from "../streams/reorgs.ts";
 import {
+	type IndexOrder,
 	type IndexTxCursorInput,
 	decodeClarityArgs,
 	decodeClarityResult,
 	jsonSafeBigInt,
+	keysetOp,
 	parseFilter,
 	parseIndexBaseQuery,
 	parseListFilter,
 	parseTxIndexCursor,
+	rangeAwareNextCursor,
+	sortDirection,
 	toIsoOrNull,
 } from "./_shared.ts";
 import type { IndexTip } from "./tip.ts";
@@ -23,6 +27,7 @@ export const CONTRACT_CALLS_FILTERS = [
 	"from_cursor",
 	"from_height",
 	"to_height",
+	"order",
 	"contract_id",
 	"function_name",
 	"sender",
@@ -52,6 +57,7 @@ export type ContractCallsQuery = {
 	fromHeight: number;
 	toHeight: number;
 	limit: number;
+	order: IndexOrder;
 	contractId?: string;
 	contractIds?: string[];
 	functionName?: string;
@@ -72,6 +78,7 @@ export type ReadContractCallsParams = {
 	fromHeight: number;
 	toHeight: number;
 	limit: number;
+	order?: IndexOrder;
 	contractId?: string;
 	contractIds?: readonly string[];
 	functionName?: string;
@@ -210,18 +217,15 @@ export async function readContractCalls(
 		);
 	}
 	if (params.after) {
-		// Sargable row-values keyset over the (block_height, tx_index) unique
-		// index, the same fix `/events` took. The OR form
-		// (`bh > X OR (bh = X AND ti > Y)`) is non-sargable: a cursored page has
-		// fromHeight 0, so the planner walked the index from genesis up to the
-		// cursor on every page. The explicit height bound lets it start at the
-		// cursor's height. Ascending only: this route offers no `order`.
 		predicates.push(
-			sql`t.block_height >= ${params.after.block_height}`,
-			sql`(t.block_height, t.tx_index) > (${params.after.block_height}, ${params.after.tx_index})`,
+			params.order === "desc"
+				? sql`t.block_height <= ${params.after.block_height}`
+				: sql`t.block_height >= ${params.after.block_height}`,
+			sql`(t.block_height, t.tx_index) ${keysetOp(params.order)} (${params.after.block_height}, ${params.after.tx_index})`,
 		);
 	}
 
+	const dir = sortDirection(params.order);
 	const { rows } = await sql<ContractCallDbRow>`
 		SELECT
 			t.block_height,
@@ -237,7 +241,7 @@ export async function readContractCalls(
 		FROM transactions t
 		INNER JOIN blocks b ON b.height = t.block_height AND b.canonical = true
 		WHERE ${sql.join(predicates, sql` AND `)}
-		ORDER BY t.block_height ASC, t.tx_index ASC
+		ORDER BY t.block_height ${dir}, t.tx_index ${dir}
 		LIMIT ${params.limit + 1}
 	`.execute(db);
 
@@ -246,11 +250,12 @@ export async function readContractCalls(
 	// Cursor from the RAW rows, pre-normalization: the day this resource gains
 	// `fields`, a cursor read off projected rows is the pox5 bug again.
 	const lastRow = pageRows.at(-1);
+	const cursorPrefix = params.order === "desc" ? "desc:" : "";
 
 	return {
 		contract_calls,
 		next_cursor: lastRow
-			? `${Number(lastRow.block_height)}:${Number(lastRow.tx_index)}`
+			? `${cursorPrefix}${Number(lastRow.block_height)}:${Number(lastRow.tx_index)}`
 			: null,
 	};
 }
@@ -281,6 +286,7 @@ export async function getContractCallsResponse(opts: {
 		fromHeight: parsed.fromHeight,
 		toHeight: parsed.toHeight,
 		limit: parsed.limit,
+		order: parsed.order,
 		contractId: parsed.contractId,
 		contractIds: parsed.contractIds,
 		functionName: parsed.functionName,
@@ -302,7 +308,14 @@ export async function getContractCallsResponse(opts: {
 
 	return {
 		contract_calls: result.contract_calls,
-		next_cursor: result.next_cursor,
+		next_cursor: rangeAwareNextCursor({
+			nextCursor: result.next_cursor,
+			rowCount: result.contract_calls.length,
+			limit: parsed.limit,
+			order: parsed.order,
+			toHeight: parsed.toHeight,
+			tipHeight: opts.tip.block_height,
+		}),
 		tip: opts.tip,
 		reorgs,
 	};

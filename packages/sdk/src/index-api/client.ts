@@ -496,6 +496,7 @@ export type ContractCallsListParams = {
 	/** Restrict to contracts conforming to a trait/standard (e.g. "sip-010").
 	 *  Mutually exclusive with contractId. */
 	trait?: string;
+	order?: IndexOrder;
 };
 
 /** `ContractCallsListParams` without `limit`, plus walk options. */
@@ -504,7 +505,7 @@ export type ContractCallsWalkParams = Omit<ContractCallsListParams, "limit"> &
 
 export type ContractCallsConsumeParams<TTx = never> = Omit<
 	ContractCallsListParams,
-	"cursor" | "fromCursor" | "limit"
+	"cursor" | "fromCursor" | "limit" | "order"
 > &
 	IndexConsumeOptions<IndexContractCall, ContractCallsEnvelope, TTx>;
 
@@ -2081,13 +2082,13 @@ export class Index extends BaseClient {
 		/**
 		 * Read one page of decoded contract calls.
 		 *
-		 * Filter by `contractId` (one id or up to 20) or `trait`, never both, plus `functionName`, `sender`, and a height range. Each row has the function name, arguments, result, and status. Pass `next_cursor` back as `cursor` to continue.
+		 * Filter by `contractId` (one id or up to 20) or `trait`, never both, plus `functionName`, `sender`, and a height range. `order: "desc"` reads newest first. Each row has the function name, arguments, result, and status. Pass `next_cursor` back as `cursor` to continue.
 		 */
 		list: (params?: ContractCallsListParams) => Promise<ContractCallsEnvelope>;
 		/**
 		 * Iterate every decoded contract call, paging for you.
 		 *
-		 * Takes the same filters as `list`. Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip. `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.
+		 * Takes the same filters as `list`. Not a live index: it does not checkpoint, ignores reorgs, and ends when it catches the tip, or with `order: "desc"` when it reaches `fromHeight` (genesis by default). `batchSize` defaults to 200 (max 1000); page fetches retry on 429 and 5xx; aborting `signal` rejects the iterator.
 		 */
 		walk: (
 			params?: ContractCallsWalkParams,

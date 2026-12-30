@@ -285,8 +285,8 @@ export interface TypedSubgraphContext<S extends SubgraphSchema> {
 	/**
 	 * Inserts a row, or updates the one with the same key.
 	 *
-	 * `key` should match a `uniqueKeys` constraint of the table. Without one the
-	 * write falls back to a lookup first and logs a warning.
+	 * `key` must match a `uniqueKeys` constraint of the table; throws at runtime
+	 * when no matching `uniqueKeys` constraint is declared.
 	 */
 	upsert<T extends TableName<S>, K extends Partial<WriteRow<S[T]>>>(
 		table: T,

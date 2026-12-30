@@ -407,6 +407,12 @@ export interface SubgraphContext {
 		where: Record<string, unknown>,
 		set: Record<string, unknown>,
 	): void;
+	/**
+	 * Inserts a row, or updates the one with the same key.
+	 *
+	 * Requires a `uniqueKeys` constraint on the table matching `key`; throws at
+	 * runtime when no matching `uniqueKeys` constraint is declared.
+	 */
 	upsert(
 		table: string,
 		key: Record<string, unknown>,

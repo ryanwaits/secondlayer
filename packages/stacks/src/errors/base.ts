@@ -14,7 +14,7 @@ function codeFromName(name: string): string {
 
 export class BaseError extends Error {
 	override name = "StacksError";
-	#code?: string;
+	private _code?: string;
 	shortMessage: string;
 	details?: string;
 
@@ -28,7 +28,7 @@ export class BaseError extends Error {
 		].join("");
 
 		super(message, { cause: options?.cause });
-		if (options?.code !== undefined) this.#code = options.code;
+		if (options?.code !== undefined) this._code = options.code;
 		this.shortMessage = shortMessage;
 		this.details = options?.details;
 	}
@@ -39,11 +39,11 @@ export class BaseError extends Error {
 	 * is derived from `name` (`TimeoutError` gives `TIMEOUT_ERROR`).
 	 */
 	get code(): string {
-		return this.#code ?? codeFromName(this.name);
+		return this._code ?? codeFromName(this.name);
 	}
 
 	set code(value: string) {
-		this.#code = value;
+		this._code = value;
 	}
 
 	toJSON(): {

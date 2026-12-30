@@ -399,6 +399,7 @@ describe("Stacks Index gateway middleware", () => {
 			"/v1/index/ft-transfers?order=latest",
 			"/v1/index/nft-transfers?order=latest",
 			"/v1/index/events?event_type=print&order=latest",
+			"/v1/index/contract-calls?order=latest",
 		]) {
 			const res = await app.request(path, { headers: authHeaders(FREE_KEY) });
 			expect(res.status).toBe(400);
@@ -408,14 +409,12 @@ describe("Stacks Index gateway middleware", () => {
 		}
 	});
 
-	test("contract-calls does not take order", async () => {
+	test("contract-calls accepts order=desc", async () => {
 		const res = await createApp().request(
 			"/v1/index/contract-calls?order=desc",
 			{ headers: authHeaders(FREE_KEY) },
 		);
-		expect(res.status).toBe(400);
-		const body = (await res.json()) as { error: string };
-		expect(body.error).toContain("unknown query param: order");
+		expect(res.status).toBe(200);
 	});
 
 	test("GET /events serves a chosen event_type via the injected reader", async () => {

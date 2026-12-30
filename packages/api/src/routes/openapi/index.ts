@@ -369,11 +369,12 @@ export const indexPaths = {
 			summary: "Decoded contract-call transactions",
 			"x-nav-title": "Contract calls",
 			description:
-				"Top-level `contract_call` transactions in canonical blocks, oldest first, with arguments and result decoded. Failed calls are included; check `status`. The cursor is `<block_height>:<tx_index>`. `reorgs` covers every height on the page.",
+				"Top-level `contract_call` transactions in canonical blocks, oldest first unless `order=desc`, with arguments and result decoded. Failed calls are included; check `status`. The cursor is `<block_height>:<tx_index>` (prefixed with `desc:` under `order=desc`). `reorgs` covers every height on the page.",
 			security: READ_SECURITY,
 			parameters: [
 				LIMIT,
 				...TX_RANGE_PARAMS,
+				ORDER_PARAM,
 				CONTRACT_ID_PARAM,
 				TRAIT_PARAM,
 				qp("function_name", "string", false, "Called function. Exact match."),
@@ -384,7 +385,11 @@ export const indexPaths = {
 					"Transaction sender principal. Exact match.",
 				),
 			],
-			responses: envelope("contract_calls", ref("ContractCall")),
+			responses: envelope(
+				"contract_calls",
+				ref("ContractCall"),
+				EVENT_NEXT_CURSOR_DESCRIPTION,
+			),
 		},
 	},
 	"/v1/index/canonical": {
