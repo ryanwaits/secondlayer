@@ -4,11 +4,15 @@ import {
 	VM_EVENT_TYPES,
 	type VmEventType,
 } from "@secondlayer/stacks/filters";
-import type { IndexTestRow, SubgraphTestSource } from "./run.ts";
+import { decodeClarityValue } from "../runtime/clarity.ts";
+import { printFieldEquals } from "../runtime/source-matcher.ts";
+import type { IndexEventRow, IndexTestRow, SubgraphTestSource } from "./run.ts";
 
 const RECENT_CALL_WINDOW_BLOCKS = 2000;
 const RECENT_CALL_MAX_PAGES = 5;
 const CALL_PAGE_LIMIT = 200;
+const RECENT_PRINT_MAX_PAGES = 5;
+const RECENT_PRINT_PAGE_LIMIT = 100;
 
 /** A source filter as the test fetcher reads it. */
 export type FetchEventsSource = SubgraphTestSource;
@@ -16,7 +20,10 @@ export type FetchEventsSource = SubgraphTestSource;
 /** The slice of the Index SDK client the fetcher calls. */
 export interface TestIndexClient {
 	events: {
-		list(params: Record<string, unknown>): Promise<{ events: unknown[] }>;
+		list(params: Record<string, unknown>): Promise<{
+			events: unknown[];
+			next_cursor?: string | null;
+		}>;
 	};
 	contractCalls: {
 		list(params: Record<string, unknown>): Promise<{
@@ -99,6 +106,57 @@ function narrowFilters(
 	return out;
 }
 
+function eventQueryCacheKey(query: Record<string, unknown>): string {
+	return JSON.stringify(
+		Object.keys(query)
+			.sort()
+			.map((k) => [k, query[k]]),
+	);
+}
+
+function matchesPrintFilter(
+	filter: FetchEventsSource,
+	row: IndexTestRow,
+): boolean {
+	const payload = (row as IndexEventRow).payload as
+		| { topic?: string | null; value?: unknown; raw_value?: unknown }
+		| null
+		| undefined;
+	let value: unknown = payload?.value;
+	if (value === undefined) {
+		const rawHex =
+			typeof payload?.raw_value === "string"
+				? payload.raw_value
+				: typeof (row as Record<string, unknown>).raw_value === "string"
+					? ((row as Record<string, unknown>).raw_value as string)
+					: undefined;
+		if (rawHex?.startsWith("0x") && rawHex.length > 2) {
+			const decoded = decodeClarityValue(rawHex);
+			if (decoded !== rawHex) value = decoded;
+		}
+	}
+	const obj =
+		value && typeof value === "object" && !Array.isArray(value)
+			? (value as Record<string, unknown>)
+			: null;
+	const actualTopic = obj?.topic ? String(obj.topic) : (payload?.topic ?? "");
+	if (filter.topic && actualTopic !== filter.topic) return false;
+	if (filter.where) {
+		if (!obj) return false;
+		for (const [k, expected] of Object.entries(filter.where)) {
+			if (!printFieldEquals(obj, k, expected)) return false;
+		}
+	}
+	return true;
+}
+
+interface CachedEventStream {
+	rows: IndexTestRow[];
+	nextCursor: string | null | undefined;
+	pagesFetched: number;
+	exhausted: boolean;
+}
+
 async function recentContractCalls(
 	index: TestIndexClient,
 	base: Record<string, unknown>,
@@ -149,6 +207,8 @@ export async function fetchSubgraphTestEvents(
 	const label = recent
 		? `newest ${recent}`
 		: `blocks ${fromHeight}–${toHeight}`;
+	const rangeCache = new Map<string, IndexTestRow[]>();
+	const recentStreams = new Map<string, CachedEventStream>();
 
 	for (const [name, filter] of Object.entries(sources)) {
 		if (filter.type === "contract_call") {
@@ -178,26 +238,104 @@ export async function fetchSubgraphTestEvents(
 		}
 		sourcesTested++;
 		onFetch?.(name, `${eventType} ${label}`);
+		const queryParams: Record<string, unknown> = {
+			eventType,
+			...(filter.contractId ? { contractId: filter.contractId } : {}),
+			...narrowFilters(filter, [
+				"trait",
+				"functionName",
+				"sender",
+				"recipient",
+				"assetIdentifier",
+				"map",
+				"varName",
+				"caller",
+			]),
+		};
+		const cacheKey = eventQueryCacheKey(queryParams);
 		try {
-			const envelope = await index.events.list({
-				eventType,
-				...(filter.contractId ? { contractId: filter.contractId } : {}),
-				...narrowFilters(filter, [
-					"trait",
-					"functionName",
-					"sender",
-					"recipient",
-					"assetIdentifier",
-					"map",
-					"varName",
-					"caller",
-				]),
-				...(recent ? { order: "desc", limit: recent } : { ...range, limit }),
-				txContext: true,
-			});
-			events[name] = (
-				recent ? [...envelope.events].reverse() : envelope.events
-			) as IndexTestRow[];
+			if (recent !== undefined) {
+				let stream = recentStreams.get(cacheKey);
+				if (!stream) {
+					stream = {
+						rows: [],
+						nextCursor: undefined,
+						pagesFetched: 0,
+						exhausted: false,
+					};
+					recentStreams.set(cacheKey, stream);
+				}
+				const needsPrintFilter =
+					filter.type === "print_event" &&
+					(Boolean(filter.topic) || Boolean(filter.where));
+				if (needsPrintFilter) {
+					const pageLimit = Math.min(
+						500,
+						Math.max(recent, RECENT_PRINT_PAGE_LIMIT),
+					);
+					const matched = stream.rows.filter((r) =>
+						matchesPrintFilter(filter, r),
+					);
+					while (
+						matched.length < recent &&
+						!stream.exhausted &&
+						stream.pagesFetched < RECENT_PRINT_MAX_PAGES
+					) {
+						const envelope = await index.events.list({
+							...queryParams,
+							order: "desc",
+							limit: pageLimit,
+							...(stream.nextCursor ? { cursor: stream.nextCursor } : {}),
+							txContext: true,
+						});
+						stream.pagesFetched++;
+						const pageRows = envelope.events as IndexTestRow[];
+						stream.rows.push(...pageRows);
+						stream.nextCursor = envelope.next_cursor ?? null;
+						if (!stream.nextCursor || pageRows.length === 0) {
+							stream.exhausted = true;
+						}
+						for (const row of pageRows) {
+							if (matchesPrintFilter(filter, row)) matched.push(row);
+						}
+					}
+					events[name] = matched.slice(0, recent).reverse();
+				} else {
+					if (
+						stream.rows.length < recent &&
+						!stream.exhausted &&
+						stream.pagesFetched === 0
+					) {
+						const envelope = await index.events.list({
+							...queryParams,
+							order: "desc",
+							limit: recent,
+							txContext: true,
+						});
+						stream.pagesFetched++;
+						const pageRows = envelope.events as IndexTestRow[];
+						stream.rows.push(...pageRows);
+						stream.nextCursor = envelope.next_cursor ?? null;
+						if (!stream.nextCursor || pageRows.length === 0) {
+							stream.exhausted = true;
+						}
+					}
+					events[name] = stream.rows.slice(0, recent).reverse();
+				}
+			} else {
+				let cachedRows = rangeCache.get(cacheKey);
+				if (!cachedRows) {
+					const envelope = await index.events.list({
+						...queryParams,
+						...range,
+						limit,
+						txContext: true,
+					});
+					cachedRows = envelope.events as IndexTestRow[];
+					rangeCache.set(cacheKey, cachedRows);
+				}
+				events[name] = cachedRows;
+			}
 		} catch (err) {
 			throw new SourceReadError(name, err);
 		}

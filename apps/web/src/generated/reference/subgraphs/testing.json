@@ -10,7 +10,7 @@
 			"description": "Builds a handler-shaped event for a source, typed by that source's filter.\n\n`data` supplies the decoded, camelCased fields the runtime would have\nproduced. Transaction metadata is filled in.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/harness.ts",
-				"line": 123
+				"line": 131
 			},
 			"overloads": [
 				{
@@ -99,7 +99,7 @@
 			"description": "Builds an in-memory context for a subgraph's schema.\n\nIt is the real handler context with its row store swapped for memory, so\nreads see earlier writes. Use `ctx.rows(table)` to inspect what a handler\nwrote.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/harness.ts",
-				"line": 76
+				"line": 83
 			},
 			"overloads": [
 				{
@@ -141,7 +141,7 @@
 			"description": "A source read failed; `cause` is the SDK error.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/fetch-events.ts",
-				"line": 58
+				"line": 65
 			},
 			"overloads": [
 				{
@@ -176,7 +176,7 @@
 			"description": "Read the Index rows each subgraph source would match.\n\nCovers decoded and VM event types, forwards each source's narrow\nfilters, and joins the submitting transaction. With `recent`, reads the\nnewest rows without a height range; contract calls have no newest-first\norder, so they read the last `RECENT_CALL_WINDOW_BLOCKS` blocks and\nkeep the tail.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/fetch-events.ts",
-				"line": 137
+				"line": 195
 			},
 			"overloads": [
 				{
@@ -205,7 +205,7 @@
 			"description": "Index event type for a source, or null when unlistable.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/fetch-events.ts",
-				"line": 69
+				"line": 76
 			},
 			"overloads": [
 				{
@@ -234,7 +234,7 @@
 			"description": "Why a source cannot be read from Index.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/fetch-events.ts",
-				"line": 84
+				"line": 91
 			},
 			"overloads": [
 				{
@@ -269,7 +269,7 @@
 			"description": "Run handlers against pre-built sample payloads in memory (no Index, no\nPostgres). Deploy uses this with print-schema dummy events to refuse\nEMPTY_MAPPING before DDL apply.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/run.ts",
-				"line": 612
+				"line": 923
 			},
 			"overloads": [
 				{
@@ -304,7 +304,7 @@
 			"description": "Apply local handlers to Index rows in memory. Fail-closed: matched events\nwith zero written rows is EMPTY_MAPPING (the bns-names field-mapping shape).",
 			"source": {
 				"file": "packages/subgraphs/src/testing/run.ts",
-				"line": 394
+				"line": 642
 			},
 			"overloads": [
 				{
@@ -333,7 +333,7 @@
 			"description": "Map an Index contract-call row onto the ContractCallEvent handler shape.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/run.ts",
-				"line": 312
+				"line": 552
 			},
 			"overloads": [
 				{
@@ -344,6 +344,12 @@
 							"name": "row",
 							"type": "IndexContractCallRow",
 							"required": true,
+							"description": ""
+						},
+						{
+							"name": "filter",
+							"type": "{ abi?: unknown; functionName?: string }",
+							"required": false,
 							"description": ""
 						}
 					],
@@ -362,7 +368,7 @@
 			"description": "Map an Index event row onto the payload shape a handler expects.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/run.ts",
-				"line": 223
+				"line": 437
 			},
 			"overloads": [
 				{
@@ -371,7 +377,7 @@
 					"params": [
 						{
 							"name": "filter",
-							"type": "{ type: string; abi?: unknown } | undefined",
+							"type": "{ type: string; abi?: unknown; prints?: PrintEventPrints } | undefined",
 							"required": true,
 							"description": ""
 						},
@@ -575,7 +581,7 @@
 				},
 				{
 					"name": "outs",
-					"type": "{ table: string; keys: string[] }[]",
+					"type": "{ table: string; keys: string[]; op?: \"insert\" | \"update\" | \"upsert\" | \"increment\" }[]",
 					"required": true,
 					"description": "Tables written by this event; empty when the mapping wrote nothing."
 				}
@@ -1565,6 +1571,12 @@
 					"description": ""
 				},
 				{
+					"name": "prints",
+					"type": "PrintEventPrints",
+					"required": false,
+					"description": ""
+				},
+				{
 					"name": "functionName",
 					"type": "string",
 					"required": false,
@@ -1626,7 +1638,7 @@
 			"fields": [
 				{
 					"name": "events",
-					"type": "{ list: (params: Record<string, unknown>) => Promise<{ events: unknown[] }> }",
+					"type": "{ list: (params: Record<string, unknown>) => Promise<{ events: unknown[]; next_cursor?: string | null }> }",
 					"required": true,
 					"description": ""
 				},
@@ -1665,6 +1677,12 @@
 					"type": "(block: { height?: number; hash?: string; timestamp?: number; burnBlockHeight?: number; indexBlockHash?: string | null }) => void",
 					"required": true,
 					"description": "Update `ctx.block` in place, as the runtime does per block."
+				},
+				{
+					"name": "pendingWritesSince",
+					"type": "(checkpoint: number) => { op: \"insert\" | \"update\" | \"upsert\" | \"increment\"; table: string; keys: string[]; row: Record<string, unknown> }[]",
+					"required": true,
+					"description": "Write ops queued since `opsCheckpoint()`, for preview IN/OUT traces."
 				},
 				{
 					"name": "pendingInsertsSince",

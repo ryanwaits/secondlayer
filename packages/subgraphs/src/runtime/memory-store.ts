@@ -173,25 +173,46 @@ export class MemorySubgraphContext extends SubgraphContext {
 		this.ops.length = 0;
 	}
 
-	/** Insert ops queued since `checkpoint`, for preview IN/OUT traces. */
-	insertsSince(
-		checkpoint: number,
-	): Array<{ table: string; keys: string[]; row: Record<string, unknown> }> {
+	/** Write ops (insert, upsert, update, increment) queued since `checkpoint`, for preview IN/OUT traces. */
+	writesSince(checkpoint: number): Array<{
+		op: "insert" | "upsert" | "update" | "increment";
+		table: string;
+		keys: string[];
+		row: Record<string, unknown>;
+	}> {
 		const out: Array<{
+			op: "insert" | "upsert" | "update" | "increment";
 			table: string;
 			keys: string[];
 			row: Record<string, unknown>;
 		}> = [];
 		for (const op of this.ops.slice(Math.max(0, checkpoint))) {
-			if (op.kind !== "insert") continue;
-			const row = { ...op.data };
+			if (op.kind === "delete") continue;
+			const kind: "insert" | "upsert" | "update" | "increment" =
+				op.kind === "insert"
+					? Array.isArray(op.data._upsert_keys)
+						? "upsert"
+						: "insert"
+					: op.kind;
+			const row =
+				op.kind === "update" || op.kind === "increment"
+					? { ...op.data, ...(op.set ?? {}) }
+					: { ...op.data };
 			out.push({
+				op: kind,
 				table: op.table,
 				keys: Object.keys(row).filter((k) => !k.startsWith("_")),
 				row,
 			});
 		}
 		return out;
+	}
+
+	/** Insert ops queued since `checkpoint`, for preview IN/OUT traces. */
+	insertsSince(
+		checkpoint: number,
+	): Array<{ table: string; keys: string[]; row: Record<string, unknown> }> {
+		return this.writesSince(checkpoint);
 	}
 }
 

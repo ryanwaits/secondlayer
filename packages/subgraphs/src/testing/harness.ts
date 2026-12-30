@@ -51,6 +51,13 @@ export interface TestSubgraphContext<S extends SubgraphSchema>
 	setTx(tx: Partial<TxMeta>): void;
 	/** Update `ctx.block` in place, as the runtime does per block. */
 	setBlock(block: Partial<BlockMeta>): void;
+	/** Write ops queued since `opsCheckpoint()`, for preview IN/OUT traces. */
+	pendingWritesSince(checkpoint: number): Array<{
+		op: "insert" | "upsert" | "update" | "increment";
+		table: string;
+		keys: string[];
+		row: Record<string, unknown>;
+	}>;
 	/** Insert ops queued since `opsCheckpoint()`, for preview IN/OUT traces. */
 	pendingInsertsSince(
 		checkpoint: number,
@@ -101,6 +108,7 @@ export function createTestContext<const S extends SubgraphSchema>(
 	ctx.setBlock = (block) => {
 		Object.assign(impl.block, block);
 	};
+	ctx.pendingWritesSince = (checkpoint) => impl.writesSince(checkpoint);
 	ctx.pendingInsertsSince = (checkpoint) => impl.insertsSince(checkpoint);
 	// opsCheckpoint stays on the SubgraphContext prototype — do not overwrite.
 	return ctx;

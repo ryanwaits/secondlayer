@@ -1,13 +1,33 @@
 import { toJsonSafe } from "@secondlayer/shared/streams-rows";
-import { camelizeKeys } from "../print-schema.ts";
 import {
+	type AbiContract,
+	type AbiType,
+	clarityValueToJSUntyped,
+	deserializeCV,
+	isAbiBuffer,
+	isAbiList,
+	isAbiOptional,
+	isAbiResponse,
+	isAbiTuple,
+	normalizeAbi,
+	toCamelCase,
+} from "@secondlayer/stacks/clarity";
+import { camelizeDataKey, camelizeKeys } from "../print-schema.ts";
+import { decodeClarityValue } from "../runtime/clarity.ts";
+import {
+	buildContractCallInput,
 	decodeFunctionArgs,
 	decodeRawResult,
 	decodeStateHex,
 	mapAbiTypes,
 } from "../runtime/runner.ts";
 import { printFieldEquals } from "../runtime/source-matcher.ts";
-import type { SubgraphFilter, SubgraphSchema } from "../types.ts";
+import type {
+	PrintEventPrints,
+	PrintField,
+	SubgraphFilter,
+	SubgraphSchema,
+} from "../types.ts";
 import {
 	type TxMeta,
 	buildEvent,
@@ -57,6 +77,7 @@ export interface SubgraphTestSource {
 	contractId?: string | readonly string[];
 	topic?: string;
 	where?: Record<string, string | readonly string[]>;
+	prints?: PrintEventPrints;
 	functionName?: string;
 	abi?: unknown;
 	trait?: string;
@@ -115,7 +136,11 @@ export interface EventTrace {
 	/** Camelized event.data keys (or contract-call field names). */
 	inKeys: string[];
 	/** Tables written by this event; empty when the mapping wrote nothing. */
-	outs: Array<{ table: string; keys: string[] }>;
+	outs: Array<{
+		table: string;
+		keys: string[];
+		op?: "insert" | "upsert" | "update" | "increment";
+	}>;
 }
 
 /** The outcome of a test run: matches, writes, and table rows. */
@@ -199,12 +224,201 @@ function txFromChainRow(row: IndexTestRow): Partial<TxMeta> {
 	return tx;
 }
 
+const INT_STRING_RE = /^-?\d+$/;
+
+function rawHexFromPrintRow(row: IndexEventRow): string | undefined {
+	const payload = row.payload as { raw_value?: unknown } | null | undefined;
+	if (typeof payload?.raw_value === "string") return payload.raw_value;
+	const rowRaw = (row as Record<string, unknown>).raw_value;
+	return typeof rowRaw === "string" ? rowRaw : undefined;
+}
+
+function decodePrintRawValue(row: IndexEventRow): {
+	value: unknown;
+	decodedFromHex: boolean;
+} {
+	const payload = row.payload as { value?: unknown } | null | undefined;
+	const rawHex = rawHexFromPrintRow(row);
+	if (rawHex?.startsWith("0x") && rawHex.length > 2) {
+		const decoded = decodeClarityValue(rawHex);
+		if (decoded !== rawHex) {
+			return { value: decoded, decodedFromHex: true };
+		}
+	}
+	return { value: payload?.value, decodedFromHex: false };
+}
+
+function coercePrintField(field: PrintField, value: unknown): unknown {
+	if (value === null || value === undefined) return value;
+	if (typeof field === "string") {
+		if (field === "uint" || field === "int") {
+			if (typeof value === "bigint") return value;
+			if (typeof value === "number" && Number.isInteger(value))
+				return BigInt(value);
+			if (typeof value === "string" && INT_STRING_RE.test(value))
+				return BigInt(value);
+		}
+		return value;
+	}
+	if ("optional" in field) {
+		return coercePrintField(field.type, value);
+	}
+	if ("tuple" in field) {
+		if (typeof value === "object" && !Array.isArray(value)) {
+			return coercePrintTuple(field.tuple, value as Record<string, unknown>);
+		}
+		return value;
+	}
+	if ("list" in field) {
+		if (Array.isArray(value)) {
+			return value.map((item) => coercePrintField(field.list, item));
+		}
+		return value;
+	}
+	return value;
+}
+
+function coercePrintTuple(
+	declared: Record<string, PrintField>,
+	data: Record<string, unknown>,
+): Record<string, unknown> {
+	const out: Record<string, unknown> = { ...data };
+	for (const [key, field] of Object.entries(declared)) {
+		const target = key in out ? key : camelizeDataKey(key);
+		if (target in out) {
+			out[target] = coercePrintField(field, out[target]);
+		}
+	}
+	return out;
+}
+
+function hexToBytes(hex: string): Uint8Array | null {
+	const clean = hex.startsWith("0x") ? hex.slice(2) : hex;
+	if (clean.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(clean)) return null;
+	const bytes = new Uint8Array(clean.length / 2);
+	for (let i = 0; i < bytes.length; i++) {
+		bytes[i] = Number.parseInt(clean.substring(i * 2, i * 2 + 2), 16);
+	}
+	return bytes;
+}
+
+function coerceAbiValue(abiType: AbiType, value: unknown): unknown {
+	if (abiType === "uint128" || abiType === "int128") {
+		if (typeof value === "bigint") return value;
+		if (typeof value === "number" && Number.isInteger(value))
+			return BigInt(value);
+		if (typeof value === "string") {
+			if (INT_STRING_RE.test(value)) return BigInt(value);
+			if (value.startsWith("0x") && value.length > 2) {
+				try {
+					return clarityValueToJSUntyped(
+						abiType,
+						deserializeCV(value.slice(2)),
+					);
+				} catch {
+					return value;
+				}
+			}
+		}
+		return value;
+	}
+	if (isAbiBuffer(abiType)) {
+		if (value instanceof Uint8Array) return value;
+		if (typeof value === "string") {
+			return hexToBytes(value) ?? value;
+		}
+		return value;
+	}
+	if (isAbiOptional(abiType)) {
+		if (value === null || value === undefined) return null;
+		return coerceAbiValue(abiType.optional, value);
+	}
+	if (isAbiList(abiType)) {
+		if (Array.isArray(value)) {
+			return value.map((item) => coerceAbiValue(abiType.list.type, item));
+		}
+		return value;
+	}
+	if (isAbiTuple(abiType)) {
+		if (value && typeof value === "object" && !Array.isArray(value)) {
+			const obj = value as Record<string, unknown>;
+			const out: Record<string, unknown> = {};
+			for (const field of abiType.tuple) {
+				const camelKey = toCamelCase(field.name);
+				const fieldVal =
+					field.name in obj
+						? obj[field.name]
+						: camelKey in obj
+							? obj[camelKey]
+							: undefined;
+				if (fieldVal !== undefined || isAbiOptional(field.type)) {
+					out[camelKey] = coerceAbiValue(field.type, fieldVal);
+				}
+			}
+			return out;
+		}
+		return value;
+	}
+	if (isAbiResponse(abiType)) {
+		if (value && typeof value === "object" && !Array.isArray(value)) {
+			const obj = value as Record<string, unknown>;
+			if ("ok" in obj) {
+				return { ok: coerceAbiValue(abiType.response.ok, obj.ok) };
+			}
+			if ("err" in obj) {
+				return { err: coerceAbiValue(abiType.response.error, obj.err) };
+			}
+		}
+		return value;
+	}
+	return value;
+}
+
+function decodeContractCallInput(
+	row: IndexContractCallRow,
+	filter: { abi?: unknown; functionName?: string } | undefined,
+): Record<string, unknown> | undefined {
+	if (!filter?.abi) return undefined;
+	const abi = normalizeAbi(filter.abi as AbiContract);
+	const fnName = row.function_name ?? filter.functionName;
+	if (!fnName) return undefined;
+	const fn = abi.functions?.find((f) => f.name === fnName);
+	if (!fn || !Array.isArray(fn.args)) return undefined;
+
+	const r = row as Record<string, unknown>;
+	if (r.function_args !== undefined) {
+		const fromHex = buildContractCallInput(
+			{ type: "contract_call", abi, functionName: fnName },
+			{
+				tx_id: row.tx_id,
+				type: "contract_call",
+				sender: row.sender,
+				status: row.status,
+				contract_id: row.contract_id ?? null,
+				function_name: fnName,
+				function_args: r.function_args,
+			},
+		);
+		if (fromHex !== undefined) return fromHex;
+	}
+
+	if (!Array.isArray(row.args)) return undefined;
+	const input: Record<string, unknown> = {};
+	fn.args.forEach((arg, i) => {
+		if (i >= (row.args as unknown[]).length) return;
+		const raw = (row.args as unknown[])[i];
+		if (raw === undefined && !isAbiOptional(arg.type)) return;
+		input[toCamelCase(arg.name)] = coerceAbiValue(arg.type, raw);
+	});
+	return input;
+}
+
 function indexPrintWhereAllows(
 	where: Record<string, string | readonly string[]> | undefined,
 	row: IndexEventRow,
 ): boolean {
 	if (!where) return true;
-	const value = (row.payload as { value?: unknown } | null)?.value;
+	const { value } = decodePrintRawValue(row);
 	if (!value || typeof value !== "object" || Array.isArray(value)) return false;
 	return Object.entries(where).every(([key, expected]) =>
 		printFieldEquals(value as Record<string, unknown>, key, expected),
@@ -221,23 +435,49 @@ function abiOf(filter: { abi?: unknown } | undefined):
 
 /** Map an Index event row onto the payload shape a handler expects. */
 export function toHandlerPayload(
-	filter: { type: string; abi?: unknown } | undefined,
+	filter:
+		| { type: string; abi?: unknown; prints?: PrintEventPrints }
+		| undefined,
 	row: IndexEventRow,
 ): Record<string, unknown> {
 	const tx = defaultTx(txFromRow(row));
 	if (row.event_type === "print") {
-		const payload = row.payload as { topic?: string | null; value?: unknown };
-		// Mirrors runtime/runner.ts print_event: a tuple's own `topic` wins over
-		// the row's generic top-level "print".
-		const value = payload?.value;
-		const tupleTopic =
-			value && typeof value === "object" && !Array.isArray(value)
-				? (value as Record<string, unknown>).topic
-				: undefined;
+		const payload = row.payload as
+			| { topic?: string | null; value?: unknown; raw_value?: unknown }
+			| null
+			| undefined;
+		const { value: rawValue, decodedFromHex } = decodePrintRawValue(row);
+		const clarityObj =
+			rawValue && typeof rawValue === "object" && !Array.isArray(rawValue)
+				? (rawValue as Record<string, unknown>)
+				: null;
+		const topic = clarityObj?.topic
+			? String(clarityObj.topic)
+			: (payload?.topic ?? "");
+		const { topic: _dropTopic, ...rest } = clarityObj ?? {};
+		let data: unknown =
+			Object.keys(rest).length > 0
+				? (camelizeKeys(rest) as Record<string, unknown>)
+				: rawValue !== null &&
+						rawValue !== undefined &&
+						typeof rawValue !== "object"
+					? rawValue
+					: {};
+		if (
+			!decodedFromHex &&
+			data &&
+			typeof data === "object" &&
+			!Array.isArray(data)
+		) {
+			const declared = filter?.prints?.[topic];
+			if (declared) {
+				data = coercePrintTuple(declared, data as Record<string, unknown>);
+			}
+		}
 		return {
 			contractId: row.contract_id ?? "",
-			topic: tupleTopic ? String(tupleTopic) : (payload?.topic ?? ""),
-			data: (camelizeKeys(payload?.value) as Record<string, unknown>) ?? {},
+			topic,
+			data,
 			tx,
 		};
 	}
@@ -311,13 +551,16 @@ export function toHandlerPayload(
 /** Map an Index contract-call row onto the ContractCallEvent handler shape. */
 export function toContractCallPayload(
 	row: IndexContractCallRow,
+	filter?: { abi?: unknown; functionName?: string },
 ): Record<string, unknown> {
+	const input = decodeContractCallInput(row, filter);
 	return {
 		type: "contract_call",
 		sender: row.sender,
 		contractId: row.contract_id ?? "",
 		functionName: row.function_name ?? "",
 		args: Array.isArray(row.args) ? row.args : [],
+		...(input !== undefined ? { input } : {}),
 		result: row.result ?? null,
 		resultHex: row.result_hex ?? null,
 		tx: {
@@ -360,7 +603,12 @@ function inKeysOf(
 			(k) => payload[k] !== undefined,
 		);
 	}
-	return dataKeysOf(payload.data);
+	if (filter?.type === "print_event" || payload.data !== undefined) {
+		return dataKeysOf(payload.data);
+	}
+	return Object.keys(payload).filter(
+		(k) => k !== "tx" && k !== "type" && payload[k] !== undefined,
+	);
 }
 
 function unusedInKeysAcross(traces: EventTrace[]): string[] | undefined {
@@ -413,70 +661,129 @@ export async function runSubgraphTest(
 	const traces: EventTrace[] = [];
 	const errors: HandlerError[] = [];
 
+	type DispatchEntry = {
+		name: string;
+		filter: SubgraphTestSource | undefined;
+		handler: (e: unknown, c: unknown) => unknown;
+		row: IndexTestRow;
+		blockHeight: number;
+		txIndex: number;
+		eventIndex: number;
+		sourceIndex: number;
+		rowIndex: number;
+	};
+
+	const dispatchQueue: DispatchEntry[] = [];
+	let sourceIndex = 0;
 	for (const [name, rows] of Object.entries(events)) {
 		const filter = sources[name];
 		const handler = handlers[name];
+		const currentSourceIndex = sourceIndex++;
 		if (typeof handler !== "function") continue;
-
-		for (const row of rows) {
-			const payload =
-				filter?.type === "contract_call"
-					? toContractCallPayload(row as IndexContractCallRow)
-					: toHandlerPayload(filter, row as IndexEventRow);
-			if (
-				filter?.type === "print_event" &&
-				((filter.topic &&
-					(payload as { topic?: string }).topic !== filter.topic) ||
-					!indexPrintWhereAllows(filter.where, row as IndexEventRow))
-			) {
-				continue;
-			}
-			if (!firstEvent) {
-				firstEvent = {
-					source: name,
-					data:
-						filter?.type === "contract_call"
-							? {
-									functionName: (payload as { functionName?: string })
-										.functionName,
-									args: (payload as { args?: unknown }).args,
-								}
-							: (payload as { data?: unknown }).data,
-				};
-			}
-			matched++;
-			const tx = txFromChainRow(row);
-			const checkpoint = ctx.opsCheckpoint();
-			try {
-				ctx.setBlock(blockMetaFromRow(row));
-				ctx.setTx(tx);
-				const event = buildEvent(
-					filter as Parameters<typeof buildEvent>[0],
-					payload as Record<string, unknown>,
-					{ tx: ctx.tx },
-				);
-				await (handler as (e: unknown, c: unknown) => unknown)(event, ctx);
-			} catch (err) {
-				recordHandlerError(
-					errors,
-					{
-						source: name,
-						txId: rowMeta(row).txId ?? "",
-						blockHeight: rowMeta(row).blockHeight ?? 0,
-					},
-					err,
-				);
-			}
-			if (trace) {
-				const inserts = ctx.pendingInsertsSince(checkpoint);
-				traces.push({
-					source: name,
-					...rowMeta(row),
-					inKeys: inKeysOf(filter, payload),
-					outs: inserts.map((i) => ({ table: i.table, keys: i.keys })),
-				});
-			}
+		for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+			const row = rows[rowIndex];
+			if (!row) continue;
+			const r = row as Record<string, unknown>;
+			dispatchQueue.push({
+				name,
+				filter,
+				handler: handler as (e: unknown, c: unknown) => unknown,
+				row,
+				blockHeight: typeof r.block_height === "number" ? r.block_height : 0,
+				txIndex: typeof r.tx_index === "number" ? r.tx_index : 0,
+				eventIndex: isEventRow(row)
+					? typeof r.event_index === "number"
+						? r.event_index
+						: 0
+					: -1,
+				sourceIndex: currentSourceIndex,
+				rowIndex,
+			});
 		}
+	}
+
+	dispatchQueue.sort(
+		(a, b) =>
+			a.blockHeight - b.blockHeight ||
+			a.txIndex - b.txIndex ||
+			a.eventIndex - b.eventIndex ||
+			a.sourceIndex - b.sourceIndex ||
+			a.rowIndex - b.rowIndex,
+	);
+
+	let currentBlockHeight: number | undefined;
+	for (const entry of dispatchQueue) {
+		const { name, filter, handler, row, blockHeight } = entry;
+		const payload =
+			filter?.type === "contract_call"
+				? toContractCallPayload(row as IndexContractCallRow, filter)
+				: toHandlerPayload(filter, row as IndexEventRow);
+		if (
+			filter?.type === "print_event" &&
+			((filter.topic &&
+				(payload as { topic?: string }).topic !== filter.topic) ||
+				!indexPrintWhereAllows(filter.where, row as IndexEventRow))
+		) {
+			continue;
+		}
+		if (
+			currentBlockHeight !== undefined &&
+			blockHeight !== currentBlockHeight
+		) {
+			await ctx.commit();
+		}
+		currentBlockHeight = blockHeight;
+		if (!firstEvent) {
+			firstEvent = {
+				source: name,
+				data:
+					filter?.type === "contract_call"
+						? {
+								functionName: (payload as { functionName?: string })
+									.functionName,
+								args: (payload as { args?: unknown }).args,
+							}
+						: (payload as { data?: unknown }).data,
+			};
+		}
+		matched++;
+		const tx = txFromChainRow(row);
+		const checkpoint = ctx.opsCheckpoint();
+		try {
+			ctx.setBlock(blockMetaFromRow(row));
+			ctx.setTx(tx);
+			const event = buildEvent(
+				filter as Parameters<typeof buildEvent>[0],
+				payload as Record<string, unknown>,
+				{ tx: ctx.tx },
+			);
+			await handler(event, ctx);
+		} catch (err) {
+			(ctx as unknown as { rollbackTo?: (n: number) => void }).rollbackTo?.(
+				checkpoint,
+			);
+			recordHandlerError(
+				errors,
+				{
+					source: name,
+					txId: rowMeta(row).txId ?? "",
+					blockHeight: rowMeta(row).blockHeight ?? 0,
+				},
+				err,
+			);
+		}
+		if (trace) {
+			const writes = ctx.pendingWritesSince(checkpoint);
+			traces.push({
+				source: name,
+				...rowMeta(row),
+				inKeys: inKeysOf(filter, payload),
+				outs: writes.map((w) => ({ table: w.table, keys: w.keys, op: w.op })),
+			});
+		}
+	}
+	if (currentBlockHeight !== undefined) {
+		await ctx.commit();
 	}
 
 	const tableNames = Object.keys(schema);
@@ -515,18 +822,22 @@ export async function runSubgraphTest(
 		};
 	}
 
-	if (written === 0 && errors.length > 0) {
+	if (errors.length > 0) {
 		const first = errors[0];
+		const writeSummary =
+			written === 0
+				? "no rows written"
+				: `${written} row${written === 1 ? "" : "s"} written alongside errors`;
 		return {
 			ok: false,
 			code: "HANDLER_ERROR",
 			matched,
-			written: 0,
+			written,
 			tables,
 			firstEvent: firstEvent
 				? { ...firstEvent, data: toJsonSafe(firstEvent.data) }
 				: undefined,
-			hint: `${errors.length} handler error${errors.length === 1 ? "" : "s"}, no rows written. First (${first?.source}): ${first?.error}`,
+			hint: `${errors.length} handler error${errors.length === 1 ? "" : "s"}, ${writeSummary}. First (${first?.source}): ${first?.error}`,
 			...traceFields,
 		};
 	}

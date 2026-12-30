@@ -139,6 +139,161 @@ describe("fetchSubgraphTestEvents", () => {
 		expect(failure).toBeInstanceOf(SourceReadError);
 		expect((failure as SourceReadError).source).toBe("p");
 	});
+
+	test("deduplicates range fetches across multiple print topics on the same contract", async () => {
+		const { index, eventCalls } = recordingIndex([
+			{
+				event_type: "print",
+				cursor: "10:0",
+				payload: { topic: "print", value: { topic: "deposit" } },
+			},
+			{
+				event_type: "print",
+				cursor: "10:1",
+				payload: { topic: "print", value: { topic: "withdraw" } },
+			},
+		]);
+		const result = await fetchSubgraphTestEvents({
+			index,
+			sources: {
+				deposits: {
+					type: "print_event",
+					contractId: "SP1.sbtc-registry",
+					topic: "deposit",
+				},
+				withdrawals: {
+					type: "print_event",
+					contractId: "SP1.sbtc-registry",
+					topic: "withdraw",
+				},
+			},
+			fromHeight: 1,
+			toHeight: 20,
+			limit: 50,
+		});
+		expect(eventCalls).toHaveLength(1);
+		expect(result.sourcesTested).toBe(2);
+		expect(result.events.deposits).toHaveLength(2);
+		expect(result.events.withdrawals).toHaveLength(2);
+	});
+
+	test("paginates recent print_event topics up to cap and shares fetched pages across topics", async () => {
+		const pages = [
+			{
+				events: [
+					{
+						event_type: "print",
+						cursor: "100:2",
+						payload: { topic: "print", value: { topic: "common" } },
+					},
+					{
+						event_type: "print",
+						cursor: "100:1",
+						payload: { topic: "print", value: { topic: "common" } },
+					},
+				],
+				next_cursor: "desc:100:1",
+			},
+			{
+				events: [
+					{
+						event_type: "print",
+						cursor: "99:2",
+						payload: { topic: "print", value: { topic: "rare" } },
+					},
+					{
+						event_type: "print",
+						cursor: "99:1",
+						payload: { topic: "print", value: { topic: "common" } },
+					},
+				],
+				next_cursor: "desc:99:1",
+			},
+			{
+				events: [
+					{
+						event_type: "print",
+						cursor: "98:1",
+						payload: { topic: "print", value: { topic: "rare" } },
+					},
+				],
+				next_cursor: null,
+			},
+		];
+		const eventCalls: Record<string, unknown>[] = [];
+		const index: TestIndexClient = {
+			events: {
+				async list(params) {
+					const callIdx = eventCalls.length;
+					eventCalls.push(params);
+					return pages[callIdx] ?? { events: [], next_cursor: null };
+				},
+			},
+			contractCalls: { list: async () => ({ contract_calls: [] }) },
+		};
+		const result = await fetchSubgraphTestEvents({
+			index,
+			sources: {
+				common: {
+					type: "print_event",
+					contractId: "SP1.sbtc-registry",
+					topic: "common",
+				},
+				rare: {
+					type: "print_event",
+					contractId: "SP1.sbtc-registry",
+					topic: "rare",
+				},
+			},
+			limit: 500,
+			recent: 2,
+		});
+		expect(eventCalls).toHaveLength(3);
+		expect(eventCalls[1]?.cursor).toBe("desc:100:1");
+		expect(eventCalls[2]?.cursor).toBe("desc:99:1");
+		expect(result.events.common?.map((r) => r.cursor)).toEqual([
+			"100:1",
+			"100:2",
+		]);
+		expect(result.events.rare?.map((r) => r.cursor)).toEqual(["98:1", "99:2"]);
+	});
+
+	test("caps recent print_event pagination at 5 pages when rare topic has fewer matches", async () => {
+		const eventCalls: Record<string, unknown>[] = [];
+		const index: TestIndexClient = {
+			events: {
+				async list(params) {
+					const page = eventCalls.length;
+					eventCalls.push(params);
+					return {
+						events: [
+							{
+								event_type: "print",
+								cursor: `${100 - page}:0`,
+								payload: { topic: "print", value: { topic: "other" } },
+							},
+						],
+						next_cursor: `desc:${100 - page}:0`,
+					};
+				},
+			},
+			contractCalls: { list: async () => ({ contract_calls: [] }) },
+		};
+		const result = await fetchSubgraphTestEvents({
+			index,
+			sources: {
+				rare: {
+					type: "print_event",
+					contractId: "SP1.sbtc-registry",
+					topic: "never-seen",
+				},
+			},
+			limit: 500,
+			recent: 5,
+		});
+		expect(eventCalls).toHaveLength(5);
+		expect(result.events.rare).toEqual([]);
+	});
 });
 
 describe("indexEventTypeFor", () => {
