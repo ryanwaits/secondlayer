@@ -70,8 +70,8 @@ export default defineSubgraph({
 
 | On `ctx` | For |
 | --- | --- |
-| `tx`, `block` | The event's transaction and block |
-| `insert`, `update`, `upsert`, `delete`, `increment` | Writes |
+| `tx`, `block` | The event's transaction and block (`utcDate`, `utcHour`, `dayTimestamp`) |
+| `insert`, `update`, `upsert`, `delete` | Writes (`upsert` accepts `add`, `min`, `max`, `once` field ops) |
 | `findOne`, `findMany` | Reading rows back |
 | `client` | Read-only contract calls ([Reading the chain](#reading-the-chain-from-a-handler)) |
 
@@ -79,7 +79,7 @@ export default defineSubgraph({
 | --- | --- |
 | The contract's ABI | A source on one contract that names a function, map or variable types `event.input`, `event.key` and `event.value`. `test` and `dev` write the ABIs to `secondlayer-abis.d.ts` beside your file; commit it. A file you wrote yourself is typed after its first `test` |
 | Your `abi` | Pass one for wildcard, multi-contract and trait sources; it wins over the generated file |
-| `defineSchema()` | Hoists the schema so helpers stay typed (`TypedSubgraphContext`, `InferContext`) |
+| Hoisted schema | Use `as const satisfies SubgraphSchema` with `TypedSubgraphContext<typeof schema>`, or `InferContext<typeof def>` for extracted helpers |
 
 ### Indexing a contract set
 
@@ -115,17 +115,26 @@ sources: {
 
 A reindex backfills each from its deploy block, billing rows read. [List the set](/docs/api-reference#list-contracts-by-trait).
 
-### Counters and balances: use `increment`
+### Counters, rollups, and keyed state: use `upsert`
 
 ```ts
-ctx.increment("balances", { holder }, { amount: -amount });
+import { add, max, min, once } from "@secondlayer/subgraphs";
+
+ctx.upsert("holders", { address }, {
+  balance: add(-amount),
+  first_seen_height: min(ctx.block.height),
+  last_active_height: max(ctx.block.height),
+  first_day: once(ctx.block.utcDate),
+  last_tx_id: ctx.tx.txId,
+});
 ```
 
 | Rule | Detail |
 | --- | --- |
-| Why | One atomic delta, upserting on the unique keys. Read, compute, upsert loses a write when two events hit one row in a block; deltas commute, and a reorg reverses them |
-| Tip-first and `backfill` | Refuse handlers that call `increment`, `update`, `findOne` or `findMany`; those deploy with the default blocking backfill and rebuild with `reindex` |
-| System columns | Every row carries `_block_height` and `_tx_id` of its creator. Upsert or increment on an existing key leaves them; delete then write is a new row |
+| Field ops | `add(delta)` adds on conflict, `min(v)` / `max(v)` keep `LEAST` / `GREATEST`, and `once(v)` sets on insert and skips updates on conflict. Plain values overwrite; omitted columns keep their existing value on conflict |
+| Unique key | Mark a single key column `unique: true` or declare composite `uniqueKeys` on the table |
+| Tip-first and `backfill` | Refuse handlers that call `add()`, `update`, `findOne` or `findMany`; plain `upsert`, `min()`, `max()` and `once()` stay replay-safe |
+| System columns | Every row carries `_block_height` and `_tx_id` of its creator. Upserting an existing key leaves them; delete then write is a new row |
 
 ### Reading the chain from a handler
 
@@ -210,8 +219,8 @@ secondlayer subgraphs test subgraphs/bns-names.ts --offline   # replay the casse
 
 | Handler writes with | Tip-first |
 | --- | --- |
-| `insert`, full-row `upsert` | Allowed |
-| `update`, `increment`, `findOne`, `findMany` | Refused: `TIP_FIRST_NON_REPLAYABLE_HANDLER`. The same rule applies to `secondlayer subgraphs backfill`; rebuild with `reindex` |
+| `insert`, `upsert` (plain values, `min`, `max`, `once`) | Allowed |
+| `update`, `upsert` with `add()`, `findOne`, `findMany` | Refused: `TIP_FIRST_NON_REPLAYABLE_HANDLER`. The same rule applies to `secondlayer subgraphs backfill`; rebuild with `reindex` |
 
 ### Check status
 
@@ -230,7 +239,7 @@ Table Rows         balances: 4874
 
 | | Hosted |
 | --- | --- |
-| Shared Build tier | $0 floor: up to 3 subgraphs, 50 MB or 100,000 rows each, 10,000-block backfill, pure write/upsert/increment/delete handlers (no `ctx.client`, no cross-block `findOne`/`findMany`). Runs in a gVisor sandbox with no internet or Postgres access |
+| Shared Build tier | $0 floor: up to 3 subgraphs, 50 MB or 100,000 rows each, 10,000-block backfill, pure insert/upsert/delete handlers (no `ctx.client`, no cross-block `findOne`/`findMany`). Runs in a gVisor sandbox with no internet or Postgres access |
 | Dedicated stack | Pass `--dedicated` ($10/mo prorated, ~$0.014/hr while running) for >3 subgraphs, >50 MB, deeper backfills, `ctx.client`, or contract state sources. Isolated gVisor stack with 192 MB to 4 GB Postgres |
 | Sources | Event filters, `contract_call`, `contract_deploy`. Anything else is `422 SOURCE_NOT_HOSTABLE`, naming the source. Reading contract state and testing on it use the meters. A hosted webhook or subgraph on contract state needs the Contract state plan. |
 | Visibility | Private. No public catalog, fork or marketplace |

@@ -1,5 +1,6 @@
 import type { AbiContract } from "@secondlayer/stacks/clarity";
 import { normalizeAbi, toCamelCase } from "@secondlayer/stacks/clarity";
+import { isFieldOp } from "../ops.ts";
 import { effectiveUniqueKeys } from "../schema/generator.ts";
 import type { SubgraphSchema } from "../types.ts";
 import type { ChainReadClient } from "./chain-read.ts";
@@ -119,10 +120,15 @@ export class MemorySubgraphContext extends SubgraphContext {
 			const omitted = Object.keys(def.columns).find(
 				(c) => !(c in key) && !(c in row),
 			);
+			const fieldOpEntry = Object.entries(row).find(([, v]) => isFieldOp(v));
 			// Without a matching unique key the runtime reads to decide; with one,
-			// an omitted column keeps whatever the existing row held.
+			// an omitted column or field op depends on whatever the existing row held.
 			if (!keyed)
 				this.dependsOnPrior(`upsert("${table}") without a unique key`);
+			else if (fieldOpEntry && isFieldOp(fieldOpEntry[1]))
+				this.dependsOnPrior(
+					`upsert("${table}") applies ${fieldOpEntry[1].__sl_op}() to "${fieldOpEntry[0]}"`,
+				);
 			else if (omitted)
 				this.dependsOnPrior(`upsert("${table}") leaves "${omitted}" as it was`);
 		}
@@ -199,10 +205,14 @@ export class MemorySubgraphContext extends SubgraphContext {
 						? "upsert"
 						: "insert"
 					: op.kind;
-			const row =
+			const rawRow =
 				op.kind === "update" || op.kind === "increment"
 					? { ...op.data, ...(op.set ?? {}) }
 					: { ...op.data };
+			const row: Record<string, unknown> = {};
+			for (const [k, v] of Object.entries(rawRow)) {
+				row[k] = isFieldOp(v) ? v.value : v;
+			}
 			out.push({
 				op: kind,
 				table: op.table,

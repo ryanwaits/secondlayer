@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { add, isFieldOp, max, min, once } from "../ops.ts";
 import type { WriteOp } from "./context.ts";
 import {
 	type SandboxBlockRequest,
@@ -187,5 +188,41 @@ describe("sandbox-protocol lossless codec", () => {
 		const parsed = parseSandboxBlockRequest(wire);
 		expect(parsed.timeoutMs).toBe(50);
 		expect(parsed.events[0]?.event.amount).toBe(1000n);
+	});
+
+	test("round-trips FieldOp objects with nested bigints and WriteOp fieldOps", () => {
+		const payload = {
+			delta: add(2n ** 128n),
+			neg: add(-42n),
+			lo: min(100n),
+			hi: max("2026-12-30"),
+			first: once("2026-01-01"),
+			nullable: once(null),
+			op: {
+				kind: "insert",
+				table: "holders",
+				data: {
+					address: "SP1",
+					balance: 500n,
+					first_seen: 10,
+					_block_height: 10,
+					_tx_id: "0x1",
+					_upsert_keys: ["address"],
+				},
+				fieldOps: { balance: "add", first_seen: "min" },
+			} satisfies WriteOp,
+		};
+		const restored = deserializeSandboxJson<typeof payload>(
+			serializeSandboxJson(payload),
+		);
+		expect(isFieldOp(restored.delta)).toBe(true);
+		expect(restored.delta).toEqual({ __sl_op: "add", value: 2n ** 128n });
+		expect(restored.neg).toEqual({ __sl_op: "add", value: -42n });
+		expect(restored.lo).toEqual({ __sl_op: "min", value: 100n });
+		expect(restored.hi).toEqual({ __sl_op: "max", value: "2026-12-30" });
+		expect(restored.first).toEqual({ __sl_op: "once", value: "2026-01-01" });
+		expect(restored.nullable).toEqual({ __sl_op: "once", value: null });
+		expect(restored.op.fieldOps).toEqual({ balance: "add", first_seen: "min" });
+		expect(restored.op.data.balance).toBe(500n);
 	});
 });

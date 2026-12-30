@@ -1,3 +1,4 @@
+import { isFieldOp } from "../ops.ts";
 import type { SubgraphSchema } from "../types.ts";
 import {
 	type BlockMetaInput,
@@ -99,6 +100,12 @@ export function encodeSandboxValue(value: unknown): unknown {
 	if (Array.isArray(value)) {
 		return value.map((item) => encodeSandboxValue(item));
 	}
+	if (isFieldOp(value)) {
+		return {
+			__sl_op: value.__sl_op,
+			value: value.value === undefined ? null : encodeSandboxValue(value.value),
+		};
+	}
 	if (typeof value === "object") {
 		const entries = Object.entries(value as Record<string, unknown>);
 		const encoded: Record<string, unknown> = {};
@@ -149,6 +156,19 @@ export function decodeSandboxValue(value: unknown): unknown {
 				}
 				return out;
 			}
+		}
+		if (
+			keys.length === 2 &&
+			(value.__sl_op === "add" ||
+				value.__sl_op === "min" ||
+				value.__sl_op === "max" ||
+				value.__sl_op === "once") &&
+			"value" in value
+		) {
+			return {
+				__sl_op: value.__sl_op,
+				value: decodeSandboxValue(value.value),
+			};
 		}
 		const out: Record<string, unknown> = {};
 		for (const [k, v] of Object.entries(value)) {

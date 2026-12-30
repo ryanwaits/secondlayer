@@ -50,13 +50,13 @@ export default defineSubgraph({
 
 Deploy via CLI (`secondlayer subgraphs deploy path/to/definition.ts`), SDK (`sl.subgraphs.deploy({...})`), or MCP (`subgraphs_deploy`). The CLI can also scaffold from a deployed contract with `secondlayer subgraphs scaffold <contract> -o subgraphs/name.ts`; scaffold writes or amends `package.json` and runs `bun install` unless `--no-install` is passed. `secondlayer subgraphs create <name> --from-contract <id>` writes a definition with one `ctx.insert` handler per print topic.
 
-Every source needs a handler of the same name. Handlers write with `ctx.insert`, `update`, `upsert`, `delete` and `increment`, and read with `ctx.findOne` / `findMany`. A `contract_call` source with `functionName` gets its `abi` fetched at deploy by the CLI; pass it yourself for wildcard, multi-contract or trait sources, or a local deploy.
+Every source needs a handler of the same name. Handlers write with `ctx.insert`, `update`, `upsert` (with `add`, `min`, `max`, `once` field ops) and `delete`, and read with `ctx.findOne` / `findMany`. A `contract_call` source with `functionName` gets its `abi` fetched at deploy by the CLI; pass it yourself for wildcard, multi-contract or trait sources, or a local deploy.
 
 ## Exports
 
 | Subpath | Description |
 | --- | --- |
-| `.` | `defineSubgraph`, `defineSchema`, `InferContext` / `TypedSubgraphContext`, `readContractAt`, `validateSubgraphDefinition`, ORM generators (`generatePrismaSchema`, `generateDrizzleSchema`, `generateKyselySchema`), `deploySchema`, `diffSchema`, `generateSubgraphSQL`, `pgSchemaName` |
+| `.` | `defineSubgraph`, `add`, `min`, `max`, `once`, `InferContext` / `TypedSubgraphContext`, `readContractAt`, `validateSubgraphDefinition`, ORM generators (`generatePrismaSchema`, `generateDrizzleSchema`, `generateKyselySchema`), `deploySchema`, `diffSchema`, `generateSubgraphSQL`, `pgSchemaName` |
 | `./schema` | Generator + deployer internals |
 | `./validate` | Shape + filter validation for deploys |
 | `./testing` | `runSubgraphTest`, `createTestContext`, `buildEvent`: run handlers against real or built events before deploying |

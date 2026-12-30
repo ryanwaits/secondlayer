@@ -4,6 +4,10 @@ Notable changes to Secondlayer and its SDKs. Entries dated before August 2026 de
 
 ## Subgraphs — December 2026
 
+### Unified `ctx.upsert` field ops (`@secondlayer/subgraphs` 9.0)
+
+Keyed writes now go through `ctx.upsert` with four composable field ops — `add()`, `min()`, `max()`, and `once()` — plus omitted-column preservation on conflict. Rollups that track balances, first-seen heights, last-active heights, and UTC day buckets (`ctx.block.utcDate`, `utcHour`, `dayTimestamp`) no longer need `ctx.findOne`, so they run on the shared Build tier with full `_journal` reorg rollback. Single-column keys also accept `unique: true` on the column. Public `ctx.increment` and `defineSchema` are retired in favor of `ctx.upsert(..., { col: add(delta) })` and `as const satisfies SubgraphSchema` with `InferContext<typeof def>` (already-deployed bundles using `ctx.increment` keep running).
+
 ### Single-subgraph read-only API keys
 
 Pass `--subgraph <name>` to `secondlayer keys create` to mint a read-only `sk-sl_*` key pinned to one subgraph. The key reads `/v1/subgraphs/<name>/*` with browser CORS enabled and fails closed on every other route, so widgets and frontends can query a subgraph directly without exposing your account.

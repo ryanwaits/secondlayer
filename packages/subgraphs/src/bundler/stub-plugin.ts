@@ -33,7 +33,10 @@ export function stubPackagesPlugin(): Plugin {
 			build.onLoad({ filter: /.*/, namespace: "secondlayer-stub" }, () => ({
 				contents: [
 					"export function defineSubgraph(def) { return def; }",
-					"export function defineSchema(schema) { return schema; }",
+					'export function add(value) { return { __sl_op: "add", value }; }',
+					'export function min(value) { return { __sl_op: "min", value }; }',
+					'export function max(value) { return { __sl_op: "max", value }; }',
+					'export function once(value) { return { __sl_op: "once", value }; }',
 					"export function readContractAt(ctx, contractId, abi, options) { return ctx.client.contract(contractId, abi, options); }",
 					"",
 				].join("\n"),

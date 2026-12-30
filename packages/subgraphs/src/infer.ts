@@ -1,3 +1,4 @@
+import type { FieldOp } from "./ops.ts";
 import type { ErasedChainReadClient } from "./runtime/chain-read.ts";
 import type {
 	ColumnType,
@@ -233,11 +234,22 @@ export type WriteRow<T extends SubgraphTable> = {
 		: never]?: WriteColumnType<T["columns"][K]>;
 };
 
+/** Value or field operation accepted for a column in upsert. */
+export type UpsertColumnType<C extends SubgraphColumn> =
+	| WriteColumnType<C>
+	| FieldOp<"once", WriteColumnType<C>>
+	| (C["type"] extends "uint" | "int"
+			? FieldOp<"add" | "min" | "max", bigint | number>
+			: C["type"] extends "text" | "timestamp"
+				? FieldOp<"min" | "max", string>
+				: never);
+
+/** Partial row of values or field operations accepted by upsert. */
+export type UpsertRow<T extends SubgraphTable> = {
+	[K in keyof T["columns"]]?: UpsertColumnType<T["columns"][K]>;
+};
+
 type TableName<S extends SubgraphSchema> = keyof S & string;
-type ColumnName<
-	S extends SubgraphSchema,
-	T extends TableName<S>,
-> = keyof S[T]["columns"] & string;
 type RowWhere<S extends SubgraphSchema, T extends TableName<S>> = WhereInput<
 	InferTableRow<S[T]>
 >;
@@ -342,34 +354,20 @@ export interface TypedSubgraphContext<S extends SubgraphSchema> {
 		set: Partial<WriteRow<S[T]>>,
 	): void;
 	/**
-	 * Inserts a row, or updates the one with the same key.
+	 * Inserts a row, or updates matching rows with values or field ops.
 	 *
-	 * `key` must match a `uniqueKeys` constraint of the table; throws at runtime
-	 * when no matching `uniqueKeys` constraint is declared.
+	 * `key` must match a unique constraint (`unique: true` or `uniqueKeys`) on
+	 * the table. Omitted columns use their default on insert and preserve their
+	 * existing value on conflict. Use `add()`, `min()`, `max()`, and `once()`
+	 * for atomic conflict resolution.
 	 */
-	upsert<T extends TableName<S>, K extends Partial<WriteRow<S[T]>>>(
+	upsert<T extends TableName<S>>(
 		table: T,
-		key: K,
-		// Runtime merges `{...key, ...row}`, so the key columns may be omitted from
-		// `row` — only the remaining required columns must be supplied.
-		row: Omit<WriteRow<S[T]>, keyof K> & Partial<WriteRow<S[T]>>,
+		key: Partial<WriteRow<S[T]>>,
+		values: UpsertRow<S[T]>,
 	): void;
 	/** Queues deletion of the rows matching `where`. */
 	delete<T extends TableName<S>>(table: T, where: RowWhere<S, T>): void;
-	/**
-	 * Adds signed deltas to a counter row, creating it if missing.
-	 *
-	 * It compiles to `INSERT … ON CONFLICT (key) DO UPDATE SET col =
-	 * COALESCE(col,0) + delta`. Deltas commute, so it is the reorg-safe way to
-	 * keep running totals such as per-cycle aggregates and balances. It needs a
-	 * `uniqueKeys` constraint matching `key`, and deltas may be `number` or
-	 * `bigint`.
-	 */
-	increment<T extends TableName<S>>(
-		table: T,
-		key: Partial<WriteRow<S[T]>>,
-		deltas: Partial<Record<ColumnName<S, T>, bigint | number>>,
-	): void;
 	/**
 	 * Returns the first row matching `where`, or `null`.
 	 *

@@ -1,11 +1,11 @@
-import { defineSubgraph } from "@secondlayer/subgraphs";
+import { add, defineSubgraph } from "@secondlayer/subgraphs";
 
 /**
  * ALEX balance ledger — one row per address, updated on every transfer,
  * mint, and burn. Correct ONLY when indexed from genesis (a balance is the
  * sum of all history), so deploy under the genesis-exempt account.
  *
- * Uses ctx.increment — SQL-atomic deltas that commute, so same-block
+ * Uses ctx.upsert with add() — SQL-atomic deltas that commute, so same-block
  * receive-then-forward cycles, replays, and concurrency are all safe
  * (fix-f040).
  *
@@ -38,29 +38,29 @@ export default defineSubgraph({
 	},
 	handlers: {
 		transfer: async (e, ctx) => {
-			ctx.increment(
+			ctx.upsert(
 				"balances",
 				{ address: e.sender },
-				{ balance: -BigInt(e.amount) },
+				{ balance: add(-BigInt(e.amount)) },
 			);
-			ctx.increment(
+			ctx.upsert(
 				"balances",
 				{ address: e.recipient },
-				{ balance: BigInt(e.amount) },
+				{ balance: add(BigInt(e.amount)) },
 			);
 		},
 		mint: async (e, ctx) => {
-			ctx.increment(
+			ctx.upsert(
 				"balances",
 				{ address: e.recipient },
-				{ balance: BigInt(e.amount) },
+				{ balance: add(BigInt(e.amount)) },
 			);
 		},
 		burn: async (e, ctx) => {
-			ctx.increment(
+			ctx.upsert(
 				"balances",
 				{ address: e.sender },
-				{ balance: -BigInt(e.amount) },
+				{ balance: add(-BigInt(e.amount)) },
 			);
 		},
 	},

@@ -6,10 +6,10 @@ wrong rows.
 ## 1. A subgraph is one file that imports one package
 
 Deploy bundles a single TypeScript file. The only import it may contain is
-`@secondlayer/subgraphs` (`defineSubgraph`, `readContractAt` and types). Any
-other import, including `@secondlayer/stacks`, fails the bundle with
-`only "@secondlayer/subgraphs" may be imported`. A source that needs a contract
-ABI pastes it as a literal object.
+`@secondlayer/subgraphs` (`defineSubgraph`, `add`, `min`, `max`, `once`,
+`readContractAt` and types). Any other import, including `@secondlayer/stacks`,
+fails the bundle with `only "@secondlayer/subgraphs" may be imported`. A source
+that needs a contract ABI pastes it as a literal object.
 
 ## 2. Metadata is static literals
 
@@ -20,16 +20,18 @@ computed keys or function calls. Anything else throws `SubgraphNotStaticError`
 (exported by `@secondlayer/subgraphs/bundler`). `handlers` are kept as source text and are
 not evaluated.
 
-## 3. Accumulate with `ctx.increment`, not read-modify-write
+## 3. Write keyed state with `ctx.upsert` field ops, not read-modify-write
 
-A reorg deletes rows at `_block_height >= fork` and reprocesses the fork block,
-so handlers must derive state from the block alone.
+A reorg restores per-row pre-images from `_journal` and reprocesses the fork
+block, so handlers must derive state from the block alone.
 
-- `ctx.increment(table, key, { col: delta })` is a commutative `ON CONFLICT`
-  add. Deltas are `bigint` or `number` and may be negative. A key column cannot
-  be incremented.
-- `ctx.upsert(table, key, row)` updates non-key columns on conflict.
-- Both throw unless the table declares `uniqueKeys` matching `key` exactly.
+- `ctx.upsert(table, key, values)` is the single keyed-write primitive.
+  Combine plain values with composable field ops on conflict:
+  - `add(delta)` — atomic signed delta (`COALESCE(col, 0) + delta`) on `uint`/`int` columns.
+  - `min(v)` / `max(v)` — `LEAST` / `GREATEST` on ordered columns (`uint`, `int`, `text`, `timestamp`).
+  - `once(v)` — set on insert, preserved on conflict.
+  - Omitted columns use their default/`NULL` on insert and preserve existing values on conflict.
+- Throws unless the table declares a matching `unique: true` column or `uniqueKeys` constraint.
 - `findOne` and `findMany` see writes queued earlier in the same block.
 
 ## 4. Contract state is a source type

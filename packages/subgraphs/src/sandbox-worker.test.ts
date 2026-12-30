@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { bundleSubgraphCode } from "./bundler/subgraph.ts";
 import {
 	type SandboxBlockRequest,
 	type SandboxBlockResponse,
@@ -378,5 +379,116 @@ describe("sandbox-worker", () => {
 		expect(source).not.toMatch(/from\s+["']@secondlayer\/shared\/db["']/);
 		expect(source).not.toMatch(/from\s+["']kysely["']/);
 		expect(source).not.toMatch(/from\s+["']postgres["']/);
+	});
+
+	test("bundled upsert field ops (add, min, max, once) record fieldOps and overlay same-block findOne", async () => {
+		const source = `
+			import { add, defineSubgraph, max, min, once } from "@secondlayer/subgraphs";
+
+			export default defineSubgraph({
+				name: "field-ops-sandbox",
+				sources: { ft: { type: "ft_transfer" } },
+				schema: {
+					positions: {
+						columns: {
+							address: { type: "principal", unique: true },
+							balance: { type: "int" },
+							first_height: { type: "uint" },
+							last_height: { type: "uint" },
+							first_day: { type: "text" },
+							tag: { type: "text", nullable: true },
+						},
+					},
+				},
+				handlers: {
+					ft: async (event, ctx) => {
+						ctx.upsert(
+							"positions",
+							{ address: event.recipient },
+							{
+								balance: add(event.amount),
+								first_height: min(event.h),
+								last_height: max(event.h),
+								first_day: once(event.day),
+								tag: event.tag,
+							},
+						);
+						if (event.check) {
+							const row = await ctx.findOne("positions", { address: event.recipient });
+							if (
+								!row ||
+								row.balance !== 150n ||
+								row.first_height !== 90 ||
+								row.last_height !== 120 ||
+								row.first_day !== "2026-01-01" ||
+								row.tag !== "initial"
+							) {
+								throw new Error("overlay mismatch: " + JSON.stringify(row, (_, v) => typeof v === "bigint" ? v.toString() : v));
+							}
+						}
+					},
+				},
+			});
+		`;
+
+		const bundled = await bundleSubgraphCode(source);
+		const res = await evaluateSandboxBlock({
+			subgraphId: "sg-field-ops",
+			handlerCode: bundled.handlerCode,
+			schema: bundled.schema as SubgraphSchema,
+			block: BLOCK,
+			events: [
+				{
+					sourceName: "ft",
+					event: {
+						recipient: "SP1ALICE",
+						amount: 200n,
+						h: 100,
+						day: "2026-01-01",
+						tag: "initial",
+						check: false,
+					},
+					tx: TX,
+				},
+				{
+					sourceName: "ft",
+					event: {
+						recipient: "SP1ALICE",
+						amount: -50n,
+						h: 90,
+						day: "2026-01-02",
+						tag: undefined,
+						check: false,
+					},
+					tx: { ...TX, txId: "0xtx2" },
+				},
+				{
+					sourceName: "ft",
+					event: {
+						recipient: "SP1ALICE",
+						amount: 0n,
+						h: 120,
+						day: "2026-01-03",
+						tag: undefined,
+						check: true,
+					},
+					tx: { ...TX, txId: "0xtx3" },
+				},
+			],
+			timeoutMs: 50,
+		});
+
+		expect(res.ok).toBe(true);
+		if (!res.ok) return;
+		expect(res.processed).toBe(3);
+		expect(res.errors).toBe(0);
+		expect(res.ops[0]?.ops[0]?.fieldOps).toEqual({
+			balance: "add",
+			first_height: "min",
+			last_height: "max",
+			first_day: "once",
+		});
+		expect(res.ops[0]?.ops[0]?.data.balance).toBe(200n);
+		expect("tag" in (res.ops[1]?.ops[0]?.data ?? {})).toBe(false);
 	});
 });

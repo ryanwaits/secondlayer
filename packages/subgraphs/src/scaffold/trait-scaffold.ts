@@ -16,7 +16,7 @@ export interface TraitScaffoldInput {
 	trait: string;
 	/** Subgraph name (defaults to `<trait>-transfers` or `<trait>-balances`). */
 	name?: string;
-	/** Track per-holder balances via ctx.increment (FT traits only). */
+	/** Track per-holder balances via ctx.upsert with add() (FT traits only). */
 	balances?: boolean;
 }
 
@@ -25,9 +25,10 @@ function wrap(
 	sources: string,
 	schema: string,
 	handlers: string,
+	imports = "defineSubgraph",
 ): string {
 	return `
-import { defineSubgraph } from '@secondlayer/subgraphs';
+import { ${imports} } from '@secondlayer/subgraphs';
 
 export default defineSubgraph({
   name: ${str(name)},
@@ -90,15 +91,16 @@ function balancesScaffold(input: TraitScaffoldInput): string {
       uniqueKeys: [['asset_identifier', 'holder']]
     }`,
 		`    transfer: (event, ctx) => {
-      ctx.increment('balances', { asset_identifier: event.assetIdentifier, holder: event.sender }, { amount: -event.amount });
-      ctx.increment('balances', { asset_identifier: event.assetIdentifier, holder: event.recipient }, { amount: event.amount });
+      ctx.upsert('balances', { asset_identifier: event.assetIdentifier, holder: event.sender }, { amount: add(-event.amount) });
+      ctx.upsert('balances', { asset_identifier: event.assetIdentifier, holder: event.recipient }, { amount: add(event.amount) });
     },
     mint: (event, ctx) => {
-      ctx.increment('balances', { asset_identifier: event.assetIdentifier, holder: event.recipient }, { amount: event.amount });
+      ctx.upsert('balances', { asset_identifier: event.assetIdentifier, holder: event.recipient }, { amount: add(event.amount) });
     },
     burn: (event, ctx) => {
-      ctx.increment('balances', { asset_identifier: event.assetIdentifier, holder: event.sender }, { amount: -event.amount });
+      ctx.upsert('balances', { asset_identifier: event.assetIdentifier, holder: event.sender }, { amount: add(-event.amount) });
     }`,
+		"add, defineSubgraph",
 	);
 }
 

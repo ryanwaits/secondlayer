@@ -5,6 +5,8 @@ import {
 	type BlockMetaInput,
 	type TxMeta,
 	type WriteOp,
+	applyWriteOpToRow,
+	normalizeUpsertFields,
 	withBlockUtcFields,
 } from "./runtime/context.ts";
 import { NondeterminismError, checkRowValues } from "./runtime/realm.ts";
@@ -65,90 +67,6 @@ class SharedReadUnsupportedError extends Error {
 function validateColumnName(name: string): void {
 	if (!/^[a-z_][a-z0-9_]*$/i.test(name)) {
 		throw new Error(`Invalid column name: ${name}`);
-	}
-}
-
-function isSystemColumn(col: string): boolean {
-	return col.startsWith("_");
-}
-
-function stripControlKeys(
-	data: Record<string, unknown>,
-): Record<string, unknown> {
-	const { _upsert_keys: _a, ...clean } = data;
-	return clean;
-}
-
-function valEq(a: unknown, b: unknown): boolean {
-	if (a === b) return true;
-	if (a == null || b == null) return false;
-	return String(a) === String(b);
-}
-
-function rowMatches(
-	row: Record<string, unknown>,
-	where: Record<string, unknown>,
-): boolean {
-	return Object.entries(where).every(([k, v]) => valEq(row[k], v));
-}
-
-function toBigIntOr0(v: unknown): bigint {
-	if (typeof v === "bigint") return v;
-	if (v == null) return 0n;
-	try {
-		return BigInt(String(v));
-	} catch {
-		return 0n;
-	}
-}
-
-function applyOpToRow(
-	op: WriteOp,
-	row: Record<string, unknown> | null,
-	where: Record<string, unknown>,
-): Record<string, unknown> | null {
-	const upsertKeys = op.data._upsert_keys as string[] | undefined;
-	const clean = stripControlKeys(op.data);
-
-	switch (op.kind) {
-		case "insert": {
-			if (row) {
-				if (upsertKeys?.every((k) => valEq(row[k], clean[k]))) {
-					const merged = { ...row };
-					for (const [k, v] of Object.entries(clean)) {
-						if (!upsertKeys.includes(k) && !isSystemColumn(k)) merged[k] = v;
-					}
-					return merged;
-				}
-				return row;
-			}
-			return rowMatches(clean, where) ? { ...clean } : null;
-		}
-		case "increment": {
-			const deltas = op.set ?? {};
-			if (row) {
-				if (upsertKeys?.every((k) => valEq(row[k], clean[k]))) {
-					const merged = { ...row };
-					for (const [col, d] of Object.entries(deltas)) {
-						merged[col] = toBigIntOr0(merged[col]) + toBigIntOr0(d);
-					}
-					return merged;
-				}
-				return row;
-			}
-			if (!rowMatches(clean, where)) return null;
-			const created: Record<string, unknown> = { ...clean };
-			for (const [col, d] of Object.entries(deltas)) {
-				created[col] = toBigIntOr0(d);
-			}
-			return created;
-		}
-		case "update":
-			return row && rowMatches(row, op.data)
-				? { ...row, ...(op.set ?? {}) }
-				: row;
-		case "delete":
-			return row && rowMatches(row, op.data) ? null : row;
 	}
 }
 
@@ -246,31 +164,18 @@ class SandboxRecordingContext implements SubgraphContextInterface {
 		checkRowValues(`upsert ${table}`, row);
 		const tableDef = this.schema[table];
 		if (!tableDef) return;
-		const keyColumns = Object.keys(key);
-		for (const col of keyColumns) validateColumnName(col);
-		for (const col of Object.keys(row)) validateColumnName(col);
-
-		const hasUniqueConstraint = effectiveUniqueKeys(tableDef).some(
-			(uk) =>
-				uk.length === keyColumns.length &&
-				uk.every((c) => keyColumns.includes(c)),
-		);
-		if (!hasUniqueConstraint) {
-			throw new Error(
-				`upsert("${table}") requires a uniqueKeys constraint on [${keyColumns.join(", ")}]`,
-			);
-		}
+		const normalized = normalizeUpsertFields(table, tableDef, key, row);
 
 		this.ops.push({
 			kind: "insert",
 			table,
 			data: {
-				...key,
-				...row,
+				...normalized.data,
 				_block_height: this.block.height,
 				_tx_id: this._tx.txId,
-				_upsert_keys: keyColumns,
+				_upsert_keys: normalized.keyColumns,
 			},
+			...(normalized.fieldOps ? { fieldOps: normalized.fieldOps } : {}),
 		});
 	}
 
@@ -337,11 +242,11 @@ class SandboxRecordingContext implements SubgraphContextInterface {
 		let row: Record<string, unknown> | null = null;
 		for (const op of this.ops) {
 			if (op.table !== table) continue;
-			row = applyOpToRow(op, row, where);
+			row = applyWriteOpToRow(op, row, where);
 		}
 		if (row !== null) return this.resolveRealmPromise(row);
 		const err = new SharedReadUnsupportedError(
-			`ctx.findOne("${table}") missed in-block cache; shared tier supports pure write/upsert/increment/delete handlers. Graduate to a dedicated stack with \`secondlayer subgraphs deploy --dedicated\`.`,
+			`ctx.findOne("${table}") missed in-block cache; shared tier supports pure insert/upsert/delete handlers. Graduate to a dedicated stack with \`secondlayer subgraphs deploy --dedicated\`.`,
 		);
 		this.abortError ??= err;
 		return this.rejectRealmPromise(err);
@@ -353,7 +258,7 @@ class SandboxRecordingContext implements SubgraphContextInterface {
 	): Promise<Record<string, unknown>[]> {
 		this.validateTable(table);
 		const err = new SharedReadUnsupportedError(
-			`ctx.findMany("${table}") is not supported on shared tier; use ctx.increment/ctx.upsert or graduate to a dedicated stack with \`secondlayer subgraphs deploy --dedicated\`.`,
+			`ctx.findMany("${table}") is not supported on shared tier; use ctx.upsert with field ops or graduate to a dedicated stack with \`secondlayer subgraphs deploy --dedicated\`.`,
 		);
 		this.abortError ??= err;
 		return this.rejectRealmPromise(err);

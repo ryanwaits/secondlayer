@@ -4,12 +4,12 @@
 //   - Filtering by asset identifier (`SP....token::token-name`)
 //   - Append-only `transfers` table (one row per event)
 //   - Upserted `balances` table (one row per holder, requires uniqueKeys)
-//   - increment to update both sides of a transfer (deltas commute)
+//   - upsert + add() to update both sides of a transfer (deltas commute)
 //
 // Deploy:   secondlayer subgraphs deploy examples/sip010-balances.ts
 // Query:    secondlayer subgraphs query usda-token balances --sort balance --order desc --limit 20
 
-import { defineSubgraph } from "@secondlayer/subgraphs";
+import { add, defineSubgraph } from "@secondlayer/subgraphs";
 
 const TOKEN = "SP3K8BC0PPEVCV7NZ6QSRWPQ2JE9E5B6N3PA0KBR9.usda-token::usda";
 
@@ -48,16 +48,16 @@ export default defineSubgraph({
         recipient: event.recipient,
         amount: event.amount,
       });
-      ctx.increment("balances", { holder: event.sender }, { balance: -event.amount });
-      ctx.increment("balances", { holder: event.recipient }, { balance: event.amount });
+      ctx.upsert("balances", { holder: event.sender }, { balance: add(-event.amount) });
+      ctx.upsert("balances", { holder: event.recipient }, { balance: add(event.amount) });
     },
 
     mint(event, ctx) {
-      ctx.increment("balances", { holder: event.recipient }, { balance: event.amount });
+      ctx.upsert("balances", { holder: event.recipient }, { balance: add(event.amount) });
     },
 
     burn(event, ctx) {
-      ctx.increment("balances", { holder: event.sender }, { balance: -event.amount });
+      ctx.upsert("balances", { holder: event.sender }, { balance: add(-event.amount) });
     },
   },
 });

@@ -11,6 +11,7 @@ const FULL_REINDEX_MARKERS: readonly { reason: string; pattern: RegExp }[] = [
 	{ reason: "chain read", pattern: /\.readOnly\b/ },
 	{ reason: "accumulator", pattern: /ctx\.increment\b/ },
 	{ reason: "accumulator", pattern: /\bincrement\s*\(/ },
+	{ reason: "accumulator", pattern: /(?<![.\w])add\s*\(/ },
 	{ reason: "accumulator", pattern: /ON CONFLICT/i },
 	{ reason: "accumulator", pattern: /accumulator/i },
 	{ reason: "unknown operation", pattern: /eval\s*\(/ },
@@ -33,7 +34,7 @@ export function inferRepairMode(source: string): RepairModeEvidence {
 	}
 	if (
 		!/defineSubgraph\s*\(/.test(source) &&
-		!/ctx\.(set|insert|update|delete)/.test(source)
+		!/ctx\.(set|insert|upsert|update|delete)/.test(source)
 	) {
 		return { mode: "full_reindex", reasons: ["unknown operation"] };
 	}

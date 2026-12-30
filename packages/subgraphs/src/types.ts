@@ -25,7 +25,7 @@ export interface SubgraphColumn {
  * Table definition within a subgraph schema.
  *
  * The array fields are `readonly` so a schema literal can be hoisted out of
- * the `defineSubgraph()` call with `as const` (or {@link defineSchema}) and
+ * the `defineSubgraph()` call with `as const satisfies SubgraphSchema` and
  * still typecheck — `as const` produces `readonly [readonly ["holder"]]`,
  * which a mutable `string[][]` rejects. Without that, extracting a helper
  * that takes `ctx` meant losing the entire typed surface, which is why the

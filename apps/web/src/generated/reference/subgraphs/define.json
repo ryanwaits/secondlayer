@@ -3,42 +3,6 @@
 	"root": "",
 	"methods": [
 		{
-			"id": "defineSchema",
-			"path": "defineSchema",
-			"summary": "Declares a schema you can hoist out of `defineSubgraph()` and reuse.",
-			"description": "Declares a schema you can hoist out of `defineSubgraph()` and reuse.\n\nIt keeps the schema's literal types, so table names and row columns stay\nchecked in helpers typed `TypedSubgraphContext<typeof schema>`. `as const`\nalone does not work: it produces `readonly` arrays that a mutable\n`uniqueKeys` rejects, and a bare literal widens `type` to `string`.",
-			"source": {
-				"file": "packages/subgraphs/src/define.ts",
-				"line": 95
-			},
-			"overloads": [
-				{
-					"label": "",
-					"description": "",
-					"typeParams": [
-						{
-							"name": "S",
-							"constraint": "SubgraphSchema",
-							"const": true
-						}
-					],
-					"params": [
-						{
-							"name": "schema",
-							"type": "S",
-							"required": true,
-							"description": ""
-						}
-					],
-					"returns": {
-						"type": "S",
-						"description": ""
-					}
-				}
-			],
-			"examples": []
-		},
-		{
 			"id": "defineSubgraph",
 			"path": "defineSubgraph",
 			"summary": "Declares a subgraph and keeps its source and schema literal types.",
@@ -706,7 +670,7 @@
 		},
 		{
 			"name": "InferContext",
-			"summary": "The typed handler context for a subgraph definition — for annotating helpers extracted out of a handler:",
+			"summary": "Typed handler context inferred from a subgraph definition.",
 			"definition": "D extends { schema: infer S extends SubgraphSchema; } ? TypedSubgraphContext<S> : never"
 		},
 		{

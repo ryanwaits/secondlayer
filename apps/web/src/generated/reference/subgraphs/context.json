@@ -50,7 +50,7 @@
 			"description": "Queues a new row for a table.\n\nWrites are batched and applied together when the block commits.\n`_block_height` and `_tx_id` are filled in for you.",
 			"source": {
 				"file": "packages/subgraphs/src/infer.ts",
-				"line": 333
+				"line": 345
 			},
 			"overloads": [
 				{
@@ -91,7 +91,7 @@
 			"description": "Queues an update to the rows matching `where`.\n\n`set` holds only the columns to change.",
 			"source": {
 				"file": "packages/subgraphs/src/infer.ts",
-				"line": 339
+				"line": 351
 			},
 			"overloads": [
 				{
@@ -134,11 +134,11 @@
 		{
 			"id": "ctx.upsert",
 			"path": "ctx.upsert",
-			"summary": "Inserts a row, or updates the one with the same key.",
-			"description": "Inserts a row, or updates the one with the same key.\n\n`key` must match a `uniqueKeys` constraint of the table; throws at runtime\nwhen no matching `uniqueKeys` constraint is declared.",
+			"summary": "Inserts a row, or updates matching rows with values or field ops.",
+			"description": "Inserts a row, or updates matching rows with values or field ops.\n\n`key` must match a unique constraint (`unique: true` or `uniqueKeys`) on\nthe table. Omitted columns use their default on insert and preserve their\nexisting value on conflict. Use `add()`, `min()`, `max()`, and `once()`\nfor atomic conflict resolution.",
 			"source": {
 				"file": "packages/subgraphs/src/infer.ts",
-				"line": 350
+				"line": 364
 			},
 			"overloads": [
 				{
@@ -148,10 +148,6 @@
 						{
 							"name": "T",
 							"constraint": "TableName<S>"
-						},
-						{
-							"name": "K",
-							"constraint": "Partial<WriteRow<S[T]>>"
 						}
 					],
 					"params": [
@@ -163,13 +159,13 @@
 						},
 						{
 							"name": "key",
-							"type": "K",
+							"type": "Partial<{ [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? never : K]: WriteColumnType<T[\"columns\"][K]>; } & { [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? K : never]?: WriteColumnType<T[\"columns\"][K]>; }>",
 							"required": true,
 							"description": ""
 						},
 						{
-							"name": "row",
-							"type": "Omit<{ [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? never : K]: WriteColumnType<T[\"columns\"][K]>; } & { [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? K : never]?: WriteColumnType<T[\"columns\"][K]>; }, keyof K> & Partial<{ [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? never : K]: WriteColumnType<T[\"columns\"][K]>; } & { [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? K : never]?: WriteColumnType<T[\"columns\"][K]>; }>",
+							"name": "values",
+							"type": "UpsertRow<S[T]>",
 							"required": true,
 							"description": ""
 						}
@@ -189,7 +185,7 @@
 			"description": "Queues deletion of the rows matching `where`.",
 			"source": {
 				"file": "packages/subgraphs/src/infer.ts",
-				"line": 358
+				"line": 370
 			},
 			"overloads": [
 				{
@@ -224,60 +220,13 @@
 			"examples": []
 		},
 		{
-			"id": "ctx.increment",
-			"path": "ctx.increment",
-			"summary": "Adds signed deltas to a counter row, creating it if missing.",
-			"description": "Adds signed deltas to a counter row, creating it if missing.\n\nIt compiles to `INSERT … ON CONFLICT (key) DO UPDATE SET col =\nCOALESCE(col,0) + delta`. Deltas commute, so it is the reorg-safe way to\nkeep running totals such as per-cycle aggregates and balances. It needs a\n`uniqueKeys` constraint matching `key`, and deltas may be `number` or\n`bigint`.",
-			"source": {
-				"file": "packages/subgraphs/src/infer.ts",
-				"line": 368
-			},
-			"overloads": [
-				{
-					"label": "",
-					"description": "",
-					"typeParams": [
-						{
-							"name": "T",
-							"constraint": "TableName<S>"
-						}
-					],
-					"params": [
-						{
-							"name": "table",
-							"type": "T",
-							"required": true,
-							"description": ""
-						},
-						{
-							"name": "key",
-							"type": "Partial<{ [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? never : K]: WriteColumnType<T[\"columns\"][K]>; } & { [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? K : never]?: WriteColumnType<T[\"columns\"][K]>; }>",
-							"required": true,
-							"description": ""
-						},
-						{
-							"name": "deltas",
-							"type": "Record<string, Record<ColumnName<S, T>, number | bigint>[string] | undefined>",
-							"required": true,
-							"description": ""
-						}
-					],
-					"returns": {
-						"type": "void",
-						"description": ""
-					}
-				}
-			],
-			"examples": []
-		},
-		{
 			"id": "ctx.findOne",
 			"path": "ctx.findOne",
 			"summary": "Returns the first row matching `where`, or `null`.",
 			"description": "Returns the first row matching `where`, or `null`.\n\nReads see the writes queued earlier in the same block, and rows come back\nin insertion order.",
 			"source": {
 				"file": "packages/subgraphs/src/infer.ts",
-				"line": 379
+				"line": 377
 			},
 			"overloads": [
 				{
@@ -318,7 +267,7 @@
 			"description": "Returns every row matching `where`, in insertion order.\n\nReads see the writes queued earlier in the same block.",
 			"source": {
 				"file": "packages/subgraphs/src/infer.ts",
-				"line": 388
+				"line": 386
 			},
 			"overloads": [
 				{
@@ -353,13 +302,181 @@
 			"examples": []
 		},
 		{
+			"id": "add",
+			"path": "add",
+			"summary": "Adds a signed numeric delta on conflict.",
+			"description": "Adds a signed numeric delta on conflict.",
+			"source": {
+				"file": "packages/subgraphs/src/ops.ts",
+				"line": 11
+			},
+			"overloads": [
+				{
+					"label": "",
+					"description": "",
+					"typeParams": [
+						{
+							"name": "T",
+							"constraint": "bigint | number"
+						}
+					],
+					"params": [
+						{
+							"name": "value",
+							"type": "T",
+							"required": true,
+							"description": ""
+						}
+					],
+					"returns": {
+						"type": "FieldOp<\"add\", T>",
+						"description": ""
+					}
+				}
+			],
+			"examples": []
+		},
+		{
+			"id": "isFieldOp",
+			"path": "isFieldOp",
+			"summary": "Returns true when a value is an upsert field operation.",
+			"description": "Returns true when a value is an upsert field operation.",
+			"source": {
+				"file": "packages/subgraphs/src/ops.ts",
+				"line": 35
+			},
+			"overloads": [
+				{
+					"label": "",
+					"description": "",
+					"params": [
+						{
+							"name": "value",
+							"type": "unknown",
+							"required": true,
+							"description": ""
+						}
+					],
+					"returns": {
+						"type": "value is FieldOp<FieldOpKind, unknown>",
+						"description": ""
+					}
+				}
+			],
+			"examples": []
+		},
+		{
+			"id": "max",
+			"path": "max",
+			"summary": "Keeps the larger value on conflict.",
+			"description": "Keeps the larger value on conflict.",
+			"source": {
+				"file": "packages/subgraphs/src/ops.ts",
+				"line": 23
+			},
+			"overloads": [
+				{
+					"label": "",
+					"description": "",
+					"typeParams": [
+						{
+							"name": "T",
+							"constraint": "bigint | number | string"
+						}
+					],
+					"params": [
+						{
+							"name": "value",
+							"type": "T",
+							"required": true,
+							"description": ""
+						}
+					],
+					"returns": {
+						"type": "FieldOp<\"max\", T>",
+						"description": ""
+					}
+				}
+			],
+			"examples": []
+		},
+		{
+			"id": "min",
+			"path": "min",
+			"summary": "Keeps the smaller value on conflict.",
+			"description": "Keeps the smaller value on conflict.",
+			"source": {
+				"file": "packages/subgraphs/src/ops.ts",
+				"line": 16
+			},
+			"overloads": [
+				{
+					"label": "",
+					"description": "",
+					"typeParams": [
+						{
+							"name": "T",
+							"constraint": "bigint | number | string"
+						}
+					],
+					"params": [
+						{
+							"name": "value",
+							"type": "T",
+							"required": true,
+							"description": ""
+						}
+					],
+					"returns": {
+						"type": "FieldOp<\"min\", T>",
+						"description": ""
+					}
+				}
+			],
+			"examples": []
+		},
+		{
+			"id": "once",
+			"path": "once",
+			"summary": "Sets a value on insert and preserves it on conflict.",
+			"description": "Sets a value on insert and preserves it on conflict.",
+			"source": {
+				"file": "packages/subgraphs/src/ops.ts",
+				"line": 30
+			},
+			"overloads": [
+				{
+					"label": "",
+					"description": "",
+					"typeParams": [
+						{
+							"name": "T"
+						}
+					],
+					"params": [
+						{
+							"name": "value",
+							"type": "T",
+							"required": true,
+							"description": ""
+						}
+					],
+					"returns": {
+						"type": "FieldOp<\"once\", T>",
+						"description": ""
+					}
+				}
+			],
+			"examples": []
+		},
+		{
 			"id": "deriveBlockUtcFields",
 			"path": "deriveBlockUtcFields",
 			"summary": "Derives deterministic UTC date, hour, and midnight timestamp from Unix seconds.",
 			"description": "Derives deterministic UTC date, hour, and midnight timestamp from Unix seconds.",
 			"source": {
 				"file": "packages/subgraphs/src/infer.ts",
-				"line": 256
+				"line": 268
 			},
 			"overloads": [
 				{
@@ -505,6 +622,29 @@
 					"description": "Reads a contract's read-only functions at the block being processed.\n\nResults are untyped here. Call it through `readContractAt` to get typed\nresults from the contract's ABI."
 				}
 			]
+		},
+		{
+			"name": "FieldOp",
+			"summary": "Serializable field operation wrapper for upsert values.",
+			"fields": [
+				{
+					"name": "__sl_op",
+					"type": "Kind",
+					"required": true,
+					"description": ""
+				},
+				{
+					"name": "value",
+					"type": "T",
+					"required": true,
+					"description": ""
+				}
+			]
+		},
+		{
+			"name": "FieldOpKind",
+			"summary": "Supported upsert field operation kinds.",
+			"definition": "\"add\" | \"min\" | \"max\" | \"once\""
 		},
 		{
 			"name": "FindManyOptions",
@@ -797,21 +937,15 @@
 				},
 				{
 					"name": "upsert",
-					"type": "(table: T, key: K, row: Omit<{ [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? never : K]: WriteColumnType<T[\"columns\"][K]>; } & { [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? K : never]?: WriteColumnType<T[\"columns\"][K]>; }, keyof K> & Partial<{ [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? never : K]: WriteColumnType<T[\"columns\"][K]>; } & { [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? K : never]?: WriteColumnType<T[\"columns\"][K]>; }>) => void",
+					"type": "(table: T, key: Partial<{ [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? never : K]: WriteColumnType<T[\"columns\"][K]>; } & { [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? K : never]?: WriteColumnType<T[\"columns\"][K]>; }>, values: UpsertRow<S[T]>) => void",
 					"required": true,
-					"description": "Inserts a row, or updates the one with the same key.\n\n`key` must match a `uniqueKeys` constraint of the table; throws at runtime\nwhen no matching `uniqueKeys` constraint is declared."
+					"description": "Inserts a row, or updates matching rows with values or field ops.\n\n`key` must match a unique constraint (`unique: true` or `uniqueKeys`) on\nthe table. Omitted columns use their default on insert and preserve their\nexisting value on conflict. Use `add()`, `min()`, `max()`, and `once()`\nfor atomic conflict resolution."
 				},
 				{
 					"name": "delete",
 					"type": "(table: T, where: RowWhere<S, T>) => void",
 					"required": true,
 					"description": "Queues deletion of the rows matching `where`."
-				},
-				{
-					"name": "increment",
-					"type": "(table: T, key: Partial<{ [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? never : K]: WriteColumnType<T[\"columns\"][K]>; } & { [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? K : never]?: WriteColumnType<T[\"columns\"][K]>; }>, deltas: Record<string, Record<ColumnName<S, T>, number | bigint>[string] | undefined>) => void",
-					"required": true,
-					"description": "Adds signed deltas to a counter row, creating it if missing.\n\nIt compiles to `INSERT … ON CONFLICT (key) DO UPDATE SET col =\nCOALESCE(col,0) + delta`. Deltas commute, so it is the reorg-safe way to\nkeep running totals such as per-cycle aggregates and balances. It needs a\n`uniqueKeys` constraint matching `key`, and deltas may be `number` or\n`bigint`."
 				},
 				{
 					"name": "findOne",
@@ -826,6 +960,16 @@
 					"description": "Returns every row matching `where`, in insertion order.\n\nReads see the writes queued earlier in the same block."
 				}
 			]
+		},
+		{
+			"name": "UpsertColumnType",
+			"summary": "Value or field operation accepted for a column in upsert.",
+			"definition": "| WriteColumnType<C> | FieldOp<\"once\", WriteColumnType<C>> | (C[\"type\"] extends \"uint\" | \"int\" ? FieldOp<\"add\" | \"min\" | \"max\", bigint | number> : C[\"type\"] extends \"text\" | \"timestamp\" ? FieldOp<\"min\" | \"max\", string> : never)"
+		},
+		{
+			"name": "UpsertRow",
+			"summary": "Partial row of values or field operations accepted by upsert.",
+			"definition": "{ [K in keyof T[\"columns\"]]?: UpsertColumnType<T[\"columns\"][K]>; }"
 		},
 		{
 			"name": "WhereInput",

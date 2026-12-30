@@ -38,7 +38,7 @@ describe.skipIf(!HAS_DIST)("dist .d.ts type identity", () => {
 			writeFileSync(
 				filePath,
 				[
-					'import { defineSubgraph } from "../dist/index.js";',
+					'import { add, defineSubgraph } from "../dist/index.js";',
 					'import { buildEvent, createTestContext } from "../dist/testing/index.js";',
 					"",
 					"const def = defineSubgraph({",
@@ -60,7 +60,7 @@ describe.skipIf(!HAS_DIST)("dist .d.ts type identity", () => {
 					"\t},",
 					"\thandlers: {",
 					"\t\ttransfer: (event, ctx) => {",
-					'\t\t\tctx.increment("balances", { holder: event.recipient }, { amount: event.amount });',
+					'\t\t\tctx.upsert("balances", { holder: event.recipient }, { amount: add(event.amount) });',
 					"\t\t},",
 					"\t},",
 					"});",

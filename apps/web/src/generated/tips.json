@@ -9011,6 +9011,13 @@
 			"route": "/docs/sdk",
 			"anchor": "t-SubgraphSourceSpec"
 		},
+		"add": {
+			"kind": "method",
+			"summary": "Adds a signed numeric delta on conflict.",
+			"sig": "add(value: T): FieldOp<\"add\", T>",
+			"route": "/docs/sdk",
+			"anchor": "m-add"
+		},
 		"AggregateResult": {
 			"kind": "type",
 			"summary": "Result shape inferred from an AggregateSpec.",
@@ -9298,13 +9305,6 @@
 			"route": "/docs/sdk",
 			"anchor": "m-ctx-findOne"
 		},
-		"ctx.increment": {
-			"kind": "method",
-			"summary": "Adds signed deltas to a counter row, creating it if missing.",
-			"sig": "ctx.increment(table: T, key: …, deltas: …): void",
-			"route": "/docs/sdk",
-			"anchor": "m-ctx-increment"
-		},
 		"ctx.insert": {
 			"kind": "method",
 			"summary": "Queues a new row for a table.",
@@ -9321,17 +9321,10 @@
 		},
 		"ctx.upsert": {
 			"kind": "method",
-			"summary": "Inserts a row, or updates the one with the same key.",
-			"sig": "ctx.upsert(table: T, key: K, row: …): void",
+			"summary": "Inserts a row, or updates matching rows with values or field ops.",
+			"sig": "ctx.upsert(table: T, key: …, values: UpsertRow<S[T]>): void",
 			"route": "/docs/sdk",
 			"anchor": "m-ctx-upsert"
-		},
-		"defineSchema": {
-			"kind": "method",
-			"summary": "Declares a schema you can hoist out of defineSubgraph() and reuse.",
-			"sig": "defineSchema(schema: S): S",
-			"route": "/docs/sdk",
-			"anchor": "m-defineSchema"
 		},
 		"defineSubgraph": {
 			"kind": "method",
@@ -9591,6 +9584,28 @@
 			],
 			"route": "/docs/sdk",
 			"anchor": "t-FetchSubgraphTestEventsResult"
+		},
+		"FieldOp": {
+			"kind": "type",
+			"summary": "Serializable field operation wrapper for upsert values.",
+			"fields": [
+				{
+					"name": "__sl_op",
+					"type": "Kind"
+				},
+				{
+					"name": "value",
+					"type": "T"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-FieldOp"
+		},
+		"FieldOpKind": {
+			"kind": "type",
+			"summary": "Supported upsert field operation kinds.",
+			"route": "/docs/sdk",
+			"anchor": "t-FieldOpKind"
 		},
 		"filterFieldsByType": {
 			"kind": "method",
@@ -9898,7 +9913,7 @@
 		},
 		"InferContext": {
 			"kind": "type",
-			"summary": "The typed handler context for a subgraph definition — for annotating helpers extracted out of a handler:",
+			"summary": "Typed handler context inferred from a subgraph definition.",
 			"route": "/docs/sdk",
 			"anchor": "t-InferContext"
 		},
@@ -9935,6 +9950,13 @@
 			"route": "/docs/sdk",
 			"anchor": "m-isDeterminismViolation"
 		},
+		"isFieldOp": {
+			"kind": "method",
+			"summary": "Returns true when a value is an upsert field operation.",
+			"sig": "isFieldOp(value: unknown): value is FieldOp<FieldOpKind, unknown>",
+			"route": "/docs/sdk",
+			"anchor": "m-isFieldOp"
+		},
 		"isStreamsIndexEligible": {
 			"kind": "method",
 			"summary": "Tells whether a subgraph's sources can be read from the Streams index.",
@@ -9960,6 +9982,20 @@
 			"sig": "loadDeterministicDefinition(handlerCode: string): Promise<SubgraphDefinition>",
 			"route": "/docs/sdk",
 			"anchor": "m-loadDeterministicDefinition"
+		},
+		"max": {
+			"kind": "method",
+			"summary": "Keeps the larger value on conflict.",
+			"sig": "max(value: T): FieldOp<\"max\", T>",
+			"route": "/docs/sdk",
+			"anchor": "m-max"
+		},
+		"min": {
+			"kind": "method",
+			"summary": "Keeps the smaller value on conflict.",
+			"sig": "min(value: T): FieldOp<\"min\", T>",
+			"route": "/docs/sdk",
+			"anchor": "m-min"
 		},
 		"new SourceReadError": {
 			"kind": "method",
@@ -10001,6 +10037,13 @@
 			"summary": "A handler broke the determinism contract at runtime.",
 			"route": "/docs/sdk",
 			"anchor": "t-NondeterminismError"
+		},
+		"once": {
+			"kind": "method",
+			"summary": "Sets a value on insert and preserves it on conflict.",
+			"sig": "once(value: T): FieldOp<\"once\", T>",
+			"route": "/docs/sdk",
+			"anchor": "m-once"
 		},
 		"pgSchemaName": {
 			"kind": "method",
@@ -10818,7 +10861,7 @@
 					"type": "TxMeta"
 				}
 			],
-			"more": 9,
+			"more": 8,
 			"route": "/docs/sdk",
 			"anchor": "t-TestSubgraphContext"
 		},
@@ -10991,11 +11034,11 @@
 					"type": "…"
 				},
 				{
-					"name": "increment",
+					"name": "findOne",
 					"type": "…"
 				}
 			],
-			"more": 2,
+			"more": 1,
 			"route": "/docs/sdk",
 			"anchor": "t-TypedSubgraphContext"
 		},
@@ -11070,6 +11113,18 @@
 			],
 			"route": "/docs/sdk",
 			"anchor": "t-UnpinnedPrintEventFilter"
+		},
+		"UpsertColumnType": {
+			"kind": "type",
+			"summary": "Value or field operation accepted for a column in upsert.",
+			"route": "/docs/sdk",
+			"anchor": "t-UpsertColumnType"
+		},
+		"UpsertRow": {
+			"kind": "type",
+			"summary": "Partial row of values or field operations accepted by upsert.",
+			"route": "/docs/sdk",
+			"anchor": "t-UpsertRow"
 		},
 		"validateSubgraphDefinition": {
 			"kind": "method",

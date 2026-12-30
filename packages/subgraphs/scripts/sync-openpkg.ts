@@ -25,7 +25,7 @@ await extractReference({
 			slug: "context",
 			title: "Handler context",
 			members: { type: "TypedSubgraphContext", root: "ctx" },
-			files: /^src\/infer\.ts$/,
+			files: /^src\/(infer|ops)\.ts$/,
 		},
 		{
 			slug: "chain-read",

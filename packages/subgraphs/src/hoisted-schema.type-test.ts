@@ -1,51 +1,64 @@
-/**
- * Type-level tests for hoisting a schema out of `defineSubgraph()`.
- *
- * Before `defineSchema` + the readonly widening, neither `as const` (mutable
- * `uniqueKeys` rejected `readonly [readonly ["holder"]]`) nor a bare literal
- * (`type` widened to `string`) worked — so extracting a helper that takes
- * `ctx` meant losing the typed surface entirely. That is why the shipped
- * starter typed its helper `ctx: any`, and in doing so modelled the
- * non-commutative read-modify-write that produced a real stored balance of
- * -1489763 (see runtime/accumulator-correctness.test.ts).
- */
 import { expectTypeOf } from "expect-type";
-import { defineSchema, defineSubgraph } from "./define.ts";
+import { defineSubgraph } from "./define.ts";
 import type { InferContext } from "./define.ts";
 import type { TypedSubgraphContext } from "./infer.ts";
+import { add, max, min, once } from "./ops.ts";
+import type { SubgraphSchema } from "./types.ts";
 
-export const schema = defineSchema({
+export const schema = {
 	balances: {
 		columns: {
 			asset_identifier: { type: "text" },
 			holder: { type: "principal" },
 			amount: { type: "uint" },
+			first_seen_height: { type: "uint" },
+			last_active_height: { type: "uint" },
+			first_day: { type: "text" },
+			last_tx_id: { type: "text" },
+			is_active: { type: "boolean", nullable: true },
 		},
 		uniqueKeys: [["asset_identifier", "holder"]],
 	},
-});
+} as const satisfies SubgraphSchema;
 
-/** The extracted helper the starter could not write before. */
 function adjust(
 	ctx: TypedSubgraphContext<typeof schema>,
 	assetIdentifier: string,
 	holder: string,
 	delta: bigint,
 ): void {
-	// Atomic, commutes under `backfillMode: "concurrent"`, reorg-safe via the
-	// journal — and fully typed, no `any`.
-	ctx.increment(
+	ctx.upsert(
 		"balances",
 		{ asset_identifier: assetIdentifier, holder },
 		{
-			amount: delta,
+			amount: add(delta),
+			first_seen_height: min(ctx.block.height),
+			last_active_height: max(ctx.block.height),
+			first_day: once(ctx.block.utcDate),
+			last_tx_id: ctx.tx.txId,
+		},
+	);
+
+	ctx.upsert(
+		"balances",
+		{ asset_identifier: assetIdentifier, holder },
+		{
+			amount: add(delta),
 		},
 	);
 
 	// @ts-expect-error — unknown table
-	ctx.increment("nope", { holder }, { amount: delta });
+	ctx.upsert("nope", { holder }, { amount: add(delta) });
 	// @ts-expect-error — unknown column
-	ctx.increment("balances", { holder }, { nope: delta });
+	ctx.upsert("balances", { holder }, { nope: add(delta) });
+	// @ts-expect-error — add rejects non-numeric input
+	ctx.upsert("balances", { holder }, { first_day: add("nope") });
+	// @ts-expect-error — add rejected on text column
+	ctx.upsert("balances", { holder }, { first_day: add(1n) });
+	// @ts-expect-error — min rejected on boolean column
+	ctx.upsert("balances", { holder }, { is_active: min(1) });
+	// @ts-expect-error — min string rejected on uint column
+	ctx.upsert("balances", { holder }, { amount: min("nope") });
 }
 
 export function _hoistedSchemaChecks(): void {
@@ -55,13 +68,11 @@ export function _hoistedSchemaChecks(): void {
 		sources: { xfer: { type: "ft_transfer" } },
 		handlers: {
 			xfer: (event, ctx) => {
-				// The hoisted schema still drives ctx typing inside the definition.
 				adjust(ctx, event.assetIdentifier, event.recipient, event.amount);
 			},
 		},
 	});
 
-	// InferContext reaches the same context type from the definition alone.
 	expectTypeOf<InferContext<typeof def>>().toEqualTypeOf<
 		TypedSubgraphContext<typeof schema>
 	>();

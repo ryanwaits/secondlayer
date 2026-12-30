@@ -1,12 +1,13 @@
 import type { Database } from "@secondlayer/shared/db";
 import { type Kysely, type Transaction, sql } from "kysely";
 import { type BlockUtcFields, deriveBlockUtcFields } from "../infer.ts";
+import { type FieldOpKind, isFieldOp } from "../ops.ts";
 import {
 	TYPE_MAP,
 	effectiveUniqueKeys,
 	emitJournalDDL,
 } from "../schema/generator.ts";
-import type { SubgraphSchema } from "../types.ts";
+import type { SubgraphSchema, SubgraphTable } from "../types.ts";
 
 type AnyDb = Kysely<Database> | Transaction<Database>;
 
@@ -24,6 +25,8 @@ export interface WriteOp {
 	data: Record<string, unknown>;
 	/** For update: SET clause. For increment: column → signed delta. */
 	set?: Record<string, unknown>;
+	/** Per-column conflict op kind for keyed upsert writes. */
+	fieldOps?: Record<string, FieldOpKind>;
 }
 
 const INCREMENT_BATCH_CHUNK_SIZE = 500;
@@ -234,30 +237,17 @@ export class SubgraphContext {
 		this.validateTable(table);
 		const tableDef = this.subgraphSchema[table];
 		if (!tableDef) return;
-		const keyColumns = Object.keys(key);
-
-		const hasUniqueConstraint = effectiveUniqueKeys(tableDef).some(
-			(uk) =>
-				uk.length === keyColumns.length &&
-				uk.every((c) => keyColumns.includes(c)),
-		);
-
-		if (!hasUniqueConstraint) {
-			throw new Error(
-				`upsert("${table}") requires a uniqueKeys constraint on [${keyColumns.join(", ")}]`,
-			);
-		}
-
+		const normalized = normalizeUpsertFields(table, tableDef, key, row);
 		this.ops.push({
 			kind: "insert",
 			table,
 			data: {
-				...key,
-				...row,
+				...normalized.data,
 				_block_height: this.block.height,
 				_tx_id: this._tx.txId,
-				_upsert_keys: keyColumns,
+				_upsert_keys: normalized.keyColumns,
 			},
+			...(normalized.fieldOps ? { fieldOps: normalized.fieldOps } : {}),
 		});
 	}
 
@@ -353,6 +343,8 @@ export class SubgraphContext {
 			}
 			if (op.kind === "insert") {
 				const rawUpsertKeys = op.data._upsert_keys;
+				let resolvedFieldOps: Record<string, FieldOpKind> | undefined;
+				const nextData: Record<string, unknown> = {};
 				if (rawUpsertKeys !== undefined) {
 					if (
 						!Array.isArray(rawUpsertKeys) ||
@@ -374,15 +366,74 @@ export class SubgraphContext {
 							`upsert("${op.table}") requires a uniqueKeys constraint on [${rawUpsertKeys.join(", ")}]`,
 						);
 					}
+					if (op.fieldOps !== undefined) {
+						if (
+							typeof op.fieldOps !== "object" ||
+							op.fieldOps === null ||
+							Array.isArray(op.fieldOps)
+						) {
+							throw new Error(`Invalid fieldOps for table "${op.table}"`);
+						}
+						resolvedFieldOps = {};
+						for (const [col, kind] of Object.entries(op.fieldOps)) {
+							validateColumnName(col);
+							if (
+								kind !== "add" &&
+								kind !== "min" &&
+								kind !== "max" &&
+								kind !== "once"
+							) {
+								throw new Error(
+									`Invalid fieldOp kind "${String(kind)}" for "${op.table}.${col}"`,
+								);
+							}
+							if (rawUpsertKeys.includes(col)) {
+								throw new Error(
+									`upsert("${op.table}"): "${col}" is a key column and cannot use ${kind}()`,
+								);
+							}
+							resolvedFieldOps[col] = kind;
+						}
+					}
+					for (const [col, raw] of Object.entries(op.data)) {
+						if (isFieldOp(raw)) {
+							if (rawUpsertKeys.includes(col)) {
+								throw new Error(
+									`upsert("${op.table}"): "${col}" is a key column and cannot use ${raw.__sl_op}()`,
+								);
+							}
+							resolvedFieldOps ??= {};
+							resolvedFieldOps[col] = raw.__sl_op;
+							nextData[col] = raw.value;
+						} else {
+							nextData[col] = raw;
+						}
+					}
+					if (resolvedFieldOps && tableDef) {
+						for (const [col, kind] of Object.entries(resolvedFieldOps)) {
+							validateFieldOpValue(
+								op.table,
+								tableDef,
+								col,
+								kind,
+								nextData[col],
+							);
+						}
+					}
+				} else {
+					Object.assign(nextData, op.data);
 				}
 				this.ops.push({
 					kind: "insert",
 					table: op.table,
 					data: {
-						...op.data,
-						_block_height: op.data._block_height ?? this.block.height,
-						_tx_id: op.data._tx_id ?? this._tx.txId,
+						...nextData,
+						_block_height: nextData._block_height ?? this.block.height,
+						_tx_id: nextData._tx_id ?? this._tx.txId,
 					},
+					...(resolvedFieldOps && Object.keys(resolvedFieldOps).length > 0
+						? { fieldOps: resolvedFieldOps }
+						: {}),
 				});
 			} else if (op.kind === "increment") {
 				const rawUpsertKeys = op.data._upsert_keys;
@@ -589,53 +640,7 @@ export class SubgraphContext {
 		row: Record<string, unknown> | null,
 		where: Record<string, unknown>,
 	): Record<string, unknown> | null {
-		const upsertKeys = op.data._upsert_keys as string[] | undefined;
-		const clean = stripControlKeys(op.data);
-
-		switch (op.kind) {
-			case "insert": {
-				if (row) {
-					// Same entity? Compare on the upsert key — a plain insert (no
-					// key) can never target an existing row.
-					if (upsertKeys?.every((k) => valEq(row[k], clean[k]))) {
-						// Mirror ON CONFLICT DO UPDATE: non-key, non-system cols only.
-						const merged = { ...row };
-						for (const [k, v] of Object.entries(clean)) {
-							if (!upsertKeys.includes(k) && !isSystemColumn(k)) merged[k] = v;
-						}
-						return merged;
-					}
-					return row;
-				}
-				return rowMatches(clean, where) ? { ...clean } : null;
-			}
-			case "increment": {
-				const deltas = op.set ?? {};
-				if (row) {
-					// biome-ignore lint/style/noNonNullAssertion: increment always carries _upsert_keys
-					if (upsertKeys!.every((k) => valEq(row[k], clean[k]))) {
-						const merged = { ...row };
-						for (const [col, d] of Object.entries(deltas)) {
-							merged[col] = toBigIntOr0(merged[col]) + toBigIntOr0(d);
-						}
-						return merged;
-					}
-					return row;
-				}
-				if (!rowMatches(clean, where)) return null;
-				const created: Record<string, unknown> = { ...clean };
-				for (const [col, d] of Object.entries(deltas)) {
-					created[col] = toBigIntOr0(d);
-				}
-				return created;
-			}
-			case "update":
-				return row && rowMatches(row, op.data)
-					? { ...row, ...(op.set ?? {}) }
-					: row;
-			case "delete":
-				return row && rowMatches(row, op.data) ? null : row;
-		}
+		return applyWriteOpToRow(op, row, where);
 	}
 
 	/** Coerce string values from Postgres back to BigInt for uint/int columns */
@@ -810,11 +815,12 @@ export class SubgraphContext {
 	private prepareInsert(op: WriteOp): {
 		data: Record<string, unknown>;
 		cols: string[];
-		vals: string[];
 		upsertKeys: string[] | undefined;
+		fieldOps: Record<string, FieldOpKind> | undefined;
 		batchKey: string;
 	} {
 		const upsertKeys = op.data._upsert_keys as string[] | undefined;
+		const fieldOps = op.fieldOps;
 		const data = { ...op.data };
 		// biome-ignore lint/performance/noDelete: must remove key, not set undefined — Object.keys must not include these
 		delete data._upsert_keys;
@@ -827,13 +833,13 @@ export class SubgraphContext {
 
 		const cols = Object.keys(data);
 		cols.forEach(validateColumnName);
-		const vals = cols.map((c) =>
-			data[c] === "NOW()" ? "NOW()" : escapeLiteral(data[c]),
-		);
+		const colSig = [...cols]
+			.sort()
+			.map((c) => `${c}:${fieldOps?.[c] ?? "set"}`)
+			.join(",");
+		const batchKey = `${op.table}:${colSig}:${upsertKeys ? [...upsertKeys].sort().join(",") : ""}`;
 
-		const batchKey = `${op.table}:${[...cols].sort().join(",")}:${upsertKeys ? [...upsertKeys].sort().join(",") : ""}`;
-
-		return { data, cols, vals, upsertKeys, batchKey };
+		return { data, cols, upsertKeys, fieldOps, batchKey };
 	}
 
 	/**
@@ -913,8 +919,9 @@ export class SubgraphContext {
 		type InsertBatch = {
 			table: string;
 			cols: string[];
-			rows: string[][];
+			rows: Record<string, unknown>[];
 			upsertKeys: string[] | undefined;
+			fieldOps: Record<string, FieldOpKind> | undefined;
 		};
 
 		// Consecutive increments on the same (table, key cols, delta cols)
@@ -1069,56 +1076,155 @@ export class SubgraphContext {
 
 			// Collapse same-key rows (Postgres rejects duplicate keys in one
 			// INSERT) the way separate statements' ON CONFLICT would: user
-			// columns take the last write, system columns keep the first.
+			// columns merge per field op, system columns keep the first.
 			let rows = batch.rows;
 			if (batch.upsertKeys && batch.upsertKeys.length > 0) {
-				const keyIndices = batch.upsertKeys.map((k) => batch.cols.indexOf(k));
-				const byKey = new Map<string, string[]>();
+				const uKeys = batch.upsertKeys;
+				const byKey = new Map<string, Record<string, unknown>>();
 				for (const row of rows) {
-					const key = keyIndices.map((ki) => row[ki]).join("\0");
+					const key = uKeys.map((k) => escapeLiteral(row[k])).join("\0");
 					const first = byKey.get(key);
 					if (!first) {
-						byKey.set(key, [...row]);
+						byKey.set(key, { ...row });
 						continue;
 					}
-					batch.cols.forEach((c, ci) => {
-						if (!isSystemColumn(c)) first[ci] = row[ci] as string;
-					});
+					for (const c of batch.cols) {
+						if (uKeys.includes(c) || isSystemColumn(c)) continue;
+						const opKind = batch.fieldOps?.[c];
+						if (opKind === "add") {
+							first[c] = toBigIntOr0(first[c]) + toBigIntOr0(row[c]);
+						} else if (opKind === "min") {
+							first[c] = applyMin(first[c], row[c]);
+						} else if (opKind === "max") {
+							first[c] = applyMax(first[c], row[c]);
+						} else if (opKind !== "once") {
+							first[c] = row[c];
+						}
+					}
 				}
 				rows = [...byKey.values()];
 			}
-
-			const valuesList = rows.map((r) => `(${r.join(", ")})`).join(", ");
-			let stmt = `INSERT INTO ${qualifiedTable} (${colList}) VALUES ${valuesList}`;
 
 			// Plain inserts are append-only (revert = delete by _block_height);
 			// only keyed upserts can overwrite state worth journaling.
 			if (this.journal && batch.upsertKeys && batch.upsertKeys.length > 0) {
 				const uKeys = batch.upsertKeys;
-				const keyIndices = uKeys.map((k) => batch.cols.indexOf(k));
 				statements.push(
 					this.journalCaptureSQL(
 						batch.table,
 						uKeys,
-						rows.map((r) => keyIndices.map((ki) => r[ki])),
+						rows.map((r) => uKeys.map((k) => escapeLiteral(r[k]))),
 					),
 				);
 			}
 
+			const hasNegativeUintAdd =
+				Boolean(batch.upsertKeys && batch.upsertKeys.length > 0) &&
+				batch.cols.some((c) => {
+					if (batch.fieldOps?.[c] !== "add") return false;
+					const colDef = this.subgraphSchema[batch.table]?.columns?.[c];
+					if (colDef?.type !== "uint") return false;
+					return rows.some((r) => toBigIntOr0(r[c]) < 0n);
+				});
+
+			if (hasNegativeUintAdd && batch.upsertKeys) {
+				const uKeys = batch.upsertKeys;
+				const updateCols = batch.cols.filter(
+					(c) =>
+						!uKeys.includes(c) &&
+						!isSystemColumn(c) &&
+						batch.fieldOps?.[c] !== "once",
+				);
+				for (const r of rows) {
+					const keyPred = uKeys
+						.map((k) => `"${k}" = ${escapeLiteral(r[k])}`)
+						.join(" AND ");
+					const updSet = updateCols
+						.map((c) => {
+							const opKind = batch.fieldOps?.[c];
+							if (opKind === "add") {
+								return `"${c}" = COALESCE("${c}", 0) + (${String(toBigIntOr0(r[c]))})`;
+							}
+							if (opKind === "min") {
+								return `"${c}" = LEAST("${c}", ${escapeLiteral(r[c])})`;
+							}
+							if (opKind === "max") {
+								return `"${c}" = GREATEST("${c}", ${escapeLiteral(r[c])})`;
+							}
+							return `"${c}" = ${escapeLiteral(r[c])}`;
+						})
+						.join(", ");
+					const insertVals = batch.cols.map((c) =>
+						r[c] === "NOW()"
+							? "NOW()"
+							: batch.fieldOps?.[c] === "add"
+								? String(toBigIntOr0(r[c]))
+								: escapeLiteral(r[c]),
+					);
+					statements.push({
+						kind: "increment",
+						table: batch.table,
+						keyPred,
+						update: `UPDATE ${qualifiedTable} SET ${updSet} WHERE ${keyPred}`,
+						insert:
+							`INSERT INTO ${qualifiedTable} (${colList}) ` +
+							`SELECT ${insertVals.join(", ")} ` +
+							`WHERE NOT EXISTS (SELECT 1 FROM ${qualifiedTable} WHERE ${keyPred})`,
+					});
+				}
+				currentBatch = null;
+				currentBatchKey = "";
+				return;
+			}
+
+			const valuesList = rows
+				.map(
+					(r) =>
+						`(${batch.cols
+							.map((c) => (r[c] === "NOW()" ? "NOW()" : escapeLiteral(r[c])))
+							.join(", ")})`,
+				)
+				.join(", ");
+
 			if (batch.upsertKeys && batch.upsertKeys.length > 0) {
 				const batchKeys = batch.upsertKeys;
 				const updateCols = batch.cols.filter(
-					(c) => !batchKeys.includes(c) && !isSystemColumn(c),
+					(c) =>
+						!batchKeys.includes(c) &&
+						!isSystemColumn(c) &&
+						batch.fieldOps?.[c] !== "once",
 				);
+				const needsAlias = updateCols.some((c) => {
+					const k = batch.fieldOps?.[c];
+					return k === "add" || k === "min" || k === "max";
+				});
+				const target = needsAlias ? `${qualifiedTable} AS t` : qualifiedTable;
+				let stmt = `INSERT INTO ${target} (${colList}) VALUES ${valuesList}`;
 				if (updateCols.length > 0) {
-					const setClauses = updateCols.map((c) => `"${c}" = EXCLUDED."${c}"`);
+					const setClauses = updateCols.map((c) => {
+						const opKind = batch.fieldOps?.[c];
+						if (opKind === "add") {
+							return `"${c}" = COALESCE(t."${c}", 0) + EXCLUDED."${c}"`;
+						}
+						if (opKind === "min") {
+							return `"${c}" = LEAST(t."${c}", EXCLUDED."${c}")`;
+						}
+						if (opKind === "max") {
+							return `"${c}" = GREATEST(t."${c}", EXCLUDED."${c}")`;
+						}
+						return `"${c}" = EXCLUDED."${c}"`;
+					});
 					stmt += ` ON CONFLICT (${batchKeys.map((k) => `"${k}"`).join(", ")}) DO UPDATE SET ${setClauses.join(", ")}`;
 				} else {
 					stmt += ` ON CONFLICT (${batchKeys.map((k) => `"${k}"`).join(", ")}) DO NOTHING`;
 				}
+				statements.push(stmt);
+			} else {
+				statements.push(
+					`INSERT INTO ${qualifiedTable} (${colList}) VALUES ${valuesList}`,
+				);
 			}
 
-			statements.push(stmt);
 			currentBatch = null;
 			currentBatchKey = "";
 		};
@@ -1128,13 +1234,20 @@ export class SubgraphContext {
 
 			if (op.kind === "insert") {
 				flushIncrementBatch();
-				const { cols, vals, upsertKeys, batchKey } = this.prepareInsert(op);
+				const { data, cols, upsertKeys, fieldOps, batchKey } =
+					this.prepareInsert(op);
 
 				if (batchKey === currentBatchKey && currentBatch) {
-					currentBatch.rows.push(vals);
+					currentBatch.rows.push(data);
 				} else {
 					flushInsertBatch();
-					currentBatch = { table: op.table, cols, rows: [vals], upsertKeys };
+					currentBatch = {
+						table: op.table,
+						cols,
+						rows: [data],
+						upsertKeys,
+						fieldOps,
+					};
 					currentBatchKey = batchKey;
 				}
 			} else if (op.kind === "increment") {
@@ -1247,6 +1360,202 @@ function toBigIntOr0(v: unknown): bigint {
 		return BigInt(String(v));
 	} catch {
 		return 0n;
+	}
+}
+
+function compareOrderedValues(a: unknown, b: unknown): number {
+	if (
+		(typeof a === "bigint" || typeof a === "number") &&
+		(typeof b === "bigint" || typeof b === "number")
+	) {
+		const ba = BigInt(a);
+		const bb = BigInt(b);
+		return ba < bb ? -1 : ba > bb ? 1 : 0;
+	}
+	if (a instanceof Date && b instanceof Date) {
+		return a.getTime() - b.getTime();
+	}
+	const sa = String(a);
+	const sb = String(b);
+	return sa < sb ? -1 : sa > sb ? 1 : 0;
+}
+
+function applyMin(existing: unknown, incoming: unknown): unknown {
+	if (existing == null) return incoming;
+	if (incoming == null) return existing;
+	return compareOrderedValues(incoming, existing) < 0 ? incoming : existing;
+}
+
+function applyMax(existing: unknown, incoming: unknown): unknown {
+	if (existing == null) return incoming;
+	if (incoming == null) return existing;
+	return compareOrderedValues(incoming, existing) > 0 ? incoming : existing;
+}
+
+function validateFieldOpValue(
+	table: string,
+	tableDef: SubgraphTable,
+	col: string,
+	kind: FieldOpKind,
+	value: unknown,
+): void {
+	const colDef = tableDef.columns[col];
+	if (kind === "add") {
+		if (colDef && colDef.type !== "uint" && colDef.type !== "int") {
+			throw new Error(
+				`upsert("${table}"): add() on "${col}" requires a uint or int column`,
+			);
+		}
+		if (
+			typeof value !== "bigint" &&
+			(typeof value !== "number" || !Number.isSafeInteger(value))
+		) {
+			throw new Error(
+				`upsert("${table}"): add() delta for "${col}" must be bigint or safe integer`,
+			);
+		}
+		return;
+	}
+	if (kind === "min" || kind === "max") {
+		if (
+			colDef &&
+			colDef.type !== "uint" &&
+			colDef.type !== "int" &&
+			colDef.type !== "text" &&
+			colDef.type !== "timestamp"
+		) {
+			throw new Error(
+				`upsert("${table}"): ${kind}() on "${col}" requires an ordered column`,
+			);
+		}
+		if (typeof value === "number" && !Number.isSafeInteger(value)) {
+			throw new Error(
+				`upsert("${table}"): ${kind}() value for "${col}" must be a safe integer`,
+			);
+		}
+	}
+}
+
+export function normalizeUpsertFields(
+	table: string,
+	tableDef: SubgraphTable,
+	key: Record<string, unknown>,
+	row: Record<string, unknown>,
+): {
+	keyColumns: string[];
+	data: Record<string, unknown>;
+	fieldOps?: Record<string, FieldOpKind>;
+} {
+	const keyColumns = Object.keys(key);
+	for (const k of keyColumns) {
+		validateColumnName(k);
+		if (isFieldOp(key[k])) {
+			throw new Error(
+				`upsert("${table}"): "${k}" is a key column and cannot use ${key[k].__sl_op}()`,
+			);
+		}
+	}
+	const hasUniqueConstraint = effectiveUniqueKeys(tableDef).some(
+		(uk) =>
+			uk.length === keyColumns.length &&
+			uk.every((c) => keyColumns.includes(c)),
+	);
+	if (!hasUniqueConstraint) {
+		throw new Error(
+			`upsert("${table}") requires a uniqueKeys constraint on [${keyColumns.join(", ")}]`,
+		);
+	}
+
+	const cleanValues: Record<string, unknown> = {};
+	const fieldOps: Record<string, FieldOpKind> = {};
+	for (const [col, raw] of Object.entries(row)) {
+		validateColumnName(col);
+		if (raw === undefined) continue;
+		if (isFieldOp(raw)) {
+			if (keyColumns.includes(col)) {
+				throw new Error(
+					`upsert("${table}"): "${col}" is a key column and cannot use ${raw.__sl_op}()`,
+				);
+			}
+			validateFieldOpValue(table, tableDef, col, raw.__sl_op, raw.value);
+			fieldOps[col] = raw.__sl_op;
+			cleanValues[col] = raw.value;
+		} else {
+			cleanValues[col] = raw;
+		}
+	}
+	return {
+		keyColumns,
+		data: { ...key, ...cleanValues },
+		...(Object.keys(fieldOps).length > 0 ? { fieldOps } : {}),
+	};
+}
+
+export function applyWriteOpToRow(
+	op: WriteOp,
+	row: Record<string, unknown> | null,
+	where: Record<string, unknown>,
+): Record<string, unknown> | null {
+	const upsertKeys = op.data._upsert_keys as string[] | undefined;
+	const clean = stripControlKeys(op.data);
+
+	switch (op.kind) {
+		case "insert": {
+			const fieldOps = op.fieldOps;
+			if (row) {
+				if (upsertKeys?.every((k) => valEq(row[k], clean[k]))) {
+					const merged = { ...row };
+					for (const [k, raw] of Object.entries(clean)) {
+						if (upsertKeys.includes(k) || isSystemColumn(k)) continue;
+						const opKind = isFieldOp(raw) ? raw.__sl_op : fieldOps?.[k];
+						const v = isFieldOp(raw) ? raw.value : raw;
+						if (opKind === "add") {
+							merged[k] = toBigIntOr0(merged[k]) + toBigIntOr0(v);
+						} else if (opKind === "min") {
+							merged[k] = applyMin(merged[k], v);
+						} else if (opKind === "max") {
+							merged[k] = applyMax(merged[k], v);
+						} else if (opKind !== "once") {
+							merged[k] = v;
+						}
+					}
+					return merged;
+				}
+				return row;
+			}
+			const created: Record<string, unknown> = {};
+			for (const [k, raw] of Object.entries(clean)) {
+				const opKind = isFieldOp(raw) ? raw.__sl_op : fieldOps?.[k];
+				const v = isFieldOp(raw) ? raw.value : raw;
+				created[k] = opKind === "add" ? toBigIntOr0(v) : v;
+			}
+			return rowMatches(created, where) ? created : null;
+		}
+		case "increment": {
+			const deltas = op.set ?? {};
+			if (row) {
+				if (upsertKeys?.every((k) => valEq(row[k], clean[k]))) {
+					const merged = { ...row };
+					for (const [col, d] of Object.entries(deltas)) {
+						merged[col] = toBigIntOr0(merged[col]) + toBigIntOr0(d);
+					}
+					return merged;
+				}
+				return row;
+			}
+			if (!rowMatches(clean, where)) return null;
+			const created: Record<string, unknown> = { ...clean };
+			for (const [col, d] of Object.entries(deltas)) {
+				created[col] = toBigIntOr0(d);
+			}
+			return created;
+		}
+		case "update":
+			return row && rowMatches(row, op.data)
+				? { ...row, ...(op.set ?? {}) }
+				: row;
+		case "delete":
+			return row && rowMatches(row, op.data) ? null : row;
 	}
 }
 

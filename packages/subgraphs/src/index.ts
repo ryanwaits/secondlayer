@@ -34,12 +34,20 @@ export type {
 	RowValue,
 } from "./types.ts";
 export {
-	defineSchema,
 	defineSubgraph,
 	type InferContext,
 	type TypedHandlers,
 	type TypedSubgraphDefinition,
 } from "./define.ts";
+export {
+	add,
+	isFieldOp,
+	max,
+	min,
+	once,
+	type FieldOp,
+	type FieldOpKind,
+} from "./ops.ts";
 export type {
 	EventForFilter,
 	PrintEventFor,
@@ -167,5 +175,7 @@ export type {
 	SubscribeOptions,
 	InferSubgraphClient,
 	WriteRow,
+	UpsertColumnType,
+	UpsertRow,
 	TypedSubgraphContext,
 } from "./infer.ts";

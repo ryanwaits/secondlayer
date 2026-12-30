@@ -9,7 +9,7 @@ import { bundleSubgraphCode } from "./subgraph.ts";
 describe("extractSubgraphDefinition hoisted bindings", () => {
 	test("bundles and extracts hoisted const schema with as const satisfies SubgraphSchema", async () => {
 		const source = `
-			import { defineSubgraph, type SubgraphSchema } from "@secondlayer/subgraphs";
+			import { add, defineSubgraph, type SubgraphSchema } from "@secondlayer/subgraphs";
 
 			const schema = {
 				balances: {
@@ -32,7 +32,7 @@ describe("extractSubgraphDefinition hoisted bindings", () => {
 				schema,
 				handlers: {
 					transfer: (event, ctx) => {
-						ctx.increment("balances", { holder: event.recipient }, { amount: event.amount });
+						ctx.upsert("balances", { holder: event.recipient }, { amount: add(event.amount) });
 					},
 				},
 			});
@@ -51,51 +51,6 @@ describe("extractSubgraphDefinition hoisted bindings", () => {
 					amount: { type: "uint" },
 				},
 				uniqueKeys: [["holder"]],
-			},
-		});
-	});
-
-	test("bundles and extracts hoisted defineSchema({...})", async () => {
-		const source = `
-			import { defineSchema, defineSubgraph } from "@secondlayer/subgraphs";
-
-			const schema = defineSchema({
-				events: {
-					columns: {
-						tx_id: { type: "text" },
-						amount: { type: "uint" },
-					},
-				},
-			});
-
-			export default defineSubgraph({
-				name: "define-schema-smoke",
-				sources: {
-					transfer: {
-						type: "ft_transfer",
-						assetIdentifier: "SP123.token::token",
-					},
-				},
-				schema,
-				handlers: {
-					transfer: (event, ctx) => {
-						ctx.insert("events", { tx_id: ctx.tx.txId, amount: event.amount });
-					},
-				},
-			});
-		`;
-
-		const bundled = await bundleSubgraphCode(source);
-		expect(bundled.name).toBe("define-schema-smoke");
-		expect(Object.keys(bundled.schema)).toEqual(["events"]);
-
-		const fromBundled = extractSubgraphDefinition(bundled.handlerCode);
-		expect(fromBundled.schema).toEqual({
-			events: {
-				columns: {
-					tx_id: { type: "text" },
-					amount: { type: "uint" },
-				},
 			},
 		});
 	});

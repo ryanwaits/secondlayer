@@ -1734,21 +1734,15 @@
 				},
 				{
 					"name": "upsert",
-					"type": "(table: T, key: K, row: Omit<{ [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? never : K]: WriteColumnType<T[\"columns\"][K]>; } & { [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? K : never]?: WriteColumnType<T[\"columns\"][K]>; }, keyof K> & Partial<{ [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? never : K]: WriteColumnType<T[\"columns\"][K]>; } & { [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? K : never]?: WriteColumnType<T[\"columns\"][K]>; }>) => void",
+					"type": "(table: T, key: Partial<{ [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? never : K]: WriteColumnType<T[\"columns\"][K]>; } & { [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? K : never]?: WriteColumnType<T[\"columns\"][K]>; }>, values: UpsertRow<S[T]>) => void",
 					"required": true,
-					"description": "Inserts a row, or updates the one with the same key.\n\n`key` must match a `uniqueKeys` constraint of the table; throws at runtime\nwhen no matching `uniqueKeys` constraint is declared."
+					"description": "Inserts a row, or updates matching rows with values or field ops.\n\n`key` must match a unique constraint (`unique: true` or `uniqueKeys`) on\nthe table. Omitted columns use their default on insert and preserve their\nexisting value on conflict. Use `add()`, `min()`, `max()`, and `once()`\nfor atomic conflict resolution."
 				},
 				{
 					"name": "delete",
 					"type": "(table: T, where: RowWhere<S, T>) => void",
 					"required": true,
 					"description": "Queues deletion of the rows matching `where`."
-				},
-				{
-					"name": "increment",
-					"type": "(table: T, key: Partial<{ [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? never : K]: WriteColumnType<T[\"columns\"][K]>; } & { [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? K : never]?: WriteColumnType<T[\"columns\"][K]>; }>, deltas: Record<string, Record<ColumnName<S, T>, number | bigint>[string] | undefined>) => void",
-					"required": true,
-					"description": "Adds signed deltas to a counter row, creating it if missing.\n\nIt compiles to `INSERT … ON CONFLICT (key) DO UPDATE SET col =\nCOALESCE(col,0) + delta`. Deltas commute, so it is the reorg-safe way to\nkeep running totals such as per-cycle aggregates and balances. It needs a\n`uniqueKeys` constraint matching `key`, and deltas may be `number` or\n`bigint`."
 				},
 				{
 					"name": "findOne",

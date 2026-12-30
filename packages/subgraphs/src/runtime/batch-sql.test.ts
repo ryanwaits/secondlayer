@@ -10,6 +10,7 @@ import {
 	PostgresQueryCompiler,
 	type QueryResult,
 } from "kysely";
+import { add, max, min, once } from "../ops.ts";
 import { measureSchemaUsage } from "../shared-runner.ts";
 import type { SubgraphSchema } from "../types.ts";
 import { SubgraphContext } from "./context.ts";
@@ -91,6 +92,20 @@ const SCHEMA: SubgraphSchema = {
 			hits: { type: "uint" },
 		},
 		uniqueKeys: [["label", "active", "meta", "seen_at"]],
+	},
+	holder_positions: {
+		columns: {
+			address: { type: "principal", unique: true },
+			net_balance_sats: { type: "int" },
+			total_inflow_sats: { type: "uint" },
+			tx_count: { type: "uint" },
+			first_seen_height: { type: "uint" },
+			last_active_height: { type: "uint" },
+			first_day: { type: "text" },
+			last_tx_id: { type: "text" },
+			note: { type: "text", nullable: true },
+			flagged: { type: "boolean", nullable: true },
+		},
 	},
 };
 
@@ -424,5 +439,187 @@ describe("measureSchemaUsage approximate vs exact fallback", () => {
 		expect(usage).toEqual({ bytes: 5_000_000, rows: 42_000 });
 		expect(queries).toHaveLength(2);
 		expect(queries[1]?.sql).toContain("COUNT(*)::bigint");
+	});
+});
+
+describe("SubgraphContext ctx.upsert field ops SQL", () => {
+	test("emits COALESCE+EXCLUDED, LEAST, GREATEST, omits once, and preserves omitted columns", async () => {
+		const { db, queries } = createMockDb(() => ({
+			rows: [],
+			numAffectedRows: 1n,
+		}));
+		const ctx = new SubgraphContext(db, "sg_test", SCHEMA, BLOCK, TX, false);
+		ctx.upsert(
+			"holder_positions",
+			{ address: "SP1ALICE" },
+			{
+				net_balance_sats: add(-500n),
+				total_inflow_sats: add(1000n),
+				tx_count: add(1),
+				first_seen_height: min(100),
+				last_active_height: max(100),
+				first_day: once("2026-12-30"),
+				last_tx_id: "0xtx100",
+			},
+		);
+		await ctx.flush();
+
+		expect(queries).toHaveLength(1);
+		const q = queries[0]?.sql ?? "";
+		expect(q).toContain(`INSERT INTO "sg_test"."holder_positions" AS t (`);
+		expect(q).toContain(`ON CONFLICT ("address") DO UPDATE SET `);
+		expect(q).toContain(
+			`"net_balance_sats" = COALESCE(t."net_balance_sats", 0) + EXCLUDED."net_balance_sats"`,
+		);
+		expect(q).toContain(
+			`"total_inflow_sats" = COALESCE(t."total_inflow_sats", 0) + EXCLUDED."total_inflow_sats"`,
+		);
+		expect(q).toContain(
+			`"tx_count" = COALESCE(t."tx_count", 0) + EXCLUDED."tx_count"`,
+		);
+		expect(q).toContain(
+			`"first_seen_height" = LEAST(t."first_seen_height", EXCLUDED."first_seen_height")`,
+		);
+		expect(q).toContain(
+			`"last_active_height" = GREATEST(t."last_active_height", EXCLUDED."last_active_height")`,
+		);
+		expect(q).toContain(`"last_tx_id" = EXCLUDED."last_tx_id"`);
+		const doUpdatePart = q.split("DO UPDATE SET ")[1] ?? "";
+		expect(doUpdatePart).not.toContain(`"first_day"`);
+		expect(q).not.toContain(`"note"`);
+		expect(q).not.toContain(`"flagged"`);
+	});
+
+	test("emits ON CONFLICT DO NOTHING when all non-key columns use once()", async () => {
+		const { db, queries } = createMockDb(() => ({
+			rows: [],
+			numAffectedRows: 1n,
+		}));
+		const ctx = new SubgraphContext(db, "sg_test", SCHEMA, BLOCK, TX, false);
+		ctx.upsert(
+			"holder_positions",
+			{ address: "SP1ALICE" },
+			{ first_day: once("2026-12-30") },
+		);
+		await ctx.flush();
+
+		expect(queries).toHaveLength(1);
+		expect(queries[0]?.sql).toContain(
+			`INSERT INTO "sg_test"."holder_positions" ("address", "first_day", "_block_height", "_tx_id", "_created_at") VALUES ('SP1ALICE', '2026-12-30', 100, '0xtx100', NOW()) ON CONFLICT ("address") DO NOTHING`,
+		);
+	});
+
+	test("coalesces same-key upserts within one batch per field op semantics", async () => {
+		const { db, queries } = createMockDb(() => ({
+			rows: [],
+			numAffectedRows: 1n,
+		}));
+		const ctx = new SubgraphContext(db, "sg_test", SCHEMA, BLOCK, TX, false);
+		ctx.upsert(
+			"holder_positions",
+			{ address: "SP1ALICE" },
+			{
+				net_balance_sats: add(100n),
+				first_seen_height: min(150),
+				last_active_height: max(150),
+				first_day: once("2026-01-01"),
+				last_tx_id: "0xfirst",
+			},
+		);
+		ctx.upsert(
+			"holder_positions",
+			{ address: "SP1ALICE" },
+			{
+				net_balance_sats: add(-40n),
+				first_seen_height: min(120),
+				last_active_height: max(180),
+				first_day: once("2026-02-02"),
+				last_tx_id: "0xsecond",
+			},
+		);
+		await ctx.flush();
+
+		expect(queries).toHaveLength(1);
+		const q = queries[0]?.sql ?? "";
+		expect(q).toContain(
+			`VALUES ('SP1ALICE', 60, 120, 180, '2026-01-01', '0xsecond', 100, '0xtx100', NOW())`,
+		);
+	});
+
+	test("uses UPDATE-first path when upsert has negative add() on a uint column", async () => {
+		const { db, queries } = createMockDb(() => ({
+			rows: [],
+			numAffectedRows: 1n,
+		}));
+		const ctx = new SubgraphContext(db, "sg_test", SCHEMA, BLOCK, TX, false);
+		ctx.upsert("balances", { address: "SP1ALICE" }, { balance: add(-25n) });
+		await ctx.flush();
+
+		expect(queries).toHaveLength(1);
+		expect(queries[0]?.sql).toBe(
+			`UPDATE "sg_test"."balances" SET "balance" = COALESCE("balance", 0) + (-25) WHERE "address" = 'SP1ALICE'`,
+		);
+	});
+
+	test("captures _journal pre-images before keyed upsert with field ops", async () => {
+		const { db, queries } = createMockDb((sqlText) => {
+			if (sqlText.includes("to_regclass")) {
+				return { rows: [{ r: "sg_test._journal" }] };
+			}
+			return { rows: [], numAffectedRows: 1n };
+		});
+		const ctx = new SubgraphContext(db, "sg_test", SCHEMA, BLOCK, TX, true);
+		ctx.upsert(
+			"holder_positions",
+			{ address: "SP1ALICE" },
+			{
+				net_balance_sats: add(50n),
+				first_seen_height: min(100),
+			},
+		);
+		await ctx.flush();
+
+		const journalIdx = queries.findIndex((q) =>
+			q.sql.includes(`INSERT INTO "sg_test"."_journal"`),
+		);
+		const upsertIdx = queries.findIndex((q) =>
+			q.sql.includes(`INSERT INTO "sg_test"."holder_positions"`),
+		);
+		expect(journalIdx).toBeGreaterThanOrEqual(0);
+		expect(upsertIdx).toBeGreaterThanOrEqual(0);
+		expect(journalIdx).toBeLessThan(upsertIdx);
+	});
+
+	test("rejects invalid field ops at call time", () => {
+		const { db } = createMockDb(() => ({ rows: [], numAffectedRows: 0n }));
+		const ctx = new SubgraphContext(db, "sg_test", SCHEMA, BLOCK, TX, false);
+		expect(() =>
+			ctx.upsert(
+				"holder_positions",
+				{ address: "SP1ALICE" },
+				{ address: add(1) },
+			),
+		).toThrow("is a key column and cannot use add()");
+		expect(() =>
+			ctx.upsert(
+				"holder_positions",
+				{ address: "SP1ALICE" },
+				{ first_day: add(1) },
+			),
+		).toThrow('add() on "first_day" requires a uint or int column');
+		expect(() =>
+			ctx.upsert(
+				"holder_positions",
+				{ address: "SP1ALICE" },
+				{ tx_count: add(1.5) },
+			),
+		).toThrow('add() delta for "tx_count" must be bigint or safe integer');
+		expect(() =>
+			ctx.upsert(
+				"holder_positions",
+				{ address: "SP1ALICE" },
+				{ flagged: min(1) },
+			),
+		).toThrow('min() on "flagged" requires an ordered column');
 	});
 });

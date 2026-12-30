@@ -127,7 +127,7 @@ export function injectSourceAbis(
 			(p): p is ts.PropertyAssignment =>
 				ts.isPropertyAssignment(p) && keyText(p.name, sf) === name,
 		);
-		const srcObj = src ? unwrapStaticExpr(src.initializer, false) : undefined;
+		const srcObj = src ? unwrapStaticExpr(src.initializer) : undefined;
 		if (!srcObj || !ts.isObjectLiteralExpression(srcObj)) {
 			throw new SubgraphNotStaticError(
 				`source "${name}" is not an object literal; add its abi by hand`,
@@ -159,10 +159,7 @@ function keyText(name: ts.PropertyName, sf: ts.SourceFile): string {
 	return name.getText(sf);
 }
 
-function unwrapStaticExpr(
-	node: ts.Expression,
-	allowDefineSchema: boolean,
-): ts.Expression {
+function unwrapStaticExpr(node: ts.Expression): ts.Expression {
 	let cur = node;
 	while (true) {
 		if (ts.isParenthesizedExpression(cur)) {
@@ -171,17 +168,6 @@ function unwrapStaticExpr(
 		}
 		if (ts.isAsExpression(cur) || ts.isSatisfiesExpression(cur)) {
 			cur = cur.expression;
-			continue;
-		}
-		if (
-			allowDefineSchema &&
-			ts.isCallExpression(cur) &&
-			ts.isIdentifier(cur.expression) &&
-			cur.expression.text === "defineSchema" &&
-			cur.arguments.length === 1 &&
-			cur.arguments[0]
-		) {
-			cur = cur.arguments[0];
 			continue;
 		}
 		return cur;
@@ -252,8 +238,7 @@ function resolveHoistedProperty(
 	key: "schema" | "sources",
 	bindings: Map<string, ts.Expression | null>,
 ): ts.Expression {
-	const allowDefineSchema = key === "schema";
-	const unwrapped = unwrapStaticExpr(node, allowDefineSchema);
+	const unwrapped = unwrapStaticExpr(node);
 	if (!ts.isIdentifier(unwrapped)) return unwrapped;
 	const init = bindings.get(unwrapped.text);
 	if (!init) {
@@ -261,7 +246,7 @@ function resolveHoistedProperty(
 			`non-static identifier "${unwrapped.text}" for "${key}"`,
 		);
 	}
-	const resolved = unwrapStaticExpr(init, allowDefineSchema);
+	const resolved = unwrapStaticExpr(init);
 	if (!ts.isObjectLiteralExpression(resolved)) {
 		throw new SubgraphNotStaticError(
 			`non-literal "${key}" binding "${unwrapped.text}" (${ts.SyntaxKind[resolved.kind]})`,
@@ -301,7 +286,7 @@ function findSourcesObjectLiteral(
  * the security boundary: no branch here may execute user code.
  */
 function evalLiteral(rawNode: ts.Expression, sf: ts.SourceFile): unknown {
-	const node = unwrapStaticExpr(rawNode, false);
+	const node = unwrapStaticExpr(rawNode);
 	if (ts.isStringLiteralLike(node)) return node.text;
 	if (ts.isNumericLiteral(node)) return Number(node.text);
 	if (ts.isBigIntLiteral(node)) return BigInt(node.text.replace(/n$/, ""));

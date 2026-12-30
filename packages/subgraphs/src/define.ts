@@ -67,46 +67,12 @@ export function defineSubgraph<
 }
 
 /**
- * Declares a schema you can hoist out of `defineSubgraph()` and reuse.
- *
- * It keeps the schema's literal types, so table names and row columns stay
- * checked in helpers typed `TypedSubgraphContext<typeof schema>`. `as const`
- * alone does not work: it produces `readonly` arrays that a mutable
- * `uniqueKeys` rejects, and a bare literal widens `type` to `string`.
- *
- * @example
- * ```ts
- * export const schema = defineSchema({
- *   balances: {
- *     columns: { holder: { type: "principal" }, amount: { type: "uint" } },
- *     uniqueKeys: [["holder"]],
- *   },
- * });
- *
- * // An extracted helper keeps the full typed surface: table names and row
- * // columns are still checked.
- * function credit(ctx: TypedSubgraphContext<typeof schema>, holder: string) {
- *   ctx.increment("balances", { holder }, { amount: 1n });
- * }
- *
- * export default defineSubgraph({ name: "balances", schema, sources, handlers });
- * ```
- */
-export function defineSchema<const S extends SubgraphSchema>(schema: S): S {
-	return schema;
-}
-
-/**
- * The typed handler context for a subgraph definition — for annotating
- * helpers extracted out of a handler:
+ * Typed handler context inferred from a subgraph definition.
  *
  * ```ts
  * const def = defineSubgraph({ … });
  * function credit(ctx: InferContext<typeof def>) { … }
  * ```
- *
- * Prefer `TypedSubgraphContext<typeof schema>` when the schema is hoisted;
- * this is the form for when only the definition is in scope.
  */
 export type InferContext<D> = D extends {
 	schema: infer S extends SubgraphSchema;
