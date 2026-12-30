@@ -758,7 +758,7 @@
 					"type": "number"
 				}
 			],
-			"more": 1,
+			"more": 2,
 			"route": "/docs/sdk",
 			"anchor": "t-index-ContractCallsListParams"
 		},
@@ -799,7 +799,7 @@
 					"type": "string"
 				}
 			],
-			"more": 5,
+			"more": 6,
 			"route": "/docs/sdk",
 			"anchor": "t-index-ContractCallsWalkParams"
 		},
@@ -9477,7 +9477,7 @@
 				},
 				{
 					"name": "outs",
-					"type": "{ table: string; keys: string[] }[]"
+					"type": "…"
 				}
 			],
 			"route": "/docs/sdk",
@@ -10764,6 +10764,10 @@
 					"type": "…"
 				},
 				{
+					"name": "pendingWritesSince",
+					"type": "…"
+				},
+				{
 					"name": "pendingInsertsSince",
 					"type": "…"
 				},
@@ -10774,20 +10778,16 @@
 				{
 					"name": "tx",
 					"type": "TxMeta"
-				},
-				{
-					"name": "block",
-					"type": "…"
 				}
 			],
-			"more": 8,
+			"more": 9,
 			"route": "/docs/sdk",
 			"anchor": "t-TestSubgraphContext"
 		},
 		"toContractCallPayload": {
 			"kind": "method",
 			"summary": "Map an Index contract-call row onto the ContractCallEvent handler shape.",
-			"sig": "toContractCallPayload(row: IndexContractCallRow): Record<string, unknown>",
+			"sig": "toContractCallPayload(row: IndexContractCallRow, filter?: { abi?: unknown; functionName?: string }): Record<string, unknown>",
 			"route": "/docs/sdk",
 			"anchor": "m-toContractCallPayload"
 		},
@@ -12318,7 +12318,7 @@
 			"method": "GET",
 			"tip": {
 				"kind": "endpoint",
-				"summary": "Top-level contract_call transactions in canonical blocks, oldest first, with arguments and result decoded.",
+				"summary": "Top-level contract_call transactions in canonical blocks, oldest first unless order=desc, with arguments and result decoded.",
 				"route": "/docs/api-reference",
 				"anchor": "list-contract-calls"
 			}

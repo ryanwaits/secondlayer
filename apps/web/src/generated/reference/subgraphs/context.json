@@ -135,7 +135,7 @@
 			"id": "ctx.upsert",
 			"path": "ctx.upsert",
 			"summary": "Inserts a row, or updates the one with the same key.",
-			"description": "Inserts a row, or updates the one with the same key.\n\n`key` should match a `uniqueKeys` constraint of the table. Without one the\nwrite falls back to a lookup first and logs a warning.",
+			"description": "Inserts a row, or updates the one with the same key.\n\n`key` must match a `uniqueKeys` constraint of the table; throws at runtime\nwhen no matching `uniqueKeys` constraint is declared.",
 			"source": {
 				"file": "packages/subgraphs/src/infer.ts",
 				"line": 291
@@ -746,7 +746,7 @@
 					"name": "upsert",
 					"type": "(table: T, key: K, row: Omit<{ [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? never : K]: WriteColumnType<T[\"columns\"][K]>; } & { [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? K : never]?: WriteColumnType<T[\"columns\"][K]>; }, keyof K> & Partial<{ [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? never : K]: WriteColumnType<T[\"columns\"][K]>; } & { [K in keyof T[\"columns\"] as IsOptionalColumn<T[\"columns\"][K]> extends true ? K : never]?: WriteColumnType<T[\"columns\"][K]>; }>) => void",
 					"required": true,
-					"description": "Inserts a row, or updates the one with the same key.\n\n`key` should match a `uniqueKeys` constraint of the table. Without one the\nwrite falls back to a lookup first and logs a warning."
+					"description": "Inserts a row, or updates the one with the same key.\n\n`key` must match a `uniqueKeys` constraint of the table; throws at runtime\nwhen no matching `uniqueKeys` constraint is declared."
 				},
 				{
 					"name": "delete",

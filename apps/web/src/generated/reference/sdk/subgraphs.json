@@ -366,7 +366,7 @@
 						},
 						{
 							"name": "params",
-							"type": "{ limit?: number; filters?: Record<string, string>; fields?: string; order?: string; sort?: string } & { cursor?: string }",
+							"type": "{ limit?: number; filters?: Record<string, string>; order?: string; fields?: string; sort?: string } & { cursor?: string }",
 							"required": false,
 							"description": ""
 						}

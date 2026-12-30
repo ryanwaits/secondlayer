@@ -1056,7 +1056,7 @@
 					"name": "upsert",
 					"type": "(table: string, key: Record<string, unknown>, row: Record<string, unknown>) => void",
 					"required": true,
-					"description": ""
+					"description": "Inserts a row, or updates the one with the same key.\n\nRequires a `uniqueKeys` constraint on the table matching `key`; throws at\nruntime when no matching `uniqueKeys` constraint is declared."
 				},
 				{
 					"name": "delete",

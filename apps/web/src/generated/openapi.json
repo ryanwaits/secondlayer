@@ -12025,7 +12025,7 @@
 				],
 				"summary": "Decoded contract-call transactions",
 				"x-nav-title": "Contract calls",
-				"description": "Top-level `contract_call` transactions in canonical blocks, oldest first, with arguments and result decoded. Failed calls are included; check `status`. The cursor is `<block_height>:<tx_index>`. `reorgs` covers every height on the page.",
+				"description": "Top-level `contract_call` transactions in canonical blocks, oldest first unless `order=desc`, with arguments and result decoded. Failed calls are included; check `status`. The cursor is `<block_height>:<tx_index>` (prefixed with `desc:` under `order=desc`). `reorgs` covers every height on the page.",
 				"security": [
 					{},
 					{
@@ -12072,6 +12072,20 @@
 							"type": "integer"
 						},
 						"description": "Last block height to read, inclusive."
+					},
+					{
+						"name": "order",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"enum": [
+								"asc",
+								"desc"
+							],
+							"default": "asc"
+						},
+						"description": "`asc` (default) reads oldest first. `desc` reads newest first: with no height range, page one is the newest rows of the last day. A `desc` page's `next_cursor` starts with `desc:` and pages older; a cursor resumes only under the order that issued it, and the other order is refused with 400."
 					},
 					{
 						"name": "contract_id",
@@ -12139,7 +12153,7 @@
 												"string",
 												"null"
 											],
-											"description": "The last row's cursor. Pass it back as `cursor` to continue; a short page means you are at the tip. `null` when the page is empty.",
+											"description": "The last row's cursor. Pass it back as `cursor` to continue. `null` when the requested range is exhausted: a short page (fewer rows than `limit`) with `order=desc`, or with `order=asc` and a `to_height` below the tip. An `asc` short page that reads up to the tip keeps its cursor so you can resume as new blocks land. `null` when the page is empty.",
 											"example": "7960000:42"
 										},
 										"tip": {

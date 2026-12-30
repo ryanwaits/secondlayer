@@ -90,16 +90,16 @@ secondlayer subgraphs create my-contract \
 ```
 
 - The scaffold reads the contract's indexed prints and writes a typed source per topic ([Typed print payloads](/docs/subgraphs#typed-print-payloads)).
-- The scaffold sets no `startBlock`: set one before you deploy, or the first run backfills all history.
+- `create --from-contract` sets `startBlock` to the first indexed print (or the current tip for sampled contracts); lower it before deploy if you want deeper history.
 - Preview with `secondlayer subgraphs deploy <file> --dry-run`.
 
 ## Tear down
 
-Remove the subgraph when you are done with <Cmd>secondlayer subgraphs delete sbtc-transfers -y</Cmd>. Deleting your last subgraph stops `subgraph-processor` and lets the hosted stack auto-stop ([Tear down](/docs/subgraphs#tear-down)).
+Remove the subgraph when you are done with <Cmd>secondlayer subgraphs delete sbtc-transfers -y</Cmd>. On a dedicated stack, deleting your last subgraph stops `subgraph-processor` and lets the stack auto-stop ([Tear down](/docs/subgraphs#tear-down)).
 
 ## Tradeoff
 
-A hosted subgraph runs on your hosted stack, with a $10 a month minimum while it runs. Its indexing bills the event and transaction rows it reads, and reads of your own subgraph tables cost $2 per 1M after the first 500,000 each month ([What it costs](/docs/authentication#what-it-costs)). The tables are Postgres, but hosted serves them over REST and streams, not as a connection string; for direct SQL, [self-host](/docs/self-host).
+Hosted Build accounts run up to 3 subgraphs on the shared tier at a $0 floor, or pass `--dedicated` for a per-account stack at $10/mo prorated. Indexing bills event and transaction rows read past the free allowance, and table reads cost $2 per 1M after 500,000 a month ([What it costs](/docs/authentication#what-it-costs)). The tables are Postgres, but hosted serves them over REST and streams, not as a connection string; for direct SQL, [self-host](/docs/self-host).
 
 Every route: [List subgraph rows](/docs/api-reference#list-subgraph-rows). The full file format and what runs hosted: [Subgraphs](/docs/subgraphs#what-runs-hosted).
 
