@@ -3,6 +3,7 @@ import type {
 	SubgraphDefinition,
 	SubgraphTable,
 } from "../types.ts";
+import { effectiveUniqueKeys } from "./generator.ts";
 import { pascalCase, pgSchemaName, snakeToCamel } from "./utils.ts";
 
 /**
@@ -72,7 +73,7 @@ function renderTable(
 		const on = idxCols.map((c) => `t.${snakeToCamel(c)}`).join(", ");
 		extras.push(`    idx${i}: index("idx_${tableName}_${i}").on(${on})`);
 	});
-	table.uniqueKeys?.forEach((uqCols, i) => {
+	effectiveUniqueKeys(table).forEach((uqCols, i) => {
 		const on = uqCols.map((c) => `t.${snakeToCamel(c)}`).join(", ");
 		extras.push(`    uq${i}: uniqueIndex("uq_${tableName}_${i}").on(${on})`);
 	});
@@ -106,7 +107,7 @@ export function generateDrizzleSchema(
 			table.indexes?.length
 		)
 			needsIndex = true;
-		if (table.uniqueKeys?.length) needsUnique = true;
+		if (effectiveUniqueKeys(table).length > 0) needsUnique = true;
 	}
 	if (needsIndex) used.add("index");
 	if (needsUnique) used.add("uniqueIndex");

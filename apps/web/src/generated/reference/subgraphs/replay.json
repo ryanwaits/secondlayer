@@ -10,7 +10,7 @@
 			"description": "Checks a served pin against the served bundle.\n\nThe preimage must hash to the pin, and name this handler code, this schema\nand this `startBlock`. A runtime other than this package's is only a note,\nsince rows can still match.",
 			"source": {
 				"file": "packages/subgraphs/src/verify/replay.ts",
-				"line": 157
+				"line": 161
 			},
 			"overloads": [
 				{
@@ -45,7 +45,7 @@
 			"description": "The replay loop over an injected verifier.",
 			"source": {
 				"file": "packages/subgraphs/src/verify/replay.ts",
-				"line": 234
+				"line": 238
 			},
 			"overloads": [
 				{
@@ -80,7 +80,7 @@
 			"description": "Lists the contracts a state subgraph's writes come from.\n\nIt returns an error when a source does not fix one, because completeness\nwould then need every contract's writes.",
 			"source": {
 				"file": "packages/subgraphs/src/verify/replay.ts",
-				"line": 119
+				"line": 123
 			},
 			"overloads": [
 				{
@@ -109,7 +109,7 @@
 			"description": "Verifies every block in a range and recomputes the subgraph's tables.\n\nThe range is `[from, to]`, and blocks are verified from the checkpoint.",
 			"source": {
 				"file": "packages/subgraphs/src/verify/replay.ts",
-				"line": 447
+				"line": 451
 			},
 			"overloads": [
 				{
@@ -138,7 +138,7 @@
 			"description": "Compares replayed tables with the served ones over a block range.\n\nRows are matched on `_block_height` within `[from, to]`. Keyed tables, by\ntheir first `uniqueKeys` tuple, compare row by row, and unkeyed tables\ncompare as multisets.",
 			"source": {
 				"file": "packages/subgraphs/src/verify/compare.ts",
-				"line": 124
+				"line": 125
 			},
 			"overloads": [
 				{
@@ -180,7 +180,7 @@
 			"type": "512",
 			"source": {
 				"file": "packages/subgraphs/src/verify/replay.ts",
-				"line": 97
+				"line": 101
 			}
 		}
 	],
@@ -1011,6 +1011,12 @@
 					"description": ""
 				},
 				{
+					"name": "unique",
+					"type": "boolean",
+					"required": false,
+					"description": ""
+				},
+				{
 					"name": "default",
 					"type": "string | number | boolean",
 					"required": false,
@@ -1024,7 +1030,7 @@
 			"fields": [
 				{
 					"name": "block",
-					"type": "{ height: number; hash: string; timestamp: number; burnBlockHeight: number; indexBlockHash?: string | null }",
+					"type": "{ height: number; hash: string; timestamp: number; burnBlockHeight: number; indexBlockHash?: string | null; utcDate: string; utcHour: string; dayTimestamp: number }",
 					"required": true,
 					"description": ""
 				},

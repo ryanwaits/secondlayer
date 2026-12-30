@@ -242,6 +242,59 @@ type RowWhere<S extends SubgraphSchema, T extends TableName<S>> = WhereInput<
 	InferTableRow<S[T]>
 >;
 
+/** Precomputed UTC calendar fields derived from a Unix timestamp in seconds. */
+export interface BlockUtcFields {
+	/** UTC calendar date formatted as `YYYY-MM-DD`. */
+	utcDate: string;
+	/** UTC calendar date and hour formatted as `YYYY-MM-DDTHH`. */
+	utcHour: string;
+	/** UTC midnight Unix timestamp in seconds for the block's day. */
+	dayTimestamp: number;
+}
+
+/** Derives deterministic UTC date, hour, and midnight timestamp from Unix seconds. */
+export function deriveBlockUtcFields(timestamp: number): BlockUtcFields {
+	if (!Number.isFinite(timestamp) || timestamp <= 0) {
+		return {
+			utcDate: "1970-01-01",
+			utcHour: "1970-01-01T00",
+			dayTimestamp: 0,
+		};
+	}
+	const sec = Math.floor(timestamp);
+	const days = Math.floor(sec / 86_400);
+	const dayTimestamp = days * 86_400;
+	const hour = Math.floor((sec - dayTimestamp) / 3_600);
+
+	const z = days + 719_468;
+	const era = Math.floor((z >= 0 ? z : z - 146_096) / 146_097);
+	const doe = z - era * 146_097;
+	const yoe = Math.floor(
+		(doe -
+			Math.floor(doe / 1_460) +
+			Math.floor(doe / 36_524) -
+			Math.floor(doe / 146_096)) /
+			365,
+	);
+	const y = yoe + era * 400;
+	const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
+	const mp = Math.floor((5 * doy + 2) / 153);
+	const d = doy - Math.floor((153 * mp + 2) / 5) + 1;
+	const m = mp + (mp < 10 ? 3 : -9);
+	const year = y + (m <= 2 ? 1 : 0);
+
+	const yyyy = String(year).padStart(4, "0");
+	const mm = String(m).padStart(2, "0");
+	const dd = String(d).padStart(2, "0");
+	const hh = String(hour).padStart(2, "0");
+	const utcDate = `${yyyy}-${mm}-${dd}`;
+	return {
+		utcDate,
+		utcHour: `${utcDate}T${hh}`,
+		dayTimestamp,
+	};
+}
+
 /**
  * Schema-typed handler context. Mirrors the runtime `SubgraphContext` but
  * checks table names against `S` and row/where shapes against each table's
@@ -256,6 +309,12 @@ export interface TypedSubgraphContext<S extends SubgraphSchema> {
 		burnBlockHeight: number;
 		/** Nakamoto StacksBlockId, when the block row carries one. */
 		indexBlockHash?: string | null;
+		/** UTC date string (`YYYY-MM-DD`) derived from `timestamp`. */
+		utcDate: string;
+		/** UTC hour string (`YYYY-MM-DDTHH`) derived from `timestamp`. */
+		utcHour: string;
+		/** UTC midnight Unix timestamp in seconds derived from `timestamp`. */
+		dayTimestamp: number;
 	};
 	tx: TxMeta;
 	/**

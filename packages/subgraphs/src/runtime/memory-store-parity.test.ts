@@ -4,7 +4,12 @@ import { getDb, sql } from "@secondlayer/shared/db";
 import type { Database } from "@secondlayer/shared/db";
 import type { Kysely } from "kysely";
 import type { SubgraphSchema } from "../types.ts";
-import { type BlockMeta, SubgraphContext, type TxMeta } from "./context.ts";
+import {
+	type BlockMeta,
+	SubgraphContext,
+	type TxMeta,
+	withBlockUtcFields,
+} from "./context.ts";
 import { MemoryStore, MemorySubgraphContext } from "./memory-store.ts";
 
 process.env.INSTANCE_MODE = process.env.INSTANCE_MODE ?? "oss";
@@ -19,12 +24,13 @@ const schema = {
 	},
 } as unknown as SubgraphSchema;
 
-const blockAt = (height: number): BlockMeta => ({
-	height,
-	hash: `0x${height}`,
-	timestamp: 1_735_000_000 + height,
-	burnBlockHeight: 875_000,
-});
+const blockAt = (height: number): BlockMeta =>
+	withBlockUtcFields({
+		height,
+		hash: `0x${height}`,
+		timestamp: 1_735_000_000 + height,
+		burnBlockHeight: 875_000,
+	});
 const txN = (n: number): TxMeta => ({
 	txId: `0xtx${n}`,
 	sender: "SP1",

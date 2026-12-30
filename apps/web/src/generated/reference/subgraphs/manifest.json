@@ -13,7 +13,7 @@
 			"slug": "context",
 			"title": "Handler context",
 			"root": "",
-			"methodCount": 8
+			"methodCount": 9
 		},
 		{
 			"slug": "chain-read",
@@ -25,7 +25,7 @@
 			"slug": "schema",
 			"title": "Schema and SQL",
 			"root": "",
-			"methodCount": 10
+			"methodCount": 11
 		},
 		{
 			"slug": "block-sources",
@@ -58,6 +58,7 @@
 		"ACTION_PRINT_TOPIC": "/docs/sdk#c-ACTION_PRINT_TOPIC",
 		"AggregateResult": "/docs/sdk#t-AggregateResult",
 		"AnyEvent": "/docs/sdk#t-AnyEvent",
+		"BlockUtcFields": "/docs/sdk#t-BlockUtcFields",
 		"buildEvent": "/docs/sdk#m-buildEvent",
 		"buildEventPayload": "/docs/sdk#m-buildEventPayload",
 		"camelizeKeys": "/docs/sdk#m-camelizeKeys",
@@ -94,9 +95,11 @@
 		"DeployDiff": "/docs/sdk#t-DeployDiff",
 		"DeployPlan": "/docs/sdk#t-DeployPlan",
 		"deploySchema": "/docs/sdk#m-deploySchema",
+		"deriveBlockUtcFields": "/docs/sdk#m-deriveBlockUtcFields",
 		"deriveVerification": "/docs/sdk#m-deriveVerification",
 		"diffSchema": "/docs/sdk#m-diffSchema",
 		"DrizzleGenOptions": "/docs/sdk#t-DrizzleGenOptions",
+		"effectiveUniqueKeys": "/docs/sdk#m-effectiveUniqueKeys",
 		"ErasedChainReadClient": "/docs/sdk#t-ErasedChainReadClient",
 		"EventForFilter": "/docs/sdk#t-EventForFilter",
 		"EventRecord": "/docs/sdk#t-EventRecord",

@@ -14,6 +14,7 @@
  * creating write's `_tx_id`; it is dropped for proof, not for drift.)
  */
 import { createHash } from "node:crypto";
+import { effectiveUniqueKeys } from "../schema/generator.ts";
 import type { SubgraphSchema, SubgraphTable } from "../types.ts";
 import type { ReplayFailure } from "./replay.ts";
 
@@ -157,7 +158,7 @@ export function compareRows(
 		};
 		tables.push(summary);
 
-		const keyCols = def.uniqueKeys?.[0];
+		const keyCols = effectiveUniqueKeys(def)[0];
 		if (!keyCols?.length) {
 			const counts = new Map<string, number>();
 			for (const l of mineLines) counts.set(l, (counts.get(l) ?? 0) + 1);

@@ -829,6 +829,12 @@
 					"description": ""
 				},
 				{
+					"name": "unique",
+					"type": "boolean",
+					"required": false,
+					"description": ""
+				},
+				{
 					"name": "default",
 					"type": "string | number | boolean",
 					"required": false,
@@ -842,7 +848,7 @@
 			"fields": [
 				{
 					"name": "block",
-					"type": "{ height: number; hash: string; timestamp: number; burnBlockHeight: number; indexBlockHash?: string | null }",
+					"type": "{ height: number; hash: string; timestamp: number; burnBlockHeight: number; indexBlockHash?: string | null; utcDate: string; utcHour: string; dayTimestamp: number }",
 					"required": true,
 					"description": ""
 				},

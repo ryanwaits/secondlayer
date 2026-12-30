@@ -12,6 +12,7 @@ import {
 	normalizeAbi,
 	toCamelCase,
 } from "@secondlayer/stacks/clarity";
+import { deriveBlockUtcFields } from "../infer.ts";
 import { camelizeDataKey, camelizeKeys } from "../print-schema.ts";
 import { decodeClarityValue } from "../runtime/clarity.ts";
 import {
@@ -117,14 +118,20 @@ function blockMetaFromRow(row: IndexTestRow): {
 	height?: number;
 	hash?: string;
 	timestamp?: number;
+	utcDate?: string;
+	utcHour?: string;
+	dayTimestamp?: number;
 } {
 	const r = row as Record<string, unknown>;
 	const time =
 		typeof r.block_time === "string" ? Date.parse(r.block_time) : Number.NaN;
+	const timestamp = Number.isFinite(time) ? Math.floor(time / 1000) : undefined;
 	return {
 		...(typeof r.block_height === "number" ? { height: r.block_height } : {}),
 		...(typeof r.block_hash === "string" ? { hash: r.block_hash } : {}),
-		...(Number.isFinite(time) ? { timestamp: Math.floor(time / 1000) } : {}),
+		...(timestamp !== undefined
+			? { timestamp, ...deriveBlockUtcFields(timestamp) }
+			: {}),
 	};
 }
 

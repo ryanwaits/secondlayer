@@ -15,6 +15,7 @@ import {
 import {
 	TYPE_MAP,
 	compositeIndexName,
+	effectiveUniqueKeys,
 	emitIndexedColumnIndexDDL,
 	emitTableDDL,
 	generateSubgraphSQL,
@@ -67,8 +68,19 @@ export interface ConstraintDiff {
 }
 
 function columnDataShape(col: unknown): string {
-	const { indexed, search, ...rest } = (col ?? {}) as Record<string, unknown>;
+	const { indexed, search, unique, ...rest } = (col ?? {}) as Record<
+		string,
+		unknown
+	>;
 	return JSON.stringify(rest, Object.keys(rest).sort());
+}
+
+function columnIndexShape(col: unknown): string {
+	const { indexed, search } = (col ?? {}) as Record<string, unknown>;
+	return JSON.stringify({
+		indexed: Boolean(indexed),
+		search: Boolean(search),
+	});
 }
 
 function diffKeyLists(
@@ -121,9 +133,6 @@ export function diffSchema(
 		const incomingKeys = new Set(Object.keys(incomingCols));
 		const common = [...incomingKeys].filter((k) => existingKeys.has(k));
 
-		const sortedStringify = (o: unknown) =>
-			JSON.stringify(o, Object.keys(o as object).sort());
-
 		tables[tableName] = {
 			added: [...incomingKeys].filter((k) => !existingKeys.has(k)),
 			removed: [...existingKeys].filter((k) => !incomingKeys.has(k)),
@@ -135,13 +144,14 @@ export function diffSchema(
 				(k) =>
 					columnDataShape(existingCols[k]) ===
 						columnDataShape(incomingCols[k]) &&
-					sortedStringify(existingCols[k]) !== sortedStringify(incomingCols[k]),
+					columnIndexShape(existingCols[k]) !==
+						columnIndexShape(incomingCols[k]),
 			),
 		};
 
 		const uq = diffKeyLists(
-			existingTable?.uniqueKeys,
-			incomingTable?.uniqueKeys,
+			existingTable ? effectiveUniqueKeys(existingTable) : undefined,
+			incomingTable ? effectiveUniqueKeys(incomingTable) : undefined,
 		);
 		const ix = diffKeyLists(existingTable?.indexes, incomingTable?.indexes);
 		constraints[tableName] = {

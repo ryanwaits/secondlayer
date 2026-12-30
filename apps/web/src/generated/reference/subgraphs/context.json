@@ -50,7 +50,7 @@
 			"description": "Queues a new row for a table.\n\nWrites are batched and applied together when the block commits.\n`_block_height` and `_tx_id` are filled in for you.",
 			"source": {
 				"file": "packages/subgraphs/src/infer.ts",
-				"line": 274
+				"line": 333
 			},
 			"overloads": [
 				{
@@ -91,7 +91,7 @@
 			"description": "Queues an update to the rows matching `where`.\n\n`set` holds only the columns to change.",
 			"source": {
 				"file": "packages/subgraphs/src/infer.ts",
-				"line": 280
+				"line": 339
 			},
 			"overloads": [
 				{
@@ -138,7 +138,7 @@
 			"description": "Inserts a row, or updates the one with the same key.\n\n`key` must match a `uniqueKeys` constraint of the table; throws at runtime\nwhen no matching `uniqueKeys` constraint is declared.",
 			"source": {
 				"file": "packages/subgraphs/src/infer.ts",
-				"line": 291
+				"line": 350
 			},
 			"overloads": [
 				{
@@ -189,7 +189,7 @@
 			"description": "Queues deletion of the rows matching `where`.",
 			"source": {
 				"file": "packages/subgraphs/src/infer.ts",
-				"line": 299
+				"line": 358
 			},
 			"overloads": [
 				{
@@ -230,7 +230,7 @@
 			"description": "Adds signed deltas to a counter row, creating it if missing.\n\nIt compiles to `INSERT … ON CONFLICT (key) DO UPDATE SET col =\nCOALESCE(col,0) + delta`. Deltas commute, so it is the reorg-safe way to\nkeep running totals such as per-cycle aggregates and balances. It needs a\n`uniqueKeys` constraint matching `key`, and deltas may be `number` or\n`bigint`.",
 			"source": {
 				"file": "packages/subgraphs/src/infer.ts",
-				"line": 309
+				"line": 368
 			},
 			"overloads": [
 				{
@@ -277,7 +277,7 @@
 			"description": "Returns the first row matching `where`, or `null`.\n\nReads see the writes queued earlier in the same block, and rows come back\nin insertion order.",
 			"source": {
 				"file": "packages/subgraphs/src/infer.ts",
-				"line": 320
+				"line": 379
 			},
 			"overloads": [
 				{
@@ -318,7 +318,7 @@
 			"description": "Returns every row matching `where`, in insertion order.\n\nReads see the writes queued earlier in the same block.",
 			"source": {
 				"file": "packages/subgraphs/src/infer.ts",
-				"line": 329
+				"line": 388
 			},
 			"overloads": [
 				{
@@ -351,6 +351,35 @@
 				}
 			],
 			"examples": []
+		},
+		{
+			"id": "deriveBlockUtcFields",
+			"path": "deriveBlockUtcFields",
+			"summary": "Derives deterministic UTC date, hour, and midnight timestamp from Unix seconds.",
+			"description": "Derives deterministic UTC date, hour, and midnight timestamp from Unix seconds.",
+			"source": {
+				"file": "packages/subgraphs/src/infer.ts",
+				"line": 256
+			},
+			"overloads": [
+				{
+					"label": "",
+					"description": "",
+					"params": [
+						{
+							"name": "timestamp",
+							"type": "number",
+							"required": true,
+							"description": ""
+						}
+					],
+					"returns": {
+						"type": "BlockUtcFields",
+						"description": ""
+					}
+				}
+			],
+			"examples": []
 		}
 	],
 	"types": [
@@ -358,6 +387,30 @@
 			"name": "AggregateResult",
 			"summary": "Result shape inferred from an `AggregateSpec`.",
 			"definition": "(A[\"count\"] extends true ? { count: number } : unknown) & (A[\"countDistinct\"] extends readonly string[] ? { countDistinct: Record<ColsOf<A, \"countDistinct\">, number> } : unknown) & (A[\"sum\"] extends readonly string[] ? { sum: Record<ColsOf<A, \"sum\">, string> } : unknown) & (A[\"min\"] extends readonly string[] ? { min: Record<ColsOf<A, \"min\">, string | null> } : unknown) & (A[\"max\"] extends readonly string[] ? { max: Record<ColsOf<A, \"max\">, string | null> } : unknown)"
+		},
+		{
+			"name": "BlockUtcFields",
+			"summary": "Precomputed UTC calendar fields derived from a Unix timestamp in seconds.",
+			"fields": [
+				{
+					"name": "utcDate",
+					"type": "string",
+					"required": true,
+					"description": "UTC calendar date formatted as `YYYY-MM-DD`."
+				},
+				{
+					"name": "utcHour",
+					"type": "string",
+					"required": true,
+					"description": "UTC calendar date and hour formatted as `YYYY-MM-DDTHH`."
+				},
+				{
+					"name": "dayTimestamp",
+					"type": "number",
+					"required": true,
+					"description": "UTC midnight Unix timestamp in seconds for the block's day."
+				}
+			]
 		},
 		{
 			"name": "ChainReadCacheMode",
@@ -714,7 +767,7 @@
 			"fields": [
 				{
 					"name": "block",
-					"type": "{ height: number; hash: string; timestamp: number; burnBlockHeight: number; indexBlockHash?: string | null }",
+					"type": "{ height: number; hash: string; timestamp: number; burnBlockHeight: number; indexBlockHash?: string | null; utcDate: string; utcHour: string; dayTimestamp: number }",
 					"required": true,
 					"description": ""
 				},

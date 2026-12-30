@@ -3,6 +3,7 @@ import type {
 	SubgraphDefinition,
 	SubgraphTable,
 } from "../types.ts";
+import { effectiveUniqueKeys } from "./generator.ts";
 import { pascalCase, pgSchemaName, snakeToCamel } from "./utils.ts";
 
 /**
@@ -70,7 +71,7 @@ function renderTable(tableName: string, table: SubgraphTable): string {
 	for (const cols of table.indexes ?? []) {
 		block.push(`  @@index([${cols.map(snakeToCamel).join(", ")}])`);
 	}
-	for (const cols of table.uniqueKeys ?? []) {
+	for (const cols of effectiveUniqueKeys(table)) {
 		block.push(`  @@unique([${cols.map(snakeToCamel).join(", ")}])`);
 	}
 	block.push(`  @@map("${tableName}")`);

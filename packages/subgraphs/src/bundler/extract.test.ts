@@ -212,4 +212,52 @@ describe("extractSubgraphDefinition hoisted bindings", () => {
 			`),
 		).toThrow(SubgraphNotStaticError);
 	});
+
+	test("extracts column-level unique: true shorthand statically", async () => {
+		const source = `
+			import { defineSubgraph } from "@secondlayer/subgraphs";
+
+			export default defineSubgraph({
+				name: "unique-col-shorthand",
+				sources: {
+					transfer: {
+						type: "stx_transfer",
+					},
+				},
+				schema: {
+					holders: {
+						columns: {
+							address: { type: "principal", unique: true },
+							balance: { type: "uint" },
+						},
+					},
+				},
+				handlers: {
+					transfer: (event, ctx) => {
+						ctx.upsert("holders", { address: event.recipient }, { balance: event.amount });
+					},
+				},
+			});
+		`;
+
+		const bundled = await bundleSubgraphCode(source);
+		expect(bundled.schema).toEqual({
+			holders: {
+				columns: {
+					address: { type: "principal", unique: true },
+					balance: { type: "uint" },
+				},
+			},
+		});
+
+		const extracted = extractSubgraphDefinition(bundled.handlerCode);
+		expect(extracted.schema).toEqual({
+			holders: {
+				columns: {
+					address: { type: "principal", unique: true },
+					balance: { type: "uint" },
+				},
+			},
+		});
+	});
 });

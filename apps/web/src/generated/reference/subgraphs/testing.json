@@ -10,7 +10,7 @@
 			"description": "Builds a handler-shaped event for a source, typed by that source's filter.\n\n`data` supplies the decoded, camelCased fields the runtime would have\nproduced. Transaction metadata is filled in.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/harness.ts",
-				"line": 131
+				"line": 143
 			},
 			"overloads": [
 				{
@@ -99,7 +99,7 @@
 			"description": "Builds an in-memory context for a subgraph's schema.\n\nIt is the real handler context with its row store swapped for memory, so\nreads see earlier writes. Use `ctx.rows(table)` to inspect what a handler\nwrote.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/harness.ts",
-				"line": 83
+				"line": 88
 			},
 			"overloads": [
 				{
@@ -121,7 +121,7 @@
 						},
 						{
 							"name": "options",
-							"type": "{ block?: { height?: number; hash?: string; timestamp?: number; burnBlockHeight?: number; indexBlockHash?: string | null }; tx?: { txId?: string; sender?: string; type?: string; status?: string; contractId?: string | null; functionName?: string | null }; reads?: Record<string, unknown> }",
+							"type": "{ block?: { height?: number; hash?: string; timestamp?: number; burnBlockHeight?: number; indexBlockHash?: string | null; utcDate?: string; utcHour?: string; dayTimestamp?: number }; tx?: { txId?: string; sender?: string; type?: string; status?: string; contractId?: string | null; functionName?: string | null }; reads?: Record<string, unknown> }",
 							"required": false,
 							"description": ""
 						}
@@ -269,7 +269,7 @@
 			"description": "Run handlers against pre-built sample payloads in memory (no Index, no\nPostgres). Deploy uses this with print-schema dummy events to refuse\nEMPTY_MAPPING before DDL apply.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/run.ts",
-				"line": 923
+				"line": 930
 			},
 			"overloads": [
 				{
@@ -304,7 +304,7 @@
 			"description": "Apply local handlers to Index rows in memory. Fail-closed: matched events\nwith zero written rows is EMPTY_MAPPING (the bns-names field-mapping shape).",
 			"source": {
 				"file": "packages/subgraphs/src/testing/run.ts",
-				"line": 642
+				"line": 649
 			},
 			"overloads": [
 				{
@@ -333,7 +333,7 @@
 			"description": "Map an Index contract-call row onto the ContractCallEvent handler shape.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/run.ts",
-				"line": 552
+				"line": 559
 			},
 			"overloads": [
 				{
@@ -368,7 +368,7 @@
 			"description": "Map an Index event row onto the payload shape a handler expects.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/run.ts",
-				"line": 437
+				"line": 444
 			},
 			"overloads": [
 				{
@@ -1435,6 +1435,12 @@
 					"description": ""
 				},
 				{
+					"name": "unique",
+					"type": "boolean",
+					"required": false,
+					"description": ""
+				},
+				{
 					"name": "default",
 					"type": "string | number | boolean",
 					"required": false,
@@ -1674,7 +1680,7 @@
 				},
 				{
 					"name": "setBlock",
-					"type": "(block: { height?: number; hash?: string; timestamp?: number; burnBlockHeight?: number; indexBlockHash?: string | null }) => void",
+					"type": "(block: { height?: number; hash?: string; timestamp?: number; burnBlockHeight?: number; indexBlockHash?: string | null; utcDate?: string; utcHour?: string; dayTimestamp?: number }) => void",
 					"required": true,
 					"description": "Update `ctx.block` in place, as the runtime does per block."
 				},
@@ -1704,7 +1710,7 @@
 				},
 				{
 					"name": "block",
-					"type": "{ height: number; hash: string; timestamp: number; burnBlockHeight: number; indexBlockHash?: string | null }",
+					"type": "{ height: number; hash: string; timestamp: number; burnBlockHeight: number; indexBlockHash?: string | null; utcDate: string; utcHour: string; dayTimestamp: number }",
 					"required": true,
 					"description": ""
 				},

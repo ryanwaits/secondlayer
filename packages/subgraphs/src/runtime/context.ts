@@ -1,6 +1,11 @@
 import type { Database } from "@secondlayer/shared/db";
 import { type Kysely, type Transaction, sql } from "kysely";
-import { TYPE_MAP, emitJournalDDL } from "../schema/generator.ts";
+import { type BlockUtcFields, deriveBlockUtcFields } from "../infer.ts";
+import {
+	TYPE_MAP,
+	effectiveUniqueKeys,
+	emitJournalDDL,
+} from "../schema/generator.ts";
 import type { SubgraphSchema } from "../types.ts";
 
 type AnyDb = Kysely<Database> | Transaction<Database>;
@@ -77,7 +82,9 @@ export interface FlushManifest {
 
 import { type ChainReadClient, createChainReadClient } from "./chain-read.ts";
 
-export interface BlockMeta {
+export { deriveBlockUtcFields, type BlockUtcFields };
+
+export interface BlockMetaInput {
 	height: number;
 	hash: string;
 	timestamp: number;
@@ -89,6 +96,33 @@ export interface BlockMeta {
 	 * reading at the node's tip.
 	 */
 	indexBlockHash?: string | null;
+	utcDate?: string;
+	utcHour?: string;
+	dayTimestamp?: number;
+}
+
+export interface BlockMeta extends BlockUtcFields {
+	height: number;
+	hash: string;
+	timestamp: number;
+	burnBlockHeight: number;
+	/**
+	 * Nakamoto StacksBlockId — the identifier `?tip=` accepts, and the only way
+	 * to pin a read-only call to THIS block. Null on rows ingested before it
+	 * was persisted; `ctx.client.readOnly` refuses to run rather than silently
+	 * reading at the node's tip.
+	 */
+	indexBlockHash?: string | null;
+}
+
+export function withBlockUtcFields(block: BlockMetaInput): BlockMeta {
+	const derived = deriveBlockUtcFields(block.timestamp);
+	return {
+		...block,
+		utcDate: block.utcDate ?? derived.utcDate,
+		utcHour: block.utcHour ?? derived.utcHour,
+		dayTimestamp: block.dayTimestamp ?? derived.dayTimestamp,
+	};
 }
 
 export interface TxMeta {
@@ -140,14 +174,14 @@ export class SubgraphContext {
 		db: AnyDb,
 		pgSchemaName: string,
 		subgraphSchema: SubgraphSchema,
-		block: BlockMeta,
+		block: BlockMetaInput,
 		tx: TxMeta,
 		journal = false,
 	) {
 		this.db = db;
 		this.pgSchemaName = pgSchemaName;
 		this.subgraphSchema = subgraphSchema;
-		this.block = block;
+		this.block = withBlockUtcFields(block);
 		this._tx = tx;
 		this.journal = journal;
 	}
@@ -202,7 +236,7 @@ export class SubgraphContext {
 		if (!tableDef) return;
 		const keyColumns = Object.keys(key);
 
-		const hasUniqueConstraint = tableDef.uniqueKeys?.some(
+		const hasUniqueConstraint = effectiveUniqueKeys(tableDef).some(
 			(uk) =>
 				uk.length === keyColumns.length &&
 				uk.every((c) => keyColumns.includes(c)),
@@ -248,7 +282,9 @@ export class SubgraphContext {
 		this.validateTable(table);
 		const tableDef = this.subgraphSchema[table];
 		const keyColumns = Object.keys(key);
-		const hasUniqueConstraint = tableDef?.uniqueKeys?.some(
+		const hasUniqueConstraint = (
+			tableDef ? effectiveUniqueKeys(tableDef) : []
+		).some(
 			(uk) =>
 				uk.length === keyColumns.length &&
 				uk.every((c) => keyColumns.includes(c)),
@@ -326,7 +362,9 @@ export class SubgraphContext {
 					}
 					for (const k of rawUpsertKeys) validateColumnName(k);
 					const tableDef = this.subgraphSchema[op.table];
-					const hasUnique = tableDef?.uniqueKeys?.some(
+					const hasUnique = (
+						tableDef ? effectiveUniqueKeys(tableDef) : []
+					).some(
 						(uk) =>
 							uk.length === rawUpsertKeys.length &&
 							uk.every((c) => rawUpsertKeys.includes(c)),
@@ -359,7 +397,7 @@ export class SubgraphContext {
 				}
 				for (const k of rawUpsertKeys) validateColumnName(k);
 				const tableDef = this.subgraphSchema[op.table];
-				const hasUnique = tableDef?.uniqueKeys?.some(
+				const hasUnique = (tableDef ? effectiveUniqueKeys(tableDef) : []).some(
 					(uk) =>
 						uk.length === rawUpsertKeys.length &&
 						uk.every((c) => rawUpsertKeys.includes(c)),
@@ -426,7 +464,7 @@ export class SubgraphContext {
 		db: Kysely<Database> | Transaction<Database>,
 		pgSchemaName: string,
 		subgraphSchema: SubgraphSchema,
-		block: BlockMeta,
+		block: BlockMetaInput,
 		tx: TxMeta,
 		ops: readonly WriteOp[],
 		journal = true,

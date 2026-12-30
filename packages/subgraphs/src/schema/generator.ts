@@ -102,6 +102,32 @@ function escapeLiteralDefault(value: unknown): string {
 	return `'${String(value).replace(/'/g, "''")}'`;
 }
 
+/** Returns deduplicated unique key tuples from column flags and uniqueKeys. */
+export function effectiveUniqueKeys(
+	tableDef: SubgraphTable,
+): readonly (readonly string[])[] {
+	const seen = new Set<string>();
+	const result: (readonly string[])[] = [];
+	for (const [colName, col] of Object.entries(tableDef.columns)) {
+		if (col.unique) {
+			const tuple = [colName];
+			const sig = JSON.stringify(tuple);
+			if (!seen.has(sig)) {
+				seen.add(sig);
+				result.push(tuple);
+			}
+		}
+	}
+	for (const cols of tableDef.uniqueKeys ?? []) {
+		const sig = JSON.stringify(cols);
+		if (!seen.has(sig)) {
+			seen.add(sig);
+			result.push(cols);
+		}
+	}
+	return result;
+}
+
 /** True if any column on the table uses full-text `search` (needs the pg_trgm
  *  extension before its GIN index can be created). */
 export function tableNeedsTrgm(tableDef: SubgraphTable): boolean {
@@ -192,17 +218,13 @@ export function emitTableDDL(
 	}
 
 	// Unique constraints (required for upsert ON CONFLICT).
-	if (tableDef.uniqueKeys) {
-		for (let i = 0; i < tableDef.uniqueKeys.length; i++) {
-			// biome-ignore lint/style/noNonNullAssertion: value is non-null after preceding check or by construction; TS narrowing limitation
-			const cols = tableDef.uniqueKeys[i]!;
-			const constraintName = quotePgIdent(
-				uniqueConstraintName(schemaName, tableName, cols),
-			);
-			statements.push(
-				`ALTER TABLE ${qualifiedName} ADD CONSTRAINT ${constraintName} UNIQUE (${cols.map(quotePgIdent).join(", ")})`,
-			);
-		}
+	for (const cols of effectiveUniqueKeys(tableDef)) {
+		const constraintName = quotePgIdent(
+			uniqueConstraintName(schemaName, tableName, cols),
+		);
+		statements.push(
+			`ALTER TABLE ${qualifiedName} ADD CONSTRAINT ${constraintName} UNIQUE (${cols.map(quotePgIdent).join(", ")})`,
+		);
 	}
 
 	return statements;

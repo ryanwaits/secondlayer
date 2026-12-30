@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
 import vm from "node:vm";
-import type { BlockMeta, TxMeta, WriteOp } from "./runtime/context.ts";
+import {
+	type BlockMeta,
+	type BlockMetaInput,
+	type TxMeta,
+	type WriteOp,
+	withBlockUtcFields,
+} from "./runtime/context.ts";
 import { NondeterminismError, checkRowValues } from "./runtime/realm.ts";
 import {
 	DEFAULT_SANDBOX_EVENT_TIMEOUT_MS,
@@ -15,6 +21,7 @@ import {
 	parseSandboxBlockRequest,
 	serializeSandboxJson,
 } from "./runtime/sandbox-protocol.ts";
+import { effectiveUniqueKeys } from "./schema/generator.ts";
 import type {
 	SubgraphContext as SubgraphContextInterface,
 	SubgraphSchema,
@@ -157,13 +164,13 @@ class SandboxRecordingContext implements SubgraphContextInterface {
 
 	constructor(
 		schema: SubgraphSchema,
-		block: BlockMeta,
+		block: BlockMetaInput,
 		tx: TxMeta,
 		resolveRealmPromise: <T>(value: T) => Promise<T>,
 		rejectRealmPromise: (reason: unknown) => Promise<never>,
 	) {
 		this.schema = schema;
-		this.block = block;
+		this.block = withBlockUtcFields(block);
 		this._tx = tx;
 		this.resolveRealmPromise = resolveRealmPromise;
 		this.rejectRealmPromise = rejectRealmPromise;
@@ -243,7 +250,7 @@ class SandboxRecordingContext implements SubgraphContextInterface {
 		for (const col of keyColumns) validateColumnName(col);
 		for (const col of Object.keys(row)) validateColumnName(col);
 
-		const hasUniqueConstraint = tableDef.uniqueKeys?.some(
+		const hasUniqueConstraint = effectiveUniqueKeys(tableDef).some(
 			(uk) =>
 				uk.length === keyColumns.length &&
 				uk.every((c) => keyColumns.includes(c)),
@@ -286,7 +293,9 @@ class SandboxRecordingContext implements SubgraphContextInterface {
 		const keyColumns = Object.keys(key);
 		for (const col of keyColumns) validateColumnName(col);
 
-		const hasUniqueConstraint = tableDef?.uniqueKeys?.some(
+		const hasUniqueConstraint = (
+			tableDef ? effectiveUniqueKeys(tableDef) : []
+		).some(
 			(uk) =>
 				uk.length === keyColumns.length &&
 				uk.every((c) => keyColumns.includes(c)),

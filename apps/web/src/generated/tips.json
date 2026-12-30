@@ -9023,6 +9023,26 @@
 			"route": "/docs/sdk",
 			"anchor": "t-AnyEvent"
 		},
+		"BlockUtcFields": {
+			"kind": "type",
+			"summary": "Precomputed UTC calendar fields derived from a Unix timestamp in seconds.",
+			"fields": [
+				{
+					"name": "utcDate",
+					"type": "string"
+				},
+				{
+					"name": "utcHour",
+					"type": "string"
+				},
+				{
+					"name": "dayTimestamp",
+					"type": "number"
+				}
+			],
+			"route": "/docs/sdk",
+			"anchor": "t-BlockUtcFields"
+		},
 		"buildEvent": {
 			"kind": "method",
 			"summary": "Builds a handler-shaped event for a source, typed by that source's filter.",
@@ -9379,6 +9399,13 @@
 			"route": "/docs/sdk",
 			"anchor": "m-deploySchema"
 		},
+		"deriveBlockUtcFields": {
+			"kind": "method",
+			"summary": "Derives deterministic UTC date, hour, and midnight timestamp from Unix seconds.",
+			"sig": "deriveBlockUtcFields(timestamp: number): BlockUtcFields",
+			"route": "/docs/sdk",
+			"anchor": "m-deriveBlockUtcFields"
+		},
 		"deriveVerification": {
 			"kind": "method",
 			"summary": "Derive how far a subgraph's rows can be checked.",
@@ -9404,6 +9431,13 @@
 			],
 			"route": "/docs/sdk",
 			"anchor": "t-DrizzleGenOptions"
+		},
+		"effectiveUniqueKeys": {
+			"kind": "method",
+			"summary": "Returns deduplicated unique key tuples from column flags and uniqueKeys.",
+			"sig": "effectiveUniqueKeys(tableDef: SubgraphTable): readonly readonly string[][]",
+			"route": "/docs/sdk",
+			"anchor": "m-effectiveUniqueKeys"
 		},
 		"ErasedChainReadClient": {
 			"kind": "type",
@@ -10449,6 +10483,10 @@
 				},
 				{
 					"name": "search",
+					"type": "boolean"
+				},
+				{
+					"name": "unique",
 					"type": "boolean"
 				},
 				{

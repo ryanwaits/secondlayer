@@ -105,7 +105,10 @@ export {
 	NondeterminismError,
 	loadDeterministicDefinition,
 } from "./runtime/realm.ts";
-export { generateSubgraphSQL } from "./schema/generator.ts";
+export {
+	effectiveUniqueKeys,
+	generateSubgraphSQL,
+} from "./schema/generator.ts";
 export {
 	generatePrismaSchema,
 	type PrismaGenOptions,
@@ -144,6 +147,10 @@ export type {
 	DeployDiff,
 } from "./schema/deployer.ts";
 export type { GeneratedSQL } from "./schema/generator.ts";
+export {
+	deriveBlockUtcFields,
+	type BlockUtcFields,
+} from "./infer.ts";
 export type {
 	ColumnToTS,
 	InferColumnType,

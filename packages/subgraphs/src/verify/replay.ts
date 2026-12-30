@@ -24,7 +24,11 @@ import {
 	hex,
 } from "@secondlayer/verify";
 import { applyBlock } from "../runtime/apply-block.ts";
-import type { BlockMeta, TxMeta } from "../runtime/context.ts";
+import {
+	type BlockMeta,
+	type TxMeta,
+	withBlockUtcFields,
+} from "../runtime/context.ts";
 import { MemoryStore, MemorySubgraphContext } from "../runtime/memory-store.ts";
 import { abortsBlock, loadDeterministicDefinition } from "../runtime/realm.ts";
 import type { TxRecord } from "../runtime/source-matcher.ts";
@@ -348,13 +352,13 @@ export async function replayBlocks(
 				}
 			}
 			proven.set(h, {
-				meta: {
+				meta: withBlockUtcFields({
 					height: h,
 					hash: `0x${v.blockHash}`,
 					timestamp: v.timestamp ?? 0,
 					burnBlockHeight: burnHeight,
 					indexBlockHash: `0x${v.blockId}`,
-				},
+				}),
 				txs: decodeTxs(v),
 				writes: v.writes.filter((w) => ours(w.key)),
 			});

@@ -17,6 +17,7 @@ export interface SubgraphColumn {
 	nullable?: boolean;
 	indexed?: boolean;
 	search?: boolean;
+	unique?: boolean;
 	default?: string | number | boolean;
 }
 
@@ -388,6 +389,12 @@ export interface SubgraphContext {
 		burnBlockHeight: number;
 		/** Nakamoto StacksBlockId, when the block row carries one. */
 		indexBlockHash?: string | null;
+		/** UTC date string (`YYYY-MM-DD`) derived from `timestamp`. */
+		utcDate: string;
+		/** UTC hour string (`YYYY-MM-DDTHH`) derived from `timestamp`. */
+		utcHour: string;
+		/** UTC midnight Unix timestamp in seconds derived from `timestamp`. */
+		dayTimestamp: number;
 	};
 	tx: TxMeta;
 	/**

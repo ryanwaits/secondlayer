@@ -22,6 +22,7 @@ import {
 	JOURNAL_RETENTION_BLOCKS,
 	SubgraphContext,
 	type TxMeta,
+	withBlockUtcFields,
 } from "./context.ts";
 import { runHandlers } from "./runner.ts";
 import type { EventRecord, TxRecord } from "./source-matcher.ts";
@@ -483,13 +484,13 @@ export async function processBlock(
 		return result;
 	}
 
-	const blockMeta: BlockMeta = {
+	const blockMeta: BlockMeta = withBlockUtcFields({
 		height: block.height,
 		hash: block.hash,
 		timestamp: block.timestamp,
 		burnBlockHeight: block.burn_block_height,
 		indexBlockHash: block.index_block_hash,
-	};
+	});
 	const initialTx: TxMeta = {
 		txId: "",
 		sender: "",

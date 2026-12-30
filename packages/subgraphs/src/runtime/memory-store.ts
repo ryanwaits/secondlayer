@@ -1,8 +1,13 @@
 import type { AbiContract } from "@secondlayer/stacks/clarity";
 import { normalizeAbi, toCamelCase } from "@secondlayer/stacks/clarity";
+import { effectiveUniqueKeys } from "../schema/generator.ts";
 import type { SubgraphSchema } from "../types.ts";
 import type { ChainReadClient } from "./chain-read.ts";
-import { type BlockMeta, SubgraphContext, type TxMeta } from "./context.ts";
+import {
+	type BlockMetaInput,
+	SubgraphContext,
+	type TxMeta,
+} from "./context.ts";
 
 /**
  * Committed subgraph rows held in memory: what a flush would have persisted,
@@ -26,7 +31,7 @@ export class MemorySubgraphContext extends SubgraphContext {
 	constructor(
 		store: MemoryStore,
 		schema: SubgraphSchema,
-		block: BlockMeta,
+		block: BlockMetaInput,
 		tx: TxMeta,
 	) {
 		// `db` is never touched: `readRows` is overridden below, and a memory
@@ -107,7 +112,7 @@ export class MemorySubgraphContext extends SubgraphContext {
 		const def = this.tables[table];
 		if (def) {
 			const keyCols = Object.keys(key);
-			const keyed = def.uniqueKeys?.some(
+			const keyed = effectiveUniqueKeys(def).some(
 				(uk) =>
 					uk.length === keyCols.length && uk.every((c) => keyCols.includes(c)),
 			);

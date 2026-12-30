@@ -1,7 +1,12 @@
 import type { EventForFilter } from "../events.ts";
 import type { TypedSubgraphContext } from "../infer.ts";
-import { SubgraphContext } from "../runtime/context.ts";
-import type { BlockMeta, TxMeta } from "../runtime/context.ts";
+import {
+	type BlockMeta,
+	SubgraphContext,
+	type TxMeta,
+	deriveBlockUtcFields,
+	withBlockUtcFields,
+} from "../runtime/context.ts";
 import { MemoryStore, MemorySubgraphContext } from "../runtime/memory-store.ts";
 import { buildEventPayload } from "../runtime/payload.ts";
 import type { SubgraphFilter, SubgraphSchema } from "../types.ts";
@@ -14,13 +19,13 @@ import type { SubgraphFilter, SubgraphSchema } from "../types.ts";
  */
 
 function defaultBlock(overrides: Partial<BlockMeta> = {}): BlockMeta {
-	return {
+	return withBlockUtcFields({
 		height: 1,
 		hash: "0xtest",
 		timestamp: 0,
 		burnBlockHeight: 1,
 		...overrides,
-	};
+	});
 }
 
 export function defaultTx(overrides: Partial<TxMeta> = {}): TxMeta {
@@ -106,7 +111,14 @@ export function createTestContext<const S extends SubgraphSchema>(
 		SubgraphContext.prototype.setTx.call(impl, defaultTx(tx));
 	};
 	ctx.setBlock = (block) => {
-		Object.assign(impl.block, block);
+		const derived =
+			block.timestamp !== undefined
+				? deriveBlockUtcFields(block.timestamp)
+				: undefined;
+		Object.assign(impl.block, {
+			...(derived ?? {}),
+			...block,
+		});
 	};
 	ctx.pendingWritesSince = (checkpoint) => impl.writesSince(checkpoint);
 	ctx.pendingInsertsSince = (checkpoint) => impl.insertsSince(checkpoint);

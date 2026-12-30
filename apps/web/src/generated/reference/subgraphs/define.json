@@ -86,7 +86,7 @@
 			"description": "Lists the fields each source filter type accepts.\n\nThe list is derived from `SubgraphFilterSchema`. Agent-facing surfaces\nsuch as the MCP filters reference used to keep a parallel copy by hand;\nderiving it means adding a field to a filter can never leave the\ndocumentation behind.",
 			"source": {
 				"file": "packages/subgraphs/src/validate.ts",
-				"line": 466
+				"line": 467
 			},
 			"overloads": [
 				{
@@ -108,7 +108,7 @@
 			"description": "Validates a subgraph definition and returns the parsed result.\n\nIt throws when the definition is invalid.",
 			"source": {
 				"file": "packages/subgraphs/src/validate.ts",
-				"line": 454
+				"line": 455
 			},
 			"overloads": [
 				{
@@ -1658,6 +1658,12 @@
 					"description": ""
 				},
 				{
+					"name": "unique",
+					"type": "boolean",
+					"required": false,
+					"description": ""
+				},
+				{
 					"name": "default",
 					"type": "string | number | boolean",
 					"required": false,
@@ -1671,7 +1677,7 @@
 			"fields": [
 				{
 					"name": "block",
-					"type": "{ height: number; hash: string; timestamp: number; burnBlockHeight: number; indexBlockHash?: string | null }",
+					"type": "{ height: number; hash: string; timestamp: number; burnBlockHeight: number; indexBlockHash?: string | null; utcDate: string; utcHour: string; dayTimestamp: number }",
 					"required": true,
 					"description": ""
 				},

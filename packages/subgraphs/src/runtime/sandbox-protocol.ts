@@ -1,5 +1,10 @@
 import type { SubgraphSchema } from "../types.ts";
-import type { BlockMeta, TxMeta, WriteOp } from "./context.ts";
+import {
+	type BlockMetaInput,
+	type TxMeta,
+	type WriteOp,
+	withBlockUtcFields,
+} from "./context.ts";
 
 export const DEFAULT_SANDBOX_EVENT_TIMEOUT_MS: number = 50;
 export const MAX_SANDBOX_EVENT_TIMEOUT_MS: number = 50;
@@ -21,7 +26,7 @@ export interface SandboxBlockRequest {
 	subgraphId: string;
 	handlerCode: string;
 	schema: SubgraphSchema;
-	block: BlockMeta;
+	block: BlockMetaInput;
 	events: SandboxEventInput[];
 	timeoutMs: number;
 }
@@ -232,7 +237,7 @@ export function parseSandboxBlockRequest(raw: unknown): SandboxBlockRequest {
 		subgraphId: raw.subgraphId,
 		handlerCode: raw.handlerCode,
 		schema: raw.schema as unknown as SubgraphSchema,
-		block: raw.block as unknown as BlockMeta,
+		block: withBlockUtcFields(raw.block as unknown as BlockMetaInput),
 		events,
 		timeoutMs,
 	};

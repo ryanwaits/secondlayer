@@ -114,6 +114,7 @@ export const SubgraphColumnSchema: z.ZodType<SubgraphColumn> = z.object({
 	nullable: z.boolean().optional(),
 	indexed: z.boolean().optional(),
 	search: z.boolean().optional(),
+	unique: z.boolean().optional(),
 	default: z.union([z.string(), z.number(), z.boolean()]).optional(),
 }) as z.ZodType<SubgraphColumn>;
 

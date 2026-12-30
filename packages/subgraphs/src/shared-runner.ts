@@ -50,6 +50,7 @@ import {
 	SubgraphContext,
 	type TxMeta,
 	type WriteOp,
+	withBlockUtcFields,
 } from "./runtime/context.ts";
 import { validatePrintPayload } from "./runtime/print-validate.ts";
 import { renewOperationLease } from "./runtime/processor.ts";
@@ -525,13 +526,13 @@ export async function processSharedSubgraphBlock(
 		return baseResult;
 	}
 
-	const blockMeta: BlockMeta = {
+	const blockMeta: BlockMeta = withBlockUtcFields({
 		height: blockData.block.height,
 		hash: blockData.block.hash,
 		timestamp: blockData.block.timestamp,
 		burnBlockHeight: blockData.block.burn_block_height,
 		indexBlockHash: blockData.block.index_block_hash,
-	};
+	});
 
 	const evalRes = await opts.sandbox.evaluateBlock({
 		subgraphId: sg.id,
