@@ -1,4 +1,8 @@
-export { pgSchemaName } from "@secondlayer/shared/db/queries/subgraphs";
+/** Convert a subgraph name to its PostgreSQL schema name. */
+export function pgSchemaName(subgraphName: string): string {
+	const safeName = subgraphName.replace(/-/g, "_");
+	return `subgraph_${safeName}`;
+}
 
 /**
  * Double-quotes a Postgres identifier unless it's already a safe bare

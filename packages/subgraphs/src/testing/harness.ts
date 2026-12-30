@@ -3,7 +3,7 @@ import type { TypedSubgraphContext } from "../infer.ts";
 import { SubgraphContext } from "../runtime/context.ts";
 import type { BlockMeta, TxMeta } from "../runtime/context.ts";
 import { MemoryStore, MemorySubgraphContext } from "../runtime/memory-store.ts";
-import { buildEventPayload } from "../runtime/runner.ts";
+import { buildEventPayload } from "../runtime/payload.ts";
 import type { SubgraphFilter, SubgraphSchema } from "../types.ts";
 
 /**

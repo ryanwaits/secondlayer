@@ -57,8 +57,8 @@
 			"summary": "Build a typed event payload based on the source filter type.",
 			"description": "Build a typed event payload based on the source filter type.\nReturns the payload the handler will receive.",
 			"source": {
-				"file": "packages/subgraphs/src/runtime/runner.ts",
-				"line": 162
+				"file": "packages/subgraphs/src/runtime/payload.ts",
+				"line": 130
 			},
 			"overloads": [
 				{

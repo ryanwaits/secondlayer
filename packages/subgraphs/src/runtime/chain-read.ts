@@ -1,8 +1,6 @@
-import { getErrorMessage } from "@secondlayer/shared";
 import { chainReadArgsHash } from "@secondlayer/shared/chain-read";
-import { getSourceDb } from "@secondlayer/shared/db";
-import { hasNoLocalChain } from "@secondlayer/shared/db/queries/instance";
 import type { Database } from "@secondlayer/shared/db/schema";
+import { getErrorMessage } from "@secondlayer/shared/errors";
 import { logger } from "@secondlayer/shared/logger";
 import {
 	http,
@@ -203,7 +201,13 @@ async function resolveReadTarget(
 ): Promise<ReadTarget> {
 	if (rpcUrl) return { kind: "node", rpcUrl };
 	const apiUrl = process.env.SUBGRAPH_INDEX_API_URL;
-	if (!apiUrl || !(await hasNoLocalChain(db))) {
+	if (!apiUrl) {
+		throw new HandlerReadError(NO_NODE_MESSAGE);
+	}
+	const { hasNoLocalChain } = await import(
+		"@secondlayer/shared/db/queries/instance"
+	);
+	if (!(await hasNoLocalChain(db))) {
 		throw new HandlerReadError(NO_NODE_MESSAGE);
 	}
 	const apiKey = process.env.INDEX_INTERNAL_API_KEY?.trim();
@@ -355,7 +359,7 @@ export function createChainReadClient(ctx: ChainReadContext): ChainReadClient {
 		args: Record<string, unknown>,
 		options: ChainReadOptions,
 	): Promise<unknown> => {
-		const db = ctx.db ?? getSourceDb();
+		const db = ctx.db ?? (await import("@secondlayer/shared/db")).getSourceDb();
 		const rpcUrl = ctx.rpcUrl || process.env.STACKS_NODE_RPC_URL || undefined;
 		if (!rpcUrl && !process.env.SUBGRAPH_INDEX_API_URL) {
 			throw new HandlerReadError(NO_NODE_MESSAGE);

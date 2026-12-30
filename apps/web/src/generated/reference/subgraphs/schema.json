@@ -182,7 +182,10 @@
 			"path": "pgSchemaName",
 			"summary": "Convert a subgraph name to its PostgreSQL schema name.",
 			"description": "Convert a subgraph name to its PostgreSQL schema name.",
-			"source": null,
+			"source": {
+				"file": "packages/subgraphs/src/schema/utils.ts",
+				"line": 2
+			},
 			"overloads": [
 				{
 					"label": "",

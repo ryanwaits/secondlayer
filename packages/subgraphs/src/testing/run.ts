@@ -20,7 +20,7 @@ import {
 	decodeRawResult,
 	decodeStateHex,
 	mapAbiTypes,
-} from "../runtime/runner.ts";
+} from "../runtime/payload.ts";
 import { printFieldEquals } from "../runtime/source-matcher.ts";
 import type {
 	PrintEventPrints,
