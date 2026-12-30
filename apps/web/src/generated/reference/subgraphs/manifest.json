@@ -1,6 +1,6 @@
 {
 	"package": "@secondlayer/subgraphs",
-	"version": "8.8.3",
+	"version": "9.0.0",
 	"generator": "openpkg 0.13.2",
 	"surfaces": [
 		{

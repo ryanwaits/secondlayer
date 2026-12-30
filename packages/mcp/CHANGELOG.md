@@ -1,5 +1,13 @@
 # @secondlayer/mcp
 
+## 12.3.1
+
+### Patch Changes
+
+- Updated dependencies [0de32e7]
+  - @secondlayer/subgraphs@9.0.0
+  - @secondlayer/sdk@21.7.2
+
 ## 12.3.0
 
 ### Minor Changes

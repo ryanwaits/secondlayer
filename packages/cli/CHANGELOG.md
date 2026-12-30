@@ -1,5 +1,13 @@
 # @secondlayer/cli
 
+## 24.10.3
+
+### Patch Changes
+
+- Updated dependencies [0de32e7]
+  - @secondlayer/subgraphs@9.0.0
+  - @secondlayer/sdk@21.7.2
+
 ## 24.10.2
 
 ### Patch Changes

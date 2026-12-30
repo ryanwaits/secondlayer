@@ -1,5 +1,12 @@
 # @secondlayer/sdk
 
+## 21.7.2
+
+### Patch Changes
+
+- Updated dependencies [0de32e7]
+  - @secondlayer/subgraphs@9.0.0
+
 ## 21.7.1
 
 ### Patch Changes

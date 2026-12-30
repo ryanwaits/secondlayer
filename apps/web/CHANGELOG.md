@@ -1,5 +1,11 @@
 # @secondlayer/web
 
+## 0.14.61
+
+### Patch Changes
+
+- @secondlayer/sdk@21.7.2
+
 ## 0.14.60
 
 ### Patch Changes

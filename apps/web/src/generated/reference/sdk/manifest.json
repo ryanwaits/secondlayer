@@ -1,6 +1,6 @@
 {
 	"package": "@secondlayer/sdk",
-	"version": "21.7.1",
+	"version": "21.7.2",
 	"generator": "openpkg 0.13.2",
 	"surfaces": [
 		{
