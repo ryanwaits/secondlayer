@@ -113,7 +113,7 @@
 			"signature": "createStreamsClient(options: CreateStreamsClientOptions): StreamsClient",
 			"source": {
 				"file": "packages/sdk/src/streams/client.ts",
-				"line": 169
+				"line": 159
 			}
 		},
 		{
@@ -194,7 +194,7 @@
 			"signature": "parseRetryAfter(value?: string | null): number | undefined",
 			"source": {
 				"file": "packages/sdk/src/errors.ts",
-				"line": 283
+				"line": 299
 			}
 		},
 		{
@@ -203,7 +203,7 @@
 			"signature": "resolveAccountKey(accountKey?: string): string | undefined",
 			"source": {
 				"file": "packages/sdk/src/base.ts",
-				"line": 181
+				"line": 209
 			}
 		},
 		{
@@ -212,7 +212,7 @@
 			"signature": "resolveAccountUrl(): string",
 			"source": {
 				"file": "packages/sdk/src/base.ts",
-				"line": 190
+				"line": 218
 			}
 		},
 		{
@@ -221,7 +221,7 @@
 			"signature": "resolveApiKey(apiKey?: string, baseUrl?: string): string | undefined",
 			"source": {
 				"file": "packages/sdk/src/base.ts",
-				"line": 165
+				"line": 193
 			}
 		},
 		{
@@ -239,7 +239,7 @@
 			"signature": "resolveIdentity(target: \"account\" | \"instance\", options?: { session?: string | null }): Identity",
 			"source": {
 				"file": "packages/sdk/src/base.ts",
-				"line": 226
+				"line": 254
 			}
 		},
 		{
