@@ -42,7 +42,7 @@ Every top-level `secondlayer` command, with the page that owns it.
 | Rule | Detail |
 | --- | --- |
 | `--api-key` | Shape-routes hex to `INSTANCE_TOKEN` and `sk-sl_*` to `SECONDLAYER_API_KEY` |
-| Instance commands | Refuse `api.secondlayer.tools`; `subgraphs` and `webhooks` take `SECONDLAYER_API_KEY` against the hosted URL |
+| Instance commands | Write and operator commands (`init`, `bootstrap`, `repair`, `backup`) refuse `api.secondlayer.tools`; `secondlayer status` works against both, and `subgraphs` and `webhooks` take `SECONDLAYER_API_KEY` hosted |
 | Credentials | [Keys and Billing](/docs/authentication) and [Instance token](/docs/self-host#instance-token) |
 | `login` | Prints a code and opens your browser; signed in until `logout`. It never makes an API key |
 | Key and login both set | `SECONDLAYER_API_KEY` wins; the MCP server reads only the key |

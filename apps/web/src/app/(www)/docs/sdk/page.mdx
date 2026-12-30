@@ -47,7 +47,7 @@ Function-first packages close this page: [Subgraphs](#subgraphs-package), [Verif
 const tip = await sl.streams.tip();
 const page = await sl.streams.events.list({
   types: ["ft_transfer"],
-  contractId: "SP000000000000000000002Q6VF78.sbtc-token",
+  contractId: "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token",
   limit: 10,
 });
 ```
@@ -88,7 +88,7 @@ Each surface documents its own calls:
 | Fact | Detail |
 | --- | --- |
 | Signing key | Fetched once from `/public/streams/signing-key`; a rotated `X-Signature-KeyId` triggers one refresh |
-| Where | On `createStreamsClient`; `new SecondLayer()` does not accept `verify` |
+| Where | On `new SecondLayer({ verify })` and `createStreamsClient({ verify })` |
 
 <SdkReference />
 

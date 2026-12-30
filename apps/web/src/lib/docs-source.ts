@@ -77,7 +77,7 @@ export function mdxToMarkdown(source: string): string {
 			// Fences match first and pass through untouched, so code samples keep their
 			// own import/export lines.
 			.replace(
-				/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[ \t]*$|^export const metadata\s*=\s*\{[\s\S]*?\n\};?\n?|^export .*$|^import .*$/gm,
+				/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[ \t]*$|^export const metadata\s*=\s*\{[\s\S]*?\n\};?\n?|^export .*$|^import[ \t]+(?:type[ \t]+)?(?:[\w$]+[ \t]*,[ \t]*)?\{[^}]*\}\s*from\s*["'][^"']+["'];?[ \t]*$|^import .*$/gm,
 				(m, fence?: string) => (fence ? m : ""),
 			)
 			.replace(/^<details\b[^>]*>\s*$/gm, "")

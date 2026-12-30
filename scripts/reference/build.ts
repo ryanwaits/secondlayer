@@ -211,6 +211,42 @@ export type BuildResult = {
 };
 
 const DEFINITION_LIMIT = 600;
+const BRANDED_PRIMITIVE_TS = /^(string|number|bigint)\s*&\s*\{/;
+const STRING_PROTO_SENTINELS = ["charAt", "charCodeAt", "blink", "toLowerCase"];
+const NUMBER_PROTO_SENTINELS = ["toFixed", "toExponential", "toPrecision"];
+
+function brandedPrimitive(
+	schema: Schema,
+	exportedSchema?: Schema,
+): string | null {
+	for (const candidate of [schema, exportedSchema]) {
+		if (!candidate) continue;
+		const tsType = candidate["x-ts-type"]?.trim();
+		const match = tsType ? BRANDED_PRIMITIVE_TS.exec(tsType) : null;
+		if (match?.[1]) return `${match[1]} (branded)`;
+		if (candidate.allOf?.length) {
+			const prim = candidate.allOf.find(
+				(arm) => arm.type === "string" || arm.type === "number",
+			);
+			const hasObj = candidate.allOf.some(
+				(arm) => arm.type === "object" || Boolean(arm.properties),
+			);
+			if (prim && typeof prim.type === "string" && hasObj) {
+				return `${prim.type} (branded)`;
+			}
+		}
+	}
+	const props = schema.properties;
+	if (props) {
+		if (STRING_PROTO_SENTINELS.every((k) => k in props)) {
+			return "string (branded)";
+		}
+		if (NUMBER_PROTO_SENTINELS.every((k) => k in props)) {
+			return "number (branded)";
+		}
+	}
+	return null;
+}
 
 /** First sentence of a doc comment: a label, not an essay. */
 export function summarize(description: string | undefined): string {
@@ -507,12 +543,18 @@ function createBuilder(spec: Spec, config: ReferenceConfig, io: ReferenceIO) {
 		// A rename of a type outside the spec (`Bytes = Uint8Array`) is shown as
 		// that name, not as the members of the type it renames.
 		const alias = io.aliasOf?.(name);
+		const branded =
+			type.kind !== "class"
+				? brandedPrimitive(type.schema, exported?.schema)
+				: null;
 		const byName = new Map<string, Field>();
-		if (!alias || known.has(alias)) {
+		if (!branded && (!alias || known.has(alias))) {
 			for (const f of fieldsOf(type.schema, ctx)) byName.set(f.name, f);
 		}
 		if (alias && !known.has(alias)) {
 			doc.definition = alias;
+		} else if (branded) {
+			doc.definition = branded;
 		} else if (byName.size) {
 			doc.fields = [...byName.values()];
 		} else if (type.kind !== "class") {

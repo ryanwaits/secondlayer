@@ -8930,41 +8930,6 @@
 		"Principal": {
 			"kind": "type",
 			"summary": "A validated Stacks principal (standard or contract).",
-			"fields": [
-				{
-					"name": "toString",
-					"type": "() => string"
-				},
-				{
-					"name": "charAt",
-					"type": "(pos: number) => string"
-				},
-				{
-					"name": "charCodeAt",
-					"type": "(index: number) => number"
-				},
-				{
-					"name": "concat",
-					"type": "(strings?: string[]) => string"
-				},
-				{
-					"name": "indexOf",
-					"type": "…"
-				},
-				{
-					"name": "lastIndexOf",
-					"type": "…"
-				},
-				{
-					"name": "localeCompare",
-					"type": "…"
-				},
-				{
-					"name": "match",
-					"type": "…"
-				}
-			],
-			"more": 44,
 			"route": "/docs/sdk",
 			"anchor": "t-Principal"
 		},

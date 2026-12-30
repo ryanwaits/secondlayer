@@ -17,7 +17,7 @@ Rows sit under a key named for the feed, beside the fields below.
 
 | Field | Means |
 | --- | --- |
-| `next_cursor` | Pass it back as `cursor` for the next page. Set on every page with rows, `null` on an empty one |
+| `next_cursor` | Pass it back as `cursor` for the next page. Index and Subgraphs return `null` on an empty page; Streams returns a watermark cursor (`<tip>:2147483647`) so pollers track tip progress across idle blocks |
 | `tip.block_height` | The newest block served. On Index it is the height committed for the event type you read, so two reads can differ; `/blocks` and `/transactions` stay on the ingest tip (`source_block_height`) |
 | `tip.finalized_height` | Rows at or below it never reorg |
 | `reorgs` | Rows to undo since your last page: [Reorgs](/docs/reorgs) |
@@ -53,7 +53,7 @@ Over HTTP, pass `next_cursor` back as `cursor` on Index and subgraph routes.
 
 | Surface | Page size | Order |
 | --- | --- | --- |
-| Index | `limit`, default 200, max 1000 | Oldest first; `order=desc` for newest first on events and ft/nft transfers |
+| Index | `limit`, default 200, max 1000 (clamped above 1000; SDK `walk()` throws `ValidationError`) | Oldest first; `order=desc` for newest first on events and ft/nft transfers |
 | Streams | `limit`, default 100, max 1000 | Fixed by the cursor, no order param |
 | Subgraph tables | `_limit`, default 50, max 1000 | `_id`, or `_sort=<column>&_order=asc\|desc` |
 
@@ -67,7 +67,7 @@ Over HTTP, pass `next_cursor` back as `cursor` on Index and subgraph routes.
 
 On Index, a page shorter than `limit` is the last when `to_height` is at or below `tip.block_height`. [Subgraph reads](/docs/subgraphs#read-rows) cover sorting and search.
 
-These subgraph-table requests return `400`, not a clamp:
+Index clamps `limit` above 1000 to 1000. These subgraph-table requests return `400`, not a clamp:
 
 - A `_limit` that is not an integer, or is `0`, negative or over 1000.
 - An `_order` other than `asc` or `desc`.

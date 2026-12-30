@@ -1,6 +1,6 @@
 # @secondlayer/sdk — notes for coding agents
 
-Five facts that are load-bearing. Everything else you can infer from the types;
+Six facts that are load-bearing. Everything else you can infer from the types;
 these you cannot, and getting them wrong produces code that looks correct and
 silently loses or corrupts data.
 
