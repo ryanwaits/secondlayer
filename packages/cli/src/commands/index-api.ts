@@ -1,8 +1,11 @@
 import { resolve } from "node:path";
 import {
+	type EventsListParams,
+	type FtTransfersListParams,
 	Index,
 	type IndexOrder,
 	type IndexRuneEventKind,
+	type NftTransfersListParams,
 } from "@secondlayer/sdk";
 import {
 	DECODED_EVENT_TYPES,
@@ -169,8 +172,18 @@ type ListOptions = {
 	cursor?: string;
 	limit?: string;
 	order?: string;
+	fields?: string;
 	json?: boolean;
 };
+
+export function parseFields(value?: string): string[] | undefined {
+	if (value === undefined) return undefined;
+	const fields = value
+		.split(",")
+		.map((f) => f.trim())
+		.filter(Boolean);
+	return fields.length > 0 ? fields : undefined;
+}
 
 function heightParams(o: ListOptions) {
 	return {
@@ -240,6 +253,8 @@ export function registerIndexCommand(program: Command): void {
 		.description("List decoded SIP-010 fungible-token transfers")
 		.option("--sender <principal>", "Filter by sender")
 		.option("--recipient <principal>", "Filter by recipient")
+		.option("--asset-identifier <id>", "Filter by asset identifier")
+		.option("--fields <list>", "Comma-separated fields to return")
 		.action(async (o: ListOptions) => {
 			try {
 				emit(
@@ -248,6 +263,8 @@ export function registerIndexCommand(program: Command): void {
 						order: parseIndexOrder(o.order),
 						sender: o.sender,
 						recipient: o.recipient,
+						assetIdentifier: o.assetIdentifier,
+						fields: parseFields(o.fields) as FtTransfersListParams["fields"],
 					}),
 					o.json,
 				);
@@ -261,6 +278,7 @@ export function registerIndexCommand(program: Command): void {
 		.option("--sender <principal>", "Filter by sender")
 		.option("--recipient <principal>", "Filter by recipient")
 		.option("--asset-identifier <id>", "Filter by asset identifier")
+		.option("--fields <list>", "Comma-separated fields to return")
 		.action(async (o: ListOptions) => {
 			try {
 				emit(
@@ -270,6 +288,7 @@ export function registerIndexCommand(program: Command): void {
 						sender: o.sender,
 						recipient: o.recipient,
 						assetIdentifier: o.assetIdentifier,
+						fields: parseFields(o.fields) as NftTransfersListParams["fields"],
 					}),
 					o.json,
 				);
@@ -293,6 +312,7 @@ export function registerIndexCommand(program: Command): void {
 		.option("--sender <principal>", "Filter by sender")
 		.option("--recipient <principal>", "Filter by recipient")
 		.option("--asset-identifier <id>", "Filter by asset identifier")
+		.option("--fields <list>", "Comma-separated fields to return")
 		.option(
 			"--function-name <name>",
 			"Filter inner calls by called function (nested_contract_call)",
@@ -317,6 +337,7 @@ export function registerIndexCommand(program: Command): void {
 						sender: o.sender,
 						recipient: o.recipient,
 						assetIdentifier: o.assetIdentifier,
+						fields: parseFields(o.fields) as EventsListParams["fields"],
 						functionName: o.functionName,
 						caller: o.caller,
 						map: o.map,

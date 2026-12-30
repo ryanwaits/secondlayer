@@ -40,7 +40,7 @@ export function registerContextCommand(program: Command): void {
 					if (entry.error) errors[field] = entry.error;
 				}
 
-				const diagnostics = await explain(values, apiUrl, apiKey);
+				const diagnostics = await explain(values, errors, apiUrl, apiKey);
 				const payload = {
 					...values,
 					...(Object.keys(errors).length > 0 ? { errors } : {}),
@@ -64,6 +64,7 @@ export function registerContextCommand(program: Command): void {
 
 async function explain(
 	snapshot: Record<string, unknown>,
+	fieldErrors: Record<string, ContextFieldError>,
 	apiUrl: string,
 	apiKey: string | undefined,
 ): Promise<ContextExplanation | null> {
@@ -84,5 +85,6 @@ async function explain(
 		hasCredential: Boolean(apiKey),
 		status,
 		statusError,
+		fieldErrors,
 	});
 }

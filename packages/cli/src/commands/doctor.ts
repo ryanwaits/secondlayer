@@ -62,7 +62,8 @@ async function runInstanceDoctor(jsonOutput?: boolean): Promise<void> {
 					title: `Cannot reach ${apiUrl}/public/status.`,
 					detail: unreachableError ?? undefined,
 					nextSteps: [
-						"Start the instance from docker/oss: docker compose up -d",
+						"For hosted api.secondlayer.tools, set SECONDLAYER_API_KEY or run `secondlayer login`",
+						"To run locally, start your self-hosted instance (see https://www.secondlayer.tools/docs/self-host)",
 						`If it runs elsewhere, point the CLI at it: SECONDLAYER_API_URL=<url> (currently ${apiUrl})`,
 					],
 				},

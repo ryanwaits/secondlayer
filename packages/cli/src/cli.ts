@@ -34,7 +34,9 @@ const { version } = pkg;
 program
 	.name("secondlayer")
 	.alias("sl")
-	.description("Secondlayer CLI — run a Stacks index on your own hardware")
+	.description(
+		"Secondlayer CLI — Stacks Index, Streams, Subgraphs, Webhooks, and Archive",
+	)
 	.version(version)
 	.option("--network <network>", "Override network (mainnet, testnet, devnet)")
 	.option(
@@ -64,7 +66,11 @@ Quickstart:
   $ secondlayer subgraphs create my-watcher --from-contract SP....my-contract
   $ secondlayer subgraphs deploy subgraphs/my-watcher.ts
 
-Self-host, from docker/oss in a checkout:
+Hosted (api.secondlayer.tools):
+  $ export SECONDLAYER_API_KEY=sk-sl_...   # or: secondlayer login
+  $ secondlayer index ft-transfers --limit 5
+
+Self-host:
   $ secondlayer init --network mainnet
   $ docker compose up -d
   $ secondlayer bootstrap --against <manifest>
