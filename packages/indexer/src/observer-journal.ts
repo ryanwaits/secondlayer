@@ -79,60 +79,109 @@ export function canonicalJson(value: unknown): string {
 	return "null";
 }
 
-function updateCanonicalJsonHash(
-	hash: ReturnType<typeof createHash>,
-	value: unknown,
-): void {
-	if (value === null) {
-		hash.update("null");
-		return;
-	}
-	if (typeof value === "string" || typeof value === "boolean") {
-		hash.update(JSON.stringify(value));
-		return;
-	}
-	if (typeof value === "number") {
-		if (!Number.isFinite(value)) throw new Error("Cannot hash non-finite JSON");
-		hash.update(JSON.stringify(value));
-		return;
-	}
-	if (typeof value === "bigint") {
-		hash.update(JSON.stringify(value.toString()));
-		return;
-	}
-	if (Array.isArray(value)) {
-		hash.update("[");
-		for (let i = 0; i < value.length; i++) {
-			if (i > 0) hash.update(",");
-			updateCanonicalJsonHash(hash, value[i]);
+const HASH_FLUSH_THRESHOLD = 65_536;
+
+function needsJsonEscape(value: string): boolean {
+	for (let i = 0; i < value.length; i++) {
+		const c = value.charCodeAt(i);
+		if (c < 0x20 || c === 0x22 || c === 0x5c || (c >= 0xd800 && c <= 0xdfff)) {
+			return true;
 		}
-		hash.update("]");
-		return;
 	}
-	if (typeof value === "object") {
-		const object = value as Record<string, unknown>;
-		const keys = Object.keys(object).sort();
-		hash.update("{");
-		for (let i = 0; i < keys.length; i++) {
-			const key = keys[i] as string;
-			if (i > 0) hash.update(",");
-			hash.update(JSON.stringify(key));
-			hash.update(":");
-			updateCanonicalJsonHash(hash, object[key]);
+	return false;
+}
+
+class BufferedCanonicalHasher {
+	private readonly hash = createHash("sha256");
+	private buf = "";
+
+	private write(s: string): void {
+		this.buf += s;
+		if (this.buf.length >= HASH_FLUSH_THRESHOLD) {
+			this.hash.update(this.buf);
+			this.buf = "";
 		}
-		hash.update("}");
-		return;
 	}
-	hash.update("null");
+
+	private writeString(s: string): void {
+		if (!needsJsonEscape(s)) {
+			this.buf += `"${s}"`;
+		} else {
+			this.buf += JSON.stringify(s);
+		}
+		if (this.buf.length >= HASH_FLUSH_THRESHOLD) {
+			this.hash.update(this.buf);
+			this.buf = "";
+		}
+	}
+
+	updateValue(value: unknown): void {
+		if (value === null) {
+			this.write("null");
+			return;
+		}
+		const t = typeof value;
+		if (t === "string") {
+			this.writeString(value as string);
+			return;
+		}
+		if (t === "boolean") {
+			this.write(value ? "true" : "false");
+			return;
+		}
+		if (t === "number") {
+			if (!Number.isFinite(value))
+				throw new Error("Cannot hash non-finite JSON");
+			this.write(String(value));
+			return;
+		}
+		if (t === "bigint") {
+			this.write(`"${(value as bigint).toString()}"`);
+			return;
+		}
+		if (Array.isArray(value)) {
+			this.write("[");
+			for (let i = 0; i < value.length; i++) {
+				if (i > 0) this.write(",");
+				this.updateValue(value[i]);
+			}
+			this.write("]");
+			return;
+		}
+		if (t === "object") {
+			const object = value as Record<string, unknown>;
+			const keys = Object.keys(object);
+			if (keys.length > 1) keys.sort();
+			this.write("{");
+			for (let i = 0; i < keys.length; i++) {
+				const key = keys[i] as string;
+				if (i > 0) this.write(",");
+				this.writeString(key);
+				this.write(":");
+				this.updateValue(object[key]);
+			}
+			this.write("}");
+			return;
+		}
+		this.write("null");
+	}
+
+	digestHex(): string {
+		if (this.buf.length > 0) {
+			this.hash.update(this.buf);
+			this.buf = "";
+		}
+		return this.hash.digest("hex");
+	}
 }
 
 export function semanticObserverSha256(
 	path: ObserverPath,
 	payload: unknown,
 ): string {
-	const hash = createHash("sha256");
-	updateCanonicalJsonHash(hash, { path, payload });
-	return hash.digest("hex");
+	const hasher = new BufferedCanonicalHasher();
+	hasher.updateValue({ path, payload });
+	return hasher.digestHex();
 }
 
 export function parseObserverBody<T>(body: Uint8Array): T {
