@@ -21,11 +21,32 @@ export const MAX_INDEX_WAIT_SECONDS = 25;
 // makes a single-replica recreate transparent to the subgraph-processor /
 // decoder — closing the processors-depend-on-api coupling.
 const MAX_ATTEMPTS = 4;
+const MAX_RATE_LIMIT_ATTEMPTS = 5;
 const RETRY_BASE_MS = 150;
-const RETRYABLE_STATUS = new Set([502, 503, 504]);
+const RATE_LIMIT_BASE_MS = 1000;
+const RATE_LIMIT_MAX_DELAY_MS = 5000;
+const RETRYABLE_STATUS = new Set([429, 502, 503, 504]);
 
 const delay = (ms: number): Promise<void> =>
 	new Promise((resolve) => setTimeout(resolve, ms));
+
+function rateLimitDelayMs(res: Response, attempt: number): number {
+	const header = res.headers.get("retry-after")?.trim();
+	if (header) {
+		const seconds = Number(header);
+		if (Number.isFinite(seconds) && seconds >= 0) {
+			return Math.min(Math.round(seconds * 1000), RATE_LIMIT_MAX_DELAY_MS);
+		}
+		const dateMs = Date.parse(header);
+		if (Number.isFinite(dateMs)) {
+			return Math.max(
+				0,
+				Math.min(dateMs - Date.now(), RATE_LIMIT_MAX_DELAY_MS),
+			);
+		}
+	}
+	return Math.min(RATE_LIMIT_BASE_MS * attempt, RATE_LIMIT_MAX_DELAY_MS);
+}
 
 /** A non-2xx Index/Streams response, carrying the status so a caller can
  *  distinguish "the server rejected this request" (e.g. a `wait`/`from_height`
@@ -363,7 +384,7 @@ export class IndexHttpClient {
 			? { authorization: `Bearer ${apiKey}` }
 			: {};
 		let lastErr: unknown;
-		for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+		for (let attempt = 1; attempt <= MAX_RATE_LIMIT_ATTEMPTS; attempt++) {
 			let res: Response;
 			try {
 				res = await fetch(url, { headers });
@@ -377,10 +398,16 @@ export class IndexHttpClient {
 				continue;
 			}
 			if (!res.ok) {
-				if (RETRYABLE_STATUS.has(res.status) && attempt < MAX_ATTEMPTS) {
+				const maxForStatus =
+					res.status === 429 ? MAX_RATE_LIMIT_ATTEMPTS : MAX_ATTEMPTS;
+				if (RETRYABLE_STATUS.has(res.status) && attempt < maxForStatus) {
 					// Drain the body so the connection can be reused, then back off.
 					await res.text().catch(() => {});
-					await delay(RETRY_BASE_MS * 2 ** (attempt - 1));
+					const waitMs =
+						res.status === 429
+							? rateLimitDelayMs(res, attempt)
+							: RETRY_BASE_MS * 2 ** (attempt - 1);
+					await delay(waitMs);
 					continue;
 				}
 				const body = await res.text();
