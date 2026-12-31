@@ -4,7 +4,11 @@ import {
 	defaultInternalIndexBaseUrl,
 	requireInternalIndexApiKey,
 } from "@secondlayer/shared/index-internal-auth";
-import { printPayloadFromStored } from "@secondlayer/shared/streams-rows";
+import {
+	clarityHexOf,
+	decodeClarityValue,
+	optionalString,
+} from "@secondlayer/shared/streams-rows";
 import {
 	type InferredTopicSchema,
 	type PrintSample,
@@ -57,62 +61,63 @@ export type PrintSchemaReader = (params: {
 	contractId: string;
 }) => Promise<PrintSchemaReadResult>;
 
-type WindowRow = {
-	cursor: string;
+type EventWindowRow = {
 	block_height: string | number;
-	payload: unknown;
-	raw_value: Uint8Array | null;
+	event_index: string | number;
+	data: unknown;
 };
+
+function printPayloadFromEventData(raw: unknown): StoredPrintPayload | null {
+	const data = parseStoredPayload(raw);
+	if (!data) return null;
+	const rawValue = clarityHexOf(data);
+	const topic = optionalString(data.topic);
+	const value = rawValue ? decodeClarityValue(rawValue) : (data.value ?? null);
+	return { topic, value, raw_value: rawValue };
+}
 
 export async function readPrintSchemaWindows(params: {
 	contractId: string;
 	db?: ReturnType<typeof getSourceReadDb>;
 }): Promise<PrintSchemaReadResult> {
 	const db = params.db ?? getSourceReadDb();
-	const exists = await sql<{ exists: number }>`
-		SELECT 1 AS exists
-		FROM events
-		WHERE (data->>'contract_identifier') = ${params.contractId}
-			AND type IN ('smart_contract_event', 'contract_event')
-		LIMIT 1
-	`.execute(db);
-	if (exists.rows.length === 0) {
-		return { rows: [], total_events: 0, total_events_capped: false };
-	}
+	const fromAndWhere = sql`
+		FROM events e
+		JOIN blocks b ON b.height = e.block_height AND b.canonical = true
+		WHERE (e.data->>'contract_identifier') = ${params.contractId}
+			AND e.type IN ('smart_contract_event', 'contract_event')
+	`;
 
-	const where = sql`contract_id = ${params.contractId} AND event_type = 'print' AND canonical = true`;
-
-	const newest = await sql<WindowRow>`
-		SELECT cursor, block_height, payload, raw_value
-		FROM decoded_events
-		WHERE ${where}
-		ORDER BY block_height DESC, event_index DESC
+	const newest = await sql<EventWindowRow>`
+		SELECT e.block_height, e.event_index, e.data
+		${fromAndWhere}
+		ORDER BY e.block_height DESC, e.event_index DESC
 		LIMIT ${NEWEST_WINDOW}
 	`.execute(db);
 	if (newest.rows.length === 0) {
 		return { rows: [], total_events: 0, total_events_capped: false };
 	}
-	const oldest = await sql<WindowRow>`
-		SELECT cursor, block_height, payload, raw_value
-		FROM decoded_events
-		WHERE ${where}
-		ORDER BY block_height ASC, event_index ASC
+	const oldest = await sql<EventWindowRow>`
+		SELECT e.block_height, e.event_index, e.data
+		${fromAndWhere}
+		ORDER BY e.block_height ASC, e.event_index ASC
 		LIMIT ${OLDEST_WINDOW}
 	`.execute(db);
 	const counted = await sql<{ count: string | number }>`
 		SELECT count(*) AS count
-		FROM (SELECT 1 FROM decoded_events WHERE ${where} LIMIT ${COUNT_CAP + 1}) t
+		FROM (SELECT 1 ${fromAndWhere} LIMIT ${COUNT_CAP + 1}) t
 	`.execute(db);
 
 	const seen = new Set<string>();
 	const rows: PrintSchemaWindowRow[] = [];
 	for (const row of [...newest.rows, ...oldest.rows]) {
-		if (seen.has(row.cursor)) continue;
-		seen.add(row.cursor);
+		const cursor = `${row.block_height}:${row.event_index}`;
+		if (seen.has(cursor)) continue;
+		seen.add(cursor);
 		rows.push({
-			cursor: row.cursor,
+			cursor,
 			block_height: Number(row.block_height),
-			payload: printPayloadFromStored(row),
+			payload: printPayloadFromEventData(row.data),
 		});
 	}
 
