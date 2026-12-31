@@ -1,0 +1,148 @@
+namespace reorg_model
+
+// Linearizability model for Secondlayer's `casTransition` (observer_journal)
+// and `leader_leases` epoch fencing (`packages/shared/src/db/transition.ts` + `leader.ts`).
+//
+// Status encoding:
+//   0 = received, 1 = processed, 2 = failed, 3 = retried
+
+@derive(Copy, Eq, Hash)
+pub struct CasLeaseState {
+    pub lease_epoch: u8,
+    pub lease_holder: u8,
+    pub journal_status: u8,
+}
+
+@derive(Copy, Eq)
+pub enum CasOp {
+    AcquireLease { holder: u8, expected_epoch: u8, ok: bool, new_epoch: u8 },
+    ReadLease { epoch: u8, holder: u8 },
+    CasJournal { from: u8, to: u8, ok: bool },
+    ReadJournal { status: u8 },
+}
+
+@derive(Copy)
+pub struct CasLeaseModel {}
+
+priv fn valid_journal_edge(from: u8, to: u8) -> bool {
+    if from == 0 {
+        return to == 1 || to == 2
+    }
+    if from == 2 {
+        return to == 3
+    }
+    false
+}
+
+impl verify.Named<CasOp> for CasLeaseModel {
+    fn action_name(_m: Self, a: CasOp) -> str {
+        match a {
+            .AcquireLease { .. } => "acquire_lease",
+            .ReadLease { .. } => "read_lease",
+            .CasJournal { .. } => "cas_journal",
+            .ReadJournal { .. } => "read_journal",
+        }
+    }
+}
+
+impl verify.Model<CasLeaseState, CasOp> for CasLeaseModel {
+    fn init(_m: Self, mut out: Vec<CasLeaseState>) {
+        out.push(CasLeaseState {
+            lease_epoch: 0,
+            lease_holder: 0,
+            journal_status: 0,
+        })
+    }
+
+    fn actions(_m: Self, _s: CasLeaseState, mut _out: Vec<CasOp>) {}
+
+    fn step(_m: Self, s: CasLeaseState, a: CasOp) -> Option<CasLeaseState> {
+        match a {
+            .AcquireLease { holder, expected_epoch, ok, new_epoch } => {
+                if s.lease_epoch == expected_epoch {
+                    if !ok || new_epoch != s.lease_epoch + 1 {
+                        return .None
+                    }
+                    let next = s
+                    next.lease_epoch = new_epoch
+                    next.lease_holder = holder
+                    return .Some(next)
+                }
+                if ok || new_epoch != s.lease_epoch {
+                    return .None
+                }
+                .Some(s)
+            },
+            .ReadLease { epoch, holder } => {
+                if s.lease_epoch == epoch && s.lease_holder == holder {
+                    return .Some(s)
+                }
+                .None
+            },
+            .CasJournal { from, to, ok } => {
+                if !valid_journal_edge(from, to) {
+                    return .None
+                }
+                if s.journal_status == from {
+                    if !ok {
+                        return .None
+                    }
+                    let next = s
+                    next.journal_status = to
+                    return .Some(next)
+                }
+                if ok {
+                    return .None
+                }
+                .Some(s)
+            },
+            .ReadJournal { status } => {
+                if s.journal_status == status {
+                    return .Some(s)
+                }
+                .None
+            },
+        }
+    }
+
+    fn check(_m: Self, _s: CasLeaseState, mut _broken: Vec<verify.FailureId>) {}
+}
+
+test "linearizable: concurrent casTransition + leader_leases with indeterminate crash" {
+    let calls: Vec<verify.Call<CasOp>> = [
+        verify.Call.completed(1, 0, 10, 1, .AcquireLease { holder: 1, expected_epoch: 0, ok: true, new_epoch: 1 }),
+        verify.Call.completed(2, 2, 12, 1, .AcquireLease { holder: 2, expected_epoch: 0, ok: false, new_epoch: 1 }),
+        verify.Call.indeterminate(3, 8, 1, .AcquireLease { holder: 3, expected_epoch: 1, ok: true, new_epoch: 2 }),
+        verify.Call.completed(4, 15, 20, 1, .ReadLease { epoch: 2, holder: 3 }),
+        verify.Call.completed(1, 20, 30, 1, .CasJournal { from: 0, to: 2, ok: true }),
+        verify.Call.completed(2, 22, 32, 1, .CasJournal { from: 0, to: 1, ok: false }),
+        verify.Call.completed(3, 35, 45, 1, .CasJournal { from: 2, to: 3, ok: true }),
+        verify.Call.completed(4, 46, 50, 1, .ReadJournal { status: 3 }),
+    ]
+    let proof = verify.spec<CasLeaseModel, CasLeaseState, CasOp>(CasLeaseModel {})
+        .try_linearizable(move calls, verify.LinearOptions { name: "cas_lease_valid" })
+    proof.assert_proved()
+    let _ = dbg("cas_lease_valid linearizable: 8 concurrent calls (incl. 1 indeterminate crash) proved")
+}
+
+test "linearizable mutants: double CAS win and stale real-time lease read are caught" {
+    let double_win: Vec<verify.Call<CasOp>> = [
+        verify.Call.completed(1, 0, 10, 1, .CasJournal { from: 0, to: 1, ok: true }),
+        verify.Call.completed(2, 2, 12, 1, .CasJournal { from: 0, to: 2, ok: true }),
+    ]
+    let r_double = verify.spec<CasLeaseModel, CasLeaseState, CasOp>(CasLeaseModel {})
+        .try_linearizable(move double_win, verify.LinearOptions { name: "mutant_double_cas_win" })
+
+    let stale_rt: Vec<verify.Call<CasOp>> = [
+        verify.Call.completed(1, 0, 10, 1, .AcquireLease { holder: 1, expected_epoch: 0, ok: true, new_epoch: 1 }),
+        verify.Call.completed(2, 12, 20, 1, .ReadLease { epoch: 0, holder: 0 }),
+    ]
+    let r_stale = verify.spec<CasLeaseModel, CasLeaseState, CasOp>(CasLeaseModel {})
+        .try_linearizable(move stale_rt, verify.LinearOptions { name: "mutant_stale_rt_read" })
+
+    let checks: Vec<verify.BreakVerdict> = [
+        verify.breaks("double_cas_transition_win", r_double, verify.BreakOptions {}),
+        verify.breaks("stale_realtime_lease_read", r_stale, verify.BreakOptions {}),
+    ]
+    verify.assert_all_break(checks)
+}

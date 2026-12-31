@@ -1,0 +1,276 @@
+namespace reorg_model
+
+// Exhaustive model of `packages/platform/src/db/queries/account-credits.ts` + `usage_ledger`.
+// Models concurrent charges, retries (same idempotency key), top-ups, and clamped debits
+// (`debitCreditsUpTo`) against prod-smoke's two billing invariants:
+//   1. gap_rows == 0 (no debited ledger row with debited_usd_micros == 0 when usd_micros > 0)
+//   2. balance + sum(debited_usd_micros) == total_credited (exact conservation)
+//   3. balance >= 0 (no negative balance)
+
+@derive(Copy, Eq, Hash)
+pub struct BillingState {
+    pub balance: i64,
+    pub total_credited: i64,
+    pub total_debited_ledger: i64,
+    pub req1_debited: bool,
+    pub req1_debited_amt: i64,
+    pub req2_debited: bool,
+    pub req2_debited_amt: i64,
+    pub w1_read_bal: i64,
+    pub w1_req: u8,
+    pub w2_read_bal: i64,
+    pub w2_req: u8,
+    pub topups_done: u8,
+    pub gap_row_recorded: bool,
+}
+
+@derive(Copy, Eq)
+pub enum BillingAction {
+    TopUp,
+    BeginCharge(u8, u8),
+    CommitCharge(u8),
+    ClampedDrain,
+}
+
+@derive(Copy)
+pub struct BillingModel {
+    pub enforce_for_update_lock: bool,
+    pub enforce_idempotency: bool,
+    pub enforce_nonzero_debit_flag: bool,
+    pub price: i64,
+}
+
+impl verify.Named<BillingAction> for BillingModel {
+    fn action_name(_m: Self, a: BillingAction) -> str {
+        match a {
+            .TopUp => "top_up",
+            .BeginCharge(1, 1) => "w1_begin_req1",
+            .BeginCharge(1, 2) => "w1_begin_req2",
+            .BeginCharge(2, 1) => "w2_begin_req1",
+            .BeginCharge(2, 2) => "w2_begin_req2",
+            .BeginCharge(_, _) => "begin_?",
+            .CommitCharge(1) => "w1_commit",
+            .CommitCharge(2) => "w2_commit",
+            .CommitCharge(_) => "commit_?",
+            .ClampedDrain => "clamped_drain",
+        }
+    }
+}
+
+priv fn is_req_debited(s: BillingState, req: u8) -> bool {
+    match req {
+        1 => s.req1_debited,
+        2 => s.req2_debited,
+        _ => false,
+    }
+}
+
+impl verify.Model<BillingState, BillingAction> for BillingModel {
+    fn init(_m: Self, mut out: Vec<BillingState>) {
+        out.push(BillingState {
+            balance: 12,
+            total_credited: 12,
+            total_debited_ledger: 0,
+            req1_debited: false,
+            req1_debited_amt: 0,
+            req2_debited: false,
+            req2_debited_amt: 0,
+            w1_read_bal: 0,
+            w1_req: 0,
+            w2_read_bal: 0,
+            w2_req: 0,
+            topups_done: 0,
+            gap_row_recorded: false,
+        })
+    }
+
+    fn actions(m: Self, s: BillingState, mut out: Vec<BillingAction>) {
+        if s.topups_done < 1 {
+            out.push(.TopUp)
+        }
+        // Worker 1 can start req 1 or req 2 (including retries if idempotency is tested)
+        if s.w1_req == 0 {
+            if !m.enforce_for_update_lock || s.w2_req == 0 {
+                if !s.req1_debited || !m.enforce_idempotency {
+                    out.push(.BeginCharge(1, 1))
+                }
+                if !s.req2_debited {
+                    out.push(.BeginCharge(1, 2))
+                }
+            }
+        }
+        if s.w2_req == 0 {
+            if !m.enforce_for_update_lock || s.w1_req == 0 {
+                if !s.req1_debited {
+                    out.push(.BeginCharge(2, 1))
+                }
+                if !s.req2_debited {
+                    out.push(.BeginCharge(2, 2))
+                }
+            }
+        }
+        if s.w1_req != 0 {
+            out.push(.CommitCharge(1))
+        }
+        if s.w2_req != 0 {
+            out.push(.CommitCharge(2))
+        }
+        if s.balance > 0 && (!m.enforce_for_update_lock || (s.w1_req == 0 && s.w2_req == 0)) {
+            out.push(.ClampedDrain)
+        }
+    }
+
+    fn step(m: Self, s: BillingState, a: BillingAction) -> Option<BillingState> {
+        match a {
+            .TopUp => {
+                if s.topups_done >= 1 {
+                    return .None
+                }
+                let next = s
+                next.balance = s.balance + 5
+                next.total_credited = s.total_credited + 5
+                next.topups_done = s.topups_done + 1
+                .Some(next)
+            },
+            .BeginCharge(w, req) => {
+                let next = s
+                if w == 1 {
+                    if s.w1_req != 0 || (m.enforce_for_update_lock && s.w2_req != 0) {
+                        return .None
+                    }
+                    next.w1_req = req
+                    next.w1_read_bal = s.balance
+                } else {
+                    if s.w2_req != 0 || (m.enforce_for_update_lock && s.w1_req != 0) {
+                        return .None
+                    }
+                    next.w2_req = req
+                    next.w2_read_bal = s.balance
+                }
+                .Some(next)
+            },
+            .CommitCharge(w) => {
+                let req = if w == 1 { s.w1_req } else { s.w2_req }
+                let read_bal = if w == 1 { s.w1_read_bal } else { s.w2_read_bal }
+                if req == 0 {
+                    return .None
+                }
+                let next = s
+                if w == 1 {
+                    next.w1_req = 0
+                    next.w1_read_bal = 0
+                } else {
+                    next.w2_req = 0
+                    next.w2_read_bal = 0
+                }
+                if m.enforce_idempotency && is_req_debited(s, req) {
+                    return .Some(next)
+                }
+                if read_bal < m.price {
+                    if !m.enforce_nonzero_debit_flag {
+                        next.gap_row_recorded = true
+                    }
+                    return .Some(next)
+                }
+                next.balance = next.balance - m.price
+                next.total_debited_ledger = next.total_debited_ledger + m.price
+                if req == 1 {
+                    next.req1_debited = true
+                    next.req1_debited_amt = next.req1_debited_amt + m.price
+                } else {
+                    next.req2_debited = true
+                    next.req2_debited_amt = next.req2_debited_amt + m.price
+                }
+                .Some(next)
+            },
+            .ClampedDrain => {
+                if s.balance <= 0 {
+                    return .None
+                }
+                let take = if s.balance < 7 { s.balance } else { 7 }
+                let next = s
+                next.balance = s.balance - take
+                next.total_debited_ledger = next.total_debited_ledger + take
+                .Some(next)
+            },
+        }
+    }
+
+    fn check(m: Self, s: BillingState, mut broken: Vec<verify.FailureId>) {
+        if s.gap_row_recorded {
+            broken.push(verify.FailureId.invariant("billing", .Custom("gap_row_zero_debit")))
+        }
+        if s.balance < 0 {
+            broken.push(verify.FailureId.invariant("billing", .Custom("negative_balance")))
+        }
+        if s.balance + s.total_debited_ledger != s.total_credited {
+            broken.push(verify.FailureId.invariant("billing", .Custom("ledger_drift")))
+        }
+        if s.req1_debited_amt > m.price || s.req2_debited_amt > m.price {
+            broken.push(verify.FailureId.invariant("billing", .Custom("double_charge")))
+        }
+    }
+}
+
+pub fn locked_billing_model() -> BillingModel {
+    BillingModel {
+        enforce_for_update_lock: true,
+        enforce_idempotency: true,
+        enforce_nonzero_debit_flag: true,
+        price: 8,
+    }
+}
+
+test "locked billing credits + usage_ledger proves conservation and non-negativity exhaustively" {
+    let sp = verify.spec<BillingModel, BillingState, BillingAction>(locked_billing_model())
+    let explored = sp.try_explore(verify.ExploreOptions { name: "billing_locked" })
+    explored.verdict.assert_proved()
+    if explored.verdict is .Proved { stats: .Graph { states, edges, depth, .. } } {
+        dbg("billing_locked proved: states=${states} edges=${edges} depth=${depth}")
+        assert states > 20
+    } else {
+        assert false
+    }
+}
+
+test "billing mutants (no FOR UPDATE lock, no idempotency, gap row bug) are all caught" {
+    let m_no_lock = BillingModel {
+        enforce_for_update_lock: false,
+        enforce_idempotency: true,
+        enforce_nonzero_debit_flag: true,
+        price: 8,
+    }
+    let r_no_lock = verify.spec<BillingModel, BillingState, BillingAction>(m_no_lock)
+        .try_explore(verify.ExploreOptions { name: "mutant_no_lock" })
+
+    let m_no_idem = BillingModel {
+        enforce_for_update_lock: true,
+        enforce_idempotency: false,
+        enforce_nonzero_debit_flag: true,
+        price: 8,
+    }
+    let r_no_idem = verify.spec<BillingModel, BillingState, BillingAction>(m_no_idem)
+        .try_explore(verify.ExploreOptions { name: "mutant_no_idempotency" })
+
+    let m_gap = BillingModel {
+        enforce_for_update_lock: true,
+        enforce_idempotency: true,
+        enforce_nonzero_debit_flag: false,
+        price: 8,
+    }
+    let r_gap = verify.spec<BillingModel, BillingState, BillingAction>(m_gap)
+        .try_explore(verify.ExploreOptions { name: "mutant_gap_row" })
+
+    let checks: Vec<verify.BreakVerdict> = [
+        verify.breaks("missing_for_update_lock", r_no_lock.verdict, verify.BreakOptions {
+            kind: .Some(.Custom("negative_balance")),
+        }),
+        verify.breaks("missing_idempotency_key", r_no_idem.verdict, verify.BreakOptions {
+            kind: .Some(.Custom("double_charge")),
+        }),
+        verify.breaks("gap_row_zero_debit_flag", r_gap.verdict, verify.BreakOptions {
+            kind: .Some(.Custom("gap_row_zero_debit")),
+        }),
+    ]
+    verify.assert_all_break(checks)
+}

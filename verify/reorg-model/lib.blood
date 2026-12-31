@@ -1,0 +1,427 @@
+namespace reorg_model
+
+@derive(Copy, Eq, Hash)
+pub struct ReorgState {
+    pub tip: u8,
+    pub next_fork_epoch: u8,
+    pub fork_b1: u8,
+    pub fork_b2: u8,
+    pub fork_b3: u8,
+    pub row_f1: u8,
+    pub row_f2: u8,
+    pub row_f3: u8,
+    pub cursor: u8,
+    pub active_lease: u8,
+    pub w1_h: u8,
+    pub w1_fork: u8,
+    pub w1_lease: u8,
+    pub w1_reorg_ep: u8,
+    pub w1_reindex_ep: u8,
+    pub reorg_epoch: u8,
+    pub reindex_epoch: u8,
+    pub stale_leader_committed: bool,
+}
+
+@derive(Copy, Eq)
+pub enum Action {
+    MineBlock,
+    ReorgAt(u8),
+    CatchupRead,
+    CatchupCommit,
+    LeaderTakeover,
+    Reindex,
+    IdleTick,
+}
+
+@derive(Copy)
+pub struct ReorgModel {
+    pub max_height: u8,
+    pub max_forks: u8,
+    pub max_leases: u8,
+    pub enforce_block_lock: bool,
+    pub enforce_lease_fence: bool,
+    pub enforce_reindex_fence: bool,
+}
+
+priv fn get_fork(s: ReorgState, h: u8) -> u8 {
+    match h {
+        1 => s.fork_b1,
+        2 => s.fork_b2,
+        3 => s.fork_b3,
+        _ => 0,
+    }
+}
+
+priv fn get_row(s: ReorgState, h: u8) -> u8 {
+    match h {
+        1 => s.row_f1,
+        2 => s.row_f2,
+        3 => s.row_f3,
+        _ => 0,
+    }
+}
+
+priv fn set_fork(s: ReorgState, h: u8, f: u8) -> ReorgState {
+    let next = s
+    match h {
+        1 => { next.fork_b1 = f },
+        2 => { next.fork_b2 = f },
+        3 => { next.fork_b3 = f },
+        _ => {},
+    }
+    next
+}
+
+priv fn set_row(s: ReorgState, h: u8, f: u8) -> ReorgState {
+    let next = s
+    match h {
+        1 => { next.row_f1 = f },
+        2 => { next.row_f2 = f },
+        3 => { next.row_f3 = f },
+        _ => {},
+    }
+    next
+}
+
+impl verify.Named<Action> for ReorgModel {
+    fn action_name(_m: Self, a: Action) -> str {
+        match a {
+            .MineBlock => "mine",
+            .ReorgAt(1) => "reorg@1",
+            .ReorgAt(2) => "reorg@2",
+            .ReorgAt(3) => "reorg@3",
+            .ReorgAt(_) => "reorg@?",
+            .CatchupRead => "catchup_read",
+            .CatchupCommit => "catchup_commit",
+            .LeaderTakeover => "leader_takeover",
+            .Reindex => "reindex",
+            .IdleTick => "idle_tick",
+        }
+    }
+}
+
+impl verify.Model<ReorgState, Action> for ReorgModel {
+    fn init(_m: Self, mut out: Vec<ReorgState>) {
+        out.push(ReorgState {
+            tip: 0,
+            next_fork_epoch: 1,
+            fork_b1: 0,
+            fork_b2: 0,
+            fork_b3: 0,
+            row_f1: 0,
+            row_f2: 0,
+            row_f3: 0,
+            cursor: 0,
+            active_lease: 1,
+            w1_h: 0,
+            w1_fork: 0,
+            w1_lease: 0,
+            w1_reorg_ep: 0,
+            w1_reindex_ep: 0,
+            reorg_epoch: 0,
+            reindex_epoch: 0,
+            stale_leader_committed: false,
+        })
+    }
+
+    fn actions(m: Self, s: ReorgState, mut out: Vec<Action>) {
+        if s.tip < m.max_height {
+            out.push(.MineBlock)
+        }
+        if s.next_fork_epoch < m.max_forks && s.tip >= 1 {
+            out.push(.ReorgAt(1))
+            if s.tip >= 2 {
+                out.push(.ReorgAt(2))
+            }
+            if s.tip >= 3 {
+                out.push(.ReorgAt(3))
+            }
+        }
+        if s.w1_h == 0 && s.cursor < s.tip {
+            out.push(.CatchupRead)
+        }
+        if s.w1_h > 0 {
+            out.push(.CatchupCommit)
+        }
+        if s.active_lease < m.max_leases {
+            out.push(.LeaderTakeover)
+        }
+        if s.cursor > 0 && s.reindex_epoch < 1 {
+            out.push(.Reindex)
+        }
+        out.push(.IdleTick)
+    }
+
+    fn step(m: Self, s: ReorgState, a: Action) -> Option<ReorgState> {
+        match a {
+            .MineBlock => {
+                if s.tip >= m.max_height {
+                    return .None
+                }
+                let h = s.tip + 1
+                let next = set_fork(s, h, s.next_fork_epoch)
+                next.tip = h
+                .Some(next)
+            },
+            .ReorgAt(fp) => {
+                if fp == 0 || fp > s.tip || s.next_fork_epoch >= m.max_forks {
+                    return .None
+                }
+                let next = s
+                let new_fork = s.next_fork_epoch + 1
+                next.next_fork_epoch = new_fork
+                next.reorg_epoch = next.reorg_epoch + 1
+                if fp <= 1 && s.tip >= 1 {
+                    next.fork_b1 = new_fork
+                    next.row_f1 = 0
+                }
+                if fp <= 2 && s.tip >= 2 {
+                    next.fork_b2 = new_fork
+                    next.row_f2 = 0
+                }
+                if fp <= 3 && s.tip >= 3 {
+                    next.fork_b3 = new_fork
+                    next.row_f3 = 0
+                }
+                if next.cursor >= fp {
+                    next.cursor = fp - 1
+                }
+                if m.enforce_block_lock && next.w1_h >= fp {
+                    next.w1_h = 0
+                    next.w1_fork = 0
+                    next.w1_lease = 0
+                    next.w1_reorg_ep = 0
+                    next.w1_reindex_ep = 0
+                }
+                .Some(next)
+            },
+            .CatchupRead => {
+                if s.w1_h != 0 || s.cursor >= s.tip {
+                    return .None
+                }
+                let h = s.cursor + 1
+                let next = s
+                next.w1_h = h
+                next.w1_fork = get_fork(s, h)
+                next.w1_lease = s.active_lease
+                next.w1_reorg_ep = s.reorg_epoch
+                next.w1_reindex_ep = s.reindex_epoch
+                .Some(next)
+            },
+            .CatchupCommit => {
+                if s.w1_h == 0 {
+                    return .None
+                }
+                let next = s
+                let h = s.w1_h
+                let f = s.w1_fork
+                let lease_ok = !m.enforce_lease_fence || s.w1_lease == s.active_lease
+                let reorg_ok = !m.enforce_block_lock || s.w1_reorg_ep == s.reorg_epoch
+                let reindex_ok = !m.enforce_reindex_fence || s.w1_reindex_ep == s.reindex_epoch
+                let was_stale_leader = s.w1_lease != s.active_lease
+                next.w1_h = 0
+                next.w1_fork = 0
+                next.w1_lease = 0
+                next.w1_reorg_ep = 0
+                next.w1_reindex_ep = 0
+                if lease_ok && reorg_ok && reindex_ok && h <= s.tip {
+                    let committed = set_row(next, h, f)
+                    committed.cursor = h
+                    if was_stale_leader {
+                        committed.stale_leader_committed = true
+                    }
+                    return .Some(committed)
+                }
+                .Some(next)
+            },
+            .LeaderTakeover => {
+                if s.active_lease >= m.max_leases {
+                    return .None
+                }
+                let next = s
+                next.active_lease = s.active_lease + 1
+                .Some(next)
+            },
+            .Reindex => {
+                if s.cursor == 0 || s.reindex_epoch >= 1 {
+                    return .None
+                }
+                let next = s
+                next.row_f1 = 0
+                next.row_f2 = 0
+                next.row_f3 = 0
+                next.cursor = 0
+                next.reindex_epoch = next.reindex_epoch + 1
+                if m.enforce_reindex_fence {
+                    next.w1_h = 0
+                    next.w1_fork = 0
+                    next.w1_lease = 0
+                    next.w1_reorg_ep = 0
+                    next.w1_reindex_ep = 0
+                }
+                .Some(next)
+            },
+            .IdleTick => .Some(s),
+        }
+    }
+
+    fn check(_m: Self, s: ReorgState, mut broken: Vec<verify.FailureId>) {
+        if s.stale_leader_committed {
+            broken.push(verify.FailureId.invariant("state", .Custom("stale_leader_write")))
+        }
+        if s.cursor > s.tip {
+            broken.push(verify.FailureId.invariant("state", .Custom("cursor_exceeds_tip")))
+        }
+        for h in 1..=3 {
+            let hu = h.to_u8()
+            let row_f = get_row(s, hu)
+            let canon_f = get_fork(s, hu)
+            if hu <= s.cursor {
+                if row_f == 0 {
+                    broken.push(verify.FailureId.invariant("state", .Custom("missing_row_below_cursor")))
+                } else if row_f != canon_f {
+                    broken.push(verify.FailureId.invariant("state", .Custom("stale_fork_row")))
+                }
+            } else if row_f != 0 {
+                broken.push(verify.FailureId.invariant("state", .Custom("orphaned_row_above_cursor")))
+            }
+        }
+    }
+}
+
+pub fn fenced_model() -> ReorgModel {
+    ReorgModel {
+        max_height: 3,
+        max_forks: 3,
+        max_leases: 2,
+        enforce_block_lock: true,
+        enforce_lease_fence: true,
+        enforce_reindex_fence: true,
+    }
+}
+
+test "fenced reorg/catchup/leader protocol proves all safety invariants exhaustively" {
+    let sp = verify.spec<ReorgModel, ReorgState, Action>(fenced_model())
+    let explored = sp.try_explore(verify.ExploreOptions { name: "reorg_fenced" })
+    explored.verdict.assert_proved()
+    if explored.verdict is .Proved { stats: .Graph { states, edges, depth, .. } } {
+        dbg("reorg_fenced proved: states=${states} edges=${edges} depth=${depth}")
+        assert states > 100
+        assert edges > states
+        assert depth >= 5
+    } else {
+        assert false
+    }
+}
+
+test "real secondlayer incident mutants (f057, f068, f079) are all independently caught" {
+    let m_f057 = ReorgModel {
+        max_height: 3,
+        max_forks: 3,
+        max_leases: 2,
+        enforce_block_lock: false,
+        enforce_lease_fence: true,
+        enforce_reindex_fence: true,
+    }
+    let r_f057 = verify.spec<ReorgModel, ReorgState, Action>(m_f057)
+        .try_explore(verify.ExploreOptions { name: "mutant_f057" })
+
+    let m_f068 = ReorgModel {
+        max_height: 3,
+        max_forks: 3,
+        max_leases: 2,
+        enforce_block_lock: true,
+        enforce_lease_fence: false,
+        enforce_reindex_fence: true,
+    }
+    let r_f068 = verify.spec<ReorgModel, ReorgState, Action>(m_f068)
+        .try_explore(verify.ExploreOptions { name: "mutant_f068" })
+
+    let m_f079 = ReorgModel {
+        max_height: 3,
+        max_forks: 3,
+        max_leases: 2,
+        enforce_block_lock: true,
+        enforce_lease_fence: true,
+        enforce_reindex_fence: false,
+    }
+    let r_f079 = verify.spec<ReorgModel, ReorgState, Action>(m_f079)
+        .try_explore(verify.ExploreOptions { name: "mutant_f079" })
+
+    let checks: Vec<verify.BreakVerdict> = [
+        verify.breaks("f057_missing_block_lock", r_f057.verdict, verify.BreakOptions {
+            kind: .Some(.Custom("stale_fork_row")),
+        }),
+        verify.breaks("f068_missing_lease_fence", r_f068.verdict, verify.BreakOptions {
+            kind: .Some(.Custom("stale_leader_write")),
+        }),
+        verify.breaks("f079_missing_reindex_fence", r_f079.verdict, verify.BreakOptions {
+            kind: .Some(.Custom("missing_row_below_cursor")),
+        }),
+    ]
+    verify.assert_all_break(checks)
+}
+
+@derive(Copy, Eq)
+pub enum ReorgPred {
+    AtTip,
+    BehindTip,
+}
+
+@derive(Copy, Eq)
+pub enum ReorgLaw {
+    CatchupRead,
+    CatchupCommit,
+}
+
+impl verify.Temporal<ReorgState, Action, ReorgPred, ReorgLaw> for ReorgModel {
+    fn holds(_m: Self, p: ReorgPred, s: ReorgState) -> bool {
+        match p {
+            .AtTip => s.cursor == s.tip,
+            .BehindTip => s.cursor < s.tip,
+        }
+    }
+
+    fn law(_m: Self, a: Action) -> Option<ReorgLaw> {
+        match a {
+            .CatchupRead => .Some(.CatchupRead),
+            .CatchupCommit => .Some(.CatchupCommit),
+            _ => .None,
+        }
+    }
+
+    fn law_bit(_m: Self, law: ReorgLaw) -> u8 {
+        match law {
+            .CatchupRead => 0u8,
+            .CatchupCommit => 1u8,
+        }
+    }
+
+    fn properties(_m: Self, mut props: Vec<verify.Property<ReorgPred>>, mut fair: Vec<verify.Fairness<ReorgLaw>>) {
+        props.push(verify.Property.LeadsTo { trigger: .BehindTip, response: .AtTip })
+        props.push(verify.Property.EventuallyAlways { pred: .AtTip })
+        fair.push(verify.Fairness.Weak { law: .CatchupRead })
+        fair.push(verify.Fairness.Weak { law: .CatchupCommit })
+    }
+}
+
+test "liveness: fenced catch-up eventually reaches tip under weak fairness" {
+    let sp = verify.spec<ReorgModel, ReorgState, Action>(fenced_model())
+    let explored = sp.try_explore(verify.ExploreOptions { name: "reorg_liveness_space" })
+    explored.verdict.assert_proved()
+    let live = sp.try_liveness(explored.space, verify.LivenessOptions { name: "reorg_liveness" })
+    live.assert_proved()
+    dbg("reorg_liveness proved: BehindTip ~> AtTip and <>[] AtTip under WF(CatchupRead, CatchupCommit)")
+
+    let unfair_props: Vec<verify.Property<ReorgPred>> = [
+        verify.Property.LeadsTo { trigger: .BehindTip, response: .AtTip },
+    ]
+    let no_fair: Vec<verify.Fairness<ReorgLaw>> = []
+    let unfair = sp.try_liveness_of(
+        explored.space,
+        unfair_props,
+        no_fair,
+        verify.LivenessOptions { name: "reorg_unfair_starvation" },
+    )
+    verify.breaks("unfair_scheduler_starves_catchup", unfair, verify.BreakOptions {}).assert_caught()
+}

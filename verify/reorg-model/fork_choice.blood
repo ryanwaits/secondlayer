@@ -1,0 +1,321 @@
+namespace reorg_model
+
+// Exhaustive model of `packages/indexer/src/fork-choice.ts` + `packages/indexer/src/ingest.ts`
+// Canonical blocks at heights 1..=4 across two competing branches A and B.
+// Block IDs:
+//   height 1: 1 (A1, p=0), 2 (B1, p=0)
+//   height 2: 3 (A2, p=1), 4 (B2, p=2)
+//   height 3: 5 (A3, p=3), 6 (B3, p=4)
+//   height 4: 7 (A4, p=5), 8 (B4, p=6)
+
+@derive(Copy, Eq, Hash)
+pub struct ForkChoiceState {
+    pub canon1: u8,
+    pub canon2: u8,
+    pub canon3: u8,
+    pub canon4: u8,
+    pub staged: u16,
+    pub delivered: u16,
+    pub flip_back_lost_deposed: bool,
+}
+
+@derive(Copy, Eq)
+pub enum ForkAction {
+    Deliver(u8),
+}
+
+@derive(Copy)
+pub struct ForkChoiceModel {
+    pub check_incumbent_child: bool,
+    pub stage_deposed_incumbent: bool,
+    pub recursive_unwind: bool,
+}
+
+priv fn block_height(id: u8) -> u8 {
+    match id {
+        1 | 2 => 1,
+        3 | 4 => 2,
+        5 | 6 => 3,
+        7 | 8 => 4,
+        _ => 0,
+    }
+}
+
+priv fn block_parent(id: u8) -> u8 {
+    match id {
+        1 | 2 => 0,
+        3 => 1,
+        4 => 2,
+        5 => 3,
+        6 => 4,
+        7 => 5,
+        8 => 6,
+        _ => 0,
+    }
+}
+
+priv fn bit_for(id: u8) -> u16 {
+    if id == 0 || id > 8 {
+        return 0
+    }
+    let one: u16 = 1
+    one << (id - 1).to_u16()
+}
+
+priv fn has_bit(mask: u16, id: u8) -> bool {
+    (mask & bit_for(id)) != 0
+}
+
+priv fn set_bit(mask: u16, id: u8) -> u16 {
+    mask | bit_for(id)
+}
+
+priv fn clear_bit(mask: u16, id: u8) -> u16 {
+    mask & (65535 - bit_for(id))
+}
+
+priv fn get_canon(s: ForkChoiceState, h: u8) -> u8 {
+    match h {
+        1 => s.canon1,
+        2 => s.canon2,
+        3 => s.canon3,
+        4 => s.canon4,
+        _ => 0,
+    }
+}
+
+priv fn set_canon(s: ForkChoiceState, h: u8, id: u8) -> ForkChoiceState {
+    let next = s
+    match h {
+        1 => { next.canon1 = id },
+        2 => { next.canon2 = id },
+        3 => { next.canon3 = id },
+        4 => { next.canon4 = id },
+        _ => {},
+    }
+    next
+}
+
+// Mirrors `findSettledFork(db, childHeight, childParentHash)` in fork-choice.ts:71-115.
+priv fn find_settled_fork(m: ForkChoiceModel, s: ForkChoiceState, child_id: u8) -> u8 {
+    let child_h = block_height(child_id)
+    let parent_id = block_parent(child_id)
+    if child_h <= 1 || parent_id == 0 {
+        return 0
+    }
+    if !has_bit(s.staged, parent_id) {
+        return 0
+    }
+    let inc = get_canon(s, child_h - 1)
+    if inc == parent_id {
+        return 0
+    }
+    if m.check_incumbent_child && inc != 0 {
+        let inc_child = get_canon(s, child_h)
+        if inc_child != 0 && block_parent(inc_child) == inc {
+            return 0
+        }
+    }
+    parent_id
+}
+
+// Mirrors `handleReorg(fromHeight)` sweeping `canonical = false` for `height >= fromHeight`.
+priv fn sweep_non_canonical(s: ForkChoiceState, from_h: u8) -> ForkChoiceState {
+    let next = s
+    if from_h <= 1 {
+        next.canon1 = 0
+    }
+    if from_h <= 2 {
+        next.canon2 = 0
+    }
+    if from_h <= 3 {
+        next.canon3 = 0
+    }
+    if from_h <= 4 {
+        next.canon4 = 0
+    }
+    next
+}
+
+// Mirrors recursive `ingestLocked(payload)` in ingest.ts:121-265.
+priv fn ingest_block(m: ForkChoiceModel, s: ForkChoiceState, id: u8) -> ForkChoiceState {
+    let cur = s
+    let h = block_height(id)
+    let settled = find_settled_fork(m, cur, id)
+    if settled != 0 {
+        let sh = block_height(settled)
+        let deposed = get_canon(cur, sh)
+        cur = sweep_non_canonical(cur, sh)
+        if m.stage_deposed_incumbent && deposed != 0 {
+            cur.staged = set_bit(cur.staged, deposed)
+        }
+        if m.recursive_unwind {
+            cur = ingest_block(m, cur, settled)
+        } else {
+            cur = set_canon(cur, sh, settled)
+        }
+        cur.staged = clear_bit(cur.staged, settled)
+    }
+
+    let existing = get_canon(cur, h)
+    if existing != 0 && existing != id {
+        cur.staged = set_bit(cur.staged, id)
+        return cur
+    }
+
+    if existing == 0 {
+        cur = set_canon(cur, h, id)
+    }
+    cur
+}
+
+impl verify.Named<ForkAction> for ForkChoiceModel {
+    fn action_name(_m: Self, a: ForkAction) -> str {
+        match a {
+            .Deliver(1) => "deliver_A1",
+            .Deliver(2) => "deliver_B1",
+            .Deliver(3) => "deliver_A2",
+            .Deliver(4) => "deliver_B2",
+            .Deliver(5) => "deliver_A3",
+            .Deliver(6) => "deliver_B3",
+            .Deliver(7) => "deliver_A4",
+            .Deliver(8) => "deliver_B4",
+            .Deliver(_) => "deliver_?",
+        }
+    }
+}
+
+impl verify.Model<ForkChoiceState, ForkAction> for ForkChoiceModel {
+    fn init(_m: Self, mut out: Vec<ForkChoiceState>) {
+        out.push(ForkChoiceState {
+            canon1: 0,
+            canon2: 0,
+            canon3: 0,
+            canon4: 0,
+            staged: 0,
+            delivered: 0,
+            flip_back_lost_deposed: false,
+        })
+    }
+
+    fn actions(_m: Self, s: ForkChoiceState, mut out: Vec<ForkAction>) {
+        for id_i in 1..=8 {
+            let id = id_i.to_u8()
+            if has_bit(s.delivered, id) {
+                continue
+            }
+            let p = block_parent(id)
+            if p == 0 || has_bit(s.delivered, p) {
+                out.push(.Deliver(id))
+            }
+        }
+    }
+
+    fn step(m: Self, s: ForkChoiceState, a: ForkAction) -> Option<ForkChoiceState> {
+        match a {
+            .Deliver(id) => {
+                if has_bit(s.delivered, id) {
+                    return .None
+                }
+                let p = block_parent(id)
+                if p != 0 && !has_bit(s.delivered, p) {
+                    return .None
+                }
+                let next = ingest_block(m, s, id)
+                next.delivered = set_bit(next.delivered, id)
+                if p != 0 && has_bit(s.delivered, p) {
+                    let ph = block_height(p)
+                    if get_canon(next, ph) != p && !has_bit(next.staged, p) {
+                        next.flip_back_lost_deposed = true
+                    }
+                }
+                .Some(next)
+            },
+        }
+    }
+
+    fn check(_m: Self, s: ForkChoiceState, mut broken: Vec<verify.FailureId>) {
+        if s.flip_back_lost_deposed {
+            broken.push(verify.FailureId.invariant("fork_choice", .Custom("deposed_block_lost")))
+        }
+        if s.canon2 != 0 {
+            if s.canon1 == 0 {
+                broken.push(verify.FailureId.invariant("fork_choice", .Custom("gap_below_canon2")))
+            } else if block_parent(s.canon2) != s.canon1 {
+                broken.push(verify.FailureId.invariant("fork_choice", .Custom("broken_parent_link")))
+            }
+        }
+        if s.canon3 != 0 {
+            if s.canon2 == 0 {
+                broken.push(verify.FailureId.invariant("fork_choice", .Custom("gap_below_canon3")))
+            } else if block_parent(s.canon3) != s.canon2 {
+                broken.push(verify.FailureId.invariant("fork_choice", .Custom("broken_parent_link")))
+            }
+        }
+        if s.canon4 != 0 {
+            if s.canon3 == 0 {
+                broken.push(verify.FailureId.invariant("fork_choice", .Custom("gap_below_canon4")))
+            } else if block_parent(s.canon4) != s.canon3 {
+                broken.push(verify.FailureId.invariant("fork_choice", .Custom("broken_parent_link")))
+            }
+        }
+    }
+}
+
+pub fn prod_fork_choice_model() -> ForkChoiceModel {
+    ForkChoiceModel {
+        check_incumbent_child: true,
+        stage_deposed_incumbent: true,
+        recursive_unwind: true,
+    }
+}
+
+test "fork-choice + recursive ingestLocked proved across all 4-height A/B interleavings" {
+    let sp = verify.spec<ForkChoiceModel, ForkChoiceState, ForkAction>(prod_fork_choice_model())
+    let explored = sp.try_explore(verify.ExploreOptions { name: "fork_choice_prod_4h" })
+    if explored.verdict is .Proved { stats: .Graph { states, edges, depth, .. } } {
+        dbg("fork_choice_prod_4h proved: states=${states} edges=${edges} depth=${depth}")
+    } else if explored.verdict is .Violated { id, detail, .. } {
+        dbg("fork_choice_prod_4h VIOLATED: ${id.text()} :: ${detail}")
+    }
+    explored.verdict.assert_proved()
+}
+
+test "fork-choice mutants (incumbentChild guard, deposed staging, recursive unwind) are all caught" {
+    let m_no_guard = ForkChoiceModel {
+        check_incumbent_child: false,
+        stage_deposed_incumbent: true,
+        recursive_unwind: true,
+    }
+    let r_no_guard = verify.spec<ForkChoiceModel, ForkChoiceState, ForkAction>(m_no_guard)
+        .try_explore(verify.ExploreOptions { name: "mutant_no_incumbent_child" })
+
+    let m_no_depose = ForkChoiceModel {
+        check_incumbent_child: true,
+        stage_deposed_incumbent: false,
+        recursive_unwind: true,
+    }
+    let r_no_depose = verify.spec<ForkChoiceModel, ForkChoiceState, ForkAction>(m_no_depose)
+        .try_explore(verify.ExploreOptions { name: "mutant_no_depose_staging" })
+
+    let m_no_unwind = ForkChoiceModel {
+        check_incumbent_child: true,
+        stage_deposed_incumbent: true,
+        recursive_unwind: false,
+    }
+    let r_no_unwind = verify.spec<ForkChoiceModel, ForkChoiceState, ForkAction>(m_no_unwind)
+        .try_explore(verify.ExploreOptions { name: "mutant_no_recursive_unwind" })
+
+    let checks: Vec<verify.BreakVerdict> = [
+        verify.breaks("missing_incumbent_child_guard", r_no_guard.verdict, verify.BreakOptions {
+            kind: .Some(.Custom("deposed_block_lost")),
+        }),
+        verify.breaks("missing_depose_staging", r_no_depose.verdict, verify.BreakOptions {
+            kind: .Some(.Custom("deposed_block_lost")),
+        }),
+        verify.breaks("missing_recursive_unwind", r_no_unwind.verdict, verify.BreakOptions {
+            kind: .Some(.Custom("broken_parent_link")),
+        }),
+    ]
+    verify.assert_all_break(checks)
+}

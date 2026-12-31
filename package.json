@@ -36,6 +36,7 @@
 		"check:changelogs": "bun run scripts/ci/check-changelogs.ts",
 		"check:rules": "bun run scripts/ci/check-repo-rules.ts",
 		"check:comments": "bun run scripts/ci/comments.ts",
+		"verify:models": "sh -c 'PATH=\"$HOME/.blood/bin:$HOME/.local/blood:$PATH\"; cd verify/reorg-model && blood check && blood test && blood lint'",
 		"release": "bun run build && changeset publish"
 	},
 	"devDependencies": {
