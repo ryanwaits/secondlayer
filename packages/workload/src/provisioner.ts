@@ -354,6 +354,7 @@ export interface ProvisionerConfig {
 	 *  each account's own stack. */
 	mainnetWebhookStackAccountId?: string;
 	sharedSubgraphStackAccountId?: string;
+	sharedSubgraphsComposeFile?: string;
 }
 
 export interface TestnetStackConfig {
@@ -658,9 +659,21 @@ const LOCAL_MOUNT = /^\s*-\s+["']?(\.{1,2}\/[^:\s"']+):/gm;
  * back to image-sha staleness alone rather than rolling everyone on a read
  * error.
  */
-export function templateSha(cfg: ProvisionerConfig): string | null {
+export function sharedSubgraphsComposeFile(
+	cfg: Pick<ProvisionerConfig, "composeFile" | "sharedSubgraphsComposeFile">,
+): string {
+	return (
+		cfg.sharedSubgraphsComposeFile ??
+		join(dirname(cfg.composeFile), "shared-subgraphs.compose.yml")
+	);
+}
+
+export function templateSha(
+	cfg: ProvisionerConfig,
+	composeFile = cfg.composeFile,
+): string | null {
 	try {
-		const compose = readFileSync(cfg.composeFile);
+		const compose = readFileSync(composeFile);
 		const hash = createHash("sha256").update(compose);
 		const mounts = [...compose.toString("utf8").matchAll(LOCAL_MOUNT)]
 			.map((m) => m[1] as string)
@@ -668,12 +681,12 @@ export function templateSha(cfg: ProvisionerConfig): string | null {
 		for (const mount of new Set(mounts)) {
 			hash
 				.update(`\0${mount}\0`)
-				.update(readFileSync(join(dirname(cfg.composeFile), mount)));
+				.update(readFileSync(join(dirname(composeFile), mount)));
 		}
 		return hash.digest("hex");
 	} catch (err) {
 		logger.warn("workload.template_sha_unreadable", {
-			composeFile: cfg.composeFile,
+			composeFile,
 			error: err instanceof Error ? err.message : String(err),
 		});
 		return null;

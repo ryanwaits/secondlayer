@@ -13,6 +13,13 @@
  *     tenant the same way, so there's nothing to gain from trying the rest).
  */
 
+import {
+	chmodSync,
+	existsSync,
+	readFileSync,
+	renameSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { logger } from "@secondlayer/shared";
 import { type TenantRow, getTenant, listRunningTenants } from "./control-db.ts";
@@ -27,9 +34,12 @@ import {
 	inLane,
 	isSharedSubgraphStackAccount,
 	isTestnetStackAccount,
+	parseEnvFile,
 	projectName,
 	recordTenantRelease,
 	removeRetiredWebhookService,
+	renderEnvFile,
+	sharedSubgraphsComposeFile,
 	spawnCompose,
 	templateSha,
 	tenantDir,
@@ -106,20 +116,44 @@ export async function resolveTargetSha(
 	return sha;
 }
 
+const SHARED_SUBGRAPH_SERVICES = [
+	"migrate",
+	"api",
+	"shared-runner",
+	"sandbox-worker",
+] as const;
+
 function composeArgs(
 	cfg: ProvisionerConfig,
 	acct8: string,
 	sub: string[],
+	composeFile = cfg.composeFile,
 ): string[] {
 	return [
 		"-p",
 		projectName(acct8),
 		"-f",
-		cfg.composeFile,
+		composeFile,
 		"--env-file",
 		join(tenantDir(cfg, acct8), ".env"),
 		...sub,
 	];
+}
+
+function updateSharedSubgraphEnvTag(
+	cfg: ProvisionerConfig,
+	acct8: string,
+	imageTag: string,
+): void {
+	const envPath = join(tenantDir(cfg, acct8), ".env");
+	if (!existsSync(envPath)) return;
+	const current = parseEnvFile(readFileSync(envPath, "utf8"));
+	if (current.WORKLOAD_IMAGE_TAG === imageTag) return;
+	const next = { ...current, WORKLOAD_IMAGE_TAG: imageTag };
+	const tmp = `${envPath}.tmp`;
+	writeFileSync(tmp, renderEnvFile(next), { mode: 0o600 });
+	chmodSync(tmp, 0o600);
+	renameSync(tmp, envPath);
 }
 
 /**
@@ -150,16 +184,25 @@ export async function upgradeTenants(
 	// Hashed once per round: every tenant runs the same template. A template
 	// change (a new command flag, a new mount) rolls tenants on a current image.
 	const template = templateSha(cfg);
+	const sharedTemplate = cfg.sharedSubgraphStackAccountId
+		? templateSha(cfg, sharedSubgraphsComposeFile(cfg))
+		: null;
+	const templateFor = (accountId: string): string | null =>
+		isSharedSubgraphStackAccount(cfg, accountId) ? sharedTemplate : template;
+	const isLowPriority = (accountId: string): boolean =>
+		isTestnetStackAccount(cfg, accountId) ||
+		isSharedSubgraphStackAccount(cfg, accountId);
 	// The free shared testnet stack goes last: the round stops at the first
 	// failure, and a failing free stack must not block paying tenants.
 	const targetSequence = cfg.getTargetSequence?.() ?? null;
 	const stale = tenants
-		.filter((t: TenantRow) => !isSharedSubgraphStackAccount(cfg, t.account_id))
-		.filter(
-			(t: TenantRow) =>
+		.filter((t: TenantRow) => {
+			const expectedTemplate = templateFor(t.account_id);
+			return (
 				t.image_sha !== targetSha ||
-				(template !== null && t.template_sha !== template),
-		)
+				(expectedTemplate !== null && t.template_sha !== expectedTemplate)
+			);
+		})
 		.filter((t) => {
 			if (!canDeploySequence(t.image_sequence, targetSequence)) {
 				logger.warn("workload.upgrade.skipped_tenant_ahead_of_target", {
@@ -173,8 +216,8 @@ export async function upgradeTenants(
 		})
 		.sort(
 			(a, b) =>
-				Number(isTestnetStackAccount(cfg, a.account_id)) -
-				Number(isTestnetStackAccount(cfg, b.account_id)),
+				Number(isLowPriority(a.account_id)) -
+				Number(isLowPriority(b.account_id)),
 		);
 	if (stale.length === 0) return;
 
@@ -186,7 +229,7 @@ export async function upgradeTenants(
 				listed.account_id,
 				targetSha,
 				targetSequence,
-				template,
+				templateFor(listed.account_id),
 			),
 		);
 		if (outcome === "failed") return;
@@ -228,6 +271,74 @@ async function upgradeTenant(
 		return "skipped";
 	}
 	const acct8 = tenant.acct8;
+	if (isSharedSubgraphStackAccount(cfg, accountId)) {
+		const composeFile = sharedSubgraphsComposeFile(cfg);
+		const pullResult = await runCompose(
+			composeArgs(
+				cfg,
+				acct8,
+				["pull", ...SHARED_SUBGRAPH_SERVICES],
+				composeFile,
+			),
+			{ WORKLOAD_IMAGE_TAG: targetSha },
+		);
+		if (pullResult.code !== 0) {
+			logger.error("workload.upgrade.pull_failed", {
+				accountId,
+				targetSha,
+				stderr: pullResult.stderr.slice(0, 2000),
+			});
+			return "failed";
+		}
+
+		const upArgs = composeArgs(
+			cfg,
+			acct8,
+			["up", "-d", "--no-build", "--remove-orphans", "--wait"],
+			composeFile,
+		);
+		const upResult = await runCompose(upArgs, {
+			WORKLOAD_IMAGE_TAG: targetSha,
+		});
+		if (upResult.code !== 0) {
+			logger.error("workload.upgrade.up_failed", {
+				accountId,
+				targetSha,
+				stderr: upResult.stderr.slice(0, 2000),
+			});
+			const previousSha = tenant.image_sha;
+			if (previousSha) {
+				await runCompose(upArgs, { WORKLOAD_IMAGE_TAG: previousSha });
+			} else {
+				logger.warn("workload.upgrade.rollback_skipped_no_previous_sha", {
+					accountId,
+				});
+			}
+			logger.error("workload.upgrade.rolled_back", {
+				accountId,
+				from: targetSha,
+				to: previousSha,
+				stderr: upResult.stderr.slice(0, 2000),
+			});
+			return "failed";
+		}
+
+		updateSharedSubgraphEnvTag(cfg, acct8, targetSha);
+		await recordTenantRelease(
+			cfg,
+			accountId,
+			targetSha,
+			template,
+			targetSequence,
+		);
+		logger.info("workload.upgrade.tenant_upgraded", {
+			accountId,
+			from: tenant.image_sha,
+			to: targetSha,
+		});
+		return "upgraded";
+	}
+
 	const stack = composeStack(cfg, accountId, tenant);
 
 	await ensureTenantEnv(cfg, accountId);

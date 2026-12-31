@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import postgres from "postgres";
 import {
+	type TenantRow,
 	acct8For,
 	deleteTenant,
 	ensureControlSchema,
@@ -31,6 +32,7 @@ import {
 	inLane,
 	parseEnvFile,
 	renderEnvFile,
+	sharedSubgraphsComposeFile,
 	templateSha,
 } from "./provisioner.ts";
 import { forceTenantState } from "./tenant-fixture.ts";
@@ -917,5 +919,261 @@ describe("templateSha", () => {
 		expect(templateSha(cfgFor(join(dir, "nope.yml")))).toBeNull();
 		write("c.yml", "services:\n  s:\n    volumes:\n      - ./absent.conf:/x\n");
 		expect(templateSha(cfgFor(join(dir, "c.yml")))).toBeNull();
+	});
+});
+
+describe("shared subgraph stack upgrades", () => {
+	function makeFakeControlDb(initial: TenantRow[]): {
+		db: postgres.Sql;
+		rows: Map<string, TenantRow>;
+	} {
+		const rows = new Map(initial.map((r) => [r.account_id, { ...r }]));
+		const fake = async (
+			strings: TemplateStringsArray,
+			...values: unknown[]
+		) => {
+			const sql = strings.join("?").replace(/\s+/g, " ").trim();
+			if (sql.includes("WHERE state = 'running'")) {
+				return [...rows.values()].filter((r) => r.state === "running");
+			}
+			if (sql.startsWith("SELECT * FROM tenants WHERE account_id =")) {
+				const row = rows.get(String(values[0]));
+				return row ? [{ ...row }] : [];
+			}
+			if (sql.startsWith("UPDATE tenants SET image_sha =")) {
+				const [imageSha, deploySequence, accountId] = values;
+				const row = rows.get(String(accountId));
+				if (row) {
+					row.image_sha = String(imageSha);
+					if (deploySequence != null) {
+						row.image_sequence = String(deploySequence);
+					}
+				}
+				return [];
+			}
+			if (sql.startsWith("UPDATE tenants SET template_sha =")) {
+				const [tpl, accountId] = values;
+				const row = rows.get(String(accountId));
+				if (row) row.template_sha = String(tpl);
+				return [];
+			}
+			throw new Error(`unexpected SQL in fake control db: ${sql}`);
+		};
+		return { db: fake as unknown as postgres.Sql, rows };
+	}
+
+	function makeTenantRow(
+		accountId: string,
+		overrides: Partial<TenantRow> = {},
+	): TenantRow {
+		return {
+			account_id: accountId,
+			acct8: acct8For(accountId),
+			state: "running",
+			api_port: 4100,
+			subnet_idx: 1,
+			created_at: new Date(),
+			stopped_at: null,
+			started_at: new Date(),
+			storage_cap_bytes: null,
+			image_sha: OTHER_SHA,
+			image_sequence: "100",
+			template_sha: null,
+			stop_reason: null,
+			has_subgraphs: false,
+			last_storage_sample_day: null,
+			last_backup_at: null,
+			memory_profile: "standard",
+			...overrides,
+		};
+	}
+
+	test("upgrades shared subgraph stack after dedicated tenants using shared-subgraphs.compose.yml and updates .env", async () => {
+		const secretsRoot = mkdtempSync(join(tmpdir(), "workload-shared-sg-env-"));
+		const composeDir = mkdtempSync(join(tmpdir(), "workload-shared-sg-tpl-"));
+		try {
+			const composeFile = join(composeDir, "tenant.compose.yml");
+			const sharedComposeFile = join(
+				composeDir,
+				"shared-subgraphs.compose.yml",
+			);
+			writeFileSync(composeFile, "services:\n  api: {}\n");
+			writeFileSync(sharedComposeFile, "services:\n  shared-runner: {}\n");
+
+			const sharedId = "c59d4830-0000-4000-8000-000000000001";
+			const dedicatedId = "11111111-0000-4000-8000-000000000002";
+
+			const sharedDir = join(secretsRoot, acct8For(sharedId));
+			mkdirSync(sharedDir, { recursive: true });
+			const sharedEnvPath = join(sharedDir, ".env");
+			writeFileSync(
+				sharedEnvPath,
+				renderEnvFile({
+					POSTGRES_PASSWORD: "secret",
+					WORKLOAD_IMAGE_TAG: OTHER_SHA,
+					SHARED_SUBGRAPH_STACK: "true",
+				}),
+				{ mode: 0o600 },
+			);
+
+			// Seed shared stack first to verify sorting places dedicated tenants ahead of it.
+			const { db, rows } = makeFakeControlDb([
+				makeTenantRow(sharedId, { api_port: 4100, subnet_idx: 1 }),
+				makeTenantRow(dedicatedId, { api_port: 4101, subnet_idx: 2 }),
+			]);
+
+			const composeCalls: Array<{
+				args: string[];
+				env: Record<string, string>;
+			}> = [];
+			const cfg: ProvisionerConfig = {
+				db,
+				secretsRoot,
+				composeFile,
+				hostedApiUrl: "https://api.secondlayer.tools",
+				sharedSubgraphStackAccountId: sharedId,
+				getTargetSha: () => GOOD_SHA,
+				getTargetSequence: () => 200,
+				runCompose: async (args, env) => {
+					composeCalls.push({ args, env });
+					return { code: 0, stdout: "", stderr: "" };
+				},
+			};
+
+			await upgradeTenants(cfg, GOOD_SHA);
+
+			expect(sharedSubgraphsComposeFile(cfg)).toBe(sharedComposeFile);
+			const projectOrder = composeCalls.map((c) => c.args[1]);
+			expect(projectOrder).toEqual([
+				`tenant-${acct8For(dedicatedId)}`,
+				`tenant-${acct8For(dedicatedId)}`,
+				`tenant-${acct8For(sharedId)}`,
+				`tenant-${acct8For(sharedId)}`,
+			]);
+
+			const sharedCalls = composeCalls.slice(2);
+			expect(sharedCalls[0]?.args).toEqual([
+				"-p",
+				`tenant-${acct8For(sharedId)}`,
+				"-f",
+				sharedComposeFile,
+				"--env-file",
+				sharedEnvPath,
+				"pull",
+				"migrate",
+				"api",
+				"shared-runner",
+				"sandbox-worker",
+			]);
+			expect(sharedCalls[0]?.env).toEqual({ WORKLOAD_IMAGE_TAG: GOOD_SHA });
+			expect(sharedCalls[1]?.args).toEqual([
+				"-p",
+				`tenant-${acct8For(sharedId)}`,
+				"-f",
+				sharedComposeFile,
+				"--env-file",
+				sharedEnvPath,
+				"up",
+				"-d",
+				"--no-build",
+				"--remove-orphans",
+				"--wait",
+			]);
+			expect(sharedCalls[1]?.env).toEqual({ WORKLOAD_IMAGE_TAG: GOOD_SHA });
+
+			const updatedEnv = parseEnvFile(readFileSync(sharedEnvPath, "utf8"));
+			expect(updatedEnv.WORKLOAD_IMAGE_TAG).toBe(GOOD_SHA);
+			expect(updatedEnv.POSTGRES_PASSWORD).toBe("secret");
+
+			const sharedRow = rows.get(sharedId);
+			expect(sharedRow?.image_sha).toBe(GOOD_SHA);
+			expect(sharedRow?.image_sequence).toBe("200");
+			expect(sharedRow?.template_sha).toBe(templateSha(cfg, sharedComposeFile));
+			expect(rows.get(dedicatedId)?.image_sha).toBe(GOOD_SHA);
+		} finally {
+			rmSync(secretsRoot, { recursive: true, force: true });
+			rmSync(composeDir, { recursive: true, force: true });
+		}
+	});
+
+	test("shared subgraph stack failure rolls back cleanly without blocking dedicated tenants", async () => {
+		const secretsRoot = mkdtempSync(join(tmpdir(), "workload-shared-sg-rb-"));
+		const composeDir = mkdtempSync(join(tmpdir(), "workload-shared-sg-rbt-"));
+		try {
+			const composeFile = join(composeDir, "tenant.compose.yml");
+			const sharedComposeFile = join(
+				composeDir,
+				"shared-subgraphs.compose.yml",
+			);
+			writeFileSync(composeFile, "services:\n  api: {}\n");
+			writeFileSync(sharedComposeFile, "services:\n  shared-runner: {}\n");
+
+			const sharedId = "c59d4830-0000-4000-8000-000000000003";
+			const dedicatedId = "22222222-0000-4000-8000-000000000004";
+
+			const sharedDir = join(secretsRoot, acct8For(sharedId));
+			mkdirSync(sharedDir, { recursive: true });
+			const sharedEnvPath = join(sharedDir, ".env");
+			writeFileSync(
+				sharedEnvPath,
+				renderEnvFile({
+					POSTGRES_PASSWORD: "secret",
+					WORKLOAD_IMAGE_TAG: OTHER_SHA,
+				}),
+				{ mode: 0o600 },
+			);
+
+			const { db, rows } = makeFakeControlDb([
+				makeTenantRow(sharedId, { api_port: 4100, subnet_idx: 1 }),
+				makeTenantRow(dedicatedId, { api_port: 4101, subnet_idx: 2 }),
+			]);
+
+			const composeCalls: Array<{
+				args: string[];
+				env: Record<string, string>;
+			}> = [];
+			const cfg: ProvisionerConfig = {
+				db,
+				secretsRoot,
+				composeFile,
+				hostedApiUrl: "https://api.secondlayer.tools",
+				sharedSubgraphStackAccountId: sharedId,
+				getTargetSha: () => GOOD_SHA,
+				getTargetSequence: () => 200,
+				runCompose: async (args, env) => {
+					composeCalls.push({ args, env });
+					if (
+						args.includes(`tenant-${acct8For(sharedId)}`) &&
+						args.includes("up") &&
+						env.WORKLOAD_IMAGE_TAG === GOOD_SHA
+					) {
+						return { code: 1, stdout: "", stderr: "sandbox-worker unhealthy" };
+					}
+					return { code: 0, stdout: "", stderr: "" };
+				},
+			};
+
+			await upgradeTenants(cfg, GOOD_SHA);
+
+			expect(rows.get(dedicatedId)?.image_sha).toBe(GOOD_SHA);
+			expect(rows.get(sharedId)?.image_sha).toBe(OTHER_SHA);
+
+			const sharedCalls = composeCalls.filter((c) =>
+				c.args.includes(`tenant-${acct8For(sharedId)}`),
+			);
+			expect(sharedCalls).toHaveLength(3);
+			expect(sharedCalls[0]?.args).toContain("pull");
+			expect(sharedCalls[1]?.args).toContain("up");
+			expect(sharedCalls[1]?.env.WORKLOAD_IMAGE_TAG).toBe(GOOD_SHA);
+			expect(sharedCalls[2]?.args).toContain("up");
+			expect(sharedCalls[2]?.args).toContain(sharedComposeFile);
+			expect(sharedCalls[2]?.env.WORKLOAD_IMAGE_TAG).toBe(OTHER_SHA);
+
+			const envAfter = parseEnvFile(readFileSync(sharedEnvPath, "utf8"));
+			expect(envAfter.WORKLOAD_IMAGE_TAG).toBe(OTHER_SHA);
+		} finally {
+			rmSync(secretsRoot, { recursive: true, force: true });
+			rmSync(composeDir, { recursive: true, force: true });
+		}
 	});
 });
