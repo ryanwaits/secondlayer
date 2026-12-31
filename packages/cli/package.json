@@ -1,6 +1,6 @@
 {
 	"name": "@secondlayer/cli",
-	"version": "24.10.3",
+	"version": "24.10.4",
 	"description": "Deploy subgraphs and webhooks, and run your own Stacks instance, from one terminal.",
 	"repository": {
 		"type": "git",
@@ -48,9 +48,9 @@
 		"@dsnp/parquetjs": "~1.8.8",
 		"@inquirer/prompts": "^8.2.0",
 		"@secondlayer/sdk": "^21.7.2",
-		"@secondlayer/shared": "^23.7.3",
+		"@secondlayer/shared": "^23.7.4",
 		"@secondlayer/stacks": "^7.4.3",
-		"@secondlayer/subgraphs": "^9.0.0",
+		"@secondlayer/subgraphs": "^9.0.1",
 		"@secondlayer/verify": "^0.6.9",
 		"esbuild": "^0.28.2",
 		"smol-toml": "^1.9.1",

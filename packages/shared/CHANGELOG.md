@@ -1,5 +1,11 @@
 # @secondlayer/shared
 
+## 23.7.4
+
+### Patch Changes
+
+- 1761f45: Retry HTTP 429 in `IndexHttpClient`, deduplicate `walkTargets()` per `(eventType, contractId)`, use `order=desc` for recent `contract_call` tests, eliminate root `@secondlayer/subgraphs` DB-import side effects under `bun test`, and update the blank subgraph starter comment to `ctx.upsert()`.
+
 ## 23.7.3
 
 ### Patch Changes

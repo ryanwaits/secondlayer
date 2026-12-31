@@ -1,5 +1,12 @@
 # @secondlayer/platform
 
+## 0.10.65
+
+### Patch Changes
+
+- Updated dependencies [1761f45]
+  - @secondlayer/shared@23.7.4
+
 ## 0.10.64
 
 ### Patch Changes
