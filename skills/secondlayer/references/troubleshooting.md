@@ -22,10 +22,10 @@ Look at:
 | Symptom | Likely cause | Action |
 |---|---|---|
 | Stuck on `catching_up` for hours | Normal — first deploy from low `startBlock` | Wait; or redeploy with `--start-block <near tip>` to skip history. |
-| `error` status with handler exception | Bug in handler — bad type, missing field, missing `uniqueKeys` | Read `last_error`; fix handler; redeploy. 50+ consecutive errors flips status to `error`. |
+| `error` status with handler exception | Bug in handler — bad type, missing field, missing `unique: true` / `uniqueKeys` | Read `last_error`; fix handler; redeploy. 50+ consecutive errors flips status to `error`. |
 | Gaps after live tip caught up | Transient ingestion failure on specific ranges | `secondlayer subgraphs backfill <name> --from-block <gap_start> --to-block <gap_end>`. |
 | Schema mismatch error on deploy | Table/column changed in a breaking way | Deploy will auto-trigger reindex; confirm before allowing (drops the table). |
-| `upsert requires unique key` error | Schema declared `upsert` but missing `uniqueKeys` | Add `uniqueKeys: [["col_a"]]` to the table. |
+| `upsert requires unique key` error | Schema declared `upsert` without `unique: true` or `uniqueKeys` | Set `unique: true` on a single-column key, or add `uniqueKeys: [["col_a", "col_b"]]` to the table. |
 
 ## Webhook: paused or failing
 

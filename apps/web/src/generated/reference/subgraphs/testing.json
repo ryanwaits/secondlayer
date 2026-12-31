@@ -141,7 +141,7 @@
 			"description": "A source read failed; `cause` is the SDK error.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/fetch-events.ts",
-				"line": 65
+				"line": 62
 			},
 			"overloads": [
 				{
@@ -173,10 +173,10 @@
 			"id": "fetchSubgraphTestEvents",
 			"path": "fetchSubgraphTestEvents",
 			"summary": "Read the Index rows each subgraph source would match.",
-			"description": "Read the Index rows each subgraph source would match.\n\nCovers decoded and VM event types, forwards each source's narrow\nfilters, and joins the submitting transaction. With `recent`, reads the\nnewest rows without a height range; contract calls have no newest-first\norder, so they read the last `RECENT_CALL_WINDOW_BLOCKS` blocks and\nkeep the tail.",
+			"description": "Read the Index rows each subgraph source would match.\n\nCovers decoded and VM event types, forwards each source's narrow\nfilters, and joins the submitting transaction. With `recent`, reads the\nnewest rows (`order: \"desc\"`) without a height range and reverses them to\nascending chain order.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/fetch-events.ts",
-				"line": 195
+				"line": 178
 			},
 			"overloads": [
 				{
@@ -205,7 +205,7 @@
 			"description": "Index event type for a source, or null when unlistable.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/fetch-events.ts",
-				"line": 76
+				"line": 73
 			},
 			"overloads": [
 				{
@@ -234,7 +234,7 @@
 			"description": "Why a source cannot be read from Index.",
 			"source": {
 				"file": "packages/subgraphs/src/testing/fetch-events.ts",
-				"line": 91
+				"line": 88
 			},
 			"overloads": [
 				{

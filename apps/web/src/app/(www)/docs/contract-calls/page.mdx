@@ -63,7 +63,7 @@ const page = await index.contractCalls.list({
 
 - There is no `status` filter: failed calls come back too, so check each row's `status`.
 - Only calls a transaction makes directly are listed. Calls between contracts are on [Contract State](/docs/contract-state).
-- Reads run oldest first; there is no `order` parameter on this feed.
+- Reads default to oldest first (`order: "asc"`). Pass `order: "desc"` for newest first.
 
 ## Tradeoff
 
@@ -77,7 +77,7 @@ export const metadata = {
 };
 
 export const agent = `
-- Route: GET /v1/index/contract-calls, top-level calls only (SDK: sl.index.contractCalls.list / .walk / .consume). contract_id (comma list, max 20) or trait, not both. No status filter, no order parameter.
+- Route: GET /v1/index/contract-calls, top-level calls only (SDK: sl.index.contractCalls.list / .walk / .consume). contract_id (comma list, max 20) or trait, not both. Supports order=asc|desc (default asc); no status filter.
 - cursor and from_height are mutually exclusive. null next_cursor means an empty page.
 - args: uint is a decimal string, optional none is null; names come from the ABI, not the row.
 - walk() keeps no checkpoint and ignores reorgs: use consume() to keep rows.

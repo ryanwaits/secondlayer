@@ -107,7 +107,7 @@ loopback. Send the token whenever you have it.
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Subgraph deploy errors `upsert requires unique key` | Schema declared `upsert` writes but `uniqueKeys` missing | Add `uniqueKeys: [["col_a", "col_b"]]` to the table |
+| Subgraph deploy errors `upsert requires unique key` | Schema declared `upsert` writes without a unique key | Set `unique: true` on a single-column key, or add `uniqueKeys: [["col_a", "col_b"]]` to the table |
 | Webhook paused after 20 failures | Receiver returning 4xx/5xx or timing out | `secondlayer webhooks doctor <name>`; fix receiver; `secondlayer webhooks resume <name>` |
 | `ApiError 401` from SDK | A write, or a read against an instance reachable past loopback, carried no bearer | Pass `INSTANCE_TOKEN` from `.env.local` as `apiKey`, or export it |
 | `tsc` errors after `getContract` upgrade | ABI shape changed, regenerate | `secondlayer codegen client <name> -o ...` or refresh ABI |
