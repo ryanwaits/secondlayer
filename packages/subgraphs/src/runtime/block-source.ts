@@ -490,10 +490,19 @@ export class PublicApiBlockSource implements BlockSource {
 		const types = this.feed
 			? this.eventTypes.filter((t) => !VM_INDEX_EVENT_TYPES.has(t))
 			: this.eventTypes;
-		return types.flatMap((eventType) => {
+		const seen = new Set<string>();
+		const targets: SparseProbeTarget[] = [];
+		for (const eventType of types) {
 			const own = scoped?.filter((t) => t.eventType === eventType);
-			return own?.length ? own : [{ eventType }];
-		});
+			const entries = own?.length ? own : [{ eventType }];
+			for (const entry of entries) {
+				const key = `${entry.eventType}|${entry.contractId ?? ""}`;
+				if (seen.has(key)) continue;
+				seen.add(key);
+				targets.push(entry);
+			}
+		}
+		return targets;
 	}
 
 	/** Lowest height in (after, until] any probe target hits, or null. */
