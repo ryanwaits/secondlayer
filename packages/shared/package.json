@@ -65,6 +65,14 @@
 			"types": "./dist/src/db/schema.d.ts",
 			"import": "./dist/src/db/schema.js"
 		},
+		"./db/source-read-columns": {
+			"types": "./dist/src/db/source-read-columns.d.ts",
+			"import": "./dist/src/db/source-read-columns.js"
+		},
+		"./db-event-types": {
+			"types": "./dist/src/db-event-types.d.ts",
+			"import": "./dist/src/db-event-types.js"
+		},
 		"./queue/listener": {
 			"types": "./dist/src/queue/listener.d.ts",
 			"import": "./dist/src/queue/listener.js"

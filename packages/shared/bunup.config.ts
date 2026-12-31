@@ -21,6 +21,8 @@ const config: DefineConfigItem = defineConfig({
 		"src/db/transition.ts",
 		"src/db/live-rewrite.ts",
 		"src/db/schema.ts",
+		"src/db/source-read-columns.ts",
+		"src/db-event-types.ts",
 		"src/queue/listener.ts",
 		"src/schemas/index.ts",
 		"src/schemas/subgraphs.ts",
