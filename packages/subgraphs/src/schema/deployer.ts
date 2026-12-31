@@ -1,5 +1,4 @@
 import type { Database } from "@secondlayer/shared/db";
-import { stacksNetworkFromEnv } from "@secondlayer/shared/db/queries/instance";
 import { type Kysely, sql } from "kysely";
 import type {
 	SubgraphDefinition,
@@ -304,7 +303,11 @@ export async function deploySchema(
 					schemaHash: hash,
 					handlerCode: opts.handlerCode,
 					startBlock: def.startBlock,
-					network: opts.network ?? stacksNetworkFromEnv(),
+					network:
+						opts.network ??
+						(
+							await import("@secondlayer/shared/db/queries/instance")
+						).stacksNetworkFromEnv(),
 				}
 			: null;
 	const pin = pinInput ? computePin(pinInput) : null;

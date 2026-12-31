@@ -1,10 +1,10 @@
-import { STREAMS_DB_EVENT_TYPES } from "@secondlayer/shared";
 import type {
 	Block,
 	Database,
 	Event,
 	Transaction,
 } from "@secondlayer/shared/db";
+import { STREAMS_DB_EVENT_TYPES } from "@secondlayer/shared/db-event-types";
 import { logger } from "@secondlayer/shared/logger";
 import { type Kysely, sql } from "kysely";
 import type { EventRecord, TxRecord } from "./source-matcher.ts";

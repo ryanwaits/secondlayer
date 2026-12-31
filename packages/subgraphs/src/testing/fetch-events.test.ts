@@ -91,11 +91,10 @@ describe("fetchSubgraphTestEvents", () => {
 		expect(result.events.p?.map((r) => r.cursor)).toEqual(["1", "2", "3"]);
 	});
 
-	test("recent contract calls read a window ending at the tip and keep the tail", async () => {
+	test("recent contract calls read newest first with order=desc and return chain order", async () => {
 		const { index, callCalls } = recordingIndex([
-			{ cursor: "a" },
-			{ cursor: "b" },
 			{ cursor: "c" },
+			{ cursor: "b" },
 		]);
 		const result = await fetchSubgraphTestEvents({
 			index,
@@ -103,7 +102,12 @@ describe("fetchSubgraphTestEvents", () => {
 			limit: 500,
 			recent: 2,
 		});
-		expect(callCalls[1]).toMatchObject({ fromHeight: 3000, toHeight: 5000 });
+		expect(callCalls).toHaveLength(1);
+		expect(callCalls[0]).toEqual({
+			contractId: "SP1.c",
+			order: "desc",
+			limit: 2,
+		});
 		expect(result.events.c?.map((r) => r.cursor)).toEqual(["b", "c"]);
 	});
 

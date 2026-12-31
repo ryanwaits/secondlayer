@@ -1,6 +1,4 @@
-import { getSourceDb } from "@secondlayer/shared/db";
 import type { Transaction } from "@secondlayer/shared/db";
-import { resolveChainTip } from "@secondlayer/shared/db/queries/integrity";
 import {
 	BillingPausedError,
 	type IndexEventRow,
@@ -12,19 +10,8 @@ import {
 import { logger } from "@secondlayer/shared/logger";
 import type { SubgraphDefinition, SubgraphFilter } from "../types.ts";
 import { deriveVerification } from "../verification.ts";
-import {
-	type BlockData,
-	type StateWriteFeed,
-	loadBlockRange,
-	stateWriteBlocks,
-} from "./batch-loader.ts";
+import type { BlockData, StateWriteFeed } from "./batch-loader.ts";
 import { runsInRealm } from "./realm.ts";
-import {
-	reconstructBlock,
-	reconstructEvent,
-	reconstructTransaction,
-	reconstructTxFromEventRow,
-} from "./reconstruct.ts";
 import type { TxRecord } from "./source-matcher.ts";
 import type { StateWriteRow } from "./state-writes.ts";
 
@@ -236,6 +223,7 @@ export function cachedCoverage(
 /** The DB tap's coverage: the lowest `state_writes` height, one PK probe. */
 export const dbStateWritesCoverage: CachedCoverage = cachedCoverage(
 	async () => {
+		const { getSourceDb } = await import("@secondlayer/shared/db");
 		const row = await getSourceDb()
 			.selectFrom("state_writes")
 			.select("block_height")
@@ -302,19 +290,28 @@ export class PostgresBlockSource implements BlockSource {
 	constructor(private readonly feed?: StateWriteFeed | undefined) {}
 
 	async getTip(): Promise<number> {
+		const [{ getSourceDb }, { resolveChainTip }] = await Promise.all([
+			import("@secondlayer/shared/db"),
+			import("@secondlayer/shared/db/queries/integrity"),
+		]);
 		return (await resolveChainTip(getSourceDb(), "seen")) ?? 0;
 	}
 
-	loadBlockRange(
+	async loadBlockRange(
 		fromHeight: number,
 		toHeight: number,
 	): Promise<Map<number, BlockData>> {
+		const [{ getSourceDb }, { loadBlockRange }] = await Promise.all([
+			import("@secondlayer/shared/db"),
+			import("./batch-loader.ts"),
+		]);
 		return loadBlockRange(getSourceDb(), fromHeight, toHeight, {
 			stateWrites: this.feed,
 		});
 	}
 
 	async getBlockHash(height: number): Promise<string | null> {
+		const { getSourceDb } = await import("@secondlayer/shared/db");
 		const row = await getSourceDb()
 			.selectFrom("blocks")
 			.select("hash")
@@ -325,6 +322,7 @@ export class PostgresBlockSource implements BlockSource {
 	}
 
 	async findReorgFork(height: number): Promise<number | null> {
+		const { getSourceDb } = await import("@secondlayer/shared/db");
 		const rows = await getSourceDb()
 			.selectFrom("chain_reorgs")
 			.select(["orphaned_from_height", "orphaned_to_height"])
@@ -396,7 +394,10 @@ export function needsTransactionData(subgraph: SubgraphDefinition): boolean {
 
 /** Build the (few) event-bearing txs from joined event context, one per tx_id —
  *  the event-only replacement for draining every transaction in the range. */
-function synthesizeTxsFromEvents(events: IndexEventRow[]): Transaction[] {
+function synthesizeTxsFromEvents(
+	events: IndexEventRow[],
+	reconstructTxFromEventRow: (e: IndexEventRow) => Transaction,
+): Transaction[] {
 	const byId = new Map<string, Transaction>();
 	for (const e of events) {
 		if (!byId.has(e.tx_id)) byId.set(e.tx_id, reconstructTxFromEventRow(e));
@@ -572,6 +573,12 @@ export class PublicApiBlockSource implements BlockSource {
 		]);
 		const events = dedupeEvents(eventLists.flat());
 
+		const {
+			reconstructBlock,
+			reconstructEvent,
+			reconstructTransaction,
+			reconstructTxFromEventRow,
+		} = await import("./reconstruct.ts");
 		const map = new Map<number, BlockData>();
 		// Seed every canonical height (incl. empty blocks) so catch-up doesn't
 		// file them as gaps.
@@ -584,7 +591,7 @@ export class PublicApiBlockSource implements BlockSource {
 		}
 		const txs = this.needsTransactions
 			? txRows.map(reconstructTransaction)
-			: synthesizeTxsFromEvents(events);
+			: synthesizeTxsFromEvents(events, reconstructTxFromEventRow);
 		for (const t of txs) {
 			map.get(t.block_height)?.txs.push(t);
 		}
@@ -641,7 +648,7 @@ export class PublicApiBlockSource implements BlockSource {
 		fromHeight: number,
 		toHeight: number,
 		feed: StateWriteFeed,
-	): Promise<ReturnType<typeof stateWriteBlocks>> {
+	): Promise<ReturnType<typeof import("./batch-loader.ts").stateWriteBlocks>> {
 		const walks = await Promise.all(
 			(feed.contracts ?? [undefined]).map((c) =>
 				this.http.walkStateWrites(fromHeight, toHeight, c),
@@ -660,6 +667,7 @@ export class PublicApiBlockSource implements BlockSource {
 				txsByHeight.set(row.block_height, txs);
 			}
 		}
+		const { stateWriteBlocks } = await import("./batch-loader.ts");
 		return stateWriteBlocks(
 			new Map(
 				[...writesByHeight].map(([h, w]) => [
@@ -788,10 +796,15 @@ export class FallbackBlockSource implements BlockSource {
 	}
 }
 
-const postgresBlockSource = new PostgresBlockSource();
+let postgresBlockSource: PostgresBlockSource | undefined;
+
+function defaultPostgresBlockSource(): PostgresBlockSource {
+	postgresBlockSource ??= new PostgresBlockSource();
+	return postgresBlockSource;
+}
 
 function postgresSourceFor(feed: StateWriteFeed | null): BlockSource {
-	return feed ? new PostgresBlockSource(feed) : postgresBlockSource;
+	return feed ? new PostgresBlockSource(feed) : defaultPostgresBlockSource();
 }
 
 /**
@@ -821,7 +834,7 @@ export function buildChainBlockSource(
 			undefined,
 			needsTransactions,
 		),
-		postgresBlockSource,
+		defaultPostgresBlockSource(),
 	);
 }
 

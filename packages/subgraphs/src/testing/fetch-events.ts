@@ -8,9 +8,6 @@ import { decodeClarityValue } from "../runtime/clarity.ts";
 import { printFieldEquals } from "../runtime/source-matcher.ts";
 import type { IndexEventRow, IndexTestRow, SubgraphTestSource } from "./run.ts";
 
-const RECENT_CALL_WINDOW_BLOCKS = 2000;
-const RECENT_CALL_MAX_PAGES = 5;
-const CALL_PAGE_LIMIT = 200;
 const RECENT_PRINT_MAX_PAGES = 5;
 const RECENT_PRINT_PAGE_LIMIT = 100;
 
@@ -162,25 +159,12 @@ async function recentContractCalls(
 	base: Record<string, unknown>,
 	recent: number,
 ): Promise<unknown[]> {
-	const probe = await index.contractCalls.list({ ...base, limit: 1 });
-	const tip = probe.tip?.block_height;
-	if (tip === undefined) return probe.contract_calls;
-	const fromHeight = Math.max(0, tip - RECENT_CALL_WINDOW_BLOCKS);
-	let rows: unknown[] = [];
-	let cursor: string | null | undefined;
-	for (let page = 0; page < RECENT_CALL_MAX_PAGES; page++) {
-		const envelope = await index.contractCalls.list({
-			...base,
-			fromHeight,
-			toHeight: tip,
-			limit: CALL_PAGE_LIMIT,
-			...(cursor ? { cursor } : {}),
-		});
-		rows = rows.concat(envelope.contract_calls).slice(-recent);
-		cursor = envelope.next_cursor;
-		if (!cursor) break;
-	}
-	return rows;
+	const envelope = await index.contractCalls.list({
+		...base,
+		order: "desc",
+		limit: recent,
+	});
+	return [...envelope.contract_calls].reverse();
 }
 
 /**
@@ -188,9 +172,8 @@ async function recentContractCalls(
  *
  * Covers decoded and VM event types, forwards each source's narrow
  * filters, and joins the submitting transaction. With `recent`, reads the
- * newest rows without a height range; contract calls have no newest-first
- * order, so they read the last {@link RECENT_CALL_WINDOW_BLOCKS} blocks and
- * keep the tail.
+ * newest rows (`order: "desc"`) without a height range and reverses them to
+ * ascending chain order.
  */
 export async function fetchSubgraphTestEvents(
 	input: FetchSubgraphTestEventsInput,

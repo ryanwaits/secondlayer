@@ -4,7 +4,7 @@ import {
 	type IndexPrimaryKey,
 	SOURCE_READ_PKS,
 	SOURCE_READ_TYPES,
-} from "@secondlayer/shared/db";
+} from "@secondlayer/shared/db/source-read-columns";
 import { pascalCase, snakeToCamel } from "./utils.ts";
 
 /**
