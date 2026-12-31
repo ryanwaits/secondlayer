@@ -71,7 +71,7 @@ export default defineSubgraph({
   },
 
   // Handlers process matched events. Keys must match source names.
-  // Context: ctx.insert(), ctx.update(), ctx.upsert(), ctx.increment(),
+  // Context: ctx.insert(), ctx.update(), ctx.upsert() (add, min, max, once),
   //          ctx.delete(), ctx.findOne(), ctx.findMany()
   handlers: {
     handler: (event, ctx) => {
