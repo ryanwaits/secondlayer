@@ -37,13 +37,15 @@ async function explainGenericIndexes(
 	return indexes;
 }
 
-describe.skipIf(!HAS_DB)("postgres index plan contracts", () => {
-	const db = (HAS_DB ? getDb() : null) as Kysely<Database>;
+describe.skipIf(!HAS_DB || process.env.VEIN === "1")(
+	"postgres index plan contracts",
+	() => {
+		const db = (HAS_DB ? getDb() : null) as Kysely<Database>;
 
-	test("discoverDeploys predicate matches transactions_smart_contract_success_height_idx", async () => {
-		const indexes = await explainGenericIndexes(
-			db,
-			`
+		test("discoverDeploys predicate matches transactions_smart_contract_success_height_idx", async () => {
+			const indexes = await explainGenericIndexes(
+				db,
+				`
 				SELECT block_height, contract_id
 				FROM transactions
 				WHERE type = 'smart_contract'
@@ -52,14 +54,16 @@ describe.skipIf(!HAS_DB)("postgres index plan contracts", () => {
 				ORDER BY block_height DESC
 				LIMIT 500
 			`,
-		);
-		expect(indexes).toContain("transactions_smart_contract_success_height_idx");
-	});
+			);
+			expect(indexes).toContain(
+				"transactions_smart_contract_success_height_idx",
+			);
+		});
 
-	test("pending ABI predicate matches contracts_pending_abi_height_idx", async () => {
-		const indexes = await explainGenericIndexes(
-			db,
-			`
+		test("pending ABI predicate matches contracts_pending_abi_height_idx", async () => {
+			const indexes = await explainGenericIndexes(
+				db,
+				`
 				SELECT block_height
 				FROM contracts
 				WHERE canonical = true
@@ -73,38 +77,39 @@ describe.skipIf(!HAS_DB)("postgres index plan contracts", () => {
 				ORDER BY block_height ASC
 				LIMIT 100
 			`,
-		);
-		expect(indexes).toContain("contracts_pending_abi_height_idx");
-	});
-
-	test("events literal JSONB key queries match expression indexes under generic plans and parameterized keys do not", async () => {
-		const cases = [
-			{
-				field: "asset_identifier",
-				index: "events_asset_identifier_height_idx",
-			},
-			{
-				field: "sender",
-				index: "events_sender_height_idx",
-			},
-			{
-				field: "recipient",
-				index: "events_recipient_height_idx",
-			},
-		];
-
-		for (const c of cases) {
-			const matched = await explainGenericIndexes(
-				db,
-				`SELECT block_height FROM events WHERE data->>'${c.field}' = $1`,
 			);
-			expect(matched).toContain(c.index);
-		}
+			expect(indexes).toContain("contracts_pending_abi_height_idx");
+		});
 
-		const mismatched = await explainGenericIndexes(
-			db,
-			"SELECT block_height FROM events WHERE data->>$1 = $2",
-		);
-		expect(mismatched).not.toContain("events_asset_identifier_height_idx");
-	});
-});
+		test("events literal JSONB key queries match expression indexes under generic plans and parameterized keys do not", async () => {
+			const cases = [
+				{
+					field: "asset_identifier",
+					index: "events_asset_identifier_height_idx",
+				},
+				{
+					field: "sender",
+					index: "events_sender_height_idx",
+				},
+				{
+					field: "recipient",
+					index: "events_recipient_height_idx",
+				},
+			];
+
+			for (const c of cases) {
+				const matched = await explainGenericIndexes(
+					db,
+					`SELECT block_height FROM events WHERE data->>'${c.field}' = $1`,
+				);
+				expect(matched).toContain(c.index);
+			}
+
+			const mismatched = await explainGenericIndexes(
+				db,
+				"SELECT block_height FROM events WHERE data->>$1 = $2",
+			);
+			expect(mismatched).not.toContain("events_asset_identifier_height_idx");
+		});
+	},
+);

@@ -518,38 +518,44 @@ describe.skipIf(!HAS_DB)("contract state read", () => {
 		return plan;
 	}
 
-	test("the contract path reads through the contract index", async () => {
-		const plan = await explain({
-			contractId: "SPX7.c",
-			atHeight: SPREAD_FROM + 499,
-			limit: 100,
-			afterKey: "vm::SPX7.c::0::m::7",
-		});
-		expect(plan).toMatch(
-			/Index (Only )?Scan using state_writes_contract_height_idx on state_writes|Bitmap Index Scan on state_writes_contract_height_idx/,
-		);
-	});
+	test.skipIf(process.env.VEIN === "1")(
+		"the contract path reads through the contract index",
+		async () => {
+			const plan = await explain({
+				contractId: "SPX7.c",
+				atHeight: SPREAD_FROM + 499,
+				limit: 100,
+				afterKey: "vm::SPX7.c::0::m::7",
+			});
+			expect(plan).toMatch(
+				/Index (Only )?Scan using state_writes_contract_height_idx on state_writes|Bitmap Index Scan on state_writes_contract_height_idx/,
+			);
+		},
+	);
 
-	test("the principal path drives from the principal index, never the contract index", async () => {
-		const plan = await explain({
-			contractId: "SPX7.c",
-			principal: "SPP7",
-			atHeight: SPREAD_FROM + 499,
-			limit: 100,
-			txContext: true,
-		});
-		expect(plan).toMatch(
-			/Index (Only )?Scan using state_write_principals_pkey on state_write_principals p/,
-		);
-		expect(plan).toMatch(
-			/Index Cond: \(\(principal = .*\) AND \(contract_id = .*\) AND \(block_height <= .*\)\)/,
-		);
-		expect(plan).not.toContain("state_writes_contract_height_idx");
-		expect(plan.indexOf("state_write_principals_pkey")).toBeLessThan(
-			plan.indexOf("state_writes_pkey"),
-		);
-		expect(plan).toMatch(
-			/Index Scan using state_writes_pkey on state_writes s .*\n\s+Index Cond: \(\(block_height = p\.block_height\) AND \(ordinal = p\.ordinal\)\)/,
-		);
-	});
+	test.skipIf(process.env.VEIN === "1")(
+		"the principal path drives from the principal index, never the contract index",
+		async () => {
+			const plan = await explain({
+				contractId: "SPX7.c",
+				principal: "SPP7",
+				atHeight: SPREAD_FROM + 499,
+				limit: 100,
+				txContext: true,
+			});
+			expect(plan).toMatch(
+				/Index (Only )?Scan using state_write_principals_pkey on state_write_principals p/,
+			);
+			expect(plan).toMatch(
+				/Index Cond: \(\(principal = .*\) AND \(contract_id = .*\) AND \(block_height <= .*\)\)/,
+			);
+			expect(plan).not.toContain("state_writes_contract_height_idx");
+			expect(plan.indexOf("state_write_principals_pkey")).toBeLessThan(
+				plan.indexOf("state_writes_pkey"),
+			);
+			expect(plan).toMatch(
+				/Index Scan using state_writes_pkey on state_writes s .*\n\s+Index Cond: \(\(block_height = p\.block_height\) AND \(ordinal = p\.ordinal\)\)/,
+			);
+		},
+	);
 });

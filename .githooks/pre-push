@@ -53,13 +53,23 @@ for name in $(echo "$changed" | sed -n 's|^packages/\([^/]*\)/.*|\1|p' | sort -u
     names="$names $name"
   fi
 done
+if echo "$changed" | grep -Eq '^(verify/reorg-model/|packages/indexer/src/(fork-choice|ingest)\.ts|packages/subgraphs/src/runtime/(catchup|reorg)\.ts|packages/shared/src/(leader|db/transition)\.ts|packages/platform/src/db/queries/account-credits\.ts)'; then
+  if PATH="$HOME/.blood/bin:$HOME/.local/blood:$PATH" command -v blood >/dev/null 2>&1; then
+    bun run verify:models >"$log" 2>&1 || fail "verify:models failed." "$log"
+  fi
+fi
+
 if [ -n "$names" ]; then
   if [ -n "$DATABASE_URL" ]; then
     # shellcheck disable=SC2086
     bun --no-env-file scripts/ci/test-packages.ts $names >"$log" 2>&1 \
       || fail "package tests failed ($names )." "$log"
+  elif PATH="$HOME/.local/bin:$PATH" command -v vein >/dev/null 2>&1; then
+    # shellcheck disable=SC2086
+    bun --no-env-file scripts/ci/test-vein.ts $names >"$log" 2>&1 \
+      || fail "package tests failed on vein ($names )." "$log"
   else
-    echo "pre-push: package tests skipped (DATABASE_URL unset); CI runs them"
+    echo "pre-push: package tests skipped (DATABASE_URL unset, vein not installed); CI runs them"
   fi
 fi
 

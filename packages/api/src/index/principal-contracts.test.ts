@@ -320,43 +320,46 @@ describe.skipIf(!HAS_DB)("principal contracts read", () => {
 	const ROLLBACK = new Error("rollback explain fixture");
 	const SPREAD_FROM = 7_200_000;
 
-	test("every read of the principal table rides its primary key", async () => {
-		if (!db) throw new Error("missing db");
-		let plan = "";
-		await db
-			.transaction()
-			.execute(async (trx) => {
-				await sql`
+	test.skipIf(process.env.VEIN === "1")(
+		"every read of the principal table rides its primary key",
+		async () => {
+			if (!db) throw new Error("missing db");
+			let plan = "";
+			await db
+				.transaction()
+				.execute(async (trx) => {
+					await sql`
 					INSERT INTO blocks (height, hash, parent_hash, burn_block_height, timestamp, canonical)
 					SELECT h, '0xpc-spread-' || h, '0xparent', 1, 1700000000, h % 50 <> 0
 					FROM generate_series(${SPREAD_FROM}::bigint, ${SPREAD_FROM + 499}::bigint) h
 				`.execute(trx);
-				await sql`
+					await sql`
 					INSERT INTO state_write_principals (principal, contract_id, block_height, ordinal)
 					SELECT 'SPP' || (i % 500), 'SPX' || (i % 200) || '.c', ${SPREAD_FROM}::bigint + i / 40, i % 40
 					FROM generate_series(0, 19999) i
 				`.execute(trx);
-				await sql`ANALYZE blocks, state_write_principals`.execute(trx);
-				await sql`SET LOCAL enable_seqscan = off`.execute(trx);
-				const { rows } = await sql<{
-					"QUERY PLAN": string;
-				}>`EXPLAIN ${principalContractsQuery({ principal: "SPP7", afterContractId: "SPX1.c", limit: 100 })}`.execute(
-					trx,
-				);
-				plan = rows.map((r) => r["QUERY PLAN"]).join("\n");
-				throw ROLLBACK;
-			})
-			.catch((error) => {
-				if (error !== ROLLBACK) throw error;
-			});
-		const scans = plan
-			.split("\n")
-			.filter((line) => /Scan.* on state_write_principals/.test(line));
-		expect(scans.length).toBeGreaterThan(0);
-		for (const line of scans) {
-			expect(line).toContain("state_write_principals_pkey");
-		}
-		expect(plan).not.toContain("state_write_principals_height_idx");
-		expect(plan).not.toContain("Seq Scan");
-	});
+					await sql`ANALYZE blocks, state_write_principals`.execute(trx);
+					await sql`SET LOCAL enable_seqscan = off`.execute(trx);
+					const { rows } = await sql<{
+						"QUERY PLAN": string;
+					}>`EXPLAIN ${principalContractsQuery({ principal: "SPP7", afterContractId: "SPX1.c", limit: 100 })}`.execute(
+						trx,
+					);
+					plan = rows.map((r) => r["QUERY PLAN"]).join("\n");
+					throw ROLLBACK;
+				})
+				.catch((error) => {
+					if (error !== ROLLBACK) throw error;
+				});
+			const scans = plan
+				.split("\n")
+				.filter((line) => /Scan.* on state_write_principals/.test(line));
+			expect(scans.length).toBeGreaterThan(0);
+			for (const line of scans) {
+				expect(line).toContain("state_write_principals_pkey");
+			}
+			expect(plan).not.toContain("state_write_principals_height_idx");
+			expect(plan).not.toContain("Seq Scan");
+		},
+	);
 });

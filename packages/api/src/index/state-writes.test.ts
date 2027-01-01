@@ -589,17 +589,19 @@ describe.skipIf(!HAS_DB)("state_writes read", () => {
 		expect(compiled.sql).toContain("split_part(sw.key, '::', 2) =");
 		expect(compiled.parameters).toContain(VAULT);
 
-		const plan = await explain(
-			stateWritesQuery({
-				fromHeight: 0,
-				toHeight: SPREAD_FROM + 499,
-				limit: 100,
-				contractId: VAULT,
-			}),
-		);
-		expect(plan).toMatch(
-			/Index (Only )?Scan using state_writes_contract_height_idx on state_writes|Bitmap Index Scan on state_writes_contract_height_idx/,
-		);
+		if (process.env.VEIN !== "1") {
+			const plan = await explain(
+				stateWritesQuery({
+					fromHeight: 0,
+					toHeight: SPREAD_FROM + 499,
+					limit: 100,
+					contractId: VAULT,
+				}),
+			);
+			expect(plan).toMatch(
+				/Index (Only )?Scan using state_writes_contract_height_idx on state_writes|Bitmap Index Scan on state_writes_contract_height_idx/,
+			);
+		}
 
 		await seedBlocks();
 		await seedKeyed([
@@ -648,29 +650,31 @@ describe.skipIf(!HAS_DB)("state_writes read", () => {
 			).state_writes,
 		).toEqual([]);
 
-		const plan = await explain(
-			stateWritesQuery({
-				fromHeight: 0,
-				toHeight: SPREAD_FROM + 499,
-				limit: 100,
-				contractId: VAULT,
-				principal: owner,
-				after: { block_height: 10, event_index: 0 },
-			}),
-		);
-		expect(plan).toMatch(
-			/Index (Only )?Scan using state_write_principals_pkey on state_write_principals p/,
-		);
-		expect(plan.indexOf("state_write_principals_pkey")).toBeLessThan(
-			plan.indexOf("state_writes_pkey"),
-		);
-		expect(plan).toMatch(
-			/Index Cond: \(\(principal = .*\) AND \(contract_id = .*\) AND .*\(ROW\(block_height, ordinal\) > ROW/,
-		);
-		expect(plan).not.toContain("state_writes_contract_height_idx");
-		expect(plan).toMatch(
-			/Index Scan using state_writes_pkey on state_writes s .*\n\s+Index Cond: \(\(block_height = p\.block_height\) AND \(ordinal = p\.ordinal\)\)/,
-		);
+		if (process.env.VEIN !== "1") {
+			const plan = await explain(
+				stateWritesQuery({
+					fromHeight: 0,
+					toHeight: SPREAD_FROM + 499,
+					limit: 100,
+					contractId: VAULT,
+					principal: owner,
+					after: { block_height: 10, event_index: 0 },
+				}),
+			);
+			expect(plan).toMatch(
+				/Index (Only )?Scan using state_write_principals_pkey on state_write_principals p/,
+			);
+			expect(plan.indexOf("state_write_principals_pkey")).toBeLessThan(
+				plan.indexOf("state_writes_pkey"),
+			);
+			expect(plan).toMatch(
+				/Index Cond: \(\(principal = .*\) AND \(contract_id = .*\) AND .*\(ROW\(block_height, ordinal\) > ROW/,
+			);
+			expect(plan).not.toContain("state_writes_contract_height_idx");
+			expect(plan).toMatch(
+				/Index Scan using state_writes_pkey on state_writes s .*\n\s+Index Cond: \(\(block_height = p\.block_height\) AND \(ordinal = p\.ordinal\)\)/,
+			);
+		}
 	});
 
 	test("tx_context joins the writing tx; a block-level write gets null tx fields", async () => {
@@ -716,24 +720,27 @@ describe.skipIf(!HAS_DB)("state_writes read", () => {
 		);
 	});
 
-	test("the tx_context join finds each tx through the block_height index", async () => {
-		if (!db) throw new Error("missing db");
-		const plan = await explain(
-			stateWritesQuery({
-				fromHeight: SPREAD_FROM,
-				toHeight: SPREAD_FROM,
-				limit: 1000,
-				contractId: VAULT,
-				txContext: true,
-			}),
-		);
-		// A busier table can tip the planner to a bitmap scan on the same index.
-		// Where the `(block_height, tx_index)` unique index exists it serves the
-		// join directly.
-		expect(plan).toMatch(
-			/Index (Only )?Scan using transactions_(block_height_idx|height_tx_index_uniq) on transactions|Bitmap Index Scan on transactions_(block_height_idx|height_tx_index_uniq)/,
-		);
-	});
+	test.skipIf(process.env.VEIN === "1")(
+		"the tx_context join finds each tx through the block_height index",
+		async () => {
+			if (!db) throw new Error("missing db");
+			const plan = await explain(
+				stateWritesQuery({
+					fromHeight: SPREAD_FROM,
+					toHeight: SPREAD_FROM,
+					limit: 1000,
+					contractId: VAULT,
+					txContext: true,
+				}),
+			);
+			// A busier table can tip the planner to a bitmap scan on the same index.
+			// Where the `(block_height, tx_index)` unique index exists it serves the
+			// join directly.
+			expect(plan).toMatch(
+				/Index (Only )?Scan using transactions_(block_height_idx|height_tx_index_uniq) on transactions|Bitmap Index Scan on transactions_(block_height_idx|height_tx_index_uniq)/,
+			);
+		},
+	);
 
 	test("a whole block for the proofs route: ordinal order, canonical only", async () => {
 		await seedBlocks({ [H + 1]: false });

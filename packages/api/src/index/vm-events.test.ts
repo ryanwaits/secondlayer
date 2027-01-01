@@ -272,12 +272,14 @@ describe.skipIf(!HAS_DB)("Index vm_events read", () => {
 		expect(page.events.map((e) => e.event_index)).toEqual([0]);
 	});
 
-	test("a chain-wide function_name read is served by vm_events_function_height_idx", async () => {
-		await seed();
-		if (!db) throw new Error("missing db");
-		const plan = await db.transaction().execute(async (trx) => {
-			await sql`SET LOCAL enable_seqscan = off`.execute(trx);
-			const { rows } = await sql<{ "QUERY PLAN": string }>`
+	test.skipIf(process.env.VEIN === "1")(
+		"a chain-wide function_name read is served by vm_events_function_height_idx",
+		async () => {
+			await seed();
+			if (!db) throw new Error("missing db");
+			const plan = await db.transaction().execute(async (trx) => {
+				await sql`SET LOCAL enable_seqscan = off`.execute(trx);
+				const { rows } = await sql<{ "QUERY PLAN": string }>`
 				EXPLAIN SELECT vm.block_height, vm.ordinal FROM vm_events vm
 				WHERE vm.type = ${"nested_contract_call"}
 					AND vm.block_height >= 0 AND vm.block_height <= ${H}
@@ -287,12 +289,13 @@ describe.skipIf(!HAS_DB)("Index vm_events read", () => {
 					AND vm.data->>'function_name' = ${"set-value"}
 				ORDER BY vm.block_height, vm.ordinal LIMIT 26
 			`.execute(trx);
-			return rows.map((r) => r["QUERY PLAN"]).join("\n");
-		});
-		expect(plan).toMatch(
-			/Index (Only )?Scan using vm_events_function_height_idx|Bitmap Index Scan on vm_events_function_height_idx/,
-		);
-	});
+				return rows.map((r) => r["QUERY PLAN"]).join("\n");
+			});
+			expect(plan).toMatch(
+				/Index (Only )?Scan using vm_events_function_height_idx|Bitmap Index Scan on vm_events_function_height_idx/,
+			);
+		},
+	);
 
 	describe("decoded state values", () => {
 		const UINT_100 = "0x0100000000000000000000000000000064";

@@ -81,7 +81,7 @@ async function main(): Promise<number> {
 
 	try {
 		const url = await waitForReadyUrl(server.stdout, 5000);
-		const env = { ...process.env, DATABASE_URL: url };
+		const env = { ...process.env, DATABASE_URL: url, VEIN: "1" };
 
 		const migrate = Bun.spawn(
 			["bun", "run", "packages/shared/src/db/migrate.ts"],
